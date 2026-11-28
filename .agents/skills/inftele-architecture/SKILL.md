@@ -3038,3 +3038,16 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - `Anon SELECT/INSERT` عبر `https://khr-itpc.egov.iq/rest/v1/profiles`: مرفوض برمز `42501` (`permission denied for table profiles`).
    - محاكاة مستخدم عادي (`role='user'`): `TEST_USER_VISIBLE_PROFILES=1` (يرى صفه فقط بدلاً من 981)، `TEST_ESCALATION_BLOCKED=42501`، `TEST_INSERT_BLOCKED=42501`.
    - تسجيل `protect_profile_privileged_columns` في `bricks/registry.json` وتحديث البصمات (`--snapshot`).
+
+---
+
+### 2026-11-29 00:50 — إغلاق المسارات الجانبية لـ `SEC-02` وإعادة التدقيق متعدد الهجمات (`D116`)
+
+1. **تدقيق جميع الدوال ذات الامتياز العالي (`SECURITY DEFINER`) والجداول المرتبطة (`39` دالة):**
+   - التحقق من أن `create_profile`, `rpc_create_new_employee`, `set_training_supervisor`, `admin_set_kiosk_password`, `set_promotion_permission` تتحقق داخلياً من صلاحيات المستدعي.
+   - اكتشاف ثغرتين جانبيتين وإغلاقهما فوراً عبر [20261129004800_sec02_close_remaining_vectors.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261129004800_sec02_close_remaining_vectors.sql):
+     * سحب صلاحيات `INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER` من `anon, PUBLIC` ومنح `SELECT` فقط لـ `authenticated` على جدول `available_profiles`.
+     * تحصين دالة `toggle_requests_tab_all(text, boolean)` (`SECURITY DEFINER`) بإضافة فحص `get_my_admin_role() IN ('developer', 'general', 'hr', 'hr_supervisor')` وضبط `SET search_path = public, pg_temp`.
+2. **نتائج اختبارات الهجوم المضاد متعددة المسارات (Live HTTPS + In-DB):**
+   - `SEC-01`: `GET /auth/v1/settings` (`disable_signup:true`, `phone:false`), `POST /auth/v1/signup` (phone/email) -> `422 signup_disabled`, `POST /auth/v1/signup` (anon) -> `422 anonymous_provider_disabled`, `POST /auth/v1/otp` (phone) -> `400 phone_provider_disabled`, `POST /auth/v1/otp` (email `create_user:true`) -> `422 signup_disabled`, Edge Functions (`bulk-create-users`, `admin-sync-auth`) -> `401 Unauthorized: invalid token`.
+   - `SEC-02`: محاكاة مستخدم عادي في `psql` (`SET LOCAL ROLE authenticated`): `TEST_TOGGLE_BLOCKED=42501`، `TEST_ESCALATION_BLOCKED=42501`، `TEST_INSERT_BLOCKED=42501`، `TEST_USER_VISIBLE_PROFILES=1`، واختبار `available_profiles` (`authenticated` يملك `SELECT` فقط).
