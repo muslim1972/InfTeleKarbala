@@ -1,5 +1,5 @@
 {
- "created": "2026-11-28T22:59:45.325Z",
+ "created": "2026-11-28T23:30:54.217Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -1872,6 +1872,10 @@
   "supabase/migrations/20261129015500_sec04_unify_recovery_and_prevent_enumeration.sql": {
    "brick": "BE-MIG-01",
    "sha": "2b837664b054"
+  },
+  "supabase/migrations/20261129023000_sec06_enforce_session_revocation_and_auth_hardening.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "1a44df0ccf07"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

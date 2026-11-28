@@ -3097,3 +3097,20 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - استدعاء `POST /rest/v1/rpc/check_user_exists` كـ `anon`: **مرفوض برمز `Unauthorized` (`401`)**.
    - استدعاء `rpc_handle_forgot_password` بمستخدم حقيقي مسجل: أعاد الرسالة الموحدة (`success: true`) مع صفر كشف لاسم المشرف.
    - استدعاء `rpc_handle_forgot_password` بمستخدم وهمي غير مسجل: أعاد **نفس الاستجابة بالضبط** (`success: true`)، مما يُبطل محاولات تعداد المستخدمين والتخمين نهائياً (User Enumeration = ZERO).
+
+---
+
+### 2026-11-29 02:30 — تحصين دوال إدارة الحساب وإبطال الجلسات الفوري (`SEC-06`) (`D119`)
+
+1. **التحصين في قاعدة البيانات عبر [20261129023000_sec06_enforce_session_revocation_and_auth_hardening.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261129023000_sec06_enforce_session_revocation_and_auth_hardening.sql):**
+   - إنشاء دالة أمنية مركزية `public.revoke_user_sessions(p_user_id uuid)` تقوم بمسح فوري وشامل لجميع الجلسات النشطة في `auth.sessions` وكافة رموز التجديد في `auth.refresh_tokens` بمجرد تغيير أو إعادة تعيين كلمة المرور، مما يطرد أي جلسة مسروقة أو مخترقة على الفور.
+   - إعادة صياغة دالة `change_password`:
+     * سحب صلاحيات التنفيذ من `anon` و `PUBLIC`.
+     * التحقق الصارم: الموظف العادي يغير حسابه فقط؛ والمشرف لا يستطيع تغيير كلمة مرور موظف إلا ضمن اختصاصه ومحافظته، وممنوع منعاً باتاً تعديل حسابات الإدارة العليا (`developer` و `general`).
+     * مزامنة التشفير في `auth.users` فوراً عبر `extensions.crypt`، ومسح الجلسات القديمة، وتوثيق العملية في `activity_logs`.
+   - تحصين دالة `secure_change_password` ودالة `rpc_sync_user_auth__impl` بربطها بـ `revoke_user_sessions`.
+2. **نتائج اختبارات الهجوم المضاد المباشرة:**
+   - استدعاء `change_password` أو `rpc_sync_user_auth` كـ `anon`: **مرفوض برمز `Unauthorized` (`401`)**.
+   - محاكاة موظف عادي يحاول تغيير كلمة سر المطور: **مرفوض برمز `42501`**.
+   - محاكاة مشرف فرعي (HR) يحاول تغيير كلمة سر المطور: **مرفوض برمز `42501`**.
+   - إبطال الجلسات: تنظيف وتصفير كافة السجلات السابقة في `auth.sessions` و `auth.refresh_tokens` عند أي عملية تغيير.
