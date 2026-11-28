@@ -1,5 +1,5 @@
 {
- "created": "2026-11-28T22:36:30.632Z",
+ "created": "2026-11-28T22:59:45.325Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -567,7 +567,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "2e0c9ecfc18f"
+   "sha": "d20b6dd9b85c"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1323,7 +1323,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "18eee7e08799"
+   "sha": "5eb625e87b81"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",
@@ -1868,6 +1868,10 @@
   "supabase/migrations/20261129011500_sec03_harden_storage_rls_and_buckets.sql": {
    "brick": "BE-MIG-01",
    "sha": "2b6118ee48fe"
+  },
+  "supabase/migrations/20261129015500_sec04_unify_recovery_and_prevent_enumeration.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "2b837664b054"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

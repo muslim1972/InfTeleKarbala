@@ -6,7 +6,6 @@ import { useTheme } from "../context/ThemeContext";
 import { ThemeToggleFloating } from "../components/ui/ThemeToggleFloating";
 import { TraineeLoginPage } from "../features/training/components/TraineeLoginPage";
 import { GraduationCap } from "lucide-react";
-import { supabase } from "../lib/supabase";
 import { governorateName, DEFAULT_GOVERNORATE } from "../constants/governorates";
 
 export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
@@ -31,12 +30,10 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotUsername, setForgotUsername] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
-  const [forgotResult, setForgotResult] = useState<{ 
-    success: boolean; 
-    supervisor_name?: string; 
-    action_required?: string; 
-    action_completed?: string; 
-    error?: string 
+  const [forgotResult, setForgotResult] = useState<{
+    success: boolean;
+    message?: string;
+    error?: string;
   } | null>(null);
 
   const { login, loginAsVisitor, forgotPassword } = useAuth();
@@ -47,62 +44,30 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     setLoading(true);
     setError(null);
 
-    const gov = currentGov;
-    if (gov) {
-      const trimmedUsernameForCheck = username.trim();
-      try {
-        const timeoutPromise = new Promise<{ data: any; error: any }>((resolve) =>
-          window.setTimeout(() => resolve({ data: true, error: null }), 6000)
-        );
-        const { data: userExists, error: checkErr }: any = await Promise.race([
-          supabase.rpc('check_user_exists', {
-            p_username: trimmedUsernameForCheck,
-            p_governorate: gov
-          }),
-          timeoutPromise
-        ]);
-
-        if (checkErr) {
-          console.warn("check_user_exists error:", checkErr);
-        } else if (userExists === false) {
-          setLoading(false);
-          setError("لم يتم العثور على اسم المستخدم في هذه المحافظة");
-          return;
-        }
-      } catch (err) {
-        console.warn("check_user_exists failed, proceeding to direct login:", err);
-      }
-    }
-
     const result = await login(username, password);
 
     if (!result.success) {
-      setError(result.error || "خطأ في الدخول");
+      setError("اسم المستخدم أو كلمة المرور غير صحيحة");
     }
     setLoading(false);
   };
 
   const [notifWarning, setNotifWarning] = useState<string | null>(null);
 
-  const handleForgotPassword = async (e: React.FormEvent, confirm: boolean = false) => {
+  const handleForgotPassword = async (e: React.FormEvent) => {
     e?.preventDefault();
     if (!forgotUsername.trim()) return;
 
-    setForgotLoading(true);
-    if (!confirm) setForgotResult(null);
-
-    // فحص حالة الإشعارات وتفعيلها إذا لم تكن مفعلة
     if (typeof window !== 'undefined' && 'Notification' in window) {
       if (Notification.permission === 'denied') {
         setNotifWarning("تنبيه: الإشعارات محظورة في متصفحك. يرجى تفعيلها من إعدادات المتصفح لضمان وصول التنبيهات.");
-      } else if (Notification.permission === 'default') {
-        try {
-          await Notification.requestPermission();
-        } catch { /* ignore */ }
       }
     }
 
-    const result = await forgotPassword(forgotUsername, confirm);
+    setForgotLoading(true);
+    setForgotResult(null);
+
+    const result = await forgotPassword(forgotUsername, true);
     setForgotResult(result);
     setForgotLoading(false);
   };
@@ -349,72 +314,27 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                   </div>
                 </form>
               </>
-            ) : forgotResult.success && forgotResult.action_required === 'confirm' ? (
+            ) : forgotResult?.success ? (
               <div className="space-y-6">
-                <div className="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mx-auto ring-4 ring-blue-500/10 mb-4">
-                  <User className="text-blue-400 w-8 h-8" />
+                <div className="w-16 h-16 bg-brand-green/20 rounded-full flex items-center justify-center mx-auto ring-4 ring-brand-green/10 mb-4">
+                  <CheckCircle className="text-brand-green w-8 h-8" />
                 </div>
                 <div className="bg-white/5 rounded-3xl p-6 border border-white/10 space-y-4">
                    <p className="text-white/90 text-lg leading-relaxed text-center font-tajawal">
-                    سيتم إرسال كلمة سر مؤقتة إلى المسوؤل المباشر:
-                    <br />
-                    <span className="text-blue-400 font-extrabold text-2xl block mt-3 drop-shadow-[0_0_10px_rgba(59,130,246,0.3)]">
-                      {forgotResult.supervisor_name}
-                    </span>
+                    {forgotResult.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر برمز مؤقت.'}
                   </p>
                   <p className="text-white/60 text-sm text-center">
-                    هل ترغب في متابعة العملية؟
+                    يرجى مراجعة مسؤول شعبتك أو قسمك المباشر لاستلام كلمة المرور المؤقتة.
                   </p>
                 </div>
                 <div className="flex gap-3 mt-4">
                   <button
-                    onClick={(e) => handleForgotPassword(e as any, true)}
-                    disabled={forgotLoading}
-                    className="flex-1 bg-brand-green hover:bg-green-600 text-white font-bold py-4 rounded-2xl transition-all active:scale-[0.98] shadow-lg shadow-brand-green/20 flex items-center justify-center"
+                    onClick={() => { setShowForgotModal(false); setForgotResult(null); }}
+                    className="w-full bg-brand-green hover:bg-green-600 text-white font-bold py-4 rounded-2xl transition-all active:scale-[0.98] shadow-lg shadow-brand-green/20"
                   >
-                    {forgotLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "نعم، أرسل الكلمة"}
-                  </button>
-                  <button
-                    onClick={() => setForgotResult(null)}
-                    disabled={forgotLoading}
-                    className="px-6 bg-white/5 hover:bg-white/10 text-white font-bold py-4 rounded-2xl transition-all active:scale-[0.98] border border-white/5"
-                  >
-                    رجوع
+                    حسناً، فهمت
                   </button>
                 </div>
-              </div>
-            ) : forgotResult.success && forgotResult.action_completed === 'generated' ? (
-              <div className="space-y-6">
-                <div className="w-20 h-20 bg-brand-green/20 rounded-full flex items-center justify-center mx-auto ring-4 ring-brand-green/10">
-                  <CheckCircle className="text-brand-green w-10 h-10" />
-                </div>
-                <div className="text-center space-y-4">
-                  <h3 className="text-2xl font-bold text-white font-tajawal">تم الإرسال بنجاح</h3>
-                  <div className="bg-white/5 rounded-3xl p-6 border border-white/10 space-y-3">
-                    <p className="text-white/90 text-lg leading-relaxed">
-                      تم إرسال كلمة السر المؤقتة للمسؤول:
-                      <br />
-                      <span className="text-brand-green font-extrabold text-xl block mt-2">
-                        {forgotResult.supervisor_name}
-                      </span>
-                    </p>
-                    <div className="h-px bg-white/10 w-1/2 mx-auto my-3" />
-                    <p className="text-white/60 text-sm">
-                      يرجى التواصل معه لاستلامها.
-                    </p>
-                    <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mt-4">
-                      <p className="text-amber-200 text-xs font-bold leading-relaxed">
-                        ملاحظة: يجب تغيير كلمة المرور فور دخولك للتطبيق.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowForgotModal(false)}
-                  className="w-full bg-white hover:bg-gray-100 text-slate-900 font-extrabold py-4 rounded-2xl transition-all active:scale-[0.98] shadow-xl text-lg"
-                >
-                  موافق
-                </button>
               </div>
             ) : (
               <div className="space-y-6">

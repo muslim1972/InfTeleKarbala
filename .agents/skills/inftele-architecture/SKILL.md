@@ -3078,3 +3078,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - هجوم تزوير صورة لمستخدم آخر من حساب موظف عادي: مرفوض برمز `42501` (`insufficient_privilege`).
    - هجوم رفع ملف تنفيذي `.sh` / `.exe` في التخزين: مرفوض برمز `42501`.
    - اختبار رفع صورة شخصية حقيقية لموظف مصادق عليه: نجح فوراً برمز `200` وتم التحقق والتنظيف.
+
+---
+
+### 2026-11-29 02:00 — إغلاق ثغرة تعداد المستخدمين واستعادة الحساب بالكامل (`SEC-04` و `SEC-05`) (`D118`)
+
+1. **التحصين في قاعدة البيانات عبر [20261129015500_sec04_unify_recovery_and_prevent_enumeration.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261129015500_sec04_unify_recovery_and_prevent_enumeration.sql):**
+   - سحب صلاحية `EXECUTE` على دالة `check_user_exists(text, text)` من `anon, PUBLIC` وحصرها بـ `authenticated`.
+   - إعادة كتابة `rpc_handle_forgot_password` بالكامل بنمط الاستجابة الموحدة الشاملة (Universal Uniform Response):
+     * عدم كشف اسم المشرف (`supervisor_name`) أو اسم الموظف نهائياً للزائر المجهول عبر الـ API.
+     * توحيد الاستجابة شكلاً وزمناً: تعيد دائماً `{"success": true, "message": "إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر برمز مؤقت."}` سواء كان المستخدم مسجلاً أم غير مسجل (مع محاكاة زمن التشفير بـ `pg_sleep(0.04)` لإحباط هجمات قياس التوقيت Timing Attacks).
+     * تفعيل قيد التكرار (Cooldown 5 دقائق) لمنع إغراق الخادم بطلبات تصفير كلمة المرور.
+     * ضبط `SET search_path = public, extensions, pg_temp` واستدعاء `extensions.crypt` و `extensions.gen_salt('bf')` لحل خطأ `gen_salt does not exist` المذكور في تقرير الأمن (`SEC-05`).
+2. **التحصين في الواجهة الأمامية:**
+   - [Login.tsx](file:///D:/InfTeleKarbala/src/pages/Login.tsx): إزالة الاستدعاء المكشوف لـ `check_user_exists` عند الدخول، وتوحيد رسالة الخطأ عند فشل الدخول إلى `"اسم المستخدم أو كلمة المرور غير صحيحة"` لمنع التخمين والتعداد.
+   - [AuthContext.tsx](file:///D:/InfTeleKarbala/src/context/AuthContext.tsx): توحيد دالة `forgotPassword` بالنمط الآمن المباشر وإلغاء شاشة استعراض اسم المشرف.
+3. **نتائج اختبارات الهجوم المضاد الحية على الخادم الحكومي:**
+   - استدعاء `POST /rest/v1/rpc/check_user_exists` كـ `anon`: **مرفوض برمز `Unauthorized` (`401`)**.
+   - استدعاء `rpc_handle_forgot_password` بمستخدم حقيقي مسجل: أعاد الرسالة الموحدة (`success: true`) مع صفر كشف لاسم المشرف.
+   - استدعاء `rpc_handle_forgot_password` بمستخدم وهمي غير مسجل: أعاد **نفس الاستجابة بالضبط** (`success: true`)، مما يُبطل محاولات تعداد المستخدمين والتخمين نهائياً (User Enumeration = ZERO).
