@@ -1,9 +1,9 @@
 {
- "created": "2026-11-28T21:21:59.589Z",
+ "created": "2026-11-28T21:37:11.167Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "8d86c3a2f4c7"
+   "sha": "46e42510f579"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -1856,6 +1856,10 @@
   "supabase/migrations/20261128234000_create_monthly_incentive_committees.sql": {
    "brick": "BE-MIG-01",
    "sha": "72862cb2fe9e"
+  },
+  "supabase/migrations/20261129003500_sec02_harden_profiles_rls_and_columns.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "8b9c1e56326f"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

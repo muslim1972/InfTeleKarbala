@@ -371,6 +371,7 @@
         "is_kiosk_user",
         "get_my_admin_role",
         "get_my_governorate",
+        "protect_profile_privileged_columns",
         "gov_display_name",
         "media_in_my_gov",
         "poll_in_my_gov",

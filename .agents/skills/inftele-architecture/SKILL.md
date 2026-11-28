@@ -3022,3 +3022,19 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
      * **شهر تشرين 1 (10 / 2026):** `144` موظفاً، **`229`** لجنة معتمدة.
      * **المجموع:** **`584`** لجنة، ولم يتبقَّ غير مطابق سوى اسمين ثنائيين بلا رقم وظيفي (`كاظم فاضل`، `محمد محسن`).
 3. **التحقق والنشر:** `verify-bricks` + `--snapshot` (`100% 349/349`، `468` ملفاً)، `tsc` (`0` أخطاء)، `npm run build` (`23.43s`)، `deploy-dist.ps1`: `SAME=401 / DIFF=0 / MISSING=0`.
+
+---
+
+### 2026-11-29 00:38 — حذف الحساب الوهمي الـ 18 وإغلاق ثغرة `SEC-02` (تصعيد الصلاحيات في `profiles`) (`D115`)
+
+1. **تنظيف الحساب الوهمي الـ 18 نهائياً:**
+   - حذف `4e17b9da-853c-4874-8778-b8325689f41b` من `public.profiles` و `auth.users` (`DELETE 1`, `DELETE 1`)؛ التحقق أكد `remaining_after_26 = 0` (أُزيلت جميع الحسابات الـ 18 الوهمية بالكامل).
+2. **معالجة `SEC-02` عبر المهاجرة [20261129003500_sec02_harden_profiles_rls_and_columns.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261129003500_sec02_harden_profiles_rls_and_columns.sql):**
+   - **تقييد الصلاحيات:** `REVOKE ALL ON public.profiles FROM anon, PUBLIC;` وسحب `TRUNCATE, REFERENCES, TRIGGER` من `authenticated`.
+   - **تنظيف السياسات الـ 13 المتضاربة:** إسقاط جميع السياسات الـ 13 القديمة (ومنها `profiles_insert_policy` و `Users can update own profile`) واستبدالها بـ `4` سياسات صارمة فقط (`sec02_profiles_select`, `sec02_profiles_insert_admin_only`, `sec02_profiles_update_strict`, `sec02_profiles_delete_admin_only`) لـ `authenticated` حصراً.
+   - **حراسة الأعمدة المحمية (Trigger):** إنشاء `protect_profile_privileged_columns()` (`SECURITY DEFINER`, `SET search_path = public, pg_temp`) يمنع أي مستخدم غير إداري (برمز `42501`) من تعديل `role`, `admin_role`, `supervisor_level`, `governorate`, `has_attendance_access`, `job_number`, `username`, `email`, `password`, `password_hash`, `department_id` أو أي عمود امتياز، ويمنع الإداري الفرعي من الترقية إلى `developer`/`general`.
+   - **تحصين الدوال المساعدة:** ضبط `SET search_path = public, pg_temp` على `is_admin()`, `is_privileged_user()`, `get_my_admin_role()`, `get_my_governorate()`, `is_kiosk_user()`.
+3. **نتائج اختبار الهجوم المضاد الفعلي بعد التطبيق:**
+   - `Anon SELECT/INSERT` عبر `https://khr-itpc.egov.iq/rest/v1/profiles`: مرفوض برمز `42501` (`permission denied for table profiles`).
+   - محاكاة مستخدم عادي (`role='user'`): `TEST_USER_VISIBLE_PROFILES=1` (يرى صفه فقط بدلاً من 981)، `TEST_ESCALATION_BLOCKED=42501`، `TEST_INSERT_BLOCKED=42501`.
+   - تسجيل `protect_profile_privileged_columns` في `bricks/registry.json` وتحديث البصمات (`--snapshot`).
