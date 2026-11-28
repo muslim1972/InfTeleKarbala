@@ -1,4 +1,4 @@
-{
+﻿{
   "id": "lesson_int_01",
   "level": "intermediate",
   "title": "الدرس الأول: هندسة تقسيم الشبكات (Subnetting) - الجزء الأول",
@@ -14,7 +14,7 @@
     },
     {
       "type": "image",
-      "image_url": "https://jvnjkqxpnhridlbczkgw.supabase.co/storage/v1/object/public/knowledge/lessons/int_01_fig1.png",
+      "image_url": "/knowledge/int_01_fig1.png",
       "caption": "الشكل (1): رسم توضيحي لمشكلة الـ Broadcast Domain قبل وبعد عملية التقسيم الهندسي."
     },
     {
@@ -48,7 +48,7 @@
     },
     {
       "type": "image",
-      "image_url": "https://jvnjkqxpnhridlbczkgw.supabase.co/storage/v1/object/public/knowledge/lessons/int_01_fig2.png",
+      "image_url": "/knowledge/int_01_fig2.png",
       "caption": "الشكل (2): جدول يوضح كيفية تغير القناع (Subnet Mask) والـ CIDR عند استعارة البتات."
     },
     {
@@ -71,7 +71,7 @@
     },
     {
       "type": "image",
-      "image_url": "https://jvnjkqxpnhridlbczkgw.supabase.co/storage/v1/object/public/knowledge/lessons/int_01_fig3.png",
+      "image_url": "/knowledge/int_01_fig3.png",
       "caption": "الشكل (3): مخطط انسيابي يوضح كيفية توزيع العناوين للأقسام الأربعة وتحديد الـ Gateway لكل منها."
     },
     {

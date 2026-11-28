@@ -1,4 +1,4 @@
-{
+﻿{
   "id": "lesson_adv_01",
   "level": "advanced",
   "title": "الدرس الأول: هندسة التراسل الضوئي عالي السعة (DWDM)",
@@ -14,7 +14,7 @@
     },
     {
       "type": "image",
-      "image_url": "https://jvnjkqxpnhridlbczkgw.supabase.co/storage/v1/object/public/knowledge/lessons/adv_01_fig1.png",
+      "image_url": "/knowledge/adv_01_fig1.png",
       "caption": "الشكل (1): مخطط تقني لعملية دمج الأطوال الموجية (Mux) وفصلها (Demux) عبر المسافات الطويلة."
     },
     {
@@ -43,7 +43,7 @@
     },
     {
       "type": "image",
-      "image_url": "https://jvnjkqxpnhridlbczkgw.supabase.co/storage/v1/object/public/knowledge/lessons/adv_01_fig2.png",
+      "image_url": "/knowledge/adv_01_fig2.png",
       "caption": "الشكل (2): آلية عمل مكبر الـ EDFA وكيفية ضخ الليزر (Pumping) لرفع طاقة الإشارة الضوئية."
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "type": "image",
-      "image_url": "https://jvnjkqxpnhridlbczkgw.supabase.co/storage/v1/object/public/knowledge/lessons/adv_01_fig3.png",
+      "image_url": "/knowledge/adv_01_fig3.png",
       "caption": "الشكل (3): بنية الـ ROADM وكيفية توجيه المسارات الضوئية برمجياً عبر الـ WSS (Wavelength Selective Switch)."
     },
     {
