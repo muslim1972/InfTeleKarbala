@@ -3051,3 +3051,30 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 2. **نتائج اختبارات الهجوم المضاد متعددة المسارات (Live HTTPS + In-DB):**
    - `SEC-01`: `GET /auth/v1/settings` (`disable_signup:true`, `phone:false`), `POST /auth/v1/signup` (phone/email) -> `422 signup_disabled`, `POST /auth/v1/signup` (anon) -> `422 anonymous_provider_disabled`, `POST /auth/v1/otp` (phone) -> `400 phone_provider_disabled`, `POST /auth/v1/otp` (email `create_user:true`) -> `422 signup_disabled`, Edge Functions (`bulk-create-users`, `admin-sync-auth`) -> `401 Unauthorized: invalid token`.
    - `SEC-02`: محاكاة مستخدم عادي في `psql` (`SET LOCAL ROLE authenticated`): `TEST_TOGGLE_BLOCKED=42501`، `TEST_ESCALATION_BLOCKED=42501`، `TEST_INSERT_BLOCKED=42501`، `TEST_USER_VISIBLE_PROFILES=1`، واختبار `available_profiles` (`authenticated` يملك `SELECT` فقط).
+
+---
+
+### 2026-11-29 01:15 — تحصين حاويات التخزين وسياسات `storage.objects` بالكامل (`SEC-03`) (`D117`)
+
+1. **إسقاط السياسات المتداخلة القديمة وتطهير الصلاحيات:**
+   - تطبيق المهاجرة [20261129011500_sec03_harden_storage_rls_and_buckets.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261129011500_sec03_harden_storage_rls_and_buckets.sql):
+   - إسقاط جميع السياسات القديمة الـ `29` على `storage.objects` التي كانت تمنح `{public}` صلاحيات الرفع والتعديل والحذف والقراءة المفتوحة.
+   - بناء `18` سياسة صارمة جديدة لـ `authenticated` حصراً، مع انعدام تام لأي سياسة لـ `anon` أو `{public}`.
+2. **قواعد الأمان لكل حاوية تخزين:**
+   - **`attendance-snapshots`:** منع الحذف (مقتصر على `developer`, `general`, `it_supervisor`)، انعدام التعديل كلياً (سجل تدقيق غير قابل للتغيير)، تقييد الرفع بالمستخدمين المصرح لهم بالحضور أو الكيوسك مع فحص الامتداد (`webp, jpg, jpeg, png`)، وحجب السرد العام (`RESULT_COUNT = 0`).
+   - **`avatar-images`:** تقييد الرفع والتعديل والحذف بالمالك حصراً (`auth.uid()`) أو المدير العام، وحظر أي رفع لملفات غير صورية أو من مستخدم مجهول.
+   - **`order-image`:** حظر الرفع المجهول، حظر الحذف والتعديل لغير الإداريين المخولين.
+   - **`leave-order-attachments` و وسائط المحادثات (`chat-files`, `image-message`, `voice-messages`):** فرض ملكية المجلد `(storage.foldername(name))[1] = auth.uid()::text`.
+   - **`Lectures`:** حصر الرفع والتعديل بالمحاضرين ومشرفي التدريب والإدارة.
+3. **تحديث العميل في الواجهة الأمامية:**
+   - تعديل [snapshotStorage.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/snapshotStorage.ts): إلغاء العميل المجهول `storageClient` واعتماد العميل المصادق عليه (`supabase` / `kioskSupabase`).
+4. **نتائج اختبارات الهجوم المضاد الشاملة (Live HTTPS + In-DB):**
+   - هجوم سرد لقطات الحضور كـ `anon`: أعاد `0` ملفات (كان يعيد 3,118 لقطة).
+   - هجوم سرد الصور الشخصية كـ `anon`: أعاد `0` ملفات.
+   - هجوم رفع ملف مجهول على `avatar-images`: مرفوض فوراً برمز `403 Unauthorized: new row violates row-level security policy`.
+   - هجوم رفع لقطة حضور مجهولة: مرفوض فوراً برمز `403`.
+   - هجوم رفع أمر إداري مزور كـ `anon`: مرفوض فوراً برمز `403`.
+   - هجوم حذف أمر إداري كـ `anon`: مرفوض (0 ملفات متأثرة).
+   - هجوم تزوير صورة لمستخدم آخر من حساب موظف عادي: مرفوض برمز `42501` (`insufficient_privilege`).
+   - هجوم رفع ملف تنفيذي `.sh` / `.exe` في التخزين: مرفوض برمز `42501`.
+   - اختبار رفع صورة شخصية حقيقية لموظف مصادق عليه: نجح فوراً برمز `200` وتم التحقق والتنظيف.

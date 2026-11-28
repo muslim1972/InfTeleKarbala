@@ -1,5 +1,5 @@
 {
- "created": "2026-11-28T21:49:52.976Z",
+ "created": "2026-11-28T22:18:43.813Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -819,7 +819,7 @@
   },
   "src/features/attendance/utils/snapshotStorage.ts": {
    "brick": "FE-ATT-01",
-   "sha": "4269a6804b44"
+   "sha": "d76af861e145"
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
@@ -1864,6 +1864,10 @@
   "supabase/migrations/20261129004800_sec02_close_remaining_vectors.sql": {
    "brick": "BE-MIG-01",
    "sha": "e15bd5604614"
+  },
+  "supabase/migrations/20261129011500_sec03_harden_storage_rls_and_buckets.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "2b6118ee48fe"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -1,22 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
-import { supabaseUrl, supabaseAnonKey } from '../../../lib/supabase';
+import { supabase } from '../../../lib/supabase';
 
 export interface SnapshotUploadResult {
   url: string | null;
   /** سبب فشل الرفع بالتفصيل — يُستخدم في ملاحظات البصمة للتشخيص */
   error?: string;
 }
-
-/**
- * عميل تخزين مخصص مثبَّت على مفتاح التطبيق (anon) دون أي جلسة مستخدم.
- * السبب: supabase-js يستبدل ترويسة Authorization برمز جلسة الموظف المسجَّل،
- * وخدمة التخزين على الخادم ترفض رموز المستخدمين بخطأ 500 Internal Server Error
- * بينما تقبل مفتاح التطبيق (مثبت بالاختبار: 200 عبر النطاق الرسمي).
- * هذا العميل لا يملك جلسة إطلاقاً فتبقى الترويسة على مفتاح التطبيق دائماً.
- */
-const storageClient = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-});
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -54,17 +42,29 @@ export const uploadSnapshot = async (base64Data: string, prefix: string = 'snaps
     const randomStr = Math.random().toString(36).substring(2, 8);
     const fileName = `${prefix}_${timestamp}_${randomStr}.${ext}`;
 
+    // اختيار العميل المصادق عليه (في وضع الكيوسك أو جلسة الموظف العادية)
+    let client = supabase;
+    if (prefix === 'kiosk') {
+      try {
+        const { kioskSupabase } = await import('../../kiosk/kioskService');
+        const { data: sess } = await kioskSupabase.auth.getSession();
+        if (sess?.session) {
+          client = kioskSupabase as any;
+        }
+      } catch { /* fallback to default supabase client */ }
+    }
+
     // 3 محاولات تلقائية قبل تثبيت البصمة (إعادة المحاولة اليدوية تحسب بصمة جديدة)
     // نمرر ArrayBuffer مباشرة لتفادي تحويل Blob إلى FormData في supabase-js (الذي يُرفض بخطأ 500)
     const MAX_ATTEMPTS = 3;
     let lastError: unknown = 'سبب غير معروف';
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const { data, error } = await storageClient.storage
+      const { data, error } = await client.storage
         .from('attendance-snapshots')
         .upload(fileName, uInt8Array.buffer, { contentType, upsert: true });
 
       if (!error) {
-        const { data: publicUrlData } = storageClient.storage
+        const { data: publicUrlData } = client.storage
           .from('attendance-snapshots')
           .getPublicUrl(data?.path || fileName);
         const publicUrl = publicUrlData?.publicUrl || null;
