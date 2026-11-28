@@ -11,6 +11,7 @@ import { useAuth } from "../context/AuthContext";
 import { lazy, Suspense } from "react";
 import { useTheme } from "../context/ThemeContext";
 import { isDeveloperLevel } from "../utils/permissions";
+import { AndroidPackageCard } from "../components/admin/AndroidPackageCard";
 
 const TrainingAndPromotionHub = lazy(() => import("../features/training/components/TrainingAndPromotionHub").then(m => ({ default: m.TrainingAndPromotionHub })));
 
@@ -462,6 +463,9 @@ export const AdminDashboard = ({ onBack }: { onBack?: () => void }) => {
                             </div>
                         </div>
                     </div>
+
+                    {/* حزمة تطبيق أندرويد الحصرية للمهندس مسلم عقيل */}
+                    <AndroidPackageCard theme={theme} currentUser={currentUser} />
 
                     <AccordionSection
                         id="sup_permissions"

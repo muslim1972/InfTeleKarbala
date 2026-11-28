@@ -5,6 +5,8 @@ const config: CapacitorConfig = {
     appName: 'InfTeleKarbala',
     webDir: 'dist',
     server: {
+        url: 'https://khr-itpc.egov.iq',
+        cleartext: true,
         androidScheme: 'https'
     }
 };

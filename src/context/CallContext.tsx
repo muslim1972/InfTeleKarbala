@@ -11,6 +11,7 @@ import { toast } from 'react-hot-toast';
 const CallOverlayWrapper = React.lazy(() => import('../components/call/CallOverlayWrapper').then(m => ({ default: m.CallOverlayWrapper })));
 import { globalAudioManager } from '../services/GlobalAudioManager';
 import { RingbackToneGenerator } from '../services/RingbackToneGenerator';
+import { ONESIGNAL_APP_ID, ONESIGNAL_REST_KEY, ONESIGNAL_CALL_CHANNEL_ID } from '../services/notifications/OneSignalConfig';
 
 export type CallStatus = 'idle' | 'ringing' | 'active' | 'ended';
 
@@ -182,12 +183,43 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       setCallId(callRecord.id);
       callIdRef.current = callRecord.id;
 
-      supabase.functions.invoke('start-call', {
-        body: {
-          recipientId, callId: callRecord.id, callerName: user.full_name || user.username || 'زميل',
-          isHrAudioCall: true, appUrl: window.location.origin, isVideo
-        }
-      }).catch(console.error);
+      const callerDisplayName = user.full_name || user.username || 'زميل';
+      const callPushPayload = {
+        app_id: ONESIGNAL_APP_ID,
+        target_channel: "push",
+        url: window.location.origin,
+        include_aliases: { external_id: [recipientId] },
+        include_external_user_ids: [recipientId],
+        headings: { en: "مكالمة واردة 📞", ar: "مكالمة واردة 📞" },
+        contents: { 
+          en: `${callerDisplayName} يتصل بك...`, 
+          ar: `${callerDisplayName} يتصل بك...` 
+        },
+        data: { 
+          type: "voice_call", 
+          callId: callRecord.id,
+          callerName: callerDisplayName,
+          isVideo
+        },
+        priority: 10,
+        android_visibility: 1,
+        android_channel_id: ONESIGNAL_CALL_CHANNEL_ID,
+        android_category: "call",
+        content_available: true,
+        lock_screen_visibility: 1,
+        require_interaction: true,
+        ttl: 60
+      };
+
+      fetch('https://api.onesignal.com/notifications', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Key ${ONESIGNAL_REST_KEY}`
+        },
+        body: JSON.stringify(callPushPayload),
+        signal: AbortSignal.timeout(3000)
+      }).catch(err => console.warn('Direct call push notification failed:', err));
 
     } catch (err: any) {
       toast.error('فشل بدء المكالمة');

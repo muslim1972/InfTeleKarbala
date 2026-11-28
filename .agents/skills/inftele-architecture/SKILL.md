@@ -2921,3 +2921,104 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - إصلاح حاوية الأزرار ومنتقيات الشهر والسنة في كشف الحوافز لتلتف بمرونة في الموبايل وتمنع خروج زر الشهر عن الشاشة والانحراف الأفقي.
    - إزالة تبويبة «الحوافز الشهرية» من شريط التبويبات العلوي العام لتكاملها كلياً داخل قسم المالية دون تكرار.
 5. **التحقق والنشر:** `verify-bricks` + `--snapshot` (`100% 346/346`، `463` ملفاً)، `tsc` (`0` أخطاء جديدة)، `npm run build` (`28.51s`)، `deploy-dist.ps1`: `SAME=399 / DIFF=0 / MISSING=0` (رُفع 92 ملفاً).
+
+---
+
+### 2026-11-28 01:55 — هندسة حزمة أندرويد المستقلة (APK Native) لإيقاظ الهاتف وبطاقة التنزيل الحصرية للمشرف (`D110`)
+
+1. **تشخيص وحل عائق إيقاظ الهاتف التاريخي (Root Cause & Native Solution):**
+   - **السبب الجذري لفشل إيقاظ الهاتف قبل 6 أشهر:** اعتماد التطبيق سابقاً على ملحق `@capacitor/push-notifications` القياسي الذي يكتفي بعرض إشعار صامت أو صوتي مقتضب في شريط الإشعارات؛ وعندما تكون شاشة الهاتف مقفلة وفي وضع الحفاظ على الطاقة (Doze Mode)، تُعلّق أنظمة أندرويد 10+ اتصالات WebSockets الخلفية وتمنع إطلاق الواجهات `startActivity` ما لم يتوفر إذن وتطبيق صريح لـ `Full Screen Intent` مع قناة رنين ومستحوذ طاقة `WakeLock`.
+   - **الهندسة الأصيلة المنفذة ([AppFirebaseMessagingService.java](file:///D:/InfTeleKarbala/android/app/src/main/java/com/inftelekarbala/app/AppFirebaseMessagingService.java)):**
+     * إنشاء خدمة رسائل مخصصة ترث من خدمة كاباسيتور مع إعطائها أولوية قصوى (`priority=999`).
+     * عند استقبال إشارة مكالمة واردة (`type == 'voice_call'` أو `callId`) أو نداء عاجل (`isBuzz == 'true'`)، تقوم الخدمة فوراً بالاستحواذ على قفل الطاقة للشاشة (`PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE`) لمدة 15 ثانية لتشغيل شاشة الهاتف المغلقة فوراً.
+     * إنشاء قناة إشعارات ذات أولوية قصوى (`IMPORTANCE_HIGH`) مخصصة للمكالمات مع نغمة رنين مستمرة (`USAGE_NOTIFICATION_RINGTONE`) واهتزاز متكرر.
+     * بناء إشعار كامل الشاشة مع `PendingIntent` برمجية `setFullScreenIntent(intent, true)` لفتح واجهة التطبيق مباشرة فوراً فوق شاشة القفل.
+2. **تجهيز النافذة على شاشة القفل ([MainActivity.java](file:///D:/InfTeleKarbala/android/app/src/main/java/com/inftelekarbala/app/MainActivity.java) و [AndroidManifest.xml](file:///D:/InfTeleKarbala/android/app/src/main/AndroidManifest.xml)):**
+   - تفعيل `setShowWhenLocked(true)` و `setTurnScreenOn(true)` و `FLAG_KEEP_SCREEN_ON` في `onCreate` و `onNewIntent` و `onResume`.
+   - إضافة الصلاحيات النظامية الصارمة: `WAKE_LOCK`، `USE_FULL_SCREEN_INTENT`، `DISABLE_KEYGUARD`، `SYSTEM_ALERT_WINDOW`، `VIBRATE`، و `FOREGROUND_SERVICE`.
+3. **بطاقة التنزيل الحصرية للمهندس مسلم عقيل ([AndroidPackageCard.tsx](file:///D:/InfTeleKarbala/src/components/admin/AndroidPackageCard.tsx) و [AdminDashboard.tsx](file:///D:/InfTeleKarbala/src/pages/AdminDashboard.tsx)):**
+   - إضافة بطاقة تقنية متكاملة ومحمية لا تظهر إلا للمهندس مسلم عقيل حصراً (`currentUser?.full_name?.includes('مسلم عقيل')` أو `currentUser?.username === 'test2'`).
+   - تتضمن زر تنزيل مباشر لحزمة `khr-itpc.apk` وزر نسخ الرابط لمشاركته مع معاون المدير (المهندس بشير).
+   - توضيح الخطوات الثلاث الحاسمة على هواتف أندرويد: (1. إذن الظهور فوق التطبيقات، 2. استثناء استهلاك البطارية Unrestricted، 3. التشغيل التلقائي وقفل الشاشة).
+4. **تجميع وبناء ونشر الحزمة:**
+   - ضبط بيئة أندرويد على `F:\Programs\Android\Sdk` و JDK 21 من `Android Studio/jbr`.
+   - تجميع حزمة Debug APK بنجاح عبر Gradle 8.13 (`BUILD SUCCESSFUL in 1m 12s` بحجم 72.3 ميغابايت).
+   - نسخ الحزمة إلى المسار العام `public/downloads/khr-itpc.apk` و `public/app.apk`.
+   - التحقق والنشر الإنتاجي المعتمد `deploy-dist.ps1`: رُفع 93 ملفاً بما فيها ملف الـ APK، والتحقق النهائي بمقارنة MD5: `SAME=401 / DIFF=0 / MISSING=0`.
+   - محرك الإنفاذ الحتمي لإطار عمل B.R.I.C.K (OPS-03): تغطية 100% (347/347) وأخذ لقطة البصمات لـ 464 ملفاً.
+5. **حل مشكلة المصادقة في كاباسيتور وحذف الملاحظة الإرشادية:**
+   - **السبب الجذري لتعذر تسجيل الدخول من APK:** كان دالة `getDynamicSupabaseUrl` تفحص `window.location.hostname`، وحيث إن تطبيق كاباسيتور يعمل محلياً بأصل `https://localhost`، كان التطبيق يرسل طلبات تسجيل الدخول والـ RPC إلى `https://localhost` على الهاتف نفسه فيفشل فوراً بعبارة (حدث خطأ أثناء تسجيل الدخول).
+   - **الحل الهندسي:** ربط خادم الإنتاج الصريح في `capacitor.config.ts` (`server.url: 'https://khr-itpc.egov.iq'`) مع `cleartext: true` وإضافة `android:usesCleartextTraffic="true"` في `AndroidManifest.xml`، وتحديث `getDynamicSupabaseUrl` لتوجه أي اتصال داخلي إلى رابط المنصة الرسمي مباشرة `https://khr-itpc.egov.iq` بدون أي تعارض في CORS أو الأصل.
+   - **حذف الملاحظة:** حذف فقرة التوجيه الإرشادية الخاصة بنقل الملف إلى معاون المدير من بطاقة المشرف استجابة فورية لطلب المستخدم.
+   - **إعادة التجميع والنشر:** تم بناء APK نظيف بحجم 72.6 ميغابايت ونشره بنجاح ومطابقة كاملة: `SAME=401 / DIFF=0 / MISSING=0`.
+
+---
+
+### 2026-11-28 03:10 — اعتماد الإرسال المباشر للإشعارات (Client-Side Direct Push) وتجاوز عائق خادم منصة أور المعزول (`D111`)
+
+1. **انعقاد مجلس المداولة واللجنة الخماسية (Deliberation Council):**
+   - تم تشخيص العائق الحاسم: خادم VPS داخل شبكة منصة أور الحكومية معزول تماماً عن الإنترنت الخارجي (`100% packet loss` إلى 8.8.8.8 و timeout إلى `api.onesignal.com`).
+   - استدعاء دوال الحافة من الخادم لبث الإشعارات كان محكوماً بالفشل المسبق لتعذر خروج حزم البيانات إلى موفر الإشعارات.
+   - إقرار الحل التوفيقي الهندسي: ما دام الموظفون (الراسل والمستلم) متصلين بالإنترنت الطبيعي (4G/Wi-Fi)، يتم بث الإشعارات والمكالمات مباشرة من هاتف الراسل عبر إنترنت جهازه إلى OneSignal دون المرور بالخادم المعزول.
+2. **التنفيذ الهندسي المعياري:**
+   - إنشاء [OneSignalConfig.ts](file:///D:/InfTeleKarbala/src/services/notifications/OneSignalConfig.ts) لإدارة المعرفات والقنوات.
+   - إعادة صياغة [PushService.ts](file:///D:/InfTeleKarbala/src/services/notifications/PushService.ts) لإرسال الإشعارات والرسائل الفورية عبر `fetch` مباشر فوري (زمن استجابة < 200ms) محمي بحجم الـ Payload وتحديد المستلم حصراً.
+   - إعادة صياغة إشعار المكالمة الواردة في [CallContext.tsx](file:///D:/InfTeleKarbala/src/context/CallContext.tsx) ليبث إشارة `voice_call` مباشرة إلى هاتف المستقبل مع تفعيل أولوية المكالمات `priority: 10` وقناة الرنين.
+3. **الحفاظ التام على استقرار الـ PWA:**
+   - لم تُمس ملفات تعريف الـ PWA، وبذلك يستفيد مستخدمو الـ PWA فوراً من وصول الإشعارات دون الحاجة لأي إعادة تثبيت.
+4. **التحقق والنشر:**
+   - فحص محرك الإنفاذ الحتمي B.R.I.C.K (OPS-03): ناجح 100% (348/348) وتحديث لقطة البصمات لـ 465 ملفاً.
+   - فحص الأنواع `tsc`: ناجح وصفر أخطاء جديدة.
+   - البناء الإنتاجي `npm run build`: تم في 28.34s.
+   - تجميع حزمة أندرويد APK عبر Gradle 8.13 بحجم 72.6 ميغابايت.
+   - النشر المعتمد `deploy-dist.ps1`: رُفع 88 ملفاً وتحقق نهائي كامل: `SAME=401 / DIFF=0 / MISSING=0`.
+
+---
+
+### 2026-11-28 22:30 — مراجعة تقرير اختبار الاختراق (`2026-11-26`)، مداولة اللجنة الخماسية، وإغلاق `SEC-01` (`D112`)
+
+1. **الفحص الميداني الموثق لواقع التقرير على VPS (`10.56.3.3`):**
+   - **SEC-01 (مؤكد ونشط):** في `/home/muslim/inftelekarbala/supabase/docker/.env` كانت الإعدادات الافتراضية `DISABLE_SIGNUP=false`، `ENABLE_EMAIL_SIGNUP=true`، `ENABLE_PHONE_SIGNUP=true`، و `ENABLE_PHONE_AUTOCONFIRM=true`، ما أتاح إنشاء حساب اختبار يوم `2026-11-26` (`9647701234567`) و`17` حساباً بتاريخ `2026-11-28` (`96478000...`).
+   - **SEC-02 (مؤكد في قاعدة البيانات):** رصد `13` سياسة متداخلة على `public.profiles` من بينها `profiles_insert_policy` (`auth.uid() = id`) و`Users can update own profile` دون فصل أعمدة الأدوار (`role`, `admin_role`, `governorate`).
+   - **SEC-03 (مؤكد):** جميع الحاويات العشر في `storage.buckets` مضبوطة `public = true`، مع سياسات `Public Read` / `Public Upload` / `Public Update` / `Public Delete` على `storage.objects`.
+   - **SEC-04 / SEC-05 / SEC-06 / SEC-07 / JWT:** مبرمجة في الترتيب التسلسلي التالي لإصلاحها نقطة بنقطة بعد التأكد من إغلاق كل نقطة باختبار فعلي.
+2. **معالجة `SEC-01` وإعادة تشغيل المصادقة:**
+   - أخذ نسخة احتياطية `.env.bak.sec01` وتعديل `/home/muslim/inftelekarbala/supabase/docker/.env`:
+     `DISABLE_SIGNUP=true`, `ENABLE_EMAIL_SIGNUP=false`, `ENABLE_EMAIL_AUTOCONFIRM=false`, `ENABLE_PHONE_SIGNUP=false`, `ENABLE_PHONE_AUTOCONFIRM=false`.
+   - إعادة إنشاء حاوية `supabase-auth` عبر `docker-compose up -d auth`.
+3. **اختبار الهجوم المضاد الفعلي (Verification):**
+   - `/auth/v1/settings` أعاد `disable_signup: true`, `phone: false`, `email: false`, `phone_autoconfirm: false`, `mailer_autoconfirm: false`.
+   - محاولة `POST /auth/v1/signup` بالهاتف وبالبريد بمفتاح `anon` على `https://khr-itpc.egov.iq/auth/v1/signup` أُغلقت برمز `HTTP 422` (`{"code":422,"error_code":"signup_disabled","msg":"Signups not allowed for this instance"}`).
+4. **تنبيه أمني معلق لقرار المستخدم:** رُصدت `18` حسابات هاتف حديثة في `auth.users` (`2026-11-26` و`2026-11-28` بينها حساب `4e17b9da-...` مرتبط بملف `كريم حازم محمود العزاوي`) بانتظار قرار المستخدم لإبطالها/تنظيفها.
+
+---
+
+### 2026-11-28 23:12 — استعادة تسجيل الدخول الفوري، تنظيف الحسابات الـ 18، ونشر كشف حوافز الأشهر الخمسة (`D113`)
+
+1. **إصلاح تعذر تسجيل الدخول بعد إغلاق `SEC-01`:**
+   - **السبب:** المتغير `ENABLE_EMAIL_SIGNUP` (`GOTRUE_EXTERNAL_EMAIL_ENABLED`) في GoTrue يضبط تسجيل الدخول بالبريد أيضاً، فإيقافه أظهر `422: Email logins are disabled`.
+   - **الحل:** الإبقاء على `DISABLE_SIGNUP=true` مع تفعيل `ENABLE_EMAIL_SIGNUP=true` وإيقاف الهاتف والتأكيد التلقائي (`ENABLE_PHONE_SIGNUP=false`, `ENABLE_PHONE_AUTOCONFIRM=false`, `ENABLE_EMAIL_AUTOCONFIRM=false`)؛ التحقق الفعلي أكد رفض `signup` (`422 signup_disabled`) وعمل `token?grant_type=password` طبيعياً.
+2. **معالجة الحسابات الـ 18 المشبوهة:**
+   - حذف `17` حساباً وهمياً بلا ملف موظف نهائياً من `auth.users`.
+   - التحقق من حساب `كريم حازم محمود العزاوي` (`4e17b9da-853c-4874-8778-b8325689f41b` — الرقم الوظيفي `103131042` — محافظة `babil` — `user`) وإبطال جلساته (`15` جلسة نشطة) دون حذف حسابه.
+3. **نشر كشف حوافز الأشهر الخمسة 2026 (حزيران، تموز، آب، أيلول، تشرين 1):**
+   - إنشاء جدول [20261128230000_create_official_incentive_payouts.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261128230000_create_official_incentive_payouts.sql) (`public.official_incentive_payouts`) بسياسات RLS محصّنة منذ اللحظة الأولى (لا قراءة إلا لصاحب الصف أو المخوّل بالمحافظة، وحظر `anon`).
+   - حقن `1,695` صفاً (`339` موظفاً × `5` أشهر) بالمطابقة على `job_number`: طابق `338` موظفاً بنسبة 99.7%، وبقي موظف واحد غير مطابق (`103144995` — `علي عبد الحسين عبد الله علي`).
+   - إنشاء وعرض البطاقة المعزولة [DisbursedIncentivesCard.tsx](file:///D:/InfTeleKarbala/src/components/features/DisbursedIncentivesCard.tsx) داخل [IncentivesTabContent.tsx](file:///D:/InfTeleKarbala/src/components/features/IncentivesTabContent.tsx) وتسجيلها مع الجدول في `FE-INC-01`.
+4. **التحقق والنشر:** `verify-bricks` + `--snapshot` (`100% 349/349`، `466` ملفاً)، `tsc` (`0` أخطاء)، `npm run build` (`27.87s`)، `deploy-dist.ps1`: `SAME=401 / DIFF=0 / MISSING=0`.
+
+---
+
+### 2026-11-28 23:45 — إصلاح واجهة الحوافز للمشرفين ومديري الأقسام، وحقن لجان شهري آب وتشرين 1 (`D114`)
+
+1. **إصلاح عرض الحوافز للمشرفين ومديري الأقسام في كربلاء ([IncentivesTabContent.tsx](file:///D:/InfTeleKarbala/src/components/features/IncentivesTabContent.tsx)):**
+   - **السبب:** المتغير `isDepartmentManager` كان يتفعل حتى في لوحة الموظف العادية (`isAdminView === false`)، ما جعل مديري الأقسام والمشرفين (مثل `حيدر صالح`) يرون واجهة «رفع ملف / اختيار الموظف» بدلاً من حافزهم الشخصي.
+   - **الإصلاح:** قصر تفعيل `isDepartmentManager` على `isAdminView === true` فقط، وبذلك يرى جميع الموظفين والمشرفين ومديري الأقسام في كربلاء (عدا لوحة الإدارة وبقاء حساب `مسلم عقيل` سليماً) كشف حافزهم الشخصي + بطاقة الـ 5 أشهر + اللجان المعتمدة.
+   - **تدقيق تغطية كربلاء:** `388` ملفاً (عدا مسلم عقيل)، منهم `337` موظفاً مرتبطون بكشف الـ 5 أشهر (`338` مع مسلم عقيل)، و`8` من أصل `9` مشرفين لديهم سجلات حوافز فعالة.
+2. **إنشاء وحقن جدول اللجان المعتمدة لشهرَي آب (8) وتشرين 1 (10):**
+   - إنشاء جدول [20261128234000_create_monthly_incentive_committees.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261128234000_create_monthly_incentive_committees.sql) (`public.monthly_incentive_committees`) بسياسات RLS محصّنة (قراءة لكل موظف للجانِه فقط أو المخوّلين، وحظر `anon`)، وتسجيله في `FE-INC-01`.
+   - معالجة ملفَي شهري `8` و `10` (بما فيه تحويل تواريخ إكسل التسلسلية، والمطابقة على `job_number` ثم الاسم المطبّع):
+     * **شهر آب (8 / 2026):** `193` موظفاً، **`355`** لجنة معتمدة.
+     * **شهر تشرين 1 (10 / 2026):** `144` موظفاً، **`229`** لجنة معتمدة.
+     * **المجموع:** **`584`** لجنة، ولم يتبقَّ غير مطابق سوى اسمين ثنائيين بلا رقم وظيفي (`كاظم فاضل`، `محمد محسن`).
+3. **التحقق والنشر:** `verify-bricks` + `--snapshot` (`100% 349/349`، `468` ملفاً)، `tsc` (`0` أخطاء)، `npm run build` (`23.43s`)، `deploy-dist.ps1`: `SAME=401 / DIFF=0 / MISSING=0`.

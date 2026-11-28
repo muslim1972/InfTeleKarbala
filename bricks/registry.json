@@ -128,6 +128,7 @@
         "src/components/admin/DepartmentSelector.tsx",
         "src/components/admin/FieldPermissionsModal.tsx",
         "src/components/admin/SupervisorPermissions.tsx",
+        "src/components/admin/AndroidPackageCard.tsx",
         "src/components/admin/CustomAudit.tsx",
         "src/components/admin/FullAudit.tsx",
         "src/components/admin/HistoryViewer.tsx",
@@ -183,7 +184,12 @@
       "status": "inventoried",
       "owns": [
         "src/components/features/IncentivesTabContent.tsx",
-        "src/components/features/IncentivesCommitteesUploader.tsx"
+        "src/components/features/IncentivesCommitteesUploader.tsx",
+        "src/components/features/DisbursedIncentivesCard.tsx"
+      ],
+      "tables": [
+        "official_incentive_payouts",
+        "monthly_incentive_committees"
       ]
     },
     {

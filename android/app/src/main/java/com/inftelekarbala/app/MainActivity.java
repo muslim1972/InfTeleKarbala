@@ -1,5 +1,7 @@
 package com.inftelekarbala.app;
 
+import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import com.getcapacitor.BridgeActivity;
@@ -14,8 +16,24 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().getSettings().setTextZoom(100);
         }
         
-        // Ensure the screen turns on and shows over the lock screen
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+        applyLockScreenFlags();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        applyLockScreenFlags();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyLockScreenFlags();
+    }
+
+    private void applyLockScreenFlags() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
         } else {

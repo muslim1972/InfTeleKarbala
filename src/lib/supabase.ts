@@ -5,14 +5,21 @@ const VPS_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsI
 const isVpsEnvironment = () => {
   if (typeof window !== 'undefined' && window.location.hostname) {
     const host = window.location.hostname;
-    return host === '10.56.3.3' || host === 'localhost' || host === '127.0.0.1' || host.includes('egov.iq');
+    return host === '10.56.3.3' || host.includes('egov.iq');
   }
   return false;
 };
 
 const getDynamicSupabaseUrl = () => {
-  if (isVpsEnvironment()) {
-    return window.location.origin;
+  if (typeof window !== 'undefined' && window.location.hostname) {
+    const host = window.location.hostname;
+    // إذا كان المضيف محلياً داخل الهاتف (بيئة كاباسيتور localhost)، نوجه الطلبات إلى خادم المنصة الرسمي
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'https://khr-itpc.egov.iq';
+    }
+    if (isVpsEnvironment()) {
+      return window.location.origin;
+    }
   }
   return import.meta.env?.VITE_SUPABASE_URL || 'https://khr-itpc.egov.iq';
 };

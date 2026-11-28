@@ -42,3 +42,5 @@ public_dump.sqle n v _ o l d
  
 # أرشيف: حزم البناء القديمة كبيرة الحجم
 _archive/builds/
+public/app.apk
+public/downloads/*.apk

@@ -1,9 +1,9 @@
 {
- "created": "2026-11-25T20:54:57.739Z",
+ "created": "2026-11-28T21:21:59.589Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "d4ca0825bd3b"
+   "sha": "8d86c3a2f4c7"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -80,6 +80,10 @@
   "src/components/admin/AdminLeaveRequests.tsx": {
    "brick": "FE-LEV-01",
    "sha": "ad5a2406054a"
+  },
+  "src/components/admin/AndroidPackageCard.tsx": {
+   "brick": "FE-HR-01",
+   "sha": "e9314e5d5825"
   },
   "src/components/admin/ApprovedRequestsCard.tsx": {
    "brick": "FE-LEV-01",
@@ -349,6 +353,10 @@
    "brick": "FE-HR-01",
    "sha": "f2c767e24406"
   },
+  "src/components/features/DisbursedIncentivesCard.tsx": {
+   "brick": "FE-INC-01",
+   "sha": "9273c884b2f4"
+  },
   "src/components/features/FinancialCard.tsx": {
    "brick": "FE-FIN-01",
    "sha": "d7c486dd5455"
@@ -367,7 +375,7 @@
   },
   "src/components/features/IncentivesTabContent.tsx": {
    "brick": "FE-INC-01",
-   "sha": "9eea7353e8ff"
+   "sha": "a1e5cf2001a9"
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
@@ -563,7 +571,7 @@
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
-   "sha": "03557d9cbc78"
+   "sha": "4caa47bffbf6"
   },
   "src/context/ChatContext.tsx": {
    "brick": "FE-COM-01",
@@ -1283,7 +1291,7 @@
   },
   "src/lib/supabase.ts": {
    "brick": "FE-CORE-04",
-   "sha": "91c558750f32"
+   "sha": "7e8f9e75f874"
   },
   "src/lib/utils.ts": {
    "brick": "FE-CORE-04",
@@ -1295,7 +1303,7 @@
   },
   "src/pages/AdminDashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "b6472329216e"
+   "sha": "f02f400df4bc"
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
@@ -1341,13 +1349,17 @@
    "brick": "FE-COM-01",
    "sha": "98bd8f1c6735"
   },
+  "src/services/notifications/OneSignalConfig.ts": {
+   "brick": "FE-CORE-05",
+   "sha": "79087f11dd4d"
+  },
   "src/services/notifications/OneSignalService.ts": {
    "brick": "FE-CORE-05",
    "sha": "9b59dfdfd97d"
   },
   "src/services/notifications/PushService.ts": {
    "brick": "FE-CORE-05",
-   "sha": "3e1dfacee259"
+   "sha": "3ab9e392749e"
   },
   "src/services/notifications/index.ts": {
    "brick": "FE-CORE-05",
@@ -1836,6 +1848,14 @@
   "supabase/migrations/20261125170000_hr03_long_leave_finance_and_print_flow.sql": {
    "brick": "BE-MIG-01",
    "sha": "d714b515f354"
+  },
+  "supabase/migrations/20261128230000_create_official_incentive_payouts.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "7bb2c36593ec"
+  },
+  "supabase/migrations/20261128234000_create_monthly_incentive_committees.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "72862cb2fe9e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

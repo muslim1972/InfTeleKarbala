@@ -23,6 +23,7 @@ import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/Select";
 import { IncentivesCommitteesUploader } from "./IncentivesCommitteesUploader";
+import { DisbursedIncentivesCard } from "./DisbursedIncentivesCard";
 import { UploadCloud } from "lucide-react";
 
 
@@ -144,8 +145,12 @@ export const IncentivesTabContent = ({ isAdminView = false, onBack }: Incentives
     const [pointValInput, setPointValInput] = useState<number | "">("");
     const [savingPoint, setSavingPoint] = useState(false);
 
-    // الفحص لمعرفة هل الموظف الحالي مدير قسم
+    // الفحص لمعرفة هل الموظف الحالي مدير قسم (يُفعَّل فقط في واجهة الإدارة حتى يرى المشرف حافزه الشخصي في لوحة الموظف)
     useEffect(() => {
+        if (!isAdminView) {
+            setIsDepartmentManager(false);
+            return;
+        }
         const checkManagerStatus = async () => {
             if (!currentUser) return;
             try {
@@ -164,7 +169,7 @@ export const IncentivesTabContent = ({ isAdminView = false, onBack }: Incentives
             }
         };
         checkManagerStatus();
-    }, [currentUser]);
+    }, [currentUser, isAdminView]);
 
     // جلب قيمة النقطة للشهر والسنة المحددين
     const fetchPointValue = async (yr: number, mth: number) => {
@@ -726,6 +731,13 @@ export const IncentivesTabContent = ({ isAdminView = false, onBack }: Incentives
                         </button>
                     )}
                 </div>
+
+                {/* كشف الحوافز المصروفة للأشهر الخمسة 2026 */}
+                <DisbursedIncentivesCard
+                    userId={currentUser?.id}
+                    jobNumber={currentUser?.job_number}
+                    employeeName={currentUser?.full_name}
+                />
 
                 {/* السطر الثاني: أزرار التبديل واختيار التاريخ (متجاوبة تماماً مع شاشات الموبايل لمنع أي انحراف أفقي) */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 w-full mb-3">
