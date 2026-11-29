@@ -54,19 +54,23 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
 
         if (qErr) throw qErr;
 
-        // 3. جلب خيارات الإجابات
-        const { data: optData, error: optErr } = await supabase
-          .from('poll_options')
-          .select('id, question_id, option_text, order_index')
-          .eq('poll_id', pollId)
-          .order('order_index', { ascending: true });
-
-        if (optErr) throw optErr;
-
+        const qIds = (qData || []).map(q => q.id);
         const optionsMap = new Map<string, string>();
-        (optData || []).forEach(opt => {
-          optionsMap.set(opt.id, opt.option_text);
-        });
+
+        // 3. جلب خيارات الإجابات بالاعتماد على معرّفات الأسئلة التابعة
+        if (qIds.length > 0) {
+          const { data: optData, error: optErr } = await supabase
+            .from('poll_options')
+            .select('id, question_id, option_text, order_index')
+            .in('question_id', qIds)
+            .order('order_index', { ascending: true });
+
+          if (optErr) throw optErr;
+
+          (optData || []).forEach(opt => {
+            optionsMap.set(opt.id, opt.option_text);
+          });
+        }
 
         // 4. جلب كافة إجابات الموظفين
         const { data: respData, error: respErr } = await supabase

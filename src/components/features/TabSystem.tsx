@@ -7,7 +7,7 @@ import { supabase } from "../../lib/supabase";
 import toast from "react-hot-toast";
 import { isDeveloperLevel, canAccessBiometricAdmin } from "../../utils/permissions";
 
-export type UserDashboardTab = 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'attendance_admin' | 'attendance_stats';
+export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'attendance_admin' | 'attendance_stats';
 
 interface TabSystemProps {
     activeTab: UserDashboardTab;
@@ -112,6 +112,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
     }, [user?.id]);
 
     const tabs = [
+        { id: 'attendance_checkin', label: 'تثبيت البصمة', icon: Fingerprint },
         { id: 'administrative', label: 'الموارد البشرية', icon: FileText },
         { id: 'financial', label: 'المالية', icon: Wallet },
         { id: 'polls', label: 'الاعلام', icon: PieChart },

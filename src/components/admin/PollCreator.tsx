@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import {
     PieChart, Save, ArrowLeft, CheckCircle2,
-    ListChecks, HelpCircle, MousePointerClick, BarChart3, Plus, Trash2, StopCircle, Edit, Archive, RefreshCw, Search, Link, Loader2, Eye, EyeOff, Printer
+    ListChecks, HelpCircle, MousePointerClick, BarChart3, Plus, Trash2, StopCircle, Edit, Archive, RefreshCw, Search, Link, Loader2, Eye, EyeOff, Printer, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'react-hot-toast';
@@ -59,6 +59,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
     const [pollLinkActive, setPollLinkActive] = useState(true);
     const [pollLinkExists, setPollLinkExists] = useState(false);
     const [isSavingLink, setIsSavingLink] = useState(false);
+    const [isLinkOpen, setIsLinkOpen] = useState(false);
 
     // تتبع القيم الأصلية لكشف التغييرات غير المحفوظة
     const savedLinkRef = useRef({ link: '', title: '', active: true });
@@ -542,79 +543,125 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                         </div>
                     </div>
 
-                    {/* Important Link Section */}
+                    {/* Important Link Section — تصميم مدمج قابل للطي لمنع التلوث البصري */}
                     {phase === 'list' && !showDeleted && (
                         <div className={cn(
-                            "p-4 rounded-2xl border shadow-sm space-y-3 animate-in fade-in slide-in-from-top-2",
+                            "rounded-xl border shadow-xs transition-all overflow-hidden",
                             pollLinkActive
-                                ? "bg-white/50 dark:bg-black/20 border-gray-200 dark:border-white/5"
+                                ? "bg-white/60 dark:bg-black/20 border-gray-200 dark:border-white/10"
                                 : "bg-red-50/50 dark:bg-red-900/10 border-red-200/50 dark:border-red-500/20"
                         )}>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2 text-brand-green font-bold text-sm">
-                                    <Link className="w-4 h-4" />
-                                    <span>أضف رابطاً (يظهر للمستخدمين كـ "رابط مهم")</span>
-                                </div>
-                                {pollLinkExists && (
-                                    <button
-                                        onClick={handleToggleLinkActive}
-                                        className={cn(
-                                            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
-                                            pollLinkActive
-                                                ? "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-200"
-                                                : "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 hover:bg-green-200"
+                            {/* شريط رأس الرابط المدمج */}
+                            <div className="flex items-center justify-between px-3.5 py-2.5 gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <div className="w-7 h-7 rounded-lg bg-brand-green/10 flex items-center justify-center text-brand-green shrink-0">
+                                        <Link className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
+                                                {pollLinkTitle || 'رابط مهم للمستخدمين'}
+                                            </span>
+                                            {pollLinkExists && (
+                                                <span className={cn(
+                                                    "px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0",
+                                                    pollLinkActive
+                                                        ? "bg-green-500/10 text-green-600 dark:text-green-400"
+                                                        : "bg-red-500/10 text-red-500"
+                                                )}>
+                                                    {pollLinkActive ? 'ظاهر' : 'مخفي'}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {pollLink && !isLinkOpen && (
+                                            <p className="text-[11px] text-gray-500 dark:text-white/40 truncate max-w-[220px] sm:max-w-md" dir="ltr">
+                                                {pollLink}
+                                            </p>
                                         )}
-                                        title={pollLinkActive ? 'إخفاء الرابط عن المستخدمين' : 'إظهار الرابط للمستخدمين'}
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    {pollLinkExists && (
+                                        <button
+                                            type="button"
+                                            onClick={handleToggleLinkActive}
+                                            className={cn(
+                                                "p-1.5 rounded-lg text-xs font-bold transition-all",
+                                                pollLinkActive
+                                                    ? "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-200"
+                                                    : "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 hover:bg-green-200"
+                                            )}
+                                            title={pollLinkActive ? 'إخفاء الرابط عن المستخدمين' : 'إظهار الرابط للمستخدمين'}
+                                        >
+                                            {pollLinkActive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsLinkOpen(!isLinkOpen)}
+                                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 text-gray-700 dark:text-white/90 transition-all"
                                     >
-                                        {pollLinkActive ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                                        {pollLinkActive ? 'إخفاء' : 'إظهار'}
+                                        <span>{isLinkOpen ? 'إغلاق' : pollLinkExists ? 'تعديل' : 'إضافة رابط'}</span>
+                                        {isLinkOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                     </button>
-                                )}
+                                </div>
                             </div>
-                            {!pollLinkActive && pollLinkExists && (
-                                <div className="text-xs text-red-500 dark:text-red-400 bg-red-100/50 dark:bg-red-900/20 px-3 py-1.5 rounded-lg">
-                                    ⚠️ الرابط مخفي حالياً عن المستخدمين. اضغط "إظهار" ثم "حفظ" لإعادة تفعيله.
+
+                            {/* جسم تعديل الرابط — يظهر فقط عند الضغط */}
+                            {isLinkOpen && (
+                                <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-gray-100 dark:border-white/5 animate-in fade-in duration-200">
+                                    {!pollLinkActive && pollLinkExists && (
+                                        <div className="text-xs text-red-500 dark:text-red-400 bg-red-100/50 dark:bg-red-900/20 px-3 py-1.5 rounded-lg">
+                                            ⚠️ الرابط مخفي حالياً عن المستخدمين. اضغط أيقونة العين ثم "حفظ" لإعادة تفعيله.
+                                        </div>
+                                    )}
+                                    <input
+                                        type="text"
+                                        value={pollLinkTitle}
+                                        onChange={e => setPollLinkTitle(e.target.value)}
+                                        placeholder="اسم الرابط (مثلاً: استمارة تقييم الأداء)"
+                                        className="w-full bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-brand-green/50 text-xs sm:text-sm"
+                                    />
+                                    <div className="relative">
+                                        <input
+                                            type="text"
+                                            value={pollLink}
+                                            onChange={e => setPollLink(e.target.value)}
+                                            placeholder="أدخل الرابط هنا (مثلاً: https://google.com)"
+                                            className="w-full bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 pl-8 text-gray-900 dark:text-white focus:outline-none focus:border-brand-green/50 text-xs sm:text-sm"
+                                            dir="ltr"
+                                        />
+                                        {pollLink && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setPollLink('')}
+                                                className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-300 dark:bg-white/20 hover:bg-red-500 hover:text-white text-gray-600 dark:text-white/60 flex items-center justify-center transition-all text-[10px] font-bold"
+                                                title="مسح الرابط"
+                                            >
+                                                ✕
+                                            </button>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            await handleSaveLink();
+                                            setIsLinkOpen(false);
+                                        }}
+                                        disabled={isSavingLink}
+                                        className={cn(
+                                            "w-full px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm",
+                                            hasLinkChanges
+                                                ? "bg-orange-500 hover:bg-orange-600 text-white shadow-orange-500/20 animate-pulse"
+                                                : "bg-brand-green hover:bg-brand-green/90 text-white shadow-brand-green/10"
+                                        )}
+                                    >
+                                        {isSavingLink ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                        <span>{isSavingLink ? 'جاري الحفظ...' : hasLinkChanges ? 'حفظ التغييرات ⚡' : 'حفظ التغييرات'}</span>
+                                    </button>
                                 </div>
                             )}
-                            <input
-                                type="text"
-                                value={pollLinkTitle}
-                                onChange={e => setPollLinkTitle(e.target.value)}
-                                placeholder="اسم الرابط (مثلاً: استمارة تقييم الأداء)"
-                                className="w-full bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-brand-green/50 text-sm"
-                            />
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    value={pollLink}
-                                    onChange={e => setPollLink(e.target.value)}
-                                    placeholder="أدخل الرابط هنا (مثلاً: https://google.com)"
-                                    className="w-full bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-2 pl-9 text-gray-900 dark:text-white focus:outline-none focus:border-brand-green/50 text-sm"
-                                    dir="ltr"
-                                />
-                                {pollLink && (
-                                    <button
-                                        onClick={() => setPollLink('')}
-                                        className="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-gray-300 dark:bg-white/20 hover:bg-red-500 hover:text-white text-gray-600 dark:text-white/60 flex items-center justify-center transition-all text-xs font-bold"
-                                        title="مسح الرابط"
-                                    >
-                                        ✕
-                                    </button>
-                                )}
-                            </div>
-                            <button
-                                onClick={handleSaveLink}
-                                disabled={isSavingLink}
-                                className={cn(
-                                    "w-full px-6 py-2.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg",
-                                    hasLinkChanges
-                                        ? "bg-orange-500 hover:bg-orange-600 text-white shadow-orange-500/20 animate-pulse"
-                                        : "bg-brand-green hover:bg-brand-green/90 text-white shadow-brand-green/10"
-                                )}
-                            >
-                                {isSavingLink ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                <span>{isSavingLink ? 'جاري الحفظ...' : hasLinkChanges ? 'حفظ التغييرات ⚡' : 'حفظ التغييرات'}</span>
-                            </button>
                         </div>
                     )}
 
@@ -639,104 +686,114 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                         </div>
                     )}
 
-                    <div className="grid gap-4">
+                    <div className="grid gap-3.5">
                         {filteredList.map((p) => (
                             <div
                                 key={p.id}
                                 className={cn(
-                                    "rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 group transition-all cursor-pointer relative shadow-sm",
+                                    "rounded-xl p-4 flex flex-col justify-between group transition-all cursor-pointer relative shadow-xs",
                                     p.is_active
-                                        ? "bg-gradient-to-r from-white/90 to-white dark:from-white/5 dark:to-white/10 border border-brand-green/20 shadow-[0_0_15px_-5px_var(--brand-green-rgb)] hover:brightness-105"
-                                        : "bg-white/50 dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:bg-white/80 dark:hover:bg-white/10"
+                                        ? "bg-gradient-to-r from-white/95 to-white dark:from-white/5 dark:to-white/10 border border-brand-green/30 shadow-[0_2px_12px_-4px_rgba(34,197,94,0.15)] hover:border-brand-green/50"
+                                        : "bg-white/60 dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:bg-white/80 dark:hover:bg-white/10"
                                 )}
                                 onClick={(e) => {
-                                    // Prevent triggering if clicked on action buttons
+                                    // منع الانتقال إذا تم النقر على الأزرار
                                     if ((e.target as HTMLElement).closest('button')) return;
                                     handleViewDetails(p.id, p.title);
                                 }}
                             >
+                                {/* رأس البطاقة: العنوان والحالة وتاريخ الإنشاء */}
                                 <div>
-                                    <h3 className={cn(
-                                        "font-bold text-lg mb-1 transition-colors",
-                                        !p.is_active && !p.is_deleted ? "text-red-400" : "text-gray-900 dark:text-white group-hover:text-brand-green"
-                                    )}>
-                                        {p.title}
-                                    </h3>
-                                    <div className="flex items-center gap-3 text-sm text-white/40">
-                                        <span>{formatDate(p.created_at)}</span>
-                                        <span className="w-1 h-1 bg-white/20 rounded-full" />
+                                    <div className="flex items-start justify-between gap-3 mb-1.5">
+                                        <h3 className={cn(
+                                            "font-bold text-base sm:text-lg transition-colors line-clamp-2",
+                                            !p.is_active && !p.is_deleted ? "text-red-500 dark:text-red-400" : "text-gray-900 dark:text-white group-hover:text-brand-green"
+                                        )}>
+                                            {p.title}
+                                        </h3>
                                         <span className={cn(
-                                            "px-2 py-0.5 rounded text-[10px] font-bold",
+                                            "px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0",
                                             p.is_deleted ? "bg-red-500/20 text-red-500" :
-                                                p.is_active ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"
+                                                p.is_active ? "bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20" : "bg-red-500/10 text-red-500 border border-red-500/20"
                                         )}>
                                             {p.is_deleted ? "محذوف" : p.is_active ? "نشط" : "متوقف"}
                                         </span>
                                     </div>
-                                    <p className="text-xs text-gray-500 dark:text-white/40 group-hover:text-brand-green mt-2 transition-colors">
-                                        انقر لعرض التفاصيل
-                                    </p>
+
+                                    <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-white/40">
+                                        <span>{formatDate(p.created_at)}</span>
+                                        <span className="w-1 h-1 bg-gray-400 dark:bg-white/20 rounded-full" />
+                                        <span className="text-[11px] group-hover:text-brand-green transition-colors">
+                                            انقر لعرض وتعديل الأسئلة
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* شريط الإجراءات السفلي الموحد — يحاذي زر الطباعة مع أزرار التحكم في صف متناسق */}
+                                <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
+                                    {/* زر طباعة التقرير الرسمي A4 */}
                                     <button
                                         type="button"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             setPrintPollId(p.id);
                                         }}
-                                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-300 rounded-lg text-xs font-bold border border-purple-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-2xs"
-                                        title="طباعة تقرير نواتج الاستطلاع بصيغة A4 عرضية"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-300 rounded-lg text-xs font-bold border border-purple-500/25 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-2xs"
+                                        title="طباعة تقرير نواتج الاستطلاع بصيغة A4 عرضية (Landscape)"
                                     >
                                         <Printer className="w-3.5 h-3.5" />
                                         <span>طباعة التقرير</span>
                                     </button>
-                                </div>
 
-                                <div className="flex items-center gap-2 relative z-10">
-                                    {/* Actions */}
-
-                                    {/* 1. View Stats / Print (Available for all) */}
-                                    <button
-                                        onClick={(e) => { e.stopPropagation(); setSelectedPollId(p.id); setPhase('stats'); }}
-                                        className="bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 p-2 rounded-lg transition-colors tooltip flex items-center gap-1.5"
-                                        title={showDeleted ? "عرض / طباعة" : "النتائج"}
-                                    >
-                                        <BarChart3 className="w-5 h-5" />
-                                        {showDeleted && <span className="text-xs font-bold">عرض</span>}
-                                    </button>
-
-                                    {/* 2. Stop/Start (Only for Active/Inactive list) */}
-                                    {!showDeleted && (
+                                    {/* أزرار العمليات (النتائج، الإيقاف، الحذف) */}
+                                    <div className="flex items-center gap-1.5">
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); handleToggleActive(p.id, p.is_active); }}
-                                            className={cn(
-                                                "p-2 rounded-lg transition-all duration-1000",
-                                                p.is_active
-                                                    ? "bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-500"
-                                                    : "bg-red-500/20 text-red-500 shadow-[0_0_10px_rgba(239,68,68,0.5)] animate-pulse hover:shadow-[0_0_20px_rgba(239,68,68,0.8)]"
-                                            )}
-                                            title={p.is_active ? "إيقاف الاستطلاع" : "إعادة تفعيل"}
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); setSelectedPollId(p.id); setPhase('stats'); }}
+                                            className="px-2.5 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 transition-colors flex items-center gap-1 text-xs font-bold border border-blue-500/20"
+                                            title={showDeleted ? "عرض / طباعة" : "النتائج"}
                                         >
-                                            {p.is_active ? <StopCircle className="w-5 h-5" /> : <RefreshCw className="w-5 h-5" />}
+                                            <BarChart3 className="w-3.5 h-3.5" />
+                                            <span className="hidden sm:inline">{showDeleted ? "عرض" : "النتائج"}</span>
                                         </button>
-                                    )}
 
-                                    {/* 3. Delete / Restore */}
-                                    {showDeleted ? (
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); handleRestore(p.id); }}
-                                            className="bg-green-500/10 hover:bg-green-500/20 text-green-500 p-2 rounded-lg transition-colors tooltip font-bold text-xs"
-                                            title="استعادة"
-                                        >
-                                            استعادة
-                                        </button>
-                                    ) : (
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }}
-                                            className="bg-red-500/10 hover:bg-red-500/20 text-red-500 p-2 rounded-lg transition-colors tooltip"
-                                            title="حذف"
-                                        >
-                                            <Trash2 className="w-5 h-5" />
-                                        </button>
-                                    )}
+                                        {!showDeleted && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); handleToggleActive(p.id, p.is_active); }}
+                                                className={cn(
+                                                    "px-2.5 py-1.5 rounded-lg transition-all text-xs font-bold flex items-center gap-1 border",
+                                                    p.is_active
+                                                        ? "bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border-yellow-500/20"
+                                                        : "bg-red-500/20 text-red-500 border-red-500/30 shadow-[0_0_8px_rgba(239,68,68,0.3)] animate-pulse"
+                                                )}
+                                                title={p.is_active ? "إيقاف الاستطلاع" : "إعادة تفعيل"}
+                                            >
+                                                {p.is_active ? <StopCircle className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                                                <span className="hidden sm:inline">{p.is_active ? 'إيقاف' : 'تفعيل'}</span>
+                                            </button>
+                                        )}
+
+                                        {showDeleted ? (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); handleRestore(p.id); }}
+                                                className="bg-green-500/10 hover:bg-green-500/20 text-green-500 px-2.5 py-1.5 rounded-lg transition-colors font-bold text-xs border border-green-500/20"
+                                                title="استعادة"
+                                            >
+                                                استعادة
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }}
+                                                className="bg-red-500/10 hover:bg-red-500/20 text-red-500 p-1.5 rounded-lg transition-colors border border-red-500/20"
+                                                title="حذف"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         ))}

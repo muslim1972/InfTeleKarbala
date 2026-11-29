@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { User, Power, Settings, Sun, Moon, History, MapPin, Lock } from "lucide-react";
+import { User, Power, Settings, Sun, Moon, History, MapPin, Lock, ShieldCheck } from "lucide-react";
 import { GlassCard } from "../ui/GlassCard";
 import { useAuth } from "../../context/AuthContext";
 import { useSnapshots } from "../../context/SnapshotContext";
@@ -93,6 +93,25 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
                                     </div>
                                 )}
                             </button>
+
+                            {/* زر التبديل إلى لوحة إدارة النظام للمشرفين العامين والمطور */}
+                            {user?.role === 'admin' && user?.admin_role !== 'biometric' && user?.admin_role !== 'attendance_supervisor' && user?.username !== 'attend' && user?.admin_role !== 'media' && title !== 'إدارة النظام' && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        window.dispatchEvent(new CustomEvent('switch_admin_view_mode', { detail: { mode: 'admin' } }));
+                                    }}
+                                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all border shadow-2xs active:scale-95 ${
+                                        theme === 'light'
+                                            ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                                            : 'bg-blue-500/10 text-blue-300 border-blue-500/20 hover:bg-blue-500/20'
+                                    }`}
+                                    title="الانتقال إلى لوحة إدارة النظام"
+                                >
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">إدارة النظام</span>
+                                </button>
+                            )}
 
                             {/* تبديل المحافظة - متاح حصرياً لحساب المطور (مسلم عقيل) */}
                             {canChangeGovernorate && (

@@ -17,6 +17,7 @@ import { Loader2, User, Activity, Scissors } from "lucide-react";
 import { cn } from "../lib/utils";
 
 const AttendanceAdminSettings = lazy(() => import("../features/attendance").then(m => ({ default: m.AttendanceAdminSettings })));
+const AttendanceDashboard = lazy(() => import("../features/attendance").then(m => ({ default: m.AttendanceDashboard })));
 const TabAdminStats = lazy(() => import("../components/admin/dashboard/TabAdminStats").then(m => ({ default: m.TabAdminStats })));
 const IncentivesTabContent = lazy(() => import("../components/features/IncentivesTabContent").then(m => ({ default: m.IncentivesTabContent })));
 const TrainingAndPromotionHub = lazy(() => import("../features/training/components/TrainingAndPromotionHub").then(m => ({ default: m.TrainingAndPromotionHub })));
@@ -33,7 +34,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         !isDeveloperLevel(user?.admin_role)
     );
 
-    const allowedTabs = ['financial', 'administrative', 'polls', 'requests', 'incentives', 'training_courses', 'audio', 'knowledge', 'supervision', 'attendance_admin', 'attendance_stats'];
+    const allowedTabs = ['attendance_checkin', 'financial', 'administrative', 'polls', 'requests', 'incentives', 'training_courses', 'audio', 'knowledge', 'supervision', 'attendance_admin', 'attendance_stats'];
 
     const [activeTab, setActiveTab] = useState<UserDashboardTab>(() => {
         const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -169,12 +170,16 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         </div>
     ) : undefined;
 
-    const isBroadTab = activeTab === 'attendance_admin' || activeTab === 'attendance_stats' || activeTab === 'supervision';
+    const isBroadTab = activeTab === 'attendance_checkin' || activeTab === 'attendance_admin' || activeTab === 'attendance_stats' || activeTab === 'supervision';
 
     return (
         <Layout headerContent={headerContent} stickySubHeader={adminStickySubHeader} headerTitle="لوحة الموظف" showUserName={true} onBack={onBack}>
             <div className={cn("mx-auto relative pb-2 mt-1 sm:mt-2 bg-transparent", isBroadTab ? "w-full max-w-7xl px-1 sm:px-2" : "w-full max-w-4xl px-0.5 sm:px-2 md:px-4")}>
-                {activeTab === 'polls' ? (
+                {activeTab === 'attendance_checkin' ? (
+                    <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-brand-green" /></div>}>
+                        <AttendanceDashboard employeeId={user?.id || ''} />
+                    </Suspense>
+                ) : activeTab === 'polls' ? (
                     <UserPolls />
                 ) : activeTab === 'requests' ? (
                     <RequestsTabContent />

@@ -1,5 +1,5 @@
 {
- "created": "2026-11-29T21:38:18.938Z",
+ "created": "2026-11-29T22:27:40.343Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -59,7 +59,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "976a9e3cfa38"
+   "sha": "fcacb3e442c5"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -163,11 +163,11 @@
   },
   "src/components/admin/PollCreator.tsx": {
    "brick": "FE-MED-01",
-   "sha": "126d5daa085f"
+   "sha": "273df6824489"
   },
   "src/components/admin/PollMatrixPrintModal.tsx": {
    "brick": "FE-MED-01",
-   "sha": "74eee6c68ee8"
+   "sha": "de2a2fd1b9c1"
   },
   "src/components/admin/PollStats.tsx": {
    "brick": "FE-MED-01",
@@ -407,7 +407,7 @@
   },
   "src/components/features/TabSystem.tsx": {
    "brick": "FE-UI-01",
-   "sha": "b730a4495b6b"
+   "sha": "9ed3483cd256"
   },
   "src/components/features/TrainingPollsList.tsx": {
    "brick": "FE-TRN-01",
@@ -447,7 +447,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "c7b2edfbcdc5"
+   "sha": "2594bf14bd70"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -1315,7 +1315,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "458bcb6e4d62"
+   "sha": "03f999bf00a3"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",
