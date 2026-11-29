@@ -1,19 +1,15 @@
 import React from "react";
-import { User, ShieldCheck, Fingerprint, Briefcase } from "lucide-react";
+import { User, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { ThemeToggleFloating } from "../ui/ThemeToggleFloating";
 import { isDeveloperLevel } from "../../utils/permissions";
 
 interface AdminRoleSelectorProps {
-    onSelect: (role: 'admin' | 'user' | 'capacities' | 'attendance' | 'hr') => void;
-    /** Whether this user is eligible for the Capacities system */
-    hasCapacities?: boolean;
-    /** Whether this user is eligible for HR */
-    hasHR?: boolean;
+    onSelect: (role: 'admin' | 'user') => void;
 }
 
-export const AdminRoleSelector = ({ onSelect, hasCapacities = false, hasHR = false }: AdminRoleSelectorProps) => {
+export const AdminRoleSelector = ({ onSelect }: AdminRoleSelectorProps) => {
     const { user, logout } = useAuth();
     const { theme } = useTheme();
 
@@ -28,9 +24,9 @@ export const AdminRoleSelector = ({ onSelect, hasCapacities = false, hasHR = fal
     // مشرف الإعلام يدير مهامه عبر تبويبة إشراف في لوحة الموظف ولا يحتاج بطاقة المشرف العامة
     const isMediaAdmin = user?.admin_role === 'media';
 
-    // البطاقات الإدارية والوظيفية (تم نقل التدريب والترفيع للوحة المشرف والحوافز للوحة المستخدم)
+    // البطاقات الإدارية والوظيفية (تم نقل السعات والموارد البشرية والحوافز إلى لوحة الموظف كتبويبات مستقلة)
     const cards: {
-        id: 'user' | 'admin' | 'capacities' | 'hr';
+        id: 'user' | 'admin';
         label: string;
         desc: string;
         icon: React.ReactNode;
@@ -55,24 +51,6 @@ export const AdminRoleSelector = ({ onSelect, hasCapacities = false, hasHR = fal
             hoverGlow: 'hover:shadow-[0_0_30px_rgba(59,130,246,0.2)]',
             iconBg: isDark ? 'bg-blue-500/20 border-blue-500/30 group-hover:bg-blue-500/30' : 'bg-blue-500/10 border-blue-500/20',
             show: isAdmin && !isBiometricOnly && !isMediaAdmin,
-        },
-        {
-            id: 'capacities',
-            label: 'قسم تجهيز خدمات المعلوماتية',
-            desc: 'نظام إدارة السعات والاشتراكات',
-            icon: <img src="/itpc-logo.png" alt="ITPC" className="w-6 h-6 object-contain drop-shadow-sm" />,
-            hoverGlow: 'hover:shadow-[0_0_30px_rgba(168,85,247,0.2)]',
-            iconBg: isDark ? 'bg-purple-500/20 border-purple-500/30 group-hover:bg-purple-500/30' : 'bg-purple-500/10 border-purple-500/20',
-            show: hasCapacities,
-        },
-        {
-            id: 'hr',
-            label: 'الموارد البشرية',
-            desc: 'الطلبات والكتب وإضبارات الموظفين',
-            icon: <Briefcase className="w-5 h-5 text-rose-500" />,
-            hoverGlow: 'hover:shadow-[0_0_30px_rgba(244,63,94,0.25)]',
-            iconBg: isDark ? 'bg-rose-500/20 border-rose-500/30 group-hover:bg-rose-500/30' : 'bg-rose-500/10 border-rose-500/20',
-            show: Boolean(hasHR),
         },
     ];
 
@@ -146,49 +124,8 @@ export const AdminRoleSelector = ({ onSelect, hasCapacities = false, hasHR = fal
                 </div>
             </div>
 
-            {/* 3. مستشعر البصمة البيومتري التفاعلي - مثبت دائماً في الأسفل مباشرة فوق الفوتر بوميض هادئ وبطيء */}
-            <div className="relative z-10 w-full max-w-lg shrink-0 flex flex-col items-center justify-center pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] pt-1 animate-in fade-in duration-1000">
-                <button
-                    type="button"
-                    onClick={() => onSelect('attendance')}
-                    aria-label="تسجيل الحضور والانصراف بالبصمة"
-                    className="group relative flex flex-col items-center justify-center focus:outline-none select-none"
-                >
-                    {/* هالة الوميض البطيء والرزين جداً لإراحة العين */}
-                    <span className="absolute -inset-2.5 rounded-full bg-cyan-500/10 dark:bg-cyan-400/10 blur-md animate-[pulse_6s_ease-in-out_infinite] pointer-events-none" />
-
-                    {/* إطار البصمة الإبهامي البيضوي التفاعلي */}
-                    <div className={`relative w-[72px] h-[88px] sm:w-[80px] sm:h-[98px] rounded-[38px] flex items-center justify-center border-2 transition-all duration-300 group-hover:scale-105 group-active:scale-95 backdrop-blur-md ${
-                        isDark
-                            ? 'bg-cyan-950/40 border-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.18)] group-hover:border-cyan-300 group-hover:shadow-[0_0_30px_rgba(34,211,238,0.35)]'
-                            : 'bg-white/90 border-cyan-500/40 shadow-[0_6px_22px_rgba(6,182,212,0.16)] group-hover:border-cyan-600 group-hover:shadow-[0_8px_28px_rgba(6,182,212,0.3)]'
-                    }`}>
-                        <Fingerprint
-                            strokeWidth={1.5}
-                            className={`w-11 h-13 sm:w-13 sm:h-15 animate-[pulse_5s_ease-in-out_infinite] transition-colors duration-300 ${
-                                isDark
-                                    ? 'text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)] group-hover:text-cyan-200'
-                                    : 'text-cyan-600 drop-shadow-[0_2px_6px_rgba(6,182,212,0.3)] group-hover:text-cyan-700'
-                            }`}
-                        />
-                    </div>
-
-                    {/* مسمى الحضور والانصراف بخط رشيق */}
-                    <span className={`mt-2 text-xs sm:text-sm font-bold tracking-tight transition-colors ${
-                        isDark ? 'text-cyan-200 group-hover:text-white' : 'text-slate-800 group-hover:text-cyan-700'
-                    }`}>
-                        الحضور والانصراف
-                    </span>
-                    <span className={`text-[10px] font-medium mt-0.5 ${
-                        isDark ? 'text-cyan-400/75' : 'text-cyan-700/80'
-                    }`}>
-                        المس البصمة للدخول
-                    </span>
-                </button>
-            </div>
-
-                {/* Logout Button in Top Left */}
-                <div className="fixed top-[calc(1.25rem+env(safe-area-inset-top))] left-4 sm:left-6 z-[100] animate-in fade-in slide-in-from-top-8 duration-700">
+            {/* Logout Button in Top Left */}
+            <div className="fixed top-[calc(1.25rem+env(safe-area-inset-top))] left-4 sm:left-6 z-[100] animate-in fade-in slide-in-from-top-8 duration-700">
                     <button
                         onClick={() => {
                             if (window.confirm("هل أنت متأكد من تسجيل الخروج؟")) {

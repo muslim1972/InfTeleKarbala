@@ -3,7 +3,7 @@ import { supabase } from '../../../lib/supabase';
 import { Loader2 } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 
-export const CapacitiesIframe = ({ onBack }: { onBack: () => void }) => {
+export const CapacitiesIframe = ({ onBack, embedded = false }: { onBack: () => void; embedded?: boolean }) => {
     const [url, setUrl] = useState<string | null>(null);
     const { theme } = useTheme();
     const isDark = theme === 'dark';
@@ -39,7 +39,7 @@ export const CapacitiesIframe = ({ onBack }: { onBack: () => void }) => {
 
     if (!url) {
         return (
-            <div className={`flex flex-col h-screen items-center justify-center gap-4 ${isDark ? 'bg-gray-900 text-white' : 'bg-slate-50 text-slate-800'}`}>
+            <div className={`flex flex-col ${embedded ? 'h-full min-h-[450px]' : 'h-screen'} items-center justify-center gap-4 ${isDark ? 'bg-gray-900 text-white' : 'bg-slate-50 text-slate-800'}`}>
                 <Loader2 className="w-10 h-10 animate-spin text-brand-green" />
                 <p className="text-base font-tajawal font-medium">جاري فتح نظام قسم تجهيز خدمات المعلوماتية...</p>
                 <button 
@@ -53,7 +53,7 @@ export const CapacitiesIframe = ({ onBack }: { onBack: () => void }) => {
     }
 
     return (
-        <div className={`flex flex-col h-screen w-full relative ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
+        <div className={`flex flex-col ${embedded ? 'h-full min-h-[500px]' : 'h-screen'} w-full relative ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
             <iframe 
                 src={url} 
                 className="flex-1 w-full h-full border-none"

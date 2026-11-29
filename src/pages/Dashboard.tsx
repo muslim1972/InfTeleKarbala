@@ -21,6 +21,8 @@ const AttendanceDashboard = lazy(() => import("../features/attendance").then(m =
 const TabAdminStats = lazy(() => import("../components/admin/dashboard/TabAdminStats").then(m => ({ default: m.TabAdminStats })));
 const IncentivesTabContent = lazy(() => import("../components/features/IncentivesTabContent").then(m => ({ default: m.IncentivesTabContent })));
 const TrainingAndPromotionHub = lazy(() => import("../features/training/components/TrainingAndPromotionHub").then(m => ({ default: m.TrainingAndPromotionHub })));
+const CapacitiesIframe = lazy(() => import("../components/admin/dashboard/CapacitiesIframe").then(m => ({ default: m.CapacitiesIframe })));
+const HRDashboard = lazy(() => import("./HRDashboard").then(m => ({ default: m.HRDashboard })));
 
 export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
     const { user } = useAuth();
@@ -34,7 +36,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         !isDeveloperLevel(user?.admin_role)
     );
 
-    const allowedTabs = ['attendance_checkin', 'financial', 'administrative', 'polls', 'requests', 'incentives', 'training_courses', 'audio', 'knowledge', 'supervision', 'attendance_admin', 'attendance_stats'];
+    const allowedTabs = ['attendance_checkin', 'financial', 'administrative', 'polls', 'requests', 'incentives', 'training_courses', 'audio', 'knowledge', 'supervision', 'capacities', 'hr_system', 'attendance_admin', 'attendance_stats'];
 
     const [activeTab, setActiveTab] = useState<UserDashboardTab>(() => {
         const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -170,7 +172,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         </div>
     ) : undefined;
 
-    const isBroadTab = activeTab === 'attendance_checkin' || activeTab === 'attendance_admin' || activeTab === 'attendance_stats' || activeTab === 'supervision';
+    const isBroadTab = activeTab === 'attendance_checkin' || activeTab === 'attendance_admin' || activeTab === 'attendance_stats' || activeTab === 'supervision' || activeTab === 'capacities' || activeTab === 'hr_system';
 
     return (
         <Layout headerContent={headerContent} stickySubHeader={adminStickySubHeader} headerTitle="لوحة الموظف" showUserName={true} onBack={onBack}>
@@ -197,6 +199,16 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                     <AudioHub />
                 ) : activeTab === 'supervision' ? (
                     <SupervisedDutyRoster user={user} />
+                ) : activeTab === 'capacities' ? (
+                    <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-purple-600" /></div>}>
+                        <div className="w-full h-[calc(100vh-140px)] sm:h-[calc(100vh-160px)] min-h-[550px] rounded-2xl overflow-hidden shadow-lg border border-purple-500/20 bg-background">
+                            <CapacitiesIframe onBack={() => setActiveTab('attendance_checkin')} embedded />
+                        </div>
+                    </Suspense>
+                ) : activeTab === 'hr_system' ? (
+                    <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-rose-600" /></div>}>
+                        <HRDashboard embedded onBack={() => setActiveTab('attendance_checkin')} />
+                    </Suspense>
                 ) : activeTab === 'attendance_admin' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" /></div>}>
                         <AttendanceAdminSettings />

@@ -15,8 +15,7 @@ import { CallProvider } from "./context/CallContext"; // ✨ أضفنا مزود
 import { SnapshotProvider } from "./context/SnapshotContext"; // 📅 نظام النسخ الشهرية
 import { GovernorateProvider, useGovernorate } from "./context/GovernorateContext"; // 🌍 نظام المحافظات
 import { geolocationManager } from "./utils/GeolocationManager";
-import { supabase } from "./lib/supabase";
-import { isDeveloperLevel, canAccessHR } from "./utils/permissions";
+import { isDeveloperLevel } from "./utils/permissions";
 import { initializeOneSignal } from './services/notifications';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -92,62 +91,6 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
     return () => window.removeEventListener('switch_admin_view_mode', handleSwitchMode);
   }, []);
 
-  // ── فحص استحقاق "قسم تجهيز خدمات المعلوماتية" ───────────────────────
-  // المعرف الثابت لقسم "تجهيز خدمات المعلوماتية" من seed_departments.sql
-  const CAPACITIES_DEPT_ID = '33333333-2222-2222-2222-222222222222';
-
-  const [hasCapacities, setHasCapacities] = useState(false);
-
-  useEffect(() => {
-    if (!user) {
-      setHasCapacities(false);
-      return;
-    }
-
-    // 1. فحص صريح: إذا كان لديه صلاحية السعات مباشرة أو مشرف عام/مطور
-    const isUserAdmin = user.role === 'admin';
-    if (
-      user.has_capacities_access || 
-      (isUserAdmin && (isDeveloperLevel(user.admin_role) || user.admin_role === 'general' || user.admin_role === 'capacities'))
-    ) {
-      setHasCapacities(true);
-      return;
-    }
-
-    // 2. فحص تلقائي: هل ينتمي لقسم تجهيز خدمات المعلوماتية أو أقسامه الفرعية؟
-    if (!user.department_id) {
-      setHasCapacities(false);
-      return;
-    }
-
-    const checkDepartment = async () => {
-      if (!user.department_id) {
-          setHasCapacities(false);
-          return;
-      }
-      try {
-        // جلب القسم الحالي للموظف
-        const { data: dept } = await supabase
-          .from('departments')
-          .select('id, parent_id')
-          .eq('id', user.department_id)
-          .maybeSingle();
-
-        if (dept) {
-          // القسم نفسه أو القسم الأب هو "تجهيز خدمات المعلوماتية"
-          const isEligible =
-            dept.id === CAPACITIES_DEPT_ID ||
-            dept.parent_id === CAPACITIES_DEPT_ID;
-          setHasCapacities(isEligible);
-        }
-      } catch (err) {
-        console.error('فحص استحقاق السعات:', err);
-      }
-    };
-
-    checkDepartment();
-  }, [user]);
-
   // Reset view mode when user logs out
   useEffect(() => {
     if (!user) {
@@ -222,7 +165,6 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
 
   // ── توجيه المستخدم حسب الصلاحيات (للمستخدمين المسجلين فقط) ──
   const isAdmin = user.role === 'admin';
-  const hasHR = canAccessHR(user);
   const needsRoleSelection = true; // All users now see the Welcome Dashboard
 
   if (user.role === 'visitor') {
@@ -235,9 +177,9 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
       return <Dashboard />;
     }
 
-    // إذا لم يختر المستخدم وضع الدخول بعد: عرض شاشة اختيار الأدوار بجميع بطاقاتها
+    // إذا لم يختر المستخدم وضع الدخول بعد: عرض شاشة اختيار الأدوار (مستخدم / مشرف)
     if (!adminViewMode) {
-      return <AdminRoleSelector onSelect={setAdminViewMode as any} hasCapacities={hasCapacities} hasHR={hasHR} />;
+      return <AdminRoleSelector onSelect={setAdminViewMode as any} />;
     }
     // عرض واجهة السعات كـ iframe داخلي
     if (adminViewMode === 'capacities') {

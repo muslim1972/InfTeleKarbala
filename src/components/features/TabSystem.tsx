@@ -1,13 +1,13 @@
 import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { cn } from "../../lib/utils";
-import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, ShieldCheck } from "lucide-react";
+import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, ShieldCheck, Network, Briefcase } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import toast from "react-hot-toast";
-import { isDeveloperLevel, canAccessBiometricAdmin } from "../../utils/permissions";
+import { isDeveloperLevel, canAccessBiometricAdmin, canAccessHR } from "../../utils/permissions";
 
-export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'attendance_admin' | 'attendance_stats';
+export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'capacities' | 'hr_system' | 'attendance_admin' | 'attendance_stats';
 
 interface TabSystemProps {
     activeTab: UserDashboardTab;
@@ -111,6 +111,81 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         return () => { isMounted = false; };
     }, [user?.id]);
 
+    // فحص استحقاق "قسم تجهيز خدمات المعلوماتية"
+    const [hasCapacities, setHasCapacities] = useState(false);
+
+    useEffect(() => {
+        if (!user) {
+            setHasCapacities(false);
+            return;
+        }
+
+        // 1. فحص فوري: المشرف العام أو المطور أو مشرف السعات أو من لديه checkbox السعات في المشرفون/البيانات الأساسية
+        if (
+            user.has_capacities_access === true ||
+            (isAdmin && (isDeveloper || user.admin_role === 'general' || user.admin_role === 'capacities'))
+        ) {
+            setHasCapacities(true);
+            return;
+        }
+
+        // 2. فحص الهيكلية: هل ينتمي الموظف لقسم تجهيز خدمات المعلوماتية أو إحدى شعبه؟
+        if (!user.department_id) {
+            setHasCapacities(false);
+            return;
+        }
+
+        let isMounted = true;
+        const checkDepartment = async () => {
+            try {
+                const { data: dept } = await supabase
+                    .from('departments')
+                    .select('id, name, parent_id')
+                    .eq('id', user.department_id)
+                    .maybeSingle();
+
+                if (!isMounted || !dept) return;
+
+                if (
+                    dept.id === '33333333-2222-2222-2222-222222222222' ||
+                    dept.parent_id === '33333333-2222-2222-2222-222222222222' ||
+                    (dept.name && dept.name.includes('تجهيز خدمات المعلوماتية'))
+                ) {
+                    setHasCapacities(true);
+                    return;
+                }
+
+                if (dept.parent_id) {
+                    const { data: parentDept } = await supabase
+                        .from('departments')
+                        .select('id, name')
+                        .eq('id', dept.parent_id)
+                        .maybeSingle();
+
+                    if (isMounted && parentDept) {
+                        if (
+                            parentDept.id === '33333333-2222-2222-2222-222222222222' ||
+                            (parentDept.name && parentDept.name.includes('تجهيز خدمات المعلوماتية'))
+                        ) {
+                            setHasCapacities(true);
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error('فحص استحقاق قسم السعات:', err);
+            }
+        };
+
+        checkDepartment();
+        return () => { isMounted = false; };
+    }, [user, isAdmin, isDeveloper]);
+
+    // فحص استحقاق إدارة الموارد البشرية (مشرف عام، مطور، مشرف HR، والمخوّلون)
+    const canAccessHRSystem = Boolean(
+        (isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')) ||
+        canAccessHR(user)
+    );
+
     const tabs = [
         { id: 'attendance_checkin', label: 'تثبيت البصمة', icon: Fingerprint },
         { id: 'administrative', label: 'الموارد البشرية', icon: FileText },
@@ -124,6 +199,12 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         { id: 'audio', label: 'القرآن الكريم', icon: Music },
         ...((canAccessSupervision || isAdmin || isDeveloper) ? [
             { id: 'supervision', label: 'إشراف', icon: ShieldCheck }
+        ] as const : []),
+        ...(hasCapacities ? [
+            { id: 'capacities', label: 'قسم تجهيز خدمات المعلوماتية', icon: Network }
+        ] as const : []),
+        ...(canAccessHRSystem ? [
+            { id: 'hr_system', label: 'إدارة الموارد البشرية', icon: Briefcase }
         ] as const : []),
         ...(canAccessBiometricTab ? [
             { id: 'attendance_admin', label: 'إدارة البصمة', icon: Fingerprint },
