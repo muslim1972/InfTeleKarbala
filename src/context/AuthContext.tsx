@@ -79,7 +79,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const visitor = sessionStorage.getItem("visitor_user");
       if (visitor) return JSON.parse(visitor);
 
-      const cached = localStorage.getItem("cached_app_user");
+      // تنظيف أي توكنات قديمة عالقة في الذاكرة الدائمة لضمان انتهاء الجلسة عند إغلاق التطبيق
+      try {
+        sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && (key.startsWith('sb-') || key.includes('supabase'))) {
+            localStorage.removeItem(key);
+          }
+        }
+      } catch (e) {}
+
+      const cached = sessionStorage.getItem("cached_app_user");
       if (cached) return JSON.parse(cached);
     } catch (e) {
       console.warn("Error reading cached user", e);
@@ -91,7 +102,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (typeof window === 'undefined') return true;
     try {
       if (sessionStorage.getItem("visitor_user")) return false;
-      if (localStorage.getItem("cached_app_user")) return false;
+      if (sessionStorage.getItem("cached_app_user")) return false;
     } catch (e) {}
     return true;
   });
@@ -117,7 +128,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setGisStorageOwner(userData.id);
       resetFiberSimSession();
       setUser(userData);
-      localStorage.setItem("cached_app_user", JSON.stringify(userData));
+      sessionStorage.setItem("cached_app_user", JSON.stringify(userData));
       sessionStorage.setItem('session_logged', 'true');
     } catch (e) {
       console.error("Failed to log visit", e);
@@ -217,7 +228,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             /* استرجاع مالك خرائط GIS المحلية بعد أي إعادة تحميل للصفحة */
             setGisStorageOwner(appUser.id);
             resetFiberSimSession();
-            localStorage.setItem("cached_app_user", JSON.stringify(appUser));
+            sessionStorage.setItem("cached_app_user", JSON.stringify(appUser));
 
             // تشغيل الإشعارات وسجل الدخول في الخلفية دون حجب التطبيق
             setTimeout(() => {
@@ -226,7 +237,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }, 1000);
           }
         } else if (!session && (sessionError as any)?.message !== 'auth_timeout') {
-          localStorage.removeItem("cached_app_user");
+          sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
           if (isMounted && !sessionStorage.getItem("visitor_user")) {
             setUser(null);
           }
@@ -244,7 +255,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!session) {
         if (!sessionStorage.getItem("visitor_user")) {
-          localStorage.removeItem("cached_app_user");
+          sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
           setGisStorageOwner(null);
           resetFiberSimSession();
           if (isMounted) setUser(null);
@@ -252,8 +263,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     });
 
+    // مراقبة فورية لعودة التطبيق للواجهة الأمامية للتحقق من إلغاء الجلسة
+    const verifyLiveSession = async () => {
+      if (document.visibilityState === 'visible') {
+        try {
+          const { data: activeProfile, error: pErr } = await supabase.rpc('get_own_profile').maybeSingle();
+          if (pErr || !activeProfile) {
+            console.warn("الجلسة ملغاة أو منتهية الصلاحية. تسجيل الخروج الفوري...");
+            sessionStorage.removeItem("cached_app_user");
+            localStorage.removeItem("cached_app_user");
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+            if (isMounted) setUser(null);
+          }
+        } catch (e) {}
+      }
+    };
+
+    document.addEventListener('visibilitychange', verifyLiveSession);
+    window.addEventListener('focus', verifyLiveSession);
+
     return () => {
       isMounted = false;
+      document.removeEventListener('visibilitychange', verifyLiveSession);
+      window.removeEventListener('focus', verifyLiveSession);
       subscription.unsubscribe();
     };
   }, []);
@@ -554,6 +586,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (dbError) {
         console.warn("Updated Auth but failed to sync profile password", dbError);
       }
+
+      // 3. إنهاء الجلسة المحلية فوراً بعد تغيير كلمة المرور لإلزام الموظف بالدخول بكلمة المرور الجديدة
+      sessionStorage.removeItem("cached_app_user");
+      localStorage.removeItem("cached_app_user");
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      setUser(null);
 
       return { success: true };
     } catch (err: any) {
