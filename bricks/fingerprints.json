@@ -1,5 +1,5 @@
 {
- "created": "2026-11-29T09:14:42.376Z",
+ "created": "2026-11-29T09:54:02.320Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -603,7 +603,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "56aa37c0ab2f"
+   "sha": "b916ec214580"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -1303,7 +1303,7 @@
   },
   "src/pages/AdminDashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "f02f400df4bc"
+   "sha": "47bb055e485e"
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
@@ -1888,6 +1888,10 @@
   "supabase/migrations/20261129121500_strict_supervisor_only_snapshot_read.sql": {
    "brick": "BE-MIG-01",
    "sha": "763ac6feb4cf"
+  },
+  "supabase/migrations/20261129130000_strict_kiosk_block_and_tab_linked_snapshot_read.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "5b4e606fba0c"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

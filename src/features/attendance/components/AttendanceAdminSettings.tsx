@@ -31,7 +31,7 @@ type Tab = 'locations' | 'assignments' | 'deviceLogs' | 'deviceRequests' | 'work
 export default function AttendanceAdminSettings() {
   const { user } = useAuth();
   const { activeGovernorate } = useGovernorate();
-  const isHighAdmin = isDeveloperLevel(user?.admin_role) || user?.admin_role === 'general';
+  const isHighAdmin = isDeveloperLevel(user?.admin_role);
   const isAttendanceAdmin = isHighAdmin || user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.has_attendance_access === true || user?.username === 'attend';
   const canManageDevices = user?.admin_role === 'general' || user?.admin_role === 'biometric';
   const canManageKiosks = isHighAdmin || user?.admin_role === 'biometric' || user?.has_kiosk_access === true;

@@ -3189,3 +3189,33 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - محرك الإنفاذ الحتمي لإطار B.R.I.C.K: ناجح 100% (45 نواة معمارية) وحُدثت اللقطة `--snapshot`.
    - البناء الإنتاجي `npm run build`: اكتمل بنجاح تام في 27.29s.
    - النشر المعتمد `deploy-dist.ps1`: اكتمال الرفع والمقارنة بنجاح (`SAME=403`, `DIFF=0`, `MISSING=0`).
+
+---
+
+### 2026-11-29 13:00 — حظر الكيوسك المطلق من قراءة الصور وربط صلاحية استعراض اللقطات حصراً بظهور تبويبة إعداد البصمة (D123)
+
+1. **الرؤية والضابط المعماري الحاسم من الإدارة العليا:**
+   - الكيوسك جهاز إدخال وتثبيت بصمة فقط (Blind Drop Input Terminal): يلتقط الوجه، يثبت البصمة، ويسقط الصورة في التخزين. ولا يحق لأي كيوسك إطلاقاً قراءة أو استعراض (SELECT) صور البصمة السابقة من جديد!
+   - صلاحية استعراض الصور في التقارير محصورة حصراً بمن **تظهر له تبويبة «إعداد البصمة»**.
+   - المشرف العام إذا رُفعت أو حُجبت عنه صلاحية إعداد البصمة (`has_attendance_access = false`)، يُحجب عنه ظهور التبويبة ويُحجب عنه استعراض صور البصمة تماماً في قاعدة البيانات.
+2. **التنفيذ المعماري في قاعدة البيانات ([20261129130000_strict_kiosk_block_and_tab_linked_snapshot_read.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261129130000_strict_kiosk_block_and_tab_linked_snapshot_read.sql)):**
+   - إنشاء دالة أمان مركزية `public.can_access_attendance_settings(p_user_id uuid DEFAULT auth.uid())`:
+     * ترفض الكيوسك حتماً: `IF public.is_kiosk_user() THEN RETURN false; END IF;`.
+     * تسمح للمطور ومسؤولي البصمة: `admin_role IN ('developer', 'biometric', 'attendance_supervisor') OR username = 'attend'`.
+     * تشترط صراحةً `has_attendance_access = true` للمشرف العام أو أي موظف آخر. فإذا كان `has_attendance_access` غير مفعل لمشرف عام (مثل: بشير، هند سالم، هالة حسام)، يتم حجبه فوراً.
+   - تحديث سياسة RLS للقراءة في `storage.objects`:
+     `bucket_id = 'attendance-snapshots' AND public.can_access_attendance_settings()`.
+3. **التعديلات في الواجهة الأمامية ([AdminDashboard.tsx](file:///D:/InfTeleKarbala/src/pages/AdminDashboard.tsx) و [AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)):**
+   - تعديل شرط `canAccessAttendance` و `isAttendanceAdmin` ليطابق دالة قاعدة البيانات: المشرف العام بدون `has_attendance_access = true` لا تظهر له تبويبة "إعداد البصمة" ولا يدخلها.
+4. **نتائج المحاكاة والاختبار الشامل على قاعدة بيانات VPS:**
+   - الكيوسك: `SELECT` محظور (`COUNT = 0`) ، `INSERT` مسموح (إسقاط أعمى).
+   - مشرف عام محجوب عنه إعداد البصمة (بشير): `SELECT` محظور (`COUNT = 0`).
+   - مشرف عام مصرح له (علي عباس جاسم): `SELECT` مسموح (`COUNT = 3283`).
+   - مشرف البصمة: `SELECT` مسموح (`COUNT = 3283`).
+   - المطور: `SELECT` مسموح (`COUNT = 3283`).
+   - الموظف العادي: `SELECT` محظور (`COUNT = 0`).
+5. **سير النشر المعتمد:**
+   - فحص الأنواع `tsc`: ناجح 100% (صفر أخطاء).
+   - محرك الإنفاذ الحتمي لإطار B.R.I.C.K: ناجح 100% (45 نواة معمارية) وسُجلت البصمات في `fingerprints.json`.
+   - البناء الإنتاجي `npm run build`: اكتمل بنجاح تام في 24.25s.
+   - النشر المعتمد `deploy-dist.ps1`: اكتمال الرفع والمقارنة بنجاح (`SAME=403`, `DIFF=0`, `MISSING=0`).

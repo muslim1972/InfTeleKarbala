@@ -42,11 +42,11 @@ export const AdminDashboard = ({ onBack }: { onBack?: () => void }) => {
     const isRoleEditable = Boolean(isDeveloperLevel(currentUser?.admin_role) || currentUser?.admin_role === 'general' || currentUser?.full_name?.includes('مسلم عقيل') || currentUser?.full_name?.includes('مسلم قيل'));
     const canAddEmployee = isRoleEditable || currentUser?.admin_role === 'hr';
     const canAccessAttendance = Boolean(
-        isRoleEditable ||
-        currentUser?.has_attendance_access === true ||
+        isDeveloperLevel(currentUser?.admin_role) ||
         currentUser?.admin_role === 'biometric' ||
         currentUser?.admin_role === 'attendance_supervisor' ||
-        currentUser?.username === 'attend'
+        currentUser?.username === 'attend' ||
+        currentUser?.has_attendance_access === true
     );
 
     // Determine default tab based on role or navigation state
