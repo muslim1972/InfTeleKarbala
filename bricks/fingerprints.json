@@ -1,9 +1,9 @@
 {
- "created": "2026-11-29T19:12:33.879Z",
+ "created": "2026-11-29T21:38:18.938Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "46e42510f579"
+   "sha": "82dc19e08643"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -59,7 +59,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "99f8fbb1ad16"
+   "sha": "976a9e3cfa38"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -153,13 +153,21 @@
    "brick": "FE-MED-01",
    "sha": "5b77606e462e"
   },
+  "src/components/admin/MediaSupervisionPanel.tsx": {
+   "brick": "FE-MED-01",
+   "sha": "bd1ff5a166fa"
+  },
   "src/components/admin/PendingCutApprovalsCard.tsx": {
    "brick": "FE-LEV-01",
    "sha": "e8b07a0f89cf"
   },
   "src/components/admin/PollCreator.tsx": {
    "brick": "FE-MED-01",
-   "sha": "31ea910dab29"
+   "sha": "126d5daa085f"
+  },
+  "src/components/admin/PollMatrixPrintModal.tsx": {
+   "brick": "FE-MED-01",
+   "sha": "74eee6c68ee8"
   },
   "src/components/admin/PollStats.tsx": {
    "brick": "FE-MED-01",
@@ -247,7 +255,7 @@
   },
   "src/components/auth/AdminRoleSelector.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "353542112cb1"
+   "sha": "3a05b0aafb3c"
   },
   "src/components/call/CallOverlay.tsx": {
    "brick": "FE-COM-01",
@@ -399,7 +407,7 @@
   },
   "src/components/features/TabSystem.tsx": {
    "brick": "FE-UI-01",
-   "sha": "0a10b115b8cf"
+   "sha": "b730a4495b6b"
   },
   "src/components/features/TrainingPollsList.tsx": {
    "brick": "FE-TRN-01",
@@ -603,7 +611,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "b916ec214580"
+   "sha": "a5752f92a867"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -667,7 +675,7 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "3e4ecfb24e36"
+   "sha": "0aaf3d5a2f91"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
@@ -1303,7 +1311,7 @@
   },
   "src/pages/AdminDashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "47bb055e485e"
+   "sha": "e0d66b1b8d37"
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
@@ -1423,7 +1431,7 @@
   },
   "src/utils/permissions.ts": {
    "brick": "FE-CORE-02",
-   "sha": "d1972b5ae264"
+   "sha": "812a1cf2e13b"
   },
   "src/utils/profileUtils.ts": {
    "brick": "FE-HR-01",

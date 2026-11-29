@@ -275,7 +275,9 @@
       "status": "inventoried",
       "owns": [
         "src/components/admin/MediaSectionEditor.tsx",
+        "src/components/admin/MediaSupervisionPanel.tsx",
         "src/components/admin/PollCreator.tsx",
+        "src/components/admin/PollMatrixPrintModal.tsx",
         "src/components/admin/PollStats.tsx",
         "src/components/admin/TipsEditor.tsx",
         "src/components/features/AudioHub.tsx",

@@ -13,12 +13,17 @@ import {
   X,
   Loader2,
   Building2,
-  AlertCircle
+  AlertCircle,
+  Clock,
+  PieChart
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { workLocationService } from '../services/workLocationService';
 import EmployeeRosterModal from './EmployeeRosterModal';
+import { MediaSupervisionPanel } from '../../../components/admin/MediaSupervisionPanel';
+import { isDeveloperLevel } from '../../../utils/permissions';
+import { cn } from '../../../lib/utils';
 
 interface SupervisedDutyRosterProps {
   user: any;
@@ -57,6 +62,15 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
 
   // مرجع الحاوية للتحكم بالتمرير وأسهم الكيبورد
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // التحقق من أهلية إشراف الإعلام (مشرف الإعلام، المشرف العام، المطور، أو مسؤول شعبة العلاقات والإعلام)
+  const isMediaEligible = Boolean(
+    user?.admin_role === 'media' ||
+    user?.admin_role === 'general' ||
+    isDeveloperLevel(user?.admin_role) ||
+    managedDepts.some(d => d.name.includes('إعلام') || d.name.includes('اعلام') || d.name.includes('العلاقات'))
+  );
+  const [supervisionSubTab, setSupervisionSubTab] = useState<'roster' | 'media'>('roster');
 
   // 1. جلب التشكيلات التي يكون المستخدم مسؤولاً عنها أو نائباً/بديلاً لها
   const loadManagedDepartments = useCallback(async () => {
@@ -244,76 +258,112 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
 
   return (
     <div className="space-y-4">
-      {/* رأس التبويبة والتشكيل */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 p-5">
-        <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-          <div>
-            <h2 className="text-xl font-black text-slate-800 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-blue-600" />
-              تحديد دوام الموظفين
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              إدارة وتعديل جدول الدوام (صباحي / مناوب) وتخصيص شفتات العمل لموظفي تشكيلك الإداري المباشر
-            </p>
+      {/* ── 1. شريط الزرين العلويين (مستطيل 1: تحديد دوام الموظفين | مستطيل 2: إشراف الإعلام) ── */}
+      {isMediaEligible && (
+        <div className="bg-white dark:bg-slate-800 rounded-2xl p-1.5 sm:p-2 shadow-xs border border-slate-200/90 dark:border-slate-700/80 flex items-center gap-2">
+          {/* مستطيل 1: الزر الأيمن تحديد دوام الموظفين */}
+          <button
+            type="button"
+            onClick={() => setSupervisionSubTab('roster')}
+            className={cn(
+              "flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer",
+              supervisionSubTab === 'roster'
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 scale-[1.01]"
+                : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:hover:bg-slate-700 dark:text-slate-200"
+            )}
+          >
+            <Clock className="w-4 h-4" />
+            <span>تحديد دوام الموظفين</span>
+          </button>
+
+          {/* مستطيل 2: الزر الأيسر إشراف الإعلام */}
+          <button
+            type="button"
+            onClick={() => setSupervisionSubTab('media')}
+            className={cn(
+              "flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer",
+              supervisionSubTab === 'media'
+                ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/25 scale-[1.01]"
+                : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:hover:bg-slate-700 dark:text-slate-200"
+            )}
+          >
+            <PieChart className="w-4 h-4" />
+            <span>إشراف الإعلام</span>
+          </button>
+        </div>
+      )}
+
+      {/* ── 2. عرض المحتوى بحسب الزر المختار ── */}
+      {isMediaEligible && supervisionSubTab === 'media' ? (
+        /* واجهة إشراف الإعلام (الأقسام الأربعة) */
+        <MediaSupervisionPanel />
+      ) : (
+        /* واجهة تحديد دوام الموظفين */
+        <>
+          {/* الشرح واسم التشكيل (مستطيل 3) - حذف كلمة "تحديد دوام الموظفين" واستبدالها بالزر */}
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 p-4 sm:p-5">
+            <div className="flex flex-col md:flex-row justify-between md:items-center gap-3">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                إدارة وتعديل جدول الدوام (صباحي / مناوب) وتخصيص شفتات العمل لموظفي تشكيلك الإداري المباشر
+              </p>
+
+              {/* محدد التشكيل إن كان مسؤولاً عن أكثر من تشكيل أو شارة الشعبة */}
+              {managedDepts.length > 1 ? (
+                <div className="flex items-center gap-2 self-start md:self-auto">
+                  <span className="text-xs font-bold text-slate-500">التشكيل:</span>
+                  <select
+                    value={selectedDeptId}
+                    onChange={e => setSelectedDeptId(e.target.value)}
+                    className="text-xs font-bold bg-slate-50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 dark:bg-slate-900 text-slate-800 dark:text-white outline-none"
+                  >
+                    {managedDepts.map(d => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.role === 'manager' ? 'مسؤول' : 'بديل مسؤول'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs px-3.5 py-1.5 rounded-xl font-bold border border-blue-100 dark:border-blue-800/50 self-start md:self-auto">
+                  <Building2 className="w-4 h-4 text-blue-600" />
+                  <span>{currentDept?.name}</span>
+                  <span className="opacity-60 text-[10px]">
+                    ({currentDept?.role === 'manager' ? 'المسؤول المباشر' : 'بديل المسؤول'})
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* محدد التشكيل إن كان مسؤولاً عن أكثر من تشكيل */}
-          {managedDepts.length > 1 ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500">التشكيل:</span>
-              <select
-                value={selectedDeptId}
-                onChange={e => setSelectedDeptId(e.target.value)}
-                className="text-xs font-bold bg-slate-50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 dark:bg-slate-900 text-slate-800 dark:text-white outline-none"
-              >
-                {managedDepts.map(d => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.role === 'manager' ? 'مسؤول' : 'بديل مسؤول'})
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs px-3.5 py-1.5 rounded-xl font-bold border border-blue-100 dark:border-blue-800/50 self-start md:self-auto">
-              <Building2 className="w-4 h-4 text-blue-600" />
-              <span>{currentDept?.name}</span>
-              <span className="opacity-60 text-[10px]">
-                ({currentDept?.role === 'manager' ? 'المسؤول المباشر' : 'بديل المسؤول'})
+          {/* حاوية الموظفين مقيدة بـ 3 أسماء كعرض طبيعي مع تفعيل السكرول عند التجاوز */}
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700/60 p-5 flex flex-col">
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100 dark:border-slate-700/50">
+              <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
+                <Users className="w-4 h-4 text-slate-500" />
+                قائمة موظفي التشكيل ({employees.length})
+              </h3>
+              <span className="text-[11px] text-slate-400">
+                (استخدم عجلة الماوس أو أسهم الكيبورد للتمرير عند تجاوز 3 موظفين)
               </span>
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* حاوية الموظفين مقيدة بـ 5 أسماء كحد أعلى مع شريط تمرير ناعم ومحافظة كاملة على أبعاد الصفحة */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700/60 p-5 flex flex-col">
-        <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100 dark:border-slate-700/50">
-          <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
-            <Users className="w-4 h-4 text-slate-500" />
-            قائمة موظفي التشكيل ({employees.length})
-          </h3>
-          <span className="text-[11px] text-slate-400">
-            (استخدم عجلة الماوس أو أسهم الكيبورد للتمرير عند تجاوز 5 موظفين)
-          </span>
-        </div>
-
-        {loadingEmployees ? (
-          <div className="py-14 text-center">
-            <Loader2 className="w-7 h-7 animate-spin mx-auto text-blue-600 mb-2" />
-            <p className="text-xs text-slate-500">جاري تحميل موظفي التشكيل...</p>
-          </div>
-        ) : employees.length === 0 ? (
-          <div className="py-12 text-center text-slate-500">
-            <Users className="w-10 h-10 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
-            <p className="text-xs font-bold">لا يوجد موظفون مسجلون ضمن هذا التشكيل حالياً.</p>
-          </div>
-        ) : (
-          <div
-            ref={containerRef}
-            tabIndex={0}
-            className="divide-y divide-slate-100 dark:divide-slate-700/50 max-h-[385px] overflow-y-auto custom-scrollbar pr-1 outline-none focus:ring-1 focus:ring-blue-500/20 rounded-xl"
-            title="قائمة الموظفين — يمكنك التنقل بالسهم لأعلى وأسفل"
-          >
+            {loadingEmployees ? (
+              <div className="py-14 text-center">
+                <Loader2 className="w-7 h-7 animate-spin mx-auto text-blue-600 mb-2" />
+                <p className="text-xs text-slate-500">جاري تحميل موظفي التشكيل...</p>
+              </div>
+            ) : employees.length === 0 ? (
+              <div className="py-12 text-center text-slate-500">
+                <Users className="w-10 h-10 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                <p className="text-xs font-bold">لا يوجد موظفون مسجلون ضمن هذا التشكيل حالياً.</p>
+              </div>
+            ) : (
+              <div
+                ref={containerRef}
+                tabIndex={0}
+                className="divide-y divide-slate-100 dark:divide-slate-700/50 max-h-[225px] overflow-y-auto custom-scrollbar pr-1 outline-none focus:ring-1 focus:ring-blue-500/20 rounded-xl"
+                title="قائمة الموظفين — يمكنك التنقل بالسهم لأعلى وأسفل"
+              >
             {employees.map((emp) => {
               const isEditing = editingEmpId === emp.id;
               const empSchedule = emp.work_schedule || workSchedules.find(s => s.id === emp.work_schedule_id);
@@ -444,6 +494,8 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* مودال تخصيص شفتات المناوبة الأسبوعية المعتمد في النظام */}
       {rosterEmployee && (

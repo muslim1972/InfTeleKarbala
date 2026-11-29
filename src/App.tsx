@@ -230,6 +230,11 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
   }
 
   if (needsRoleSelection) {
+    // مستوى الإشراف (الإعلام): لا يحتاج شاشة اختيار الأدوار بل يدخل مباشرة إلى لوحة الموظف (حيث تتوفر له تبويبة إشراف)
+    if (user?.admin_role === 'media' && !adminViewMode) {
+      return <Dashboard />;
+    }
+
     // إذا لم يختر المستخدم وضع الدخول بعد
     if (!adminViewMode) {
       return <AdminRoleSelector onSelect={setAdminViewMode as any} hasCapacities={hasCapacities} hasHR={hasHR} />;

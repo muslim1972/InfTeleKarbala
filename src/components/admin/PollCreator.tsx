@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import {
     PieChart, Save, ArrowLeft, CheckCircle2,
-    ListChecks, HelpCircle, MousePointerClick, BarChart3, Plus, Trash2, StopCircle, Edit, Archive, RefreshCw, Search, Link, Loader2, Eye, EyeOff
+    ListChecks, HelpCircle, MousePointerClick, BarChart3, Plus, Trash2, StopCircle, Edit, Archive, RefreshCw, Search, Link, Loader2, Eye, EyeOff, Printer
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'react-hot-toast';
 import { cn } from '../../lib/utils';
 import { useAuth } from '../../context/AuthContext';
 import { PollStats } from './PollStats';
+import { PollMatrixPrintModal } from './PollMatrixPrintModal';
 import { formatDate } from '../../utils/formatDate';
 import { DateInput } from '../ui/DateInput';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,6 +37,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
     const [isLoading, setIsLoading] = useState(false);
     const [pollsList, setPollsList] = useState<any[]>([]);
     const [selectedPollId, setSelectedPollId] = useState<string | null>(null);
+    const [printPollId, setPrintPollId] = useState<string | null>(null);
 
     // List View Filters
     const [showDeleted, setShowDeleted] = useState(false);
@@ -674,6 +676,18 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                                     <p className="text-xs text-gray-500 dark:text-white/40 group-hover:text-brand-green mt-2 transition-colors">
                                         انقر لعرض التفاصيل
                                     </p>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setPrintPollId(p.id);
+                                        }}
+                                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-300 rounded-lg text-xs font-bold border border-purple-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-2xs"
+                                        title="طباعة تقرير نواتج الاستطلاع بصيغة A4 عرضية"
+                                    >
+                                        <Printer className="w-3.5 h-3.5" />
+                                        <span>طباعة التقرير</span>
+                                    </button>
                                 </div>
 
                                 <div className="flex items-center gap-2 relative z-10">
@@ -1069,6 +1083,14 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* مودال طباعة تقرير مصفوفة الاستطلاع A4 بالعرض (Landscape) */}
+            {printPollId && (
+                <PollMatrixPrintModal
+                    pollId={printPollId}
+                    onClose={() => setPrintPollId(null)}
+                />
             )}
 
         </div>

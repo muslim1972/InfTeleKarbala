@@ -5,7 +5,7 @@ import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, M
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import toast from "react-hot-toast";
-import { isDeveloperLevel } from "../../utils/permissions";
+import { isDeveloperLevel, canAccessBiometricAdmin } from "../../utils/permissions";
 
 export type UserDashboardTab = 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'attendance_admin' | 'attendance_stats';
 
@@ -83,14 +83,9 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         isGovAllEnabled ||
         isSpecialAccount;
 
-    const canAccessBiometricAdmin = Boolean(
-        user?.admin_role === 'biometric' ||
-        user?.admin_role === 'attendance_supervisor' ||
-        user?.username === 'attend' ||
-        user?.has_attendance_access ||
-        isAdmin ||
-        isDeveloper
-    );
+    // تبويبة إدارة البصمة تظهر حصراً للأصناف الأربعة المعتمدة:
+    // (مشرف عام general، مطور developer، مشرف بصمة biometric/attend، ومن له checkbox في تبويبة المشرفون has_attendance_access)
+    const canAccessBiometricTab = canAccessBiometricAdmin(user);
 
     // التحقق من صلاحية الإشراف لمسؤولي التشكيلات وبدلائهم
     const [canAccessSupervision, setCanAccessSupervision] = useState(false);
@@ -129,7 +124,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         ...((canAccessSupervision || isAdmin || isDeveloper) ? [
             { id: 'supervision', label: 'إشراف', icon: ShieldCheck }
         ] as const : []),
-        ...(canAccessBiometricAdmin ? [
+        ...(canAccessBiometricTab ? [
             { id: 'attendance_admin', label: 'إدارة البصمة', icon: Fingerprint },
             { id: 'attendance_stats', label: 'الإحصاءات', icon: BarChart3 }
         ] as const : [])

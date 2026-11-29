@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import { useGovernorate } from '../../../context/GovernorateContext';
-import { isDeveloperLevel } from '../../../utils/permissions';
+import { canAccessBiometricAdmin } from '../../../utils/permissions';
 
 import WorkSchedulesTab from './WorkSchedulesTab';
 import WorkHoursModificationTab from './WorkHoursModificationTab';
@@ -31,10 +31,11 @@ type Tab = 'locations' | 'assignments' | 'deviceLogs' | 'deviceRequests' | 'work
 export default function AttendanceAdminSettings() {
   const { user } = useAuth();
   const { activeGovernorate } = useGovernorate();
-  const isHighAdmin = isDeveloperLevel(user?.admin_role);
-  const isAttendanceAdmin = isHighAdmin || user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.has_attendance_access === true || user?.username === 'attend';
-  const canManageDevices = user?.admin_role === 'general' || user?.admin_role === 'biometric';
-  const canManageKiosks = isHighAdmin || user?.admin_role === 'biometric' || user?.has_kiosk_access === true;
+  // الأصناف الأربعة المعتمدة حصراً بقرار الإدارة ومجلس المداولة (مشرف عام، مطور، مشرف بصمة، والمخول بالـ checkbox)
+  // تتطابق لديهم كافة الأقسام العشرة لإدارة البصمة بالتساوي التام دون استثناء
+  const isAttendanceAdmin = canAccessBiometricAdmin(user);
+  const canManageDevices = isAttendanceAdmin;
+  const canManageKiosks = isAttendanceAdmin;
   
   const [activeTab, setActiveTab] = useState<Tab>('liveBoard');
   const [isSubTabsMenuOpen, setIsSubTabsMenuOpen] = useState(false);

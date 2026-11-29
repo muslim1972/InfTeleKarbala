@@ -10,7 +10,7 @@ import { DashboardHeader } from "../components/admin/dashboard/DashboardHeader";
 import { useAuth } from "../context/AuthContext";
 import { lazy, Suspense } from "react";
 import { useTheme } from "../context/ThemeContext";
-import { isDeveloperLevel } from "../utils/permissions";
+import { isDeveloperLevel, canAccessBiometricAdmin } from "../utils/permissions";
 import { AndroidPackageCard } from "../components/admin/AndroidPackageCard";
 
 const TrainingAndPromotionHub = lazy(() => import("../features/training/components/TrainingAndPromotionHub").then(m => ({ default: m.TrainingAndPromotionHub })));
@@ -41,13 +41,7 @@ export const AdminDashboard = ({ onBack }: { onBack?: () => void }) => {
     // Strict helper just for account types (Role / Admin Role)
     const isRoleEditable = Boolean(isDeveloperLevel(currentUser?.admin_role) || currentUser?.admin_role === 'general' || currentUser?.full_name?.includes('مسلم عقيل') || currentUser?.full_name?.includes('مسلم قيل'));
     const canAddEmployee = isRoleEditable || currentUser?.admin_role === 'hr';
-    const canAccessAttendance = Boolean(
-        isDeveloperLevel(currentUser?.admin_role) ||
-        currentUser?.admin_role === 'biometric' ||
-        currentUser?.admin_role === 'attendance_supervisor' ||
-        currentUser?.username === 'attend' ||
-        currentUser?.has_attendance_access === true
-    );
+    const canAccessAttendance = canAccessBiometricAdmin(currentUser);
 
     // Determine default tab based on role or navigation state
     let baseTab = 'admin_manage';

@@ -25,6 +25,8 @@ export const AdminRoleSelector = ({ onSelect, hasCapacities = false, hasHR = fal
         user?.admin_role !== 'general' &&
         !isDeveloperLevel(user?.admin_role)
     );
+    // مشرف الإعلام يدير مهامه عبر تبويبة إشراف في لوحة الموظف ولا يحتاج بطاقة المشرف العامة
+    const isMediaAdmin = user?.admin_role === 'media';
 
     // البطاقات الإدارية والوظيفية (تم نقل التدريب والترفيع للوحة المشرف والحوافز للوحة المستخدم)
     const cards: {
@@ -52,7 +54,7 @@ export const AdminRoleSelector = ({ onSelect, hasCapacities = false, hasHR = fal
             icon: <ShieldCheck className="w-5 h-5 text-blue-500" />,
             hoverGlow: 'hover:shadow-[0_0_30px_rgba(59,130,246,0.2)]',
             iconBg: isDark ? 'bg-blue-500/20 border-blue-500/30 group-hover:bg-blue-500/30' : 'bg-blue-500/10 border-blue-500/20',
-            show: isAdmin && !isBiometricOnly,
+            show: isAdmin && !isBiometricOnly && !isMediaAdmin,
         },
         {
             id: 'capacities',

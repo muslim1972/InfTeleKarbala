@@ -39,3 +39,30 @@ export function canAccessHR(user: any): boolean {
     return false;
 }
 
+/** 
+ * هل يحق للمستخدم إدارة البصمة وظهور تبويبة إدارة البصمة بكافة أقسامها العشرة؟
+ * حصراً للأصناف الأربعة المعتمدة بقرار الإدارة:
+ * 1. المشرف العام (general)
+ * 2. المطور ومشرف IT (developer / it_supervisor)
+ * 3. مشرف البصمة ومسؤول المتابعة (biometric / attendance_supervisor / attend)
+ * 4. من يمتلك تفويض البصمة عبر الـ checkbox في تبويبة المشرفون (has_attendance_access === true)
+ */
+export function canAccessBiometricAdmin(user: any): boolean {
+    if (!user) return false;
+    const role = user.admin_role;
+
+    // 1. المشرف العام
+    if (role === 'general') return true;
+
+    // 2. المطور ومشرف IT
+    if (isDeveloperLevel(role)) return true;
+
+    // 3. مشرف البصمة
+    if (role === 'biometric' || role === 'attendance_supervisor' || user.username === 'attend') return true;
+
+    // 4. من لديه إشارة checkbox في تبويبة المشرفون
+    if (user.has_attendance_access === true) return true;
+
+    return false;
+}
+
