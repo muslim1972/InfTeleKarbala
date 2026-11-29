@@ -7,6 +7,7 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Toaster } from "react-hot-toast";
 import { Loader2 } from "lucide-react";
+import { AdminRoleSelector } from "./components/auth/AdminRoleSelector";
 import { AudioProvider } from "./context/AudioContext";
 import { ChatProvider } from "./context/ChatContext";
 import { KnowledgeProvider } from "./context/KnowledgeContext";
@@ -14,7 +15,8 @@ import { CallProvider } from "./context/CallContext"; // ✨ أضفنا مزود
 import { SnapshotProvider } from "./context/SnapshotContext"; // 📅 نظام النسخ الشهرية
 import { GovernorateProvider, useGovernorate } from "./context/GovernorateContext"; // 🌍 نظام المحافظات
 import { geolocationManager } from "./utils/GeolocationManager";
-import { isDeveloperLevel } from "./utils/permissions";
+import { supabase } from "./lib/supabase";
+import { isDeveloperLevel, canAccessHR } from "./utils/permissions";
 import { initializeOneSignal } from './services/notifications';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -90,6 +92,62 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
     return () => window.removeEventListener('switch_admin_view_mode', handleSwitchMode);
   }, []);
 
+  // ── فحص استحقاق "قسم تجهيز خدمات المعلوماتية" ───────────────────────
+  // المعرف الثابت لقسم "تجهيز خدمات المعلوماتية" من seed_departments.sql
+  const CAPACITIES_DEPT_ID = '33333333-2222-2222-2222-222222222222';
+
+  const [hasCapacities, setHasCapacities] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setHasCapacities(false);
+      return;
+    }
+
+    // 1. فحص صريح: إذا كان لديه صلاحية السعات مباشرة أو مشرف عام/مطور
+    const isUserAdmin = user.role === 'admin';
+    if (
+      user.has_capacities_access || 
+      (isUserAdmin && (isDeveloperLevel(user.admin_role) || user.admin_role === 'general' || user.admin_role === 'capacities'))
+    ) {
+      setHasCapacities(true);
+      return;
+    }
+
+    // 2. فحص تلقائي: هل ينتمي لقسم تجهيز خدمات المعلوماتية أو أقسامه الفرعية؟
+    if (!user.department_id) {
+      setHasCapacities(false);
+      return;
+    }
+
+    const checkDepartment = async () => {
+      if (!user.department_id) {
+          setHasCapacities(false);
+          return;
+      }
+      try {
+        // جلب القسم الحالي للموظف
+        const { data: dept } = await supabase
+          .from('departments')
+          .select('id, parent_id')
+          .eq('id', user.department_id)
+          .maybeSingle();
+
+        if (dept) {
+          // القسم نفسه أو القسم الأب هو "تجهيز خدمات المعلوماتية"
+          const isEligible =
+            dept.id === CAPACITIES_DEPT_ID ||
+            dept.parent_id === CAPACITIES_DEPT_ID;
+          setHasCapacities(isEligible);
+        }
+      } catch (err) {
+        console.error('فحص استحقاق السعات:', err);
+      }
+    };
+
+    checkDepartment();
+  }, [user]);
+
   // Reset view mode when user logs out
   useEffect(() => {
     if (!user) {
@@ -164,62 +222,74 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
 
   // ── توجيه المستخدم حسب الصلاحيات (للمستخدمين المسجلين فقط) ──
   const isAdmin = user.role === 'admin';
+  const hasHR = canAccessHR(user);
+  const needsRoleSelection = true; // All users now see the Welcome Dashboard
 
   if (user.role === 'visitor') {
     return <VisitorDashboard />;
   }
 
-  // ── أوضاع العرض المباشرة (عند التبديل من الهيدر أو الروابط) ──
-  // عرض واجهة السعات كـ iframe داخلي
-  if (adminViewMode === 'capacities') {
-    return <CapacitiesIframe onBack={() => setAdminViewMode(null)} />;
-  }
-  // عرض واجهة دورات الترفيع
-  if (adminViewMode === 'promotion') {
-    return (
-      <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة دورات الترفيع">
-        <PromotionCoursesPage onBack={() => setAdminViewMode(null)} />
-      </ErrorBoundary>
-    );
-  }
-  // عرض واجهة التدريب الصيفي
-  if (adminViewMode === 'training') {
-     return (
-       <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة التدريب الصيفي">
-         <SummerTrainingPage onBack={() => setAdminViewMode(null)} />
-       </ErrorBoundary>
-     );
-  }
-  // عرض الحوافز المستقلة
-  if (adminViewMode === 'user_incentives') {
-     return (
-       <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
-           <IncentivesTabContent isAdminView={false} onBack={() => setAdminViewMode(null)} />
-       </div>
-     );
-  }
-  // عرض الحضور والانصراف
-  if (adminViewMode === 'attendance') {
-     return (
-       <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
-           <AttendanceDashboard employeeId={user.id} onBack={() => setAdminViewMode(null)} />
-       </div>
-     );
-  }
-  // عرض واجهة الموارد البشرية
-  if (adminViewMode === 'hr') {
-    return (
-      <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة الموارد البشرية">
-        <HRDashboard onBack={() => setAdminViewMode(null)} />
-      </ErrorBoundary>
-    );
-  }
-  // عرض واجهة إدارة النظام للمشرفين المخولين (عند التبديل إليها)
-  if (adminViewMode === 'admin' && isAdmin) {
-    return <AdminDashboard onBack={() => setAdminViewMode(null)} />;
+  if (needsRoleSelection) {
+    // مستوى الإشراف (الإعلام): لا يحتاج شاشة اختيار الأدوار بل يدخل مباشرة إلى لوحة الموظف (حيث تتوفر له تبويبة إشراف)
+    if (user?.admin_role === 'media' && !adminViewMode) {
+      return <Dashboard />;
+    }
+
+    // إذا لم يختر المستخدم وضع الدخول بعد: عرض شاشة اختيار الأدوار بجميع بطاقاتها
+    if (!adminViewMode) {
+      return <AdminRoleSelector onSelect={setAdminViewMode as any} hasCapacities={hasCapacities} hasHR={hasHR} />;
+    }
+    // عرض واجهة السعات كـ iframe داخلي
+    if (adminViewMode === 'capacities') {
+      return <CapacitiesIframe onBack={() => setAdminViewMode(null)} />;
+    }
+    // عرض واجهة دورات الترفيع
+    if (adminViewMode === 'promotion') {
+      return (
+        <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة دورات الترفيع">
+          <PromotionCoursesPage onBack={() => setAdminViewMode(null)} />
+        </ErrorBoundary>
+      );
+    }
+    // عرض واجهة التدريب الصيفي
+    if (adminViewMode === 'training') {
+       return (
+         <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة التدريب الصيفي">
+           <SummerTrainingPage onBack={() => setAdminViewMode(null)} />
+         </ErrorBoundary>
+       );
+    }
+    // عرض الحوافز المستقلة لجميع المستخدمين
+    if (adminViewMode === 'user_incentives') {
+       return (
+         <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
+             <IncentivesTabContent isAdminView={false} onBack={() => setAdminViewMode(null)} />
+         </div>
+       );
+    }
+    // عرض الحضور والانصراف لجميع المستخدمين
+    if (adminViewMode === 'attendance') {
+       return (
+         <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
+             <AttendanceDashboard employeeId={user.id} onBack={() => setAdminViewMode(null)} />
+         </div>
+       );
+    }
+    // عرض واجهة الموارد البشرية
+    if (adminViewMode === 'hr') {
+      return (
+        <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة الموارد البشرية">
+          <HRDashboard onBack={() => setAdminViewMode(null)} />
+        </ErrorBoundary>
+      );
+    }
+    // عرض الواجهة المختارة
+    if (adminViewMode === 'user') return <Dashboard onBack={() => setAdminViewMode(null)} />;
+    if (adminViewMode === 'admin' && isAdmin) return <AdminDashboard onBack={() => setAdminViewMode(null)} />;
+    // fallback
+    return <Dashboard />;
   }
 
-  // الدخول المباشر والافتراضي لكافة المستخدمين إلى لوحة الموظف (Dashboard) دون شاشة ترحيب
   return <Dashboard />;
 };
 

@@ -12,7 +12,7 @@ interface MediaSupervisionPanelProps {
 export const MediaSupervisionPanel: React.FC<MediaSupervisionPanelProps> = ({ className = '' }) => {
   const [expandedSections, setExpandedSections] = useState({
     news_bar: false,
-    polls: true,
+    polls: false,
     directives: false,
     conferences: false,
   });

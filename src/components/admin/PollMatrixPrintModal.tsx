@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Printer, X, Loader2, FileSpreadsheet, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../utils/formatDate';
@@ -140,12 +141,23 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
     };
   }, [pollId]);
 
+  // إغلاق المودال بمفتاح Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const handlePrint = () => {
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex flex-col p-2 sm:p-4 overflow-y-auto">
       {/* Stylesheet الخاصة بالطباعة العرضية A4 Landscape */}
       <style>{`
         @media print {
@@ -195,33 +207,33 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
         }
       `}</style>
 
-      <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-7xl max-h-[94vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+      <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-[98vw] sm:max-w-7xl mx-auto my-auto flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
-        {/* شريط الإجراءات العلوي (لا يظهر في الطباعة) */}
-        <div className="p-4 sm:px-6 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3 no-print">
+        {/* شريط الإجراءات العلوي الثابت — واضح ومميز */}
+        <div className="sticky top-0 z-30 p-3 sm:px-6 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 no-print shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-600/10 text-purple-600 flex items-center justify-center border border-purple-500/20">
+            <div className="w-10 h-10 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 flex items-center justify-center border border-purple-500/20">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <span>تقرير نواتج الاستطلاع الرسمي</span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold">
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold">
                   ورقة A4 عرضية (Landscape)
                 </span>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
                 مصفوفة تقاطع أسماء الموظفين مرتبين أبجدياً مع أسئلة وإجابات الاستطلاع
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={handlePrint}
               disabled={loading || matrix.length === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/25 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
             >
               <Printer className="w-4 h-4" />
               <span>طباعة التقرير / حفظ PDF</span>
@@ -230,10 +242,11 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
-              title="إغلاق"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 border border-red-200 dark:border-red-800/40 transition-colors cursor-pointer active:scale-95"
+              title="إغلاق التقرير والرجوع"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
+              <span>إغلاق (رجوع)</span>
             </button>
           </div>
         </div>
@@ -372,7 +385,34 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
             </div>
           )}
         </div>
+
+        {/* شريط الإجراءات السفلي (لا يظهر في الطباعة) */}
+        <div className="p-3 sm:px-6 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 no-print">
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            إجمالي المشاركين: {matrix.length} موظفاً
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrint}
+              disabled={loading || matrix.length === 0}
+              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-sm active:scale-95"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>طباعة / حفظ PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-1 px-3.5 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer active:scale-95"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>إغلاق (رجوع)</span>
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
