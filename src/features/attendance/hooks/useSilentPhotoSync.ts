@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { supabase } from '../../../lib/supabase';
 import { getPendingSnapshots, removePendingSnapshot } from '../utils/pendingSnapshotStorage';
 import { uploadSnapshot } from '../utils/snapshotStorage';
 
@@ -28,6 +29,15 @@ export const useSilentPhotoSync = () => {
           if (item.attempts < 5) {
             const res = await uploadSnapshot(item.base64Data, `recovery_${item.userId}`);
             if (res.url) {
+              try {
+                await supabase.rpc('link_recovered_snapshot', {
+                  p_user_id: item.userId,
+                  p_snapshot_url: res.url,
+                  p_timestamp: item.timestamp || null,
+                });
+              } catch (linkErr) {
+                console.warn('[SilentPhotoSync] link_recovered_snapshot error:', linkErr);
+              }
               await removePendingSnapshot(item.id);
             } else {
               item.attempts += 1;

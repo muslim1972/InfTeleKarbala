@@ -1,5 +1,5 @@
 {
- "created": "2026-11-29T09:54:02.320Z",
+ "created": "2026-11-29T19:12:33.879Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -355,7 +355,7 @@
   },
   "src/components/features/DisbursedIncentivesCard.tsx": {
    "brick": "FE-INC-01",
-   "sha": "9273c884b2f4"
+   "sha": "b9d88accb5bd"
   },
   "src/components/features/FinancialCard.tsx": {
    "brick": "FE-FIN-01",
@@ -727,7 +727,7 @@
   },
   "src/features/attendance/hooks/useSilentPhotoSync.ts": {
    "brick": "FE-ATT-01",
-   "sha": "0bdc2f4b0aa1"
+   "sha": "a266503401cb"
   },
   "src/features/attendance/index.ts": {
    "brick": "FE-ATT-01",
@@ -1892,6 +1892,14 @@
   "supabase/migrations/20261129130000_strict_kiosk_block_and_tab_linked_snapshot_read.sql": {
    "brick": "BE-MIG-01",
    "sha": "5b4e606fba0c"
+  },
+  "supabase/migrations/20261129214500_add_total_points_to_official_incentive_payouts.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "2032bde63220"
+  },
+  "supabase/migrations/20261129221500_add_link_recovered_snapshot_rpc.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "df7025b67f85"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

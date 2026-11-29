@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../context/ThemeContext';
-import { Coins, Calendar, Loader2, Sparkles } from 'lucide-react';
+import { Coins, Loader2, Sparkles } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface PayoutRow {
@@ -10,6 +10,7 @@ interface PayoutRow {
     month: number;
     month_label: string;
     amount: number;
+    total_points?: number | null;
 }
 
 interface DisbursedIncentivesCardProps {
@@ -35,7 +36,7 @@ export const DisbursedIncentivesCard = ({ userId, jobNumber, employeeName }: Dis
             try {
                 let query = supabase
                     .from('official_incentive_payouts')
-                    .select('id, year, month, month_label, amount')
+                    .select('id, year, month, month_label, amount, total_points')
                     .eq('year', 2026)
                     .order('month', { ascending: true });
 
@@ -136,11 +137,16 @@ export const DisbursedIncentivesCard = ({ userId, jobNumber, employeeName }: Dis
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 sm:gap-2.5">
                 {payouts.map((item) => {
                     const isZero = Number(item.amount) <= 0;
+                    const pointsNum = item.total_points != null ? Number(item.total_points) : null;
+                    const pointsStr = pointsNum != null
+                        ? (pointsNum % 1 === 0 ? pointsNum.toString() : pointsNum.toFixed(2))
+                        : null;
+
                     return (
                         <div
                             key={item.id}
                             className={cn(
-                                "rounded-xl p-2.5 sm:p-3 border flex flex-col justify-between transition-all",
+                                "rounded-xl p-2.5 sm:p-3 border flex flex-col justify-between transition-all gap-1.5",
                                 isZero
                                     ? theme === 'light'
                                         ? "bg-slate-50/80 border-slate-200/70 text-slate-500"
@@ -150,31 +156,39 @@ export const DisbursedIncentivesCard = ({ userId, jobNumber, employeeName }: Dis
                                         : "bg-slate-800/70 border-emerald-500/20 hover:border-emerald-500/40"
                             )}
                         >
-                            <div className="flex items-center justify-between gap-1 mb-1.5">
+                            {/* السطر الأول: اسم الشهر على اليمين والمبلغ فقط على اليسار بدون أيقونة التقويم */}
+                            <div className="flex items-center justify-between gap-1">
                                 <span className={cn(
-                                    "text-[11px] font-bold",
+                                    "text-xs sm:text-sm font-bold truncate",
                                     isZero
                                         ? "text-slate-400"
-                                        : theme === 'light' ? "text-emerald-800" : "text-emerald-300"
+                                        : theme === 'light' ? "text-emerald-900" : "text-emerald-200"
                                 )}>
                                     شهر {item.month_label}
                                 </span>
-                                <Calendar className={cn(
-                                    "w-3 h-3 shrink-0",
-                                    isZero ? "text-slate-300 dark:text-slate-600" : "text-emerald-500/70"
-                                )} />
-                            </div>
-
-                            <div className="flex items-baseline gap-1" dir="ltr">
-                                <span className={cn(
-                                    "text-base sm:text-lg font-black tabular-nums tracking-tight",
-                                    isZero
-                                        ? "text-slate-400 dark:text-slate-500"
-                                        : theme === 'light' ? "text-slate-900" : "text-white"
-                                )}>
+                                <span
+                                    className={cn(
+                                        "text-xs sm:text-sm font-black tabular-nums tracking-tight",
+                                        isZero
+                                            ? "text-slate-400 dark:text-slate-500"
+                                            : theme === 'light' ? "text-slate-900" : "text-white"
+                                    )}
+                                    dir="ltr"
+                                >
                                     {formatNumber(item.amount)}
                                 </span>
-                                <span className="text-[10px] font-semibold opacity-60">د.ع</span>
+                            </div>
+
+                            {/* السطر الثاني: عدد النقاط */}
+                            <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-emerald-500/10 dark:border-slate-700/50">
+                                <span className={cn(
+                                    "font-bold",
+                                    isZero
+                                        ? "text-slate-400 dark:text-slate-500"
+                                        : theme === 'light' ? "text-emerald-700" : "text-emerald-300"
+                                )}>
+                                    {pointsStr != null ? `عدد النقاط = ${pointsStr} نقطة` : 'عدد النقاط = --'}
+                                </span>
                             </div>
                         </div>
                     );
