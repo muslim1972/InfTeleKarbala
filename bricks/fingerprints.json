@@ -1,5 +1,5 @@
 {
- "created": "2026-11-28T23:54:07.917Z",
+ "created": "2026-11-29T09:14:42.376Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -819,7 +819,7 @@
   },
   "src/features/attendance/utils/snapshotStorage.ts": {
    "brick": "FE-ATT-01",
-   "sha": "d76af861e145"
+   "sha": "7f8d5aea2f61"
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
@@ -1880,6 +1880,14 @@
   "supabase/migrations/20261129030000_sec06_instant_session_revocation.sql": {
    "brick": "BE-MIG-01",
    "sha": "1d34e1bcc24a"
+  },
+  "supabase/migrations/20261129113000_fix_attendance_snapshots_rls_for_employees.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "ca21a338994b"
+  },
+  "supabase/migrations/20261129121500_strict_supervisor_only_snapshot_read.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "763ac6feb4cf"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -61,7 +61,7 @@ export const uploadSnapshot = async (base64Data: string, prefix: string = 'snaps
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const { data, error } = await client.storage
         .from('attendance-snapshots')
-        .upload(fileName, uInt8Array.buffer, { contentType, upsert: true });
+        .upload(fileName, uInt8Array.buffer, { contentType, upsert: false });
 
       if (!error) {
         const { data: publicUrlData } = client.storage
