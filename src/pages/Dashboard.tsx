@@ -1,5 +1,4 @@
 import { useState, useEffect, Suspense, lazy } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams, useLocation } from "react-router-dom";
 import { Layout } from "../components/layout/Layout";
 import { TabSystem, type UserDashboardTab } from "../components/features/TabSystem";
@@ -9,13 +8,12 @@ import { AudioHub } from "../components/features/AudioHub";
 import { FinancialTabContent } from "../components/features/FinancialTabContent";
 import { AdministrativeTabContent } from "../components/features/AdministrativeTabContent";
 import { KnowledgeTabContent } from "../components/features/knowledge/KnowledgeTabContent";
-import { EmployeeSearch } from "../components/shared/EmployeeSearch";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { isDeveloperLevel } from "../utils/permissions";
 import { supabase } from "../lib/supabase";
-import { Loader2, User, Activity, Scissors, Clock, Search, X } from "lucide-react";
+import { Loader2, User, Activity, Scissors, Clock } from "lucide-react";
 import { cn } from "../lib/utils";
 
 const AttendanceAdminSettings = lazy(() => import("../features/attendance").then(m => ({ default: m.AttendanceAdminSettings })));
@@ -146,20 +144,6 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         checkSupervisorRole();
         return () => { isMounted = false; };
     }, [user?.id, user?.role, user?.admin_role]);
-
-    // صلاحية استخدام المكبرة للبحث السريع: المشرف العام، المطور، مشرف HR، ومسؤولو التشكيلات الإدارية
-    const canUseGlobalSearch = Boolean(
-        (user?.role === 'admin' && (
-            isDeveloperLevel(user?.admin_role) ||
-            user?.admin_role === 'general' ||
-            user?.admin_role === 'hr' ||
-            user?.admin_role === 'it_supervisor'
-        )) ||
-        user?.full_name?.includes('مسلم عقيل') ||
-        user?.full_name?.includes('مسلم قيل') ||
-        canAccessDutyRoster
-    );
-    const [showFloatingSearch, setShowFloatingSearch] = useState(false);
 
     const [activeAdminSubTab, setActiveAdminSubTab] = useState<'basic' | 'movements' | 'leaves' | 'duty_roster'>('basic');
 
@@ -346,93 +330,6 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                     />
                 )}
             </div>
-
-            {/* زر المكبرة العائم للبحث السريع عن موظف — بارز برتبة z-[70] ليعلو فوق كامل الترويسة وأشرطة التبويبات */}
-            {canUseGlobalSearch && !showFloatingSearch && (
-                <div className="fixed top-24 sm:top-28 left-2 sm:left-6 z-[70] animate-in fade-in zoom-in duration-300">
-                    <button
-                        type="button"
-                        onClick={() => setShowFloatingSearch(true)}
-                        className={cn(
-                            "p-2.5 sm:p-3 rounded-2xl transition-all duration-300 shadow-xl backdrop-blur-2xl border-2 active:scale-95 flex items-center justify-center group ring-2 ring-brand-green/30",
-                            theme === 'light'
-                                ? "bg-white/95 border-brand-green/30 text-gray-800 hover:text-brand-green hover:border-brand-green shadow-gray-400/50"
-                                : "bg-slate-900/95 border-brand-green/40 text-white hover:text-brand-yellow hover:border-brand-yellow shadow-black/80"
-                        )}
-                        title="البحث السريع عن موظف"
-                    >
-                        <Search className="w-5 h-5 transition-transform group-hover:scale-110 text-brand-green dark:text-brand-yellow" />
-                    </button>
-                </div>
-            )}
-
-            {/* نافذة البحث العائمة الذكية عبر Portal */}
-            {canUseGlobalSearch && showFloatingSearch && typeof document !== 'undefined' && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9990] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200 font-tajawal"
-                    onClick={() => setShowFloatingSearch(false)}
-                >
-                    <div 
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="البحث السريع عن موظف"
-                        className={cn(
-                            "w-full max-w-lg rounded-3xl p-4 sm:p-5 shadow-2xl border space-y-4 animate-in zoom-in-95 duration-200 overflow-visible",
-                            theme === 'light'
-                                ? "bg-white border-gray-200 shadow-xl"
-                                : "bg-slate-900 border-white/10 shadow-2xl"
-                        )}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="p-2 rounded-xl bg-brand-green/10 text-brand-green">
-                                    <Search className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <h3 className={cn("font-bold text-sm sm:text-base", theme === 'light' ? "text-gray-900" : "text-white")}>
-                                        البحث السريع عن موظف
-                                    </h3>
-                                    <p className="text-[11px] text-muted-foreground">
-                                        اكتب اسم الموظف أو رقمه الوظيفي للانتقال إلى ملفه مباشرة
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setShowFloatingSearch(false)}
-                                className={cn(
-                                    "p-1.5 rounded-xl transition-colors",
-                                    theme === 'light' ? "hover:bg-gray-100 text-gray-500" : "hover:bg-white/10 text-white/60"
-                                )}
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        <div className="relative overflow-visible">
-                            <EmployeeSearch
-                                portalClassName="z-[10000]"
-                                onSelect={(sug) => {
-                                    setShowFloatingSearch(false);
-                                    window.dispatchEvent(new CustomEvent('admin_select_employee', { detail: sug }));
-                                    setActiveTab('manage_employees');
-                                }}
-                                placeholder="اكتب اسم الموظف أو رقمه الوظيفي..."
-                                autoFocus={true}
-                                showIcon={true}
-                                inputClassName={cn(
-                                    "w-full border rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-green/40 transition-all",
-                                    theme === 'light'
-                                        ? "bg-gray-50 border-gray-200 text-black placeholder:text-gray-400"
-                                        : "bg-white/5 border-white/10 text-white placeholder:text-white/40"
-                                )}
-                            />
-                        </div>
-                    </div>
-                </div>,
-                document.body
-            )}
         </Layout>
     );
 };
