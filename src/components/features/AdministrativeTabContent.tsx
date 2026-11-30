@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { AdministrativeMovementsCard } from "./AdministrativeMovementsCard";
+import { SupervisedDutyRoster } from "../../features/attendance/components/SupervisedDutyRoster";
 import { GlassCard } from "../ui/GlassCard";
 import { cn } from "../../lib/utils";
 import { getRoleLabel } from "../../utils/formatRoles";
@@ -44,7 +45,7 @@ interface AdministrativeTabContentProps {
     departmentInfo: { name: string; managerName: string; sectionName?: string; deptName?: string };
     openSection: string | null;
     toggleSection: (section: string) => void;
-    activeSubTab?: 'basic' | 'movements' | 'leaves';
+    activeSubTab?: 'basic' | 'movements' | 'leaves' | 'duty_roster';
 }
 
 const basicInfoFields: BasicInfoField[] = [
@@ -319,6 +320,13 @@ export const AdministrativeTabContent = ({
                         </div>
                     </div>
                 </div>
+            </motion.div>
+            )}
+
+            {/* إدارة دوام الكادر (تظهر حصراً لمسؤولي التشكيلات الإدارية والإشراف) */}
+            {activeSubTab === 'duty_roster' && (
+            <motion.div variants={itemVariants} className="w-full">
+                <SupervisedDutyRoster user={user} />
             </motion.div>
             )}
         </motion.div>

@@ -1,19 +1,21 @@
 import { useState, useEffect, Suspense, lazy } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams, useLocation } from "react-router-dom";
 import { Layout } from "../components/layout/Layout";
 import { TabSystem, type UserDashboardTab } from "../components/features/TabSystem";
-import { UserPolls } from "../components/features/UserPolls";
+import { MediaTabContent } from "../components/features/MediaTabContent";
 import { RequestsTabContent } from "../features/requests/components/RequestsTabContent";
 import { AudioHub } from "../components/features/AudioHub";
 import { FinancialTabContent } from "../components/features/FinancialTabContent";
 import { AdministrativeTabContent } from "../components/features/AdministrativeTabContent";
 import { KnowledgeTabContent } from "../components/features/knowledge/KnowledgeTabContent";
-import { SupervisedDutyRoster } from "../features/attendance/components/SupervisedDutyRoster";
+import { EmployeeSearch } from "../components/shared/EmployeeSearch";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { isDeveloperLevel } from "../utils/permissions";
-import { Loader2, User, Activity, Scissors } from "lucide-react";
+import { supabase } from "../lib/supabase";
+import { Loader2, User, Activity, Scissors, Clock, Search, X } from "lucide-react";
 import { cn } from "../lib/utils";
 
 const AttendanceAdminSettings = lazy(() => import("../features/attendance").then(m => ({ default: m.AttendanceAdminSettings })));
@@ -49,7 +51,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
 
     const allowedTabs = [
         'attendance_checkin', 'financial', 'administrative', 'polls', 'requests', 'incentives', 
-        'training_courses', 'audio', 'knowledge', 'supervision', 'capacities', 'hr_system', 
+        'training_courses', 'audio', 'knowledge', 'capacities', 'hr_system', 
         'manage_employees', 'departments', 'supervisors', 'attendance_admin', 'attendance_stats'
     ];
 
@@ -117,9 +119,49 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         window.scrollTo({ top: 0, behavior: 'instant' });
     }, [activeTab]);
 
-    const [activeAdminSubTab, setActiveAdminSubTab] = useState<'basic' | 'movements' | 'leaves'>('basic');
+    // التحقق من صلاحية إدارة دوام الكادر (مسؤولو وبدلاء التشكيلات الإدارية، المشرف العام، المطور، ومشرف HR)
+    const [canAccessDutyRoster, setCanAccessDutyRoster] = useState(false);
 
-    const handleSelectAdminSubTab = (subTab: 'basic' | 'movements' | 'leaves') => {
+    useEffect(() => {
+        if (!user?.id) return;
+        if (user.role === 'admin' && (isDeveloperLevel(user.admin_role) || user.admin_role === 'general' || user.admin_role === 'hr')) {
+            setCanAccessDutyRoster(true);
+            return;
+        }
+        let isMounted = true;
+        const checkSupervisorRole = async () => {
+            try {
+                const { count } = await supabase
+                    .from('departments')
+                    .select('id', { count: 'exact', head: true })
+                    .or(`manager_id.eq.${user.id},deputy_manager_id.eq.${user.id}`);
+
+                if (isMounted && count && count > 0) {
+                    setCanAccessDutyRoster(true);
+                }
+            } catch (err) {
+                // Ignore silent check errors
+            }
+        };
+        checkSupervisorRole();
+        return () => { isMounted = false; };
+    }, [user?.id, user?.role, user?.admin_role]);
+
+    // صلاحية استخدام المكبرة العائمة للبحث السريع (المشرف العام، المطور، ومشرف HR)
+    const canUseGlobalSearch = Boolean(
+        user?.role === 'admin' && (
+            isDeveloperLevel(user?.admin_role) ||
+            user?.admin_role === 'general' ||
+            user?.admin_role === 'hr' ||
+            user?.full_name?.includes('مسلم عقيل') ||
+            user?.full_name?.includes('مسلم قيل')
+        )
+    );
+    const [showFloatingSearch, setShowFloatingSearch] = useState(false);
+
+    const [activeAdminSubTab, setActiveAdminSubTab] = useState<'basic' | 'movements' | 'leaves' | 'duty_roster'>('basic');
+
+    const handleSelectAdminSubTab = (subTab: 'basic' | 'movements' | 'leaves' | 'duty_roster') => {
         setActiveAdminSubTab(subTab);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -132,11 +174,13 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
 
     const adminStickySubHeader = activeTab === 'administrative' ? (
         <div className={cn(
-            "grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl border backdrop-blur-xl shadow-md",
+            "grid gap-1.5 p-1.5 rounded-2xl border backdrop-blur-xl shadow-md select-none",
+            canAccessDutyRoster ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
             theme === 'light'
                 ? "bg-white/95 border-gray-200/80 shadow-gray-200/40"
                 : "bg-[#0f172a]/90 border-white/10 shadow-black/40"
         )}>
+            {/* 1. المعلومات الأساسية */}
             <button
                 type="button"
                 onClick={() => handleSelectAdminSubTab('basic')}
@@ -153,6 +197,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 <span className="truncate">المعلومات الاساسية</span>
             </button>
 
+            {/* 2. الحركات */}
             <button
                 type="button"
                 onClick={() => handleSelectAdminSubTab('movements')}
@@ -169,6 +214,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 <span className="truncate">الحركات</span>
             </button>
 
+            {/* 3. الإجازات */}
             <button
                 type="button"
                 onClick={() => handleSelectAdminSubTab('leaves')}
@@ -184,6 +230,25 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 <Scissors className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">الاجازات ({currentYearRecord?.leaves_taken || 0})</span>
             </button>
+
+            {/* 4. إدارة دوام الكادر (تظهر حصراً لمسؤولي التشكيلات الإدارية والإشراف) */}
+            {canAccessDutyRoster && (
+                <button
+                    type="button"
+                    onClick={() => handleSelectAdminSubTab('duty_roster')}
+                    className={cn(
+                        "flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
+                        activeAdminSubTab === 'duty_roster'
+                            ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25"
+                            : theme === 'light'
+                                ? "text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                                : "text-slate-300 hover:bg-white/5 hover:text-white"
+                    )}
+                >
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">إدارة دوام الكادر</span>
+                </button>
+            )}
         </div>
     ) : undefined;
 
@@ -191,7 +256,6 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         activeTab === 'attendance_checkin' || 
         activeTab === 'attendance_admin' || 
         activeTab === 'attendance_stats' || 
-        activeTab === 'supervision' || 
         activeTab === 'capacities' || 
         activeTab === 'hr_system' ||
         activeTab === 'manage_employees' ||
@@ -207,7 +271,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                         <AttendanceDashboard employeeId={user?.id || ''} />
                     </Suspense>
                 ) : activeTab === 'polls' ? (
-                    <UserPolls />
+                    <MediaTabContent />
                 ) : activeTab === 'requests' ? (
                     <RequestsTabContent />
                 ) : activeTab === 'incentives' ? (
@@ -222,8 +286,6 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                     <KnowledgeTabContent />
                 ) : activeTab === 'audio' ? (
                     <AudioHub />
-                ) : activeTab === 'supervision' ? (
-                    <SupervisedDutyRoster user={user} />
                 ) : activeTab === 'capacities' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-purple-600" /></div>}>
                         <div className="w-full h-[calc(100vh-140px)] sm:h-[calc(100vh-160px)] min-h-[550px] rounded-2xl overflow-hidden shadow-lg border border-purple-500/20 bg-background">
@@ -282,6 +344,93 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                     />
                 )}
             </div>
+
+            {/* زر المكبرة العائم للبحث السريع عن موظف (المشرف العام، المطور، ومشرف HR) */}
+            {canUseGlobalSearch && !showFloatingSearch && (
+                <div className="fixed top-24 left-3 sm:left-6 z-40 animate-in fade-in zoom-in duration-300">
+                    <button
+                        type="button"
+                        onClick={() => setShowFloatingSearch(true)}
+                        className={cn(
+                            "p-2.5 rounded-2xl transition-all duration-300 shadow-lg backdrop-blur-xl border active:scale-95 flex items-center justify-center group",
+                            theme === 'light'
+                                ? "bg-white/95 border-gray-200/90 text-gray-700 hover:text-brand-green hover:border-brand-green/30 shadow-gray-200/50"
+                                : "bg-slate-900/95 border-white/10 text-white/80 hover:text-brand-green hover:border-brand-green/40 shadow-black/50"
+                        )}
+                        title="البحث السريع عن موظف"
+                    >
+                        <Search className="w-5 h-5 transition-transform group-hover:scale-110" />
+                    </button>
+                </div>
+            )}
+
+            {/* نافذة البحث العائمة الذكية عبر Portal */}
+            {canUseGlobalSearch && showFloatingSearch && typeof document !== 'undefined' && createPortal(
+                <div 
+                    className="fixed inset-0 z-[9990] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200 font-tajawal"
+                    onClick={() => setShowFloatingSearch(false)}
+                >
+                    <div 
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="البحث السريع عن موظف"
+                        className={cn(
+                            "w-full max-w-lg rounded-3xl p-4 sm:p-5 shadow-2xl border space-y-4 animate-in zoom-in-95 duration-200 overflow-visible",
+                            theme === 'light'
+                                ? "bg-white border-gray-200 shadow-xl"
+                                : "bg-slate-900 border-white/10 shadow-2xl"
+                        )}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="p-2 rounded-xl bg-brand-green/10 text-brand-green">
+                                    <Search className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className={cn("font-bold text-sm sm:text-base", theme === 'light' ? "text-gray-900" : "text-white")}>
+                                        البحث السريع عن موظف
+                                    </h3>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        اكتب اسم الموظف أو رقمه الوظيفي للانتقال إلى ملفه مباشرة
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowFloatingSearch(false)}
+                                className={cn(
+                                    "p-1.5 rounded-xl transition-colors",
+                                    theme === 'light' ? "hover:bg-gray-100 text-gray-500" : "hover:bg-white/10 text-white/60"
+                                )}
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="relative overflow-visible">
+                            <EmployeeSearch
+                                portalClassName="z-[10000]"
+                                onSelect={(sug) => {
+                                    setShowFloatingSearch(false);
+                                    window.dispatchEvent(new CustomEvent('admin_select_employee', { detail: sug }));
+                                    setActiveTab('manage_employees');
+                                }}
+                                placeholder="اكتب اسم الموظف أو رقمه الوظيفي..."
+                                autoFocus={true}
+                                showIcon={true}
+                                inputClassName={cn(
+                                    "w-full border rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-green/40 transition-all",
+                                    theme === 'light'
+                                        ? "bg-gray-50 border-gray-200 text-black placeholder:text-gray-400"
+                                        : "bg-white/5 border-white/10 text-white placeholder:text-white/40"
+                                )}
+                            />
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
         </Layout>
     );
 };

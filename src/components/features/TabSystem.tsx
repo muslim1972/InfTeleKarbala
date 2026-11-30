@@ -1,13 +1,13 @@
 import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { cn } from "../../lib/utils";
-import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, ShieldCheck, Network, Briefcase, UserCog, Building2, Shield } from "lucide-react";
+import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, Network, Briefcase, UserCog, Building2, Shield } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import toast from "react-hot-toast";
 import { isDeveloperLevel, canAccessBiometricAdmin, canAccessHR } from "../../utils/permissions";
 
-export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'capacities' | 'hr_system' | 'manage_employees' | 'departments' | 'supervisors' | 'attendance_admin' | 'attendance_stats';
+export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'capacities' | 'hr_system' | 'manage_employees' | 'departments' | 'supervisors' | 'attendance_admin' | 'attendance_stats';
 
 interface TabSystemProps {
     activeTab: UserDashboardTab;
@@ -86,30 +86,6 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
     // تبويبة إدارة البصمة تظهر حصراً للأصناف الأربعة المعتمدة:
     // (مشرف عام general، مطور developer، مشرف بصمة biometric/attend، ومن له checkbox في تبويبة المشرفون has_attendance_access)
     const canAccessBiometricTab = canAccessBiometricAdmin(user);
-
-    // التحقق من صلاحية الإشراف لمسؤولي التشكيلات وبدلائهم
-    const [canAccessSupervision, setCanAccessSupervision] = useState(false);
-
-    useEffect(() => {
-        if (!user?.id) return;
-        let isMounted = true;
-        const checkSupervisorRole = async () => {
-            try {
-                const { count } = await supabase
-                    .from('departments')
-                    .select('id', { count: 'exact', head: true })
-                    .or(`manager_id.eq.${user.id},deputy_manager_id.eq.${user.id}`);
-                
-                if (isMounted && count && count > 0) {
-                    setCanAccessSupervision(true);
-                }
-            } catch (err) {
-                // Ignore silent check errors
-            }
-        };
-        checkSupervisorRole();
-        return () => { isMounted = false; };
-    }, [user?.id]);
 
     // فحص استحقاق "قسم تجهيز خدمات المعلوماتية"
     const [hasCapacities, setHasCapacities] = useState(false);
@@ -215,9 +191,6 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         { id: 'requests', label: 'الطلبات', icon: ClipboardList },
         { id: 'knowledge', label: 'عزز معلوماتك', icon: GraduationCap },
         { id: 'audio', label: 'القرآن الكريم', icon: Music },
-        ...((canAccessSupervision || isAdmin || isDeveloper) ? [
-            { id: 'supervision', label: 'إشراف', icon: ShieldCheck }
-        ] as const : []),
         ...(hasCapacities ? [
             { id: 'capacities', label: 'قسم تجهيز خدمات المعلوماتية', icon: Network }
         ] as const : []),

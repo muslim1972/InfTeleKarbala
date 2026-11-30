@@ -1,9 +1,9 @@
 {
- "created": "2026-11-30T01:15:06.012Z",
+ "created": "2026-11-30T02:10:23.324Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "deb81f27564c"
+   "sha": "e22399be7fe2"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -211,7 +211,7 @@
   },
   "src/components/admin/dashboard/EmployeesManagementHub.tsx": {
    "brick": "FE-HR-01",
-   "sha": "181665ace269"
+   "sha": "e7b4ac5325fb"
   },
   "src/components/admin/dashboard/TabAddEmployee.tsx": {
    "brick": "FE-HR-01",
@@ -355,7 +355,7 @@
   },
   "src/components/features/AdministrativeTabContent.tsx": {
    "brick": "FE-HR-01",
-   "sha": "90222f3b01ff"
+   "sha": "2b36acfbee57"
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
@@ -393,6 +393,10 @@
    "brick": "FE-INC-01",
    "sha": "a1e5cf2001a9"
   },
+  "src/components/features/MediaTabContent.tsx": {
+   "brick": "FE-MED-01",
+   "sha": "edad94c16fa7"
+  },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
    "sha": "793351622b82"
@@ -415,7 +419,7 @@
   },
   "src/components/features/TabSystem.tsx": {
    "brick": "FE-UI-01",
-   "sha": "3d2a10a02b2c"
+   "sha": "0f91f9a875d8"
   },
   "src/components/features/TrainingPollsList.tsx": {
    "brick": "FE-TRN-01",
@@ -683,7 +687,7 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "0aaf3d5a2f91"
+   "sha": "f1798d6da978"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
@@ -1323,7 +1327,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "f52bfc0c634d"
+   "sha": "6f48a7cf0b28"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",

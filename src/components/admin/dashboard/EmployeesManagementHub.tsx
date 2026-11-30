@@ -58,6 +58,17 @@ export const EmployeesManagementHub = () => {
         }
     }, [selectedEmployee?.id, selectedAdminYear, activeManageSubTab]);
 
+    // الاستماع لحدث اختيار الموظف من زر البحث العائم (المكبرة)
+    useEffect(() => {
+        const handleAdminSelect = (e: any) => {
+            if (e.detail?.id) {
+                loadEmployeeData(e.detail.id);
+            }
+        };
+        window.addEventListener('admin_select_employee', handleAdminSelect);
+        return () => window.removeEventListener('admin_select_employee', handleAdminSelect);
+    }, [loadEmployeeData]);
+
     const handleToggleRecordSection = (section: string) => {
         setOpenRecordSection(prev => prev === section ? null : section);
     };

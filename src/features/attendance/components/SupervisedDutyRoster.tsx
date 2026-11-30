@@ -13,17 +13,12 @@ import {
   X,
   Loader2,
   Building2,
-  AlertCircle,
-  Clock,
-  PieChart
+  AlertCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { workLocationService } from '../services/workLocationService';
 import EmployeeRosterModal from './EmployeeRosterModal';
-import { MediaSupervisionPanel } from '../../../components/admin/MediaSupervisionPanel';
-import { isDeveloperLevel } from '../../../utils/permissions';
-import { cn } from '../../../lib/utils';
 
 interface SupervisedDutyRosterProps {
   user: any;
@@ -62,15 +57,6 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
 
   // مرجع الحاوية للتحكم بالتمرير وأسهم الكيبورد
   const containerRef = useRef<HTMLDivElement>(null);
-
-  // التحقق من أهلية إشراف الإعلام (مشرف الإعلام، المشرف العام، المطور، أو مسؤول شعبة العلاقات والإعلام)
-  const isMediaEligible = Boolean(
-    user?.admin_role === 'media' ||
-    user?.admin_role === 'general' ||
-    isDeveloperLevel(user?.admin_role) ||
-    managedDepts.some(d => d.name.includes('إعلام') || d.name.includes('اعلام') || d.name.includes('العلاقات'))
-  );
-  const [supervisionSubTab, setSupervisionSubTab] = useState<'roster' | 'media'>('roster');
 
   // 1. جلب التشكيلات التي يكون المستخدم مسؤولاً عنها أو نائباً/بديلاً لها
   const loadManagedDepartments = useCallback(async () => {
@@ -258,50 +244,8 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
 
   return (
     <div className="space-y-4">
-      {/* ── 1. شريط الزرين العلويين (مستطيل 1: تحديد دوام الموظفين | مستطيل 2: إشراف الإعلام) ── */}
-      {isMediaEligible && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-1.5 sm:p-2 shadow-xs border border-slate-200/90 dark:border-slate-700/80 flex items-center gap-2">
-          {/* مستطيل 1: الزر الأيمن تحديد دوام الموظفين */}
-          <button
-            type="button"
-            onClick={() => setSupervisionSubTab('roster')}
-            className={cn(
-              "flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer",
-              supervisionSubTab === 'roster'
-                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 scale-[1.01]"
-                : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:hover:bg-slate-700 dark:text-slate-200"
-            )}
-          >
-            <Clock className="w-4 h-4" />
-            <span>تحديد دوام الموظفين</span>
-          </button>
-
-          {/* مستطيل 2: الزر الأيسر إشراف الإعلام */}
-          <button
-            type="button"
-            onClick={() => setSupervisionSubTab('media')}
-            className={cn(
-              "flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer",
-              supervisionSubTab === 'media'
-                ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/25 scale-[1.01]"
-                : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:hover:bg-slate-700 dark:text-slate-200"
-            )}
-          >
-            <PieChart className="w-4 h-4" />
-            <span>إشراف الإعلام</span>
-          </button>
-        </div>
-      )}
-
-      {/* ── 2. عرض المحتوى بحسب الزر المختار ── */}
-      {isMediaEligible && supervisionSubTab === 'media' ? (
-        /* واجهة إشراف الإعلام (الأقسام الأربعة) */
-        <MediaSupervisionPanel />
-      ) : (
-        /* واجهة تحديد دوام الموظفين */
-        <>
-          {/* الشرح واسم التشكيل (مستطيل 3) - حذف كلمة "تحديد دوام الموظفين" واستبدالها بالزر */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 p-4 sm:p-5">
+      {/* الشرح واسم التشكيل */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 p-4 sm:p-5">
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-3">
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
                 إدارة وتعديل جدول الدوام (صباحي / مناوب) وتخصيص شفتات العمل لموظفي تشكيلك الإداري المباشر
@@ -494,8 +438,6 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
           </div>
         )}
       </div>
-      </>
-      )}
 
       {/* مودال تخصيص شفتات المناوبة الأسبوعية المعتمد في النظام */}
       {rosterEmployee && (

@@ -285,6 +285,7 @@
         "src/components/features/FloatingAudioPlayer.tsx",
         "src/components/features/PollItem.tsx",
         "src/components/features/UserPolls.tsx",
+        "src/components/features/MediaTabContent.tsx",
         "src/components/features/knowledge",
         "src/context/KnowledgeContext.tsx",
         "src/hooks/useKnowledgeProgress.ts",
