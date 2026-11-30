@@ -116,10 +116,10 @@ export const HeaderMenu = () => {
                 <MoreVertical className={`w-[18px] h-[18px] transition-transform duration-300 ${open ? 'rotate-90' : ''}`} />
             </button>
 
-            {/* اللوحة المنسدلة */}
+            {/* اللوحة المنسدلة — برتبة z-[100] لتعلو فوق أي شريط تبويبات فرعية أو عناصر تالية */}
             {open && (
                 <div
-                    className={`absolute left-0 top-full mt-2 z-[80] w-[290px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border shadow-2xl backdrop-blur-xl origin-top-left animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ${
+                    className={`absolute left-0 top-full mt-2 z-[100] w-[290px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border shadow-2xl backdrop-blur-xl origin-top-left animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ${
                         light
                             ? 'bg-white !border-gray-200/80 shadow-gray-400/30'
                             : '!bg-[#111a2e] !border-white/10 shadow-black/60'

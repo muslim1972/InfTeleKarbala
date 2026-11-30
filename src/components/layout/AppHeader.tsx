@@ -52,7 +52,7 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
     return (
         <>
             <header className="sticky top-0 z-[60] px-2 w-full pt-[max(env(safe-area-inset-top),0.5rem)] pb-1">
-                <GlassCard className={`flex flex-col p-2 !rounded-2xl backdrop-blur-xl transition-colors duration-300 !overflow-visible ${theme === 'light'
+                <GlassCard className={`flex flex-col p-2 !rounded-2xl backdrop-blur-xl transition-colors duration-300 !overflow-visible relative z-30 ${theme === 'light'
                     ? 'bg-brand-cream/80 border-gray-200/50 shadow-sm'
                     : '!bg-[#0f172a]/80 !border-white/10'
                     }`}>
@@ -244,7 +244,7 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
                             </button>
 
                             {/* ⋮ قائمة الخيارات — على الموبايل فقط (الثيم + حجم الخط + النسخ) */}
-                            <div className="sm:hidden">
+                            <div className="sm:hidden relative z-40">
                                 <HeaderMenu />
                             </div>
                         </div>
@@ -258,7 +258,7 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
                 </GlassCard>
 
                 {stickySubHeader && (
-                    <div className="mt-1.5 w-full max-w-7xl mx-auto animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="mt-1.5 w-full max-w-7xl mx-auto animate-in fade-in slide-in-from-top-1 duration-200 relative z-10">
                         {stickySubHeader}
                     </div>
                 )}

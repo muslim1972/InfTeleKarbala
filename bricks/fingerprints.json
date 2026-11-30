@@ -1,5 +1,5 @@
 {
- "created": "2026-11-30T07:58:01.658Z",
+ "created": "2026-11-30T17:11:14.720Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -459,7 +459,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "c7b2edfbcdc5"
+   "sha": "6c931f9895a6"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -467,7 +467,7 @@
   },
   "src/components/layout/HeaderMenu.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "c649de5c3a67"
+   "sha": "170b93b2c1c6"
   },
   "src/components/layout/HistoricalModeBanner.tsx": {
    "brick": "FE-CORE-01",
