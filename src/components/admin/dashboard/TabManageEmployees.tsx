@@ -11,7 +11,9 @@ import {
     Scissors, 
     Wallet, 
     Loader2,
-    History
+    History,
+    UserPlus,
+    ArrowRight
 } from "lucide-react";
 import { TabAdminRecords } from "./TabAdminRecords";
 import { HistoryViewer } from "../HistoryViewer";
@@ -39,6 +41,7 @@ const FixLeaveBalanceModal = React.lazy(() => import('../FixLeaveBalanceModal').
 const FieldPermissionsModal = React.lazy(() => import('../FieldPermissionsModal').then(m => ({ default: m.FieldPermissionsModal })));
 const RequestsTabPermissionsModal = React.lazy(() => import('../RequestsTabPermissionsModal').then(m => ({ default: m.RequestsTabPermissionsModal })));
 const SnapshotBrowser = React.lazy(() => import('../../snapshots/SnapshotBrowser').then(m => ({ default: m.SnapshotBrowser })));
+const TabAddEmployee = React.lazy(() => import('./TabAddEmployee').then(m => ({ default: m.TabAddEmployee })));
 
 
 interface TabManageEmployeesProps {
@@ -88,6 +91,11 @@ interface TabManageEmployeesProps {
     handleNewFiveYearLeaveChange: (field: string, value: string) => void;
     handleCreateFiveYearLeave: () => Promise<void>;
     loading: boolean;
+    formData?: any;
+    setFormData?: (val: any) => void;
+    handleSaveEmployee?: (e: any) => Promise<void>;
+    showAddEmployee?: boolean;
+    setShowAddEmployee?: (val: boolean) => void;
 }
 
 export const TabManageEmployees = ({
@@ -132,13 +140,52 @@ export const TabManageEmployees = ({
     handleNewFiveYearLeaveChange,
     handleCreateFiveYearLeave,
     loading,
+    formData,
+    setFormData,
+    handleSaveEmployee,
+    showAddEmployee,
+    setShowAddEmployee,
 }: TabManageEmployeesProps) => {
+    const [internalShowAdd, setInternalShowAdd] = React.useState(false);
+    const isShowingAdd = showAddEmployee !== undefined ? showAddEmployee : internalShowAdd;
+    const setIsShowingAdd = setShowAddEmployee !== undefined ? setShowAddEmployee : setInternalShowAdd;
+
     const [showFixSickBalanceModal, setShowFixSickBalanceModal] = React.useState(false);
     const [showSnapshots, setShowSnapshots] = React.useState(false);
 
     return (
         <div className="space-y-6">
-            {selectedEmployee ? (
+            {isShowingAdd ? (
+                <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-300 max-w-3xl mx-auto px-2">
+                    <div className="flex items-center justify-between pb-2 border-b border-border/40">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsShowingAdd(false)}
+                            className="gap-2 text-xs font-bold hover:bg-muted"
+                        >
+                            <ArrowRight className="w-4 h-4" />
+                            العودة إلى إدارة الموظفين
+                        </Button>
+                        <span className="text-xs font-bold text-muted-foreground">قسم إضافة موظف جديد</span>
+                    </div>
+                    <React.Suspense fallback={<div className="p-8 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-brand-green" /></div>}>
+                        <TabAddEmployee
+                            formData={formData || {}}
+                            setFormData={setFormData || (() => {})}
+                            isRoleEditable={isRoleEditable}
+                            theme={theme}
+                            handleSaveEmployee={async (e) => {
+                                if (handleSaveEmployee) {
+                                    await handleSaveEmployee(e);
+                                    setIsShowingAdd(false);
+                                }
+                            }}
+                            loading={loading}
+                        />
+                    </React.Suspense>
+                </div>
+            ) : selectedEmployee ? (
                 <div ref={detailsRef} className="space-y-2 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-0 scroll-mt-20 w-full px-2 md:container md:mx-auto pb-2">
 
                     {/* Retiree Honor Banner */}
@@ -856,11 +903,21 @@ export const TabManageEmployees = ({
             ) : (
                 <div className="pt-2 pb-2">
                     <div className="flex flex-wrap justify-center gap-4">
+                        {/* زر إضافة موظف جديد — الموقع المحدد برسم وتأشير المستخدم في الصورة 3 */}
+                        <Button
+                            variant="outline"
+                            onClick={() => setIsShowingAdd(true)}
+                            className="gap-2 border-emerald-500/50 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-black shadow-sm transition-all"
+                        >
+                            <UserPlus className="w-4 h-4 text-emerald-500" />
+                            إضافة موظف جديد 👤+
+                        </Button>
+
                         <Button
                             variant="outline"
                             onClick={() => setShowSmartUpdater(true)}
-                                    className="gap-2 border-blue-500/50 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-black shadow-sm transition-all"
-                                >
+                            className="gap-2 border-blue-500/50 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-black shadow-sm transition-all"
+                        >
                                     <DatabaseZap className="w-4 h-4 text-blue-500" />
                                     المحدث العام ⚡ — الأداة الأساسية
                                 </Button>

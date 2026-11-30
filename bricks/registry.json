@@ -128,6 +128,7 @@
         "src/components/admin/DepartmentSelector.tsx",
         "src/components/admin/FieldPermissionsModal.tsx",
         "src/components/admin/SupervisorPermissions.tsx",
+        "src/components/admin/SupervisorsHub.tsx",
         "src/components/admin/AndroidPackageCard.tsx",
         "src/components/admin/CustomAudit.tsx",
         "src/components/admin/FullAudit.tsx",

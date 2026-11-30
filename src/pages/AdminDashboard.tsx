@@ -338,6 +338,9 @@ export const AdminDashboard = ({ onBack }: { onBack?: () => void }) => {
                     handleNewFiveYearLeaveChange={handleNewFiveYearLeaveChange}
                     handleCreateFiveYearLeave={handleCreateFiveYearLeave}
                     loading={loading}
+                    formData={formData}
+                    setFormData={setFormData}
+                    handleSaveEmployee={handleSaveEmployee}
                 />
             )}
 

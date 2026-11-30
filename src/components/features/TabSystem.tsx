@@ -1,13 +1,13 @@
 import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { cn } from "../../lib/utils";
-import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, ShieldCheck, Network, Briefcase } from "lucide-react";
+import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, ShieldCheck, Network, Briefcase, UserCog, Building2, Shield } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import toast from "react-hot-toast";
 import { isDeveloperLevel, canAccessBiometricAdmin, canAccessHR } from "../../utils/permissions";
 
-export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'capacities' | 'hr_system' | 'attendance_admin' | 'attendance_stats';
+export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'supervision' | 'capacities' | 'hr_system' | 'manage_employees' | 'departments' | 'supervisors' | 'attendance_admin' | 'attendance_stats';
 
 interface TabSystemProps {
     activeTab: UserDashboardTab;
@@ -186,15 +186,33 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         canAccessHR(user)
     );
 
+    // 1. صلاحية إدارة الموظفين (المطور، المشرف العام، مشرف HR فقط)
+    const canAccessManageEmployees = Boolean(
+        isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')
+    );
+
+    // 2. صلاحية الهيكلية الإدارية (المطور، المشرف العام، مشرف HR فقط)
+    const canAccessDepartments = Boolean(
+        isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')
+    );
+
+    // 3. صلاحية المشرفون (المطور، المشرف العام فقط — لا يدخلها مشرف HR)
+    const canAccessSupervisors = Boolean(
+        isAdmin && (isDeveloper || user?.admin_role === 'general')
+    );
+
+    // 4. صلاحية تدريب ودورات (المطور، المشرف العام، مشرف HR، أو من لديه صلاحية تدريب سابقة)
+    const canAccessAdminTraining = Boolean(
+        isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')
+    );
+    const canShowTraining = canAccessAdminTraining || canSeeUserTrainingCourses;
+
     const tabs = [
         { id: 'attendance_checkin', label: 'تثبيت البصمة', icon: Fingerprint },
         { id: 'administrative', label: 'الموارد البشرية', icon: FileText },
         { id: 'financial', label: 'المالية', icon: Wallet },
         { id: 'polls', label: 'الاعلام', icon: PieChart },
         { id: 'requests', label: 'الطلبات', icon: ClipboardList },
-        ...(canSeeUserTrainingCourses ? [
-            { id: 'training_courses', label: 'تدريب ودورات', icon: GraduationCap }
-        ] as const : []),
         { id: 'knowledge', label: 'عزز معلوماتك', icon: GraduationCap },
         { id: 'audio', label: 'القرآن الكريم', icon: Music },
         ...((canAccessSupervision || isAdmin || isDeveloper) ? [
@@ -205,6 +223,18 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         ] as const : []),
         ...(canAccessHRSystem ? [
             { id: 'hr_system', label: 'إدارة الموارد البشرية', icon: Briefcase }
+        ] as const : []),
+        ...(canAccessManageEmployees ? [
+            { id: 'manage_employees', label: 'إدارة الموظفين', icon: UserCog }
+        ] as const : []),
+        ...(canAccessDepartments ? [
+            { id: 'departments', label: 'الهيكلية الإدارية', icon: Building2 }
+        ] as const : []),
+        ...(canAccessSupervisors ? [
+            { id: 'supervisors', label: 'المشرفون', icon: Shield }
+        ] as const : []),
+        ...(canShowTraining ? [
+            { id: 'training_courses', label: 'تدريب ودورات', icon: GraduationCap }
         ] as const : []),
         ...(canAccessBiometricTab ? [
             { id: 'attendance_admin', label: 'إدارة البصمة', icon: Fingerprint },

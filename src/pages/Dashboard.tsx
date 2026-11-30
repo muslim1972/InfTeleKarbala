@@ -23,6 +23,9 @@ const IncentivesTabContent = lazy(() => import("../components/features/Incentive
 const TrainingAndPromotionHub = lazy(() => import("../features/training/components/TrainingAndPromotionHub").then(m => ({ default: m.TrainingAndPromotionHub })));
 const CapacitiesIframe = lazy(() => import("../components/admin/dashboard/CapacitiesIframe").then(m => ({ default: m.CapacitiesIframe })));
 const HRDashboard = lazy(() => import("./HRDashboard").then(m => ({ default: m.HRDashboard })));
+const EmployeesManagementHub = lazy(() => import("../components/admin/dashboard/EmployeesManagementHub").then(m => ({ default: m.EmployeesManagementHub })));
+const DepartmentsManager = lazy(() => import("../components/admin/DepartmentsManager").then(m => ({ default: m.DepartmentsManager })));
+const SupervisorsHub = lazy(() => import("../components/admin/SupervisorsHub").then(m => ({ default: m.SupervisorsHub })));
 
 export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
     const { user } = useAuth();
@@ -36,7 +39,19 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         !isDeveloperLevel(user?.admin_role)
     );
 
-    const allowedTabs = ['attendance_checkin', 'financial', 'administrative', 'polls', 'requests', 'incentives', 'training_courses', 'audio', 'knowledge', 'supervision', 'capacities', 'hr_system', 'attendance_admin', 'attendance_stats'];
+    const isAdminSupervisor = Boolean(
+        user?.role === 'admin' && (
+            isDeveloperLevel(user?.admin_role) ||
+            user?.admin_role === 'general' ||
+            user?.admin_role === 'hr'
+        )
+    );
+
+    const allowedTabs = [
+        'attendance_checkin', 'financial', 'administrative', 'polls', 'requests', 'incentives', 
+        'training_courses', 'audio', 'knowledge', 'supervision', 'capacities', 'hr_system', 
+        'manage_employees', 'departments', 'supervisors', 'attendance_admin', 'attendance_stats'
+    ];
 
     const [activeTab, setActiveTab] = useState<UserDashboardTab>(() => {
         const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -172,7 +187,17 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         </div>
     ) : undefined;
 
-    const isBroadTab = activeTab === 'attendance_checkin' || activeTab === 'attendance_admin' || activeTab === 'attendance_stats' || activeTab === 'supervision' || activeTab === 'capacities' || activeTab === 'hr_system';
+    const isBroadTab = 
+        activeTab === 'attendance_checkin' || 
+        activeTab === 'attendance_admin' || 
+        activeTab === 'attendance_stats' || 
+        activeTab === 'supervision' || 
+        activeTab === 'capacities' || 
+        activeTab === 'hr_system' ||
+        activeTab === 'manage_employees' ||
+        activeTab === 'departments' ||
+        activeTab === 'supervisors' ||
+        activeTab === 'training_courses';
 
     return (
         <Layout headerContent={headerContent} stickySubHeader={adminStickySubHeader} headerTitle="لوحة الموظف" showUserName={true} onBack={onBack}>
@@ -191,7 +216,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                     </Suspense>
                 ) : activeTab === 'training_courses' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-emerald-500" /></div>}>
-                        <TrainingAndPromotionHub isAdminDashboard={false} />
+                        <TrainingAndPromotionHub isAdminDashboard={isAdminSupervisor} />
                     </Suspense>
                 ) : activeTab === 'knowledge' ? (
                     <KnowledgeTabContent />
@@ -208,6 +233,18 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 ) : activeTab === 'hr_system' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-rose-600" /></div>}>
                         <HRDashboard embedded onBack={() => setActiveTab('attendance_checkin')} />
+                    </Suspense>
+                ) : activeTab === 'manage_employees' ? (
+                    <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-teal-600" /></div>}>
+                        <EmployeesManagementHub />
+                    </Suspense>
+                ) : activeTab === 'departments' ? (
+                    <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" /></div>}>
+                        <DepartmentsManager theme={theme} />
+                    </Suspense>
+                ) : activeTab === 'supervisors' ? (
+                    <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-amber-600" /></div>}>
+                        <SupervisorsHub theme={theme} currentUser={user} />
                     </Suspense>
                 ) : activeTab === 'attendance_admin' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" /></div>}>
