@@ -200,7 +200,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         activeTab === 'training_courses';
 
     return (
-        <Layout headerContent={headerContent} stickySubHeader={adminStickySubHeader} headerTitle="لوحة الموظف" showUserName={true} onBack={onBack}>
+        <Layout headerContent={headerContent} stickySubHeader={adminStickySubHeader} headerTitle="الواجهة الرئيسية" showUserName={true} onBack={onBack}>
             <div className={cn("mx-auto relative pb-2 mt-1 sm:mt-2 bg-transparent", isBroadTab ? "w-full max-w-7xl px-1 sm:px-2" : "w-full max-w-4xl px-0.5 sm:px-2 md:px-4")}>
                 {activeTab === 'attendance_checkin' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-brand-green" /></div>}>

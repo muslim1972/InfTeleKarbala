@@ -1,9 +1,11 @@
-import { useState, Suspense, lazy } from "react";
+import { useState, useEffect, Suspense, lazy } from "react";
 import { motion } from "framer-motion";
-import { Wallet, Scissors, Calculator, Loader2, Coins, Receipt } from 'lucide-react';
+import { Wallet, Scissors, Calculator, Loader2, Coins, Receipt, Sliders } from 'lucide-react';
 import { SalaryCalculator } from "./SalaryCalculator";
 import { cn } from "../../lib/utils";
 import { validateFinancialRecord } from "../../utils/payrollValidation";
+import { supabase } from "../../lib/supabase";
+import { isDeveloperLevel } from "../../utils/permissions";
 
 // استدعاء مكون الحوافز بنمط Lazy Loading لعزل الأداء وسرعة التحميل
 const IncentivesTabContent = lazy(() => import("./IncentivesTabContent").then(m => ({ default: m.IncentivesTabContent })));
@@ -47,8 +49,50 @@ export const FinancialTabContent = ({
     loading,
     adminData
 }: FinancialTabContentProps) => {
-    // تبويب التنقل الداخلي الثلاثي: المخصصات والاستقطاعات | حاسبة الراتب | الحوافز
-    const [subTab, setSubTab] = useState<'breakdown' | 'calculator' | 'incentives'>('breakdown');
+    // تبويب التنقل الداخلي: المخصصات والاستقطاعات | حاسبة الراتب | الحوافز | إدارة الحوافز (للمشرفين)
+    const [subTab, setSubTab] = useState<'breakdown' | 'calculator' | 'incentives' | 'admin_incentives'>('breakdown');
+    const [canManageIncentives, setCanManageIncentives] = useState(false);
+
+    useEffect(() => {
+        if (!user?.id) return;
+
+        // 1. المشرف العام أو المطور أو مشرف IT أو حساب م. مسلم عقيل
+        const isDevOrGeneral = 
+            user.role === 'admin' && (
+                isDeveloperLevel(user.admin_role) ||
+                user.admin_role === 'general'
+            );
+        const isSpecialDev = 
+            user.full_name?.includes('مسلم عقيل') || 
+            user.full_name?.includes('مسلم قيل');
+
+        if (isDevOrGeneral || isSpecialDev) {
+            setCanManageIncentives(true);
+            return;
+        }
+
+        // 2. مسؤولو التشكيلات الإدارية (مدير قسم، مسؤول شعبة، مسؤول وحدة: manager_id أو deputy_manager_id في departments)
+        let isMounted = true;
+        const checkSupervisorRole = async () => {
+            try {
+                const { count } = await supabase
+                    .from('departments')
+                    .select('id', { count: 'exact', head: true })
+                    .or(`manager_id.eq.${user.id},deputy_manager_id.eq.${user.id}`);
+
+                if (isMounted && count && count > 0) {
+                    setCanManageIncentives(true);
+                }
+            } catch (err) {
+                console.error("Error checking supervisor role for incentives:", err);
+            }
+        };
+        checkSupervisorRole();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [user?.id, user?.role, user?.admin_role, user?.full_name]);
 
     const validation = financialData ? validateFinancialRecord(financialData) : { discrepancies: {} as Record<string, string> };
 
@@ -188,8 +232,11 @@ export const FinancialTabContent = ({
                 </motion.div>
             </motion.div>
 
-            {/* 2. شريط الأزرار الأفقي الثلاثي: المخصصات والاستقطاعات | حاسبة الراتب | الحوافز */}
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-muted/50 dark:bg-slate-900/60 rounded-xl border border-input/60 shadow-inner w-full mt-2 select-none">
+            {/* 2. شريط الأزرار الأفقي: المخصصات والاستقطاعات | حاسبة الراتب | الحوافز | إدارة الحوافز (للمشرفين) */}
+            <div className={cn(
+                "grid gap-1.5 p-1 bg-muted/50 dark:bg-slate-900/60 rounded-xl border border-input/60 shadow-inner w-full mt-2 select-none",
+                canManageIncentives ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+            )}>
                 {/* الزر الأيمن: المخصصات والاستقطاعات */}
                 <button
                     type="button"
@@ -205,7 +252,7 @@ export const FinancialTabContent = ({
                     <span className="truncate">المخصصات والاستقطاعات</span>
                 </button>
 
-                {/* الزر الأوسط: حاسبة الراتب */}
+                {/* الزر الثاني: حاسبة الراتب */}
                 <button
                     type="button"
                     onClick={() => setSubTab('calculator')}
@@ -220,7 +267,7 @@ export const FinancialTabContent = ({
                     <span className="truncate">حاسبة الراتب</span>
                 </button>
 
-                {/* الزر الأيسر: الحوافز */}
+                {/* الزر الثالث: الحوافز */}
                 <button
                     type="button"
                     onClick={() => setSubTab('incentives')}
@@ -234,6 +281,23 @@ export const FinancialTabContent = ({
                     <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                     <span className="truncate">الحوافز</span>
                 </button>
+
+                {/* الزر الرابع: إدارة الحوافز (يظهر للمشرف العام والمطور ومسؤولي التشكيلات الإدارية) */}
+                {canManageIncentives && (
+                    <button
+                        type="button"
+                        onClick={() => setSubTab('admin_incentives')}
+                        className={cn(
+                            "flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 truncate",
+                            subTab === 'admin_incentives'
+                                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30 font-extrabold"
+                                : "text-slate-700 dark:text-slate-300 hover:bg-muted/80 hover:text-foreground"
+                        )}
+                    >
+                        <Sliders className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                        <span className="truncate">إدارة الحوافز</span>
+                    </button>
+                )}
             </div>
 
             {/* 3. المتن والعرض بناءً على التبويب المختار */}
@@ -294,6 +358,19 @@ export const FinancialTabContent = ({
                             </div>
                         }>
                             <IncentivesTabContent isAdminView={false} />
+                        </Suspense>
+                    </div>
+                )}
+
+                {subTab === 'admin_incentives' && canManageIncentives && (
+                    <div className="animate-in fade-in duration-300 w-full">
+                        <Suspense fallback={
+                            <div className="p-12 text-center bg-card rounded-xl border">
+                                <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-600" />
+                                <p className="text-xs text-muted-foreground mt-2 font-bold">جارٍ تحميل لوحة إدارة الحوافز...</p>
+                            </div>
+                        }>
+                            <IncentivesTabContent isAdminView={true} />
                         </Suspense>
                     </div>
                 )}

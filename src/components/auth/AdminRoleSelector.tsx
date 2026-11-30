@@ -1,9 +1,8 @@
 import React from "react";
-import { User, ShieldCheck } from "lucide-react";
+import { User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { ThemeToggleFloating } from "../ui/ThemeToggleFloating";
-import { isDeveloperLevel } from "../../utils/permissions";
 
 interface AdminRoleSelectorProps {
     onSelect: (role: 'admin' | 'user') => void;
@@ -13,18 +12,9 @@ export const AdminRoleSelector = ({ onSelect }: AdminRoleSelectorProps) => {
     const { user, logout } = useAuth();
     const { theme } = useTheme();
 
-    const isAdmin = user?.role === 'admin';
     const isDark = theme === 'dark';
 
-    const isBiometricOnly = Boolean(
-        (user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.username === 'attend') &&
-        user?.admin_role !== 'general' &&
-        !isDeveloperLevel(user?.admin_role)
-    );
-    // مشرف الإعلام يدير مهامه عبر تبويبة إشراف في لوحة الموظف ولا يحتاج بطاقة المشرف العامة
-    const isMediaAdmin = user?.admin_role === 'media';
-
-    // البطاقات الإدارية والوظيفية (تم نقل السعات والموارد البشرية والحوافز إلى لوحة الموظف كتبويبات مستقلة)
+    // البطاقات الوظيفية (تم دمج الإشراف كاملاً في الواجهة الرئيسية وتصفية شاشة الترحيب)
     const cards: {
         id: 'user' | 'admin';
         label: string;
@@ -42,15 +32,6 @@ export const AdminRoleSelector = ({ onSelect }: AdminRoleSelectorProps) => {
             hoverGlow: 'hover:shadow-[0_0_30px_rgba(34,197,94,0.2)]',
             iconBg: isDark ? 'bg-brand-green/20 border-brand-green/30 group-hover:bg-brand-green/30' : 'bg-brand-green/10 border-brand-green/20',
             show: true,
-        },
-        {
-            id: 'admin',
-            label: 'مشرف',
-            desc: 'لوحة الإدارة والتحكم بالنظام',
-            icon: <ShieldCheck className="w-5 h-5 text-blue-500" />,
-            hoverGlow: 'hover:shadow-[0_0_30px_rgba(59,130,246,0.2)]',
-            iconBg: isDark ? 'bg-blue-500/20 border-blue-500/30 group-hover:bg-blue-500/30' : 'bg-blue-500/10 border-blue-500/20',
-            show: isAdmin && !isBiometricOnly && !isMediaAdmin,
         },
     ];
 

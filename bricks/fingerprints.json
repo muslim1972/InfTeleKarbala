@@ -1,5 +1,5 @@
 {
- "created": "2026-11-30T00:34:28.240Z",
+ "created": "2026-11-30T01:15:06.012Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -59,7 +59,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "73b8b384eaa1"
+   "sha": "fa0a01f722a2"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -263,7 +263,7 @@
   },
   "src/components/auth/AdminRoleSelector.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "43dd7af67446"
+   "sha": "8732718a5490"
   },
   "src/components/call/CallOverlay.tsx": {
    "brick": "FE-COM-01",
@@ -379,7 +379,7 @@
   },
   "src/components/features/FinancialTabContent.tsx": {
    "brick": "FE-FIN-01",
-   "sha": "31b0546e660a"
+   "sha": "6ef5bedd1f92"
   },
   "src/components/features/FloatingAudioPlayer.tsx": {
    "brick": "FE-MED-01",
@@ -455,7 +455,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "2594bf14bd70"
+   "sha": "c7b2edfbcdc5"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -1323,7 +1323,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "63b7779b0b01"
+   "sha": "f52bfc0c634d"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",

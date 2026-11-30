@@ -7,7 +7,6 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Toaster } from "react-hot-toast";
 import { Loader2 } from "lucide-react";
-import { AdminRoleSelector } from "./components/auth/AdminRoleSelector";
 import { AudioProvider } from "./context/AudioContext";
 import { ChatProvider } from "./context/ChatContext";
 import { KnowledgeProvider } from "./context/KnowledgeContext";
@@ -21,7 +20,6 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 // Lazy Loading
 const Dashboard = lazy(() => import("./pages/Dashboard").then(m => ({ default: m.Dashboard })));
-const AdminDashboard = lazy(() => import("./pages/AdminDashboard").then(m => ({ default: m.AdminDashboard })));
 const HRDashboard = lazy(() => import("./pages/HRDashboard").then(m => ({ default: m.HRDashboard })));
 const VisitorDashboard = lazy(() => import("./pages/VisitorDashboard").then(m => ({ default: m.VisitorDashboard })));
 const Login = lazy(() => import("./pages/Login").then(m => ({ default: m.Login })));
@@ -164,74 +162,54 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
   }
 
   // ── توجيه المستخدم حسب الصلاحيات (للمستخدمين المسجلين فقط) ──
-  const isAdmin = user.role === 'admin';
-  const needsRoleSelection = true; // All users now see the Welcome Dashboard
-
   if (user.role === 'visitor') {
     return <VisitorDashboard />;
   }
 
-  if (needsRoleSelection) {
-    // مستوى الإشراف (الإعلام): لا يحتاج شاشة اختيار الأدوار بل يدخل مباشرة إلى لوحة الموظف (حيث تتوفر له تبويبة إشراف)
-    if (user?.admin_role === 'media' && !adminViewMode) {
-      return <Dashboard />;
-    }
-
-    // إذا لم يختر المستخدم وضع الدخول بعد: عرض شاشة اختيار الأدوار (مستخدم / مشرف)
-    if (!adminViewMode) {
-      return <AdminRoleSelector onSelect={setAdminViewMode as any} />;
-    }
-    // عرض واجهة السعات كـ iframe داخلي
-    if (adminViewMode === 'capacities') {
-      return <CapacitiesIframe onBack={() => setAdminViewMode(null)} />;
-    }
-    // عرض واجهة دورات الترفيع
-    if (adminViewMode === 'promotion') {
-      return (
-        <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة دورات الترفيع">
-          <PromotionCoursesPage onBack={() => setAdminViewMode(null)} />
-        </ErrorBoundary>
-      );
-    }
-    // عرض واجهة التدريب الصيفي
-    if (adminViewMode === 'training') {
-       return (
-         <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة التدريب الصيفي">
-           <SummerTrainingPage onBack={() => setAdminViewMode(null)} />
-         </ErrorBoundary>
-       );
-    }
-    // عرض الحوافز المستقلة لجميع المستخدمين
-    if (adminViewMode === 'user_incentives') {
-       return (
-         <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
-             <IncentivesTabContent isAdminView={false} onBack={() => setAdminViewMode(null)} />
-         </div>
-       );
-    }
-    // عرض الحضور والانصراف لجميع المستخدمين
-    if (adminViewMode === 'attendance') {
-       return (
-         <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
-             <AttendanceDashboard employeeId={user.id} onBack={() => setAdminViewMode(null)} />
-         </div>
-       );
-    }
-    // عرض واجهة الموارد البشرية
-    if (adminViewMode === 'hr') {
-      return (
-        <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة الموارد البشرية">
-          <HRDashboard onBack={() => setAdminViewMode(null)} />
-        </ErrorBoundary>
-      );
-    }
-    // عرض الواجهة المختارة
-    if (adminViewMode === 'user') return <Dashboard onBack={() => setAdminViewMode(null)} />;
-    if (adminViewMode === 'admin' && isAdmin) return <AdminDashboard onBack={() => setAdminViewMode(null)} />;
-    // fallback
-    return <Dashboard />;
+  // دعم الأوضاع الخاصة المؤقتة إذا طُلبت صراحة (كـ iframe أو شاشات مستقلة)
+  if (adminViewMode === 'capacities') {
+    return <CapacitiesIframe onBack={() => setAdminViewMode(null)} />;
+  }
+  if (adminViewMode === 'promotion') {
+    return (
+      <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة دورات الترفيع">
+        <PromotionCoursesPage onBack={() => setAdminViewMode(null)} />
+      </ErrorBoundary>
+    );
+  }
+  if (adminViewMode === 'training') {
+     return (
+       <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة التدريب الصيفي">
+         <SummerTrainingPage onBack={() => setAdminViewMode(null)} />
+       </ErrorBoundary>
+     );
+  }
+  if (adminViewMode === 'user_incentives') {
+     return (
+       <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
+           <IncentivesTabContent isAdminView={false} onBack={() => setAdminViewMode(null)} />
+       </div>
+     );
+  }
+  if (adminViewMode === 'attendance') {
+     return (
+       <div className="pt-2 px-2 sm:px-4 relative max-w-5xl mx-auto pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] font-tajawal">
+           <AttendanceDashboard employeeId={user.id} onBack={() => setAdminViewMode(null)} />
+       </div>
+     );
+  }
+  if (adminViewMode === 'hr') {
+    return (
+      <ErrorBoundary onReset={() => setAdminViewMode(null)} resetText="العودة للصفحة الرئيسية" fallbackTitle="حدث خطأ في واجهة الموارد البشرية">
+        <HRDashboard onBack={() => setAdminViewMode(null)} />
+      </ErrorBoundary>
+    );
+  }
+  if (adminViewMode === 'user' || adminViewMode === 'admin') {
+    return <Dashboard onBack={() => setAdminViewMode(null)} />;
   }
 
+  // الدخول المباشر إلى الواجهة الرئيسية لكافة المستخدمين والمشرفين
   return <Dashboard />;
 };
 
