@@ -1,10 +1,9 @@
-import { useState, useEffect, Suspense, lazy } from "react";
+import { useState, Suspense, lazy } from "react";
 import { motion } from "framer-motion";
 import { Wallet, Scissors, Calculator, Loader2, Coins, Receipt, Sliders } from 'lucide-react';
 import { SalaryCalculator } from "./SalaryCalculator";
 import { cn } from "../../lib/utils";
 import { validateFinancialRecord } from "../../utils/payrollValidation";
-import { supabase } from "../../lib/supabase";
 import { isDeveloperLevel } from "../../utils/permissions";
 
 // استدعاء مكون الحوافز بنمط Lazy Loading لعزل الأداء وسرعة التحميل
@@ -51,48 +50,18 @@ export const FinancialTabContent = ({
 }: FinancialTabContentProps) => {
     // تبويب التنقل الداخلي: المخصصات والاستقطاعات | حاسبة الراتب | الحوافز | إدارة الحوافز (للمشرفين)
     const [subTab, setSubTab] = useState<'breakdown' | 'calculator' | 'incentives' | 'admin_incentives'>('breakdown');
-    const [canManageIncentives, setCanManageIncentives] = useState(false);
 
-    useEffect(() => {
-        if (!user?.id) return;
-
-        // 1. المشرف العام أو المطور أو مشرف IT أو حساب م. مسلم عقيل
-        const isDevOrGeneral = 
-            user.role === 'admin' && (
-                isDeveloperLevel(user.admin_role) ||
-                user.admin_role === 'general'
-            );
-        const isSpecialDev = 
-            user.full_name?.includes('مسلم عقيل') || 
-            user.full_name?.includes('مسلم قيل');
-
-        if (isDevOrGeneral || isSpecialDev) {
-            setCanManageIncentives(true);
-            return;
-        }
-
-        // 2. مسؤولو التشكيلات الإدارية (مدير قسم، مسؤول شعبة، مسؤول وحدة: manager_id أو deputy_manager_id في departments)
-        let isMounted = true;
-        const checkSupervisorRole = async () => {
-            try {
-                const { count } = await supabase
-                    .from('departments')
-                    .select('id', { count: 'exact', head: true })
-                    .or(`manager_id.eq.${user.id},deputy_manager_id.eq.${user.id}`);
-
-                if (isMounted && count && count > 0) {
-                    setCanManageIncentives(true);
-                }
-            } catch (err) {
-                console.error("Error checking supervisor role for incentives:", err);
-            }
-        };
-        checkSupervisorRole();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [user?.id, user?.role, user?.admin_role, user?.full_name]);
+    // حصر ظهور تبويبة إدارة الحوافز حصراً على: إشراف المالية، الإشراف العام، والإشراف المطور
+    const canManageIncentives = Boolean(
+        (user?.role === 'admin' && (
+            isDeveloperLevel(user?.admin_role) ||
+            user?.admin_role === 'general' ||
+            user?.admin_role === 'finance' ||
+            user?.admin_role === 'financial'
+        )) ||
+        user?.full_name?.includes('مسلم عقيل') || 
+        user?.full_name?.includes('مسلم قيل')
+    );
 
     const validation = financialData ? validateFinancialRecord(financialData) : { discrepancies: {} as Record<string, string> };
 

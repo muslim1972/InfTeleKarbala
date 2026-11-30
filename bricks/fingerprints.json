@@ -1,5 +1,5 @@
 {
- "created": "2026-11-30T02:10:23.324Z",
+ "created": "2026-11-30T02:31:32.876Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -379,7 +379,7 @@
   },
   "src/components/features/FinancialTabContent.tsx": {
    "brick": "FE-FIN-01",
-   "sha": "6ef5bedd1f92"
+   "sha": "139291917f21"
   },
   "src/components/features/FloatingAudioPlayer.tsx": {
    "brick": "FE-MED-01",
