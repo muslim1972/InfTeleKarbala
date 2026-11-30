@@ -448,8 +448,10 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
           onSave={async () => {
             setRosterEmployee(null);
             setEditingEmpId(null);
-            await loadWorkSchedules();
-            if (selectedDeptId) await loadDepartmentEmployees(selectedDeptId);
+            const freshSchedules = await loadWorkSchedules();
+            if (selectedDeptId) {
+              await loadDepartmentEmployees(selectedDeptId, freshSchedules);
+            }
           }}
         />
       )}

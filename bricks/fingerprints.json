@@ -1,5 +1,5 @@
 {
- "created": "2026-11-30T02:31:32.876Z",
+ "created": "2026-11-30T07:36:06.187Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -655,7 +655,7 @@
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "070999844156"
+   "sha": "974683f37e8c"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -687,7 +687,7 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "f1798d6da978"
+   "sha": "dc19207d8455"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
@@ -1327,7 +1327,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "6f48a7cf0b28"
+   "sha": "7dcf17fdce60"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",

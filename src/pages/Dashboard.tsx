@@ -147,15 +147,17 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         return () => { isMounted = false; };
     }, [user?.id, user?.role, user?.admin_role]);
 
-    // صلاحية استخدام المكبرة العائمة للبحث السريع (المشرف العام، المطور، ومشرف HR)
+    // صلاحية استخدام المكبرة للبحث السريع: المشرف العام، المطور، مشرف HR، ومسؤولو التشكيلات الإدارية
     const canUseGlobalSearch = Boolean(
-        user?.role === 'admin' && (
+        (user?.role === 'admin' && (
             isDeveloperLevel(user?.admin_role) ||
             user?.admin_role === 'general' ||
             user?.admin_role === 'hr' ||
-            user?.full_name?.includes('مسلم عقيل') ||
-            user?.full_name?.includes('مسلم قيل')
-        )
+            user?.admin_role === 'it_supervisor'
+        )) ||
+        user?.full_name?.includes('مسلم عقيل') ||
+        user?.full_name?.includes('مسلم قيل') ||
+        canAccessDutyRoster
     );
     const [showFloatingSearch, setShowFloatingSearch] = useState(false);
 
@@ -345,21 +347,21 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 )}
             </div>
 
-            {/* زر المكبرة العائم للبحث السريع عن موظف (المشرف العام، المطور، ومشرف HR) */}
+            {/* زر المكبرة العائم للبحث السريع عن موظف — بارز برتبة z-[70] ليعلو فوق كامل الترويسة وأشرطة التبويبات */}
             {canUseGlobalSearch && !showFloatingSearch && (
-                <div className="fixed top-24 left-3 sm:left-6 z-40 animate-in fade-in zoom-in duration-300">
+                <div className="fixed top-24 sm:top-28 left-2 sm:left-6 z-[70] animate-in fade-in zoom-in duration-300">
                     <button
                         type="button"
                         onClick={() => setShowFloatingSearch(true)}
                         className={cn(
-                            "p-2.5 rounded-2xl transition-all duration-300 shadow-lg backdrop-blur-xl border active:scale-95 flex items-center justify-center group",
+                            "p-2.5 sm:p-3 rounded-2xl transition-all duration-300 shadow-xl backdrop-blur-2xl border-2 active:scale-95 flex items-center justify-center group ring-2 ring-brand-green/30",
                             theme === 'light'
-                                ? "bg-white/95 border-gray-200/90 text-gray-700 hover:text-brand-green hover:border-brand-green/30 shadow-gray-200/50"
-                                : "bg-slate-900/95 border-white/10 text-white/80 hover:text-brand-green hover:border-brand-green/40 shadow-black/50"
+                                ? "bg-white/95 border-brand-green/30 text-gray-800 hover:text-brand-green hover:border-brand-green shadow-gray-400/50"
+                                : "bg-slate-900/95 border-brand-green/40 text-white hover:text-brand-yellow hover:border-brand-yellow shadow-black/80"
                         )}
                         title="البحث السريع عن موظف"
                     >
-                        <Search className="w-5 h-5 transition-transform group-hover:scale-110" />
+                        <Search className="w-5 h-5 transition-transform group-hover:scale-110 text-brand-green dark:text-brand-yellow" />
                     </button>
                 </div>
             )}

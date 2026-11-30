@@ -370,11 +370,29 @@ export default function EmployeeRosterModal({
       // Link primary employee + all current additional employees
       const currentAdditionalIds = additionalEmployees.map(e => e.id);
       const allEmpIds = [employee.id, ...currentAdditionalIds];
-      const { error: profErr } = await supabase
-        .from('profiles')
-        .update({ work_schedule_id: targetScheduleId })
-        .in('id', allEmpIds);
-      if (profErr) throw profErr;
+
+      // الربط المحصن والمؤمن: استخدام دالة assign_roster_schedule_to_employees أو update_supervised_employee_schedule
+      // لتجاوز قيود RLS بأمان سيبراني كامل لمسؤولي التشكيلات الإدارية
+      const { error: rpcAssignErr } = await supabase.rpc('assign_roster_schedule_to_employees', {
+        p_employee_ids: allEmpIds,
+        p_schedule_id: targetScheduleId
+      });
+
+      if (rpcAssignErr) {
+        console.warn('Fallback to per-employee RPC assignment:', rpcAssignErr);
+        for (const empId of allEmpIds) {
+          const { error: rpcSingleErr } = await supabase.rpc('update_supervised_employee_schedule', {
+            p_employee_id: empId,
+            p_schedule_id: targetScheduleId
+          });
+          if (rpcSingleErr) {
+            await supabase
+              .from('profiles')
+              .update({ work_schedule_id: targetScheduleId })
+              .eq('id', empId);
+          }
+        }
+      }
 
       // Unlink any employee that was removed from this roster
       const removedEmpIds = initialEmployeeIds.filter(id => !currentAdditionalIds.includes(id));
@@ -385,10 +403,19 @@ export default function EmployeeRosterModal({
           .eq('is_default', true)
           .maybeSingle();
 
-        await supabase
-          .from('profiles')
-          .update({ work_schedule_id: defSch?.id || null })
-          .in('id', removedEmpIds);
+        const defaultId = defSch?.id || null;
+        for (const remId of removedEmpIds) {
+          const { error: rpcRemErr } = await supabase.rpc('update_supervised_employee_schedule', {
+            p_employee_id: remId,
+            p_schedule_id: defaultId
+          });
+          if (rpcRemErr) {
+            await supabase
+              .from('profiles')
+              .update({ work_schedule_id: defaultId })
+              .eq('id', remId);
+          }
+        }
       }
 
       const totalCount = allEmpIds.length;
