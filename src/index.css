@@ -488,7 +488,9 @@ select:not([multiple]):not([size]):disabled,
     overflow: visible !important;
   }
 
-  #poll-stats-print-root {
+  #poll-stats-print-root,
+  #live-board-print-root,
+  .print-area {
     visibility: visible !important;
     display: block !important;
     position: absolute;
@@ -497,15 +499,25 @@ select:not([multiple]):not([size]):disabled,
     width: 100% !important;
     min-height: 100% !important;
     margin: 0 !important;
-    padding: 12mm 16mm !important;
+    padding: 10mm 12mm !important;
     background-color: white !important;
     color: black !important;
     font-family: 'Tajawal', sans-serif;
     z-index: 2147483647;
   }
 
-  #poll-stats-print-root * {
+  #poll-stats-print-root *,
+  #live-board-print-root *,
+  .print-area * {
     visibility: visible !important;
+  }
+
+  #live-board-print-root .no-print,
+  #live-board-print-root .print\:hidden,
+  .print-area .no-print,
+  .print-area .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
   }
 
   h1,

@@ -1,5 +1,5 @@
 {
- "created": "2026-12-01T10:24:40.683Z",
+ "created": "2026-12-01T11:14:41.480Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -419,7 +419,7 @@
   },
   "src/components/features/TabSystem.tsx": {
    "brick": "FE-UI-01",
-   "sha": "16212958feee"
+   "sha": "7e938ccff5dc"
   },
   "src/components/features/TrainingPollsList.tsx": {
    "brick": "FE-TRN-01",
@@ -623,7 +623,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a5752f92a867"
+   "sha": "5771e58976a7"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -667,7 +667,7 @@
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "5b7f3656fab7"
+   "sha": "1cab405cc2c2"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -1295,7 +1295,7 @@
   },
   "src/index.css": {
    "brick": "FE-CORE-01",
-   "sha": "4e2d40e17a2e"
+   "sha": "5952185b8752"
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",

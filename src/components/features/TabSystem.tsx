@@ -185,7 +185,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
 
     const tabs = [
         { id: 'attendance_checkin', label: 'تثبيت البصمة', icon: Fingerprint },
-        { id: 'administrative', label: 'الموارد البشرية', icon: FileText },
+        { id: 'administrative', label: 'الأساسية', icon: FileText },
         { id: 'financial', label: 'المالية', icon: Wallet },
         ...(canAccessHRSystem ? [
             { id: 'hr_system', label: 'الموارد البشرية', icon: Briefcase }

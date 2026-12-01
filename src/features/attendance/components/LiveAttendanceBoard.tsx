@@ -295,7 +295,7 @@ export default function LiveAttendanceBoard() {
   const coveragePercent = dutyInfo?.coveragePercent ?? Math.round(((totalPresent + onLeaveCount + onDutyCount) / (totalScheduled || 1)) * 100);
 
   return (
-    <div className="space-y-4 print:space-y-4" ref={printRef}>
+    <div id="live-board-print-root" className="print-area space-y-4 print:space-y-3" ref={printRef}>
 
       {/* ─── Official Print Header (وزارة الاتصالات - الكتب الرسمية) ─── */}
       <div className="hidden print:block text-center mb-6">
@@ -720,9 +720,9 @@ export default function LiveAttendanceBoard() {
 
       {/* ─── Main Content: High-Density Table or Grid View ─── */}
       {viewMode === 'table' ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
           {/* الحاوية المحددة بارتفاع 4 أسماء كحد مرئي مع سكرول داخلي وترويسة ثابتة */}
-          <div className="overflow-x-auto max-h-[290px] overflow-y-auto scrollbar-thin">
+          <div className="overflow-x-auto max-h-[290px] overflow-y-auto scrollbar-thin print:max-h-none print:overflow-visible">
             <table className="w-full text-right text-xs border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm">
                 <tr className="text-slate-600 dark:text-slate-400 font-extrabold select-none">

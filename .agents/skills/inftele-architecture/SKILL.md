@@ -3582,3 +3582,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
    - البناء الإنتاجي: اكتمل بنجاح تام في 26.58s.
    - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=389, DIFF=0, MISSING=0`).
+
+---
+
+### 2026-12-01 14:18 — تسمية التبويبة الأولى «الأساسية» ومعالجة طباعة اللوحة الحية في إدارة البصمة (D139)
+
+1. **توحيد وإيضاح التسمية في الشريط الرئيسي ([TabSystem.tsx](file:///D:/InfTeleKarbala/src/components/features/TabSystem.tsx)):**
+   - تعديل مسمى التبويبة الشخصية (`administrative`) من «الموارد البشرية» إلى **«الأساسية»** لمنع تكرار الاسم مع تبويبة نظام الموارد البشرية (`hr_system`).
+2. **معالجة الصفحة الفارغة عند طباعة اللوحة الحية في إدارة البصمة ([LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx)، [AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)، [index.css](file:///D:/InfTeleKarbala/src/index.css)):**
+   - **السبب التقني:** كانت قواعد `@media print` العالمية تخفي كافة عناصر الصفحة (`body * { visibility: hidden; }`) ولا تستثني إلا `#poll-stats-print-root` و `.print-area`، بينما لم تكن حاوية اللوحة الحية تحمل أياً منهما، كما كانت حاوية الجدول مقيدة بارتفاع `max-h-[290px]` مما يقص الصفوف.
+   - **الحل الهندسي:**
+     - إضافة `id="live-board-print-root"` والفئة `print-area` إلى حاوية اللوحة الحية في `LiveAttendanceBoard.tsx`.
+     - إضافة `print:max-h-none print:overflow-visible` لحاوية الجدول لطباعة كافة الموظفين المفلترين عبر صفحات PDF دون اقتصاص.
+     - تحديث قواعد `@media print` في `index.css` و `AttendanceAdminSettings.tsx` لإظهار `#live-board-print-root` و `.print-area` كاملةً وإخفاء عناصر التحكم والأزرار غير المخصصة للطباعة (`.no-print` و `.print:hidden`).
+3. **سير الإنفاذ المعماري، محرك الهجمات السيبرانية، النشر والرفع:**
+   - محرك الإنفاذ الحتمي لإطار B.R.I.C.K (OPS-03): اجتياز كامل 100% (354/354 ملفاً) وتحديث اللقطة `--snapshot`.
+   - فحص الأنواع TypeScript الصارم: صفر أخطاء.
+   - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
+   - البناء الإنتاجي: اكتمل بنجاح تام في 25.79s.
+   - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=389, DIFF=0, MISSING=0`).

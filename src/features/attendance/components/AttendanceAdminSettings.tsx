@@ -771,11 +771,11 @@ export default function AttendanceAdminSettings() {
           @media print {
             body * { visibility: hidden; background: white !important; color: black !important; }
             .print-area, .print-area * { visibility: visible; }
-            .print-area { position: absolute; left: 0; top: 0; width: 100%; }
-            .no-print { display: none !important; }
-            table { border-collapse: collapse; width: 100%; margin-top: 20px; }
-            th, td { border: 1px solid #ddd; padding: 12px 8px; text-align: right; font-size: 14px; }
-            th { background-color: #f2f2f2 !important; font-weight: bold; }
+            .print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 8mm; }
+            .no-print, .print\\:hidden, .print-area .no-print, .print-area .print\\:hidden { display: none !important; visibility: hidden !important; }
+            table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px 6px; text-align: right; font-size: 12px; }
+            th { background-color: #f1f5f9 !important; font-weight: bold; }
           }
         `}</style>
 
