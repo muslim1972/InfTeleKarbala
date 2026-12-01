@@ -187,32 +187,34 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         { id: 'attendance_checkin', label: 'تثبيت البصمة', icon: Fingerprint },
         { id: 'administrative', label: 'الموارد البشرية', icon: FileText },
         { id: 'financial', label: 'المالية', icon: Wallet },
-        { id: 'polls', label: 'الاعلام', icon: PieChart },
-        { id: 'requests', label: 'الطلبات', icon: ClipboardList },
-        { id: 'knowledge', label: 'عزز معلوماتك', icon: GraduationCap },
-        { id: 'audio', label: 'القرآن الكريم', icon: Music },
-        ...(hasCapacities ? [
-            { id: 'capacities', label: 'قسم تجهيز خدمات المعلوماتية', icon: Network }
-        ] as const : []),
         ...(canAccessHRSystem ? [
-            { id: 'hr_system', label: 'إدارة الموارد البشرية', icon: Briefcase }
+            { id: 'hr_system', label: 'الموارد البشرية', icon: Briefcase }
         ] as const : []),
         ...(canAccessManageEmployees ? [
             { id: 'manage_employees', label: 'إدارة الموظفين', icon: UserCog }
         ] as const : []),
-        ...(canAccessDepartments ? [
-            { id: 'departments', label: 'الهيكلية الإدارية', icon: Building2 }
+        ...(canAccessBiometricTab ? [
+            { id: 'attendance_admin', label: 'إدارة البصمة', icon: Fingerprint }
+        ] as const : []),
+        { id: 'requests', label: 'الطلبات', icon: ClipboardList },
+        { id: 'polls', label: 'الاعلام', icon: PieChart },
+        ...(canAccessBiometricTab ? [
+            { id: 'attendance_stats', label: 'الإحصاءات', icon: BarChart3 }
         ] as const : []),
         ...(canAccessSupervisors ? [
             { id: 'supervisors', label: 'المشرفون', icon: Shield }
         ] as const : []),
+        ...(canAccessDepartments ? [
+            { id: 'departments', label: 'الهيكلية', icon: Building2 }
+        ] as const : []),
         ...(canShowTraining ? [
             { id: 'training_courses', label: 'تدريب ودورات', icon: GraduationCap }
         ] as const : []),
-        ...(canAccessBiometricTab ? [
-            { id: 'attendance_admin', label: 'إدارة البصمة', icon: Fingerprint },
-            { id: 'attendance_stats', label: 'الإحصاءات', icon: BarChart3 }
-        ] as const : [])
+        ...(hasCapacities ? [
+            { id: 'capacities', label: 'قسم السعات', icon: Network }
+        ] as const : []),
+        { id: 'audio', label: 'القرآن الكريم', icon: Music },
+        { id: 'knowledge', label: 'عزز معلوماتك', icon: GraduationCap }
     ] as const;
 
     const checkScroll = () => {
@@ -293,7 +295,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
                                 onTabChange(tab.id as any);
                             }}
                             className={cn(
-                                "relative flex-1 min-w-[100px] flex items-center justify-center gap-2 py-3 px-3 text-sm font-bold rounded-lg transition-all duration-300 z-0 overflow-hidden shrink-0",
+                                "relative flex-1 min-w-fit whitespace-nowrap flex items-center justify-center gap-1.5 py-2 px-3 text-xs sm:text-[13px] font-bold rounded-lg transition-all duration-300 z-0 overflow-hidden shrink-0",
                                 isActive
                                     ? "text-white shadow-md animate-in zoom-in-95 duration-200"
                                     : "text-muted-foreground hover:text-foreground hover:bg-white/10 dark:hover:bg-white/5"

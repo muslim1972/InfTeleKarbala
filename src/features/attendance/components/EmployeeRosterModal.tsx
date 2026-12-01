@@ -386,10 +386,11 @@ export default function EmployeeRosterModal({
             p_schedule_id: targetScheduleId
           });
           if (rpcSingleErr) {
-            await supabase
+            const { error: directErr } = await supabase
               .from('profiles')
               .update({ work_schedule_id: targetScheduleId })
               .eq('id', empId);
+            if (directErr) throw directErr;
           }
         }
       }

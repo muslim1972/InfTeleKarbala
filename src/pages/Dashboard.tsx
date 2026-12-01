@@ -160,7 +160,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
 
     const adminStickySubHeader = activeTab === 'administrative' ? (
         <div className={cn(
-            "grid gap-1.5 p-1.5 rounded-2xl border backdrop-blur-xl shadow-md select-none",
+            "grid gap-1 p-1 rounded-2xl border backdrop-blur-xl shadow-md select-none",
             canAccessDutyRoster ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
             theme === 'light'
                 ? "bg-white/95 border-gray-200/80 shadow-gray-200/40"
@@ -171,7 +171,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 type="button"
                 onClick={() => handleSelectAdminSubTab('basic')}
                 className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
+                    "flex items-center justify-center gap-1.5 py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
                     activeAdminSubTab === 'basic'
                         ? "bg-blue-600 text-white shadow-md shadow-blue-500/25"
                         : theme === 'light'
@@ -188,7 +188,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 type="button"
                 onClick={() => handleSelectAdminSubTab('movements')}
                 className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
+                    "flex items-center justify-center gap-1.5 py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
                     activeAdminSubTab === 'movements'
                         ? "bg-purple-600 text-white shadow-md shadow-purple-500/25"
                         : theme === 'light'
@@ -205,7 +205,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                 type="button"
                 onClick={() => handleSelectAdminSubTab('leaves')}
                 className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
+                    "flex items-center justify-center gap-1.5 py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
                     activeAdminSubTab === 'leaves'
                         ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/25"
                         : theme === 'light'
@@ -223,7 +223,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
                     type="button"
                     onClick={() => handleSelectAdminSubTab('duty_roster')}
                     className={cn(
-                        "flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
+                        "flex items-center justify-center gap-1.5 py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-95",
                         activeAdminSubTab === 'duty_roster'
                             ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25"
                             : theme === 'light'

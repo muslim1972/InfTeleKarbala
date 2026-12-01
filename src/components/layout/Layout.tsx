@@ -38,7 +38,7 @@ export const Layout = ({ children, className, headerContent, stickySubHeader, he
                 <AppHeader bottomContent={headerContent} stickySubHeader={stickySubHeader} title={headerTitle} showUserName={showUserName} onBack={onBack} />
                 <HistoricalModeBanner />
 
-                <main className={cn("flex-1 p-1.5 sm:p-3 md:p-6 max-w-7xl mx-auto w-full pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(8rem+env(safe-area-inset-bottom,0px))]", className)}>
+                <main className={cn("flex-1 px-1.5 py-1.5 sm:px-3 sm:py-2.5 md:px-6 md:py-3 max-w-7xl mx-auto w-full pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(7.25rem+env(safe-area-inset-bottom,0px))]", className)}>
                     {children}
                 </main>
             </div>

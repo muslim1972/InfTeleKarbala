@@ -1,5 +1,5 @@
 {
- "created": "2026-11-30T17:11:14.720Z",
+ "created": "2026-12-01T10:24:40.683Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -419,7 +419,7 @@
   },
   "src/components/features/TabSystem.tsx": {
    "brick": "FE-UI-01",
-   "sha": "0f91f9a875d8"
+   "sha": "16212958feee"
   },
   "src/components/features/TrainingPollsList.tsx": {
    "brick": "FE-TRN-01",
@@ -459,7 +459,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "6c931f9895a6"
+   "sha": "730b6344b2ea"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -475,7 +475,7 @@
   },
   "src/components/layout/Layout.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "262eded9d900"
+   "sha": "4eab43275c9f"
   },
   "src/components/notifications/NotificationHistoryModal.tsx": {
    "brick": "FE-CORE-05",
@@ -655,7 +655,7 @@
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "974683f37e8c"
+   "sha": "fd0aabbd3228"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -1327,7 +1327,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "e05f93c62435"
+   "sha": "b5e91711d62e"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",

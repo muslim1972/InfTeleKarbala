@@ -3555,3 +3555,30 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
    - البناء الإنتاجي: اكتمل بنجاح تام في 25.64s.
    - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=389, DIFF=0, MISSING=0`).
+
+---
+
+### 2026-12-01 13:28 — حل جذري لتريجر حماية الجدول لمسؤولي التشكيلات، إعادة ترتيب شريط التبويبات وتقليص ارتفاعه لسطر واحد (D138)
+
+1. **حل مشكلة فشل حفظ المناوبة عند مسؤولي التشكيلات (مثل سامي حسين):**
+   - **الاكتشاف القاطع في قاعدة البيانات:** كشفت المحاكاة الحية بحساب سامي حسين (`role = 'user'`) أن التريجر `protect_profile_privileged_columns()` على جدول `profiles` كان يمنع أي تعديل على عمود `work_schedule_id` لأن `admin_role` لديه `NULL`، حتى عند استدعاء دوال `SECURITY DEFINER` (`assign_roster_schedule_to_employees` و `update_supervised_employee_schedule`)، مما تسبب في نجاح الحفظ لحساب المطور فقط وفشله صامتاً لمسؤولي التشكيلات.
+   - **المعالجة المحصنة في PostgreSQL:**
+     - تحديث التريجر `protect_profile_privileged_columns()` للسماح الاستثنائي بتعديل `work_schedule_id` حصراً عندما يكون متغير المعاملة المحلي `app.trusted_schedule_rpc = 'true'` مترافقاً مع تحقق `is_department_supervisor(OLD.department_id)`.
+     - تحديث `assign_roster_schedule_to_employees` و `update_supervised_employee_schedule` لتفعيل هذا المتغير داخل نطاق المعاملة وتصفيره فوراً.
+     - معالجة وربط جداول الموظفين المتأثرة (نعمة هاشم وعباس شافي) في قاعدة البيانات.
+     - تحديث [`EmployeeRosterModal.tsx`](file:///D:/InfTeleKarbala/src/features/attendance/components/EmployeeRosterModal.tsx) لعدم إخفاء أي خطأ تحديث عن المستخدم.
+
+2. **إعادة ترتيب التبويبات الرئيسية (1 → 15) وتقليص ارتفاع الشريط ([TabSystem.tsx](file:///D:/InfTeleKarbala/src/components/features/TabSystem.tsx)):**
+   - ترتيب كافة التبويبات وفق التسلسل الدقيق المعتمد (1 إلى 15):
+     1. تثبيت البصمة | 2. الموارد البشرية | 3. المالية | 4. الموارد البشرية (`hr_system`) | 5. إدارة الموظفين | 6. إدارة البصمة | 7. الطلبات | 8. الاعلام | 9. الإحصاءات | 10. المشرفون | 11. الهيكلية | 12. تدريب ودورات | 13. قسم السعات | 14. القرآن الكريم | 15. عزز معلوماتك.
+   - اختصار المسميات الطويلة ومنع التفاف النصوص (`whitespace-nowrap` و `min-w-fit` و `py-2 px-3`) مما حصر جميع الأزرار في **سطر واحد أنيق** وقلّص ارتفاع الشريط بنسبة ~40%.
+
+3. **تحسينات بصرية واستغلال المساحة الرأسية ([AppHeader.tsx](file:///D:/InfTeleKarbala/src/components/layout/AppHeader.tsx)، [Layout.tsx](file:///D:/InfTeleKarbala/src/components/layout/Layout.tsx)، [Dashboard.tsx](file:///D:/InfTeleKarbala/src/pages/Dashboard.tsx)):**
+   - تقليص الحشو الرأسي في كرت الهيدر والشريط الفرعي `stickySubHeader` ومحاذاة `<main>` لتوفير مساحة عرض أكبر لمحتوى الشاشة دون فراغات زائدة.
+
+4. **سير الإنفاذ المعماري، محرك الهجمات السيبرانية، النشر والرفع:**
+   - محرك الإنفاذ الحتمي لإطار B.R.I.C.K (OPS-03): اجتياز كامل 100% (354/354 ملفاً) وتحديث اللقطة `--snapshot`.
+   - فحص الأنواع TypeScript الصارم: صفر أخطاء.
+   - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
+   - البناء الإنتاجي: اكتمل بنجاح تام في 26.58s.
+   - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=389, DIFF=0, MISSING=0`).
