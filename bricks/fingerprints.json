@@ -1,5 +1,5 @@
 {
- "created": "2026-12-01T12:20:02.994Z",
+ "created": "2026-12-01T16:12:49.188Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -655,7 +655,7 @@
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "fd0aabbd3228"
+   "sha": "9da5ca6eff22"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -687,7 +687,7 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "dc19207d8455"
+   "sha": "551abb4b88d1"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",

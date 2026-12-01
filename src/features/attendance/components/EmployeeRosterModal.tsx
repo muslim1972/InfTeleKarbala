@@ -311,6 +311,41 @@ export default function EmployeeRosterModal({
 
     setSaving(true);
     try {
+      // التحقق مما إذا كان هناك شفت مناوبة فعلي (مسائي أو خفر) ليوم واحد على الأقل
+      const hasAnyRosterShift = days.some(d => !d.is_rest_day && (d.is_evening || d.is_night));
+      const currentAdditionalIds = additionalEmployees.map(e => e.id);
+      const allEmpIds = [employee.id, ...currentAdditionalIds];
+
+      if (!hasAnyRosterShift) {
+        // إذا ألغيت المناوبة (مسائي/خفر) في كافة الأيام وبقي صباحي أو استراحة فقط -> يعود الموظف للدوام الصباحي الافتراضي
+        const { data: defSch } = await supabase
+          .from('work_schedules')
+          .select('id')
+          .eq('is_default', true)
+          .maybeSingle();
+
+        const defaultMorningId = defSch?.id || null;
+        const { error: rpcResetErr } = await supabase.rpc('assign_roster_schedule_to_employees', {
+          p_employee_ids: allEmpIds,
+          p_schedule_id: defaultMorningId
+        });
+
+        if (rpcResetErr) {
+          for (const empId of allEmpIds) {
+            const { error: rpcSingleErr } = await supabase.rpc('update_supervised_employee_schedule', {
+              p_employee_id: empId,
+              p_schedule_id: defaultMorningId
+            });
+            if (rpcSingleErr) throw rpcSingleErr;
+          }
+        }
+
+        toast.success('تم إلغاء المناوبة وإعادة الدوام إلى صباحي بنجاح');
+        onSave();
+        onClose();
+        return;
+      }
+
       const scheduleName = `مناوب - ${employee.full_name}${additionalEmployees.length > 0 ? ` (+${additionalEmployees.length})` : ''}`;
       let targetScheduleId = scheduleId;
 
@@ -368,9 +403,6 @@ export default function EmployeeRosterModal({
       if (daysErr) throw daysErr;
 
       // Link primary employee + all current additional employees
-      const currentAdditionalIds = additionalEmployees.map(e => e.id);
-      const allEmpIds = [employee.id, ...currentAdditionalIds];
-
       // الربط المحصن والمؤمن: استخدام دالة assign_roster_schedule_to_employees أو update_supervised_employee_schedule
       // لتجاوز قيود RLS بأمان سيبراني كامل لمسؤولي التشكيلات الإدارية
       const { error: rpcAssignErr } = await supabase.rpc('assign_roster_schedule_to_employees', {
