@@ -196,6 +196,13 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
 
     // --- Handlers ---
 
+    const invalidatePollsCache = async () => {
+        if (user?.governorate) {
+            await cacheManager.delete(`${CACHE_CONFIG.POLLS_KEY}_${user.governorate}_${category}`);
+        }
+        await queryClient.invalidateQueries({ queryKey: ['polls'] });
+    };
+
     // Toggle Active Status (Stop/Start)
     const handleToggleActive = async (id: string, currentStatus: boolean) => {
         try {
@@ -212,6 +219,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
             setPollsList(prev => prev.map(p =>
                 p.id === id ? { ...p, is_active: !currentStatus } : p
             ));
+            await invalidatePollsCache();
 
         } catch (err) {
             toast.error("فشل في تحديث الحالة");
@@ -235,6 +243,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
             toast.success("تم نقل الاستطلاع إلى المحذوفات");
             // Remove from current list view
             setPollsList(prev => prev.filter(p => p.id !== id));
+            await invalidatePollsCache();
 
         } catch (err) {
             toast.error("فشل في الحذف");
@@ -257,6 +266,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
             toast.success("تم استعادة الاستطلاع");
             // Remove from deleted list
             setPollsList(prev => prev.filter(p => p.id !== id));
+            await invalidatePollsCache();
 
         } catch (err) {
             toast.error("فشل في الاستعادة");
@@ -267,6 +277,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
     // Publish
     const publishPoll = async () => {
         if (!user) return;
+        if (!confirm("هل أنت متأكد من نشر هذا الاستطلاع الآن؟ سيظهر للموظفين فوراً.")) return;
         setIsLoading(true);
 
         try {
@@ -326,10 +337,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
             toast.success("تم نشر الاستطلاع بنجاح");
 
             // إبطال كاش الاستطلاعات ليظهر فوراً في واجهة المستخدمين
-            if (user.governorate) {
-                await cacheManager.delete(`${CACHE_CONFIG.POLLS_KEY}_${user.governorate}_${category}`);
-            }
-            queryClient.invalidateQueries({ queryKey: ['polls'] });
+            await invalidatePollsCache();
 
             setPhase('list');
             resetBuilder();
@@ -1142,12 +1150,10 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
 
                     <div className="flex gap-4 pt-4">
                         <button
+                            type="button"
                             onClick={() => {
                                 // Default Edit Behavior -> Go to config
                                 setPhase('config');
-                                // We keep collectedQuestions as is, config phase totalQuestions will update via state, but input needs to be synced ??
-                                // Actually 'totalQuestions' state is master. But modifying it in config might require logic.
-                                // For now, simple return to config is fine, user sees current count.
                             }}
                             className="bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white font-bold py-3 px-6 rounded-xl transition-colors flex items-center gap-2"
                         >
@@ -1156,6 +1162,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                         </button>
 
                         <button
+                            type="button"
                             onClick={() => {
                                 if (confirm("هل تريد إلغاء النشر وحذف المسودة؟")) {
                                     setPhase('list');
@@ -1169,6 +1176,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                         </button>
 
                         <button
+                            type="button"
                             onClick={publishPoll}
                             disabled={isLoading}
                             className="flex-1 bg-brand-green hover:bg-brand-green/90 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-brand-green/20 disabled:opacity-50"

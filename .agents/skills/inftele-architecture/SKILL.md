@@ -3751,3 +3751,21 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - فحص الأنواع TypeScript الصارم (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء في الملفات المعدلة.
    - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
    - البناء الإنتاجي (`npm run build`): اكتمل بنجاح تام في 23.57s.
+
+
+---
+
+### 2026-12-01 23:48 — إزالة الكاش المتقادم للاستطلاعات وحماية النشر العرضي وحذف «تجريبي» (D148)
+
+1. **حل مشكلة بقاء الاستطلاعات المحذوفة وظهور بيانات قديمة في واجهة المستخدم ([usePolls.ts](file:///D:/InfTeleKarbala/src/hooks/usePolls.ts) و[PollCreator.tsx](file:///D:/InfTeleKarbala/src/components/admin/PollCreator.tsx)):**
+   - إزالة القراءة العمياء من `cacheManager` داخل `fetchPolls` (التي كانت تحتفظ بنسخة متقادمة لمدة 5 دقائق وتمنع اختفاء الاستطلاع المحذوف وتؤخر ظهور إعدادات `has_reason` و`has_comment`) والاعتماد على React Query + إبطال الكاش الفوري.
+   - توحيد دالة `invalidatePollsCache()` في `PollCreator.tsx` واستدعاؤها في كافة العمليات: `publishPoll` و`handleToggleActive` و`handleDelete` و`handleRestore`.
+2. **حماية مسار إنشاء ونشر الاستطلاع من الإجراءات العرضية (`PollCreator.tsx`):**
+   - ضبط `type="button"` على أزرار المراجعة ومنع النشر العرضي بإضافة تأكيد صريح قبل تنفيذ `publishPoll`.
+3. **قاعدة البيانات:**
+   - حذف الاستطلاع «تجريبي» (`6520a964-2cf1-4f58-9243-78fcdcabfac4`) نهائياً من جدول `polls` على الخادم VPS.
+4. **التحقق والنشر:**
+   - محرك الإنفاذ الحتمي (OPS-03): 100% (`356/356`).
+   - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء.
+   - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15 (`BLOCKED / PROTECTED / PASS / SECURED / REVOKED`).
+   - البناء الإنتاجي (`npm run build`): `23.24s`.

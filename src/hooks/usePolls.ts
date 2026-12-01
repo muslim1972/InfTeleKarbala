@@ -43,13 +43,7 @@ async function fetchPolls(category: 'media' | 'training' = 'media', governorate:
 
     const cacheKey = `${CACHE_CONFIG.POLLS_KEY}_${governorate}_${category}`;
 
-    // محاولة جلب من الكاش
-    const cached = await cacheManager.get<Poll[]>(cacheKey);
-    if (cached) {
-        return cached;
-    }
-
-    // جلب الاستطلاعات
+    // جلب الاستطلاعات مباشرة من الخادم لضمان عدم عرض استطلاعات محذوفة أو إعدادات قديمة
     const { data: pollsData, error: pollsError } = await supabase
         .from('polls')
         .select('*')
