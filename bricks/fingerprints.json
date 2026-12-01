@@ -1,5 +1,5 @@
 {
- "created": "2026-12-01T17:53:45.087Z",
+ "created": "2026-12-01T18:31:30.121Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -691,7 +691,7 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "f8cc9d141800"
+   "sha": "545153d69f4d"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",

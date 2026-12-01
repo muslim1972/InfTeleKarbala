@@ -386,6 +386,12 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
       id="supervised-report-print-root"
       className="fixed inset-0 z-[99990] bg-slate-900/75 backdrop-blur-sm overflow-y-auto p-2 sm:p-6 print:static print:bg-white print:p-0 print:overflow-visible font-tajawal"
     >
+      <style>{`
+        @page {
+          size: A4 landscape;
+          margin: 6mm 8mm;
+        }
+      `}</style>
       {/* شريط التحكم العلوي — يختفي عند الطباعة */}
       <div className="max-w-6xl mx-auto mb-3 flex items-center justify-between gap-2 bg-white dark:bg-slate-800 px-4 py-2.5 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 print:hidden">
         <div className="flex items-center gap-2 min-w-0">
