@@ -489,7 +489,10 @@ select:not([multiple]):not([size]):disabled,
   }
 
   body:has(#live-board-print-root) header,
-  body:has(#live-board-print-root) footer {
+  body:has(#live-board-print-root) footer,
+  body:has(#supervised-report-print-root) header,
+  body:has(#supervised-report-print-root) footer,
+  body:has(#supervised-report-print-root) #root {
     display: none !important;
   }
 
@@ -497,6 +500,27 @@ select:not([multiple]):not([size]):disabled,
     padding: 0 !important;
     margin: 0 !important;
     max-width: 100% !important;
+  }
+
+  #supervised-report-print-root {
+    visibility: visible !important;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: white !important;
+    color: black !important;
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  #supervised-report-print-root * {
+    visibility: visible !important;
+  }
+
+  #supervised-report-print-root .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
   }
 
   #live-board-print-root {

@@ -1,6 +1,6 @@
 /**
  * SupervisedDutyRoster.tsx
- * تبويبة إدارة دوام الكادر (صباحي / مناوب) لمسؤولي التشكيلات الإدارية
+ * تبويبة إدارة دوام الكادر (صباحي / مناوب) وتقرير البصمة الشهري لمسؤولي التشكيلات الإدارية
  * مديرية اتصالات ومعلوماتية كربلاء — إطار عمل B.R.I.C.K (النواة المعمارية FE-ATT-01 / OPS-03)
  */
 
@@ -11,12 +11,17 @@ import {
   Loader2,
   AlertCircle,
   ChevronDown,
-  Building2
+  Building2,
+  Printer,
+  RotateCcw,
+  Calendar,
+  Search
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 import EmployeeRosterModal from './EmployeeRosterModal';
+import { SupervisedEmployeeReportModal } from './SupervisedEmployeeReportModal';
 
 interface SupervisedDutyRosterProps {
   user: any;
@@ -35,6 +40,18 @@ interface ManagedEmployee {
   work_schedule?: any;
 }
 
+interface MonthOption {
+  key: string; // YYYY-MM
+  year: number;
+  month: number;
+  label: string;
+}
+
+const ARABIC_MONTHS = [
+  'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+  'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'
+];
+
 export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user }) => {
   const [loading, setLoading] = useState(true);
   const [managedDepts, setManagedDepts] = useState<ManagedDepartment[]>([]);
@@ -45,11 +62,67 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
 
   // حالة التحديث المباشر للموظف عند التبديل إلى صباحي
   const [updatingEmpId, setUpdatingEmpId] = useState<string | null>(null);
+  // قائمة منسدلة مفتوحة لصف موظف معين (لضمان سهم واحد فقط)
+  const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
 
   // حالة مودال تخصيص شفتات المناوبة
   const [rosterEmployee, setRosterEmployee] = useState<any | null>(null);
 
+  // حالات قسم تقرير البصمة الشهري أسفل الحاوية
+  const [selectedReportMonth, setSelectedReportMonth] = useState<MonthOption | null>(null);
+  const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
+
+  const [reportEmployeeQuery, setReportEmployeeQuery] = useState('');
+  const [selectedReportEmployee, setSelectedReportEmployee] = useState<ManagedEmployee | null>(null);
+  const [empDropdownOpen, setEmpDropdownOpen] = useState(false);
+
+  // حالة فتح معاينة وطباعة تقرير الموظف الشهري
+  const [activeReportTarget, setActiveReportTarget] = useState<{
+    employeeId: string;
+    employeeName: string;
+    year: number;
+    month: number;
+  } | null>(null);
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const monthMenuRef = useRef<HTMLDivElement>(null);
+  const empMenuRef = useRef<HTMLDivElement>(null);
+
+  // توليد قائمة الأشهر الـ 12 الأخيرة
+  const monthOptions = useMemo<MonthOption[]>(() => {
+    const now = new Date();
+    const list: MonthOption[] = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth() + 1;
+      list.push({
+        key: `${y}-${String(m).padStart(2, '0')}`,
+        year: y,
+        month: m,
+        label: `${ARABIC_MONTHS[m - 1]} ${y} (${m})`
+      });
+    }
+    return list;
+  }, []);
+
+  // إغلاق القوائم المنسدلة عند النقر خارجها
+  useEffect(() => {
+    const onOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (openDutyMenuId && !(target as HTMLElement).closest?.('[data-duty-dropdown]')) {
+        setOpenDutyMenuId(null);
+      }
+      if (monthDropdownOpen && monthMenuRef.current && !monthMenuRef.current.contains(target)) {
+        setMonthDropdownOpen(false);
+      }
+      if (empDropdownOpen && empMenuRef.current && !empMenuRef.current.contains(target)) {
+        setEmpDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, [openDutyMenuId, monthDropdownOpen, empDropdownOpen]);
 
   // 1. جلب التشكيلات التي يكون المستخدم مسؤولاً عنها أو بديلاً لها
   const loadManagedDepartments = useCallback(async () => {
@@ -148,6 +221,8 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   useEffect(() => {
     if (selectedDeptId) {
       loadDepartmentEmployees(selectedDeptId);
+      setSelectedReportEmployee(null);
+      setReportEmployeeQuery('');
     }
   }, [selectedDeptId, loadDepartmentEmployees]);
 
@@ -155,13 +230,25 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
     return managedDepts.find(d => d.id === selectedDeptId);
   }, [managedDepts, selectedDeptId]);
 
+  // فلترة أسماء موظفي التشكيل في حقل البحث الخاص بالتقرير الشهري
+  const filteredReportEmployees = useMemo(() => {
+    const q = reportEmployeeQuery.trim().toLowerCase();
+    if (!q || (selectedReportEmployee && getTripartiteName(selectedReportEmployee.full_name).toLowerCase() === q)) {
+      return employees;
+    }
+    return employees.filter(e =>
+      e.full_name?.toLowerCase().includes(q) ||
+      getTripartiteName(e.full_name).toLowerCase().includes(q)
+    );
+  }, [employees, reportEmployeeQuery, selectedReportEmployee]);
+
   // تبديل نوع الدوام مباشرة من القائمة المنسدلة (صباحي / مناوب)
   const handleDutyChange = async (emp: ManagedEmployee, nextType: 'morning' | 'roster') => {
+    setOpenDutyMenuId(null);
     const empSchedule = emp.work_schedule || workSchedules.find(s => s.id === emp.work_schedule_id);
     const currentIsRoster = empSchedule?.type === 'roster';
 
     if (nextType === 'roster') {
-      // فتح نافذة إعدادات المناوبة مباشرة لاختيار شفتات الأسبوع
       setRosterEmployee({
         ...emp,
         work_schedule_id: emp.work_schedule_id
@@ -169,7 +256,6 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
       return;
     }
 
-    // التحويل إلى صباحي
     if (!currentIsRoster) return;
 
     try {
@@ -194,6 +280,33 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
     }
   };
 
+  // تنفيذ طباعة تقرير البصمة الشهري
+  const handlePrintReport = () => {
+    if (!selectedReportMonth) {
+      toast.error('يرجى اختيار شهر البصمة أولاً');
+      return;
+    }
+    if (!selectedReportEmployee) {
+      toast.error('يرجى اختيار اسم الموظف من القائمة');
+      return;
+    }
+    setActiveReportTarget({
+      employeeId: selectedReportEmployee.id,
+      employeeName: selectedReportEmployee.full_name,
+      year: selectedReportMonth.year,
+      month: selectedReportMonth.month
+    });
+  };
+
+  // تراجع وتفريغ حقول تقرير البصمة
+  const handleResetReportFields = () => {
+    setSelectedReportMonth(null);
+    setSelectedReportEmployee(null);
+    setReportEmployeeQuery('');
+    setMonthDropdownOpen(false);
+    setEmpDropdownOpen(false);
+  };
+
   if (loading) {
     return (
       <div className="bg-white dark:bg-slate-800 rounded-2xl p-10 text-center shadow-sm border border-slate-100 dark:border-slate-700">
@@ -216,12 +329,12 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   }
 
   return (
-    <div>
-      {/* حاوية الموظفين المرتفعة للأعلى — تستوعب 4 موظفين والباقي بالتمرير */}
-      <div className="bg-white dark:bg-slate-800/95 rounded-2xl shadow-md border border-slate-200/70 dark:border-slate-700/60 p-2.5 sm:p-3.5 flex flex-col">
+    <div className="space-y-3">
+      {/* 1. حاوية الموظفين المرتفعة للأعلى — تستوعب 6 موظفين والباقي بالتمرير */}
+      <div className="bg-white dark:bg-slate-800/95 rounded-2xl shadow-md border border-slate-200/70 dark:border-slate-700/60 p-2 sm:p-3 flex flex-col">
         {/* محدد التشكيل يظهر بشكل مدمج ورشيق فقط إذا كان المسؤول يدير أكثر من تشكيل */}
         {managedDepts.length > 1 && (
-          <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-slate-100 dark:border-slate-700/50">
+          <div className="flex items-center justify-between gap-2 pb-2 mb-1.5 border-b border-slate-100 dark:border-slate-700/50">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
               <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
               <span>التشكيل:</span>
@@ -254,49 +367,71 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
           <div
             ref={containerRef}
             tabIndex={0}
-            className="divide-y divide-slate-100 dark:divide-slate-700/50 max-h-[248px] overflow-y-auto custom-scrollbar pr-0.5 outline-none rounded-xl"
+            className="divide-y divide-slate-100 dark:divide-slate-700/50 max-h-[282px] overflow-y-auto custom-scrollbar pr-0.5 outline-none rounded-xl"
           >
             {employees.map((emp) => {
               const empSchedule = emp.work_schedule || workSchedules.find(s => s.id === emp.work_schedule_id);
               const isRoster = empSchedule?.type === 'roster';
               const isUpdating = updatingEmpId === emp.id;
+              const isMenuOpen = openDutyMenuId === emp.id;
 
               return (
                 <div
                   key={emp.id}
-                  className="h-[58px] px-2 sm:px-3 rounded-xl transition-colors flex items-center justify-between gap-2 sm:gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-700/30"
+                  className="h-[46px] px-2 sm:px-3 rounded-xl transition-colors flex items-center justify-between gap-2 sm:gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-700/30"
                 >
                   {/* الاسم الثلاثي للموظف */}
                   <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate flex-1">
                     {getTripartiteName(emp.full_name)}
                   </span>
 
-                  {/* أدوات التحكم: منسدلة (صباحي / مناوب) + أيقونة القلم */}
+                  {/* أدوات التحكم: منسدلة مخصصة بسهم واحد فقط + أيقونة القلم */}
                   <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    {/* المستطيل المنسدل: صباحي / مناوب */}
-                    <div className="relative">
-                      <select
-                        value={isRoster ? 'roster' : 'morning'}
+                    {/* القائمة المنسدلة المخصصة (سهم واحد فقط بدون سهم المتصفح المزدوج) */}
+                    <div className="relative" data-duty-dropdown>
+                      <button
+                        type="button"
                         disabled={isUpdating}
-                        onChange={(e) => handleDutyChange(emp, e.target.value as 'morning' | 'roster')}
-                        aria-label={`نوع دوام ${getTripartiteName(emp.full_name)}`}
-                        className={`appearance-none cursor-pointer text-xs font-bold pl-6 pr-3 py-1.5 rounded-xl border transition-all outline-none focus:ring-2 ${
+                        onClick={() => setOpenDutyMenuId(isMenuOpen ? null : emp.id)}
+                        className={`flex items-center justify-between gap-1.5 min-w-[78px] text-xs font-bold px-2.5 py-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
                           isRoster
-                            ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100/80 focus:ring-purple-500/30 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800/60'
-                            : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100/80 focus:ring-sky-500/30 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-800/60'
+                            ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100/80 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800/60'
+                            : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100/80 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-800/60'
                         } ${isUpdating ? 'opacity-60 cursor-wait' : ''}`}
                       >
-                        <option value="morning" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-                          صباحي
-                        </option>
-                        <option value="roster" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-                          مناوب
-                        </option>
-                      </select>
-                      {isUpdating ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none text-current" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-70" />
+                        <span>{isRoster ? 'مناوب' : 'صباحي'}</span>
+                        {isUpdating ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isMenuOpen ? 'rotate-180' : ''}`} />
+                        )}
+                      </button>
+
+                      {isMenuOpen && (
+                        <div className="absolute left-0 top-full mt-1 z-40 w-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                          <button
+                            type="button"
+                            onClick={() => handleDutyChange(emp, 'morning')}
+                            className={`w-full text-right px-3 py-1.5 text-xs font-bold transition-colors ${
+                              !isRoster
+                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            صباحي
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDutyChange(emp, 'roster')}
+                            className={`w-full text-right px-3 py-1.5 text-xs font-bold transition-colors border-t border-slate-100 dark:border-slate-800 ${
+                              isRoster
+                                ? 'bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            مناوب
+                          </button>
+                        </div>
                       )}
                     </div>
 
@@ -311,7 +446,7 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
                         });
                       }}
                       title={isRoster ? 'تعديل جدول المناوبة والشفتات' : 'متاح فقط عند اختيار دوام مناوب'}
-                      className={`p-2 rounded-xl border transition-all flex items-center justify-center ${
+                      className={`p-1.5 rounded-xl border transition-all flex items-center justify-center ${
                         isRoster
                           ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 active:scale-95 cursor-pointer dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800/60'
                           : 'bg-slate-100 text-slate-400 border-slate-200/70 opacity-45 cursor-not-allowed dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700/50'
@@ -327,6 +462,144 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
         )}
       </div>
 
+      {/* 2. قسم طباعة تقرير البصمة الشهري لأحد منتسبي التشكيل */}
+      <div className="bg-white dark:bg-slate-800/95 rounded-2xl shadow-md border border-slate-200/70 dark:border-slate-700/60 p-3 sm:p-4 space-y-2.5">
+        {/* سطر 1: تقرير البصمة لشهر (قائمة منسدلة من 3 أشهر مع سكرول) */}
+        <div className="flex items-center justify-between gap-2.5">
+          <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap flex items-center gap-1.5 shrink-0">
+            <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>تقرير البصمة لشهر</span>
+          </label>
+
+          <div className="relative flex-1 max-w-[230px]" ref={monthMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setMonthDropdownOpen(v => !v);
+                setEmpDropdownOpen(false);
+              }}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-emerald-400 transition-colors cursor-pointer"
+            >
+              <span className={selectedReportMonth ? '' : 'text-slate-400 font-normal'}>
+                {selectedReportMonth ? selectedReportMonth.label : 'اختر الشهر...'}
+              </span>
+              <ChevronDown className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${monthDropdownOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {monthDropdownOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-[114px] overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800">
+                {monthOptions.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedReportMonth(opt);
+                      setMonthDropdownOpen(false);
+                    }}
+                    className={`w-full text-right px-3 h-[37px] text-xs font-bold flex items-center justify-between transition-colors ${
+                      selectedReportMonth?.key === opt.key
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* سطر 2: اختر الموظف (بحث واختيار من موظفي هذا التشكيل فقط - 3 أسماء مع سكرول) */}
+        <div className="flex items-center justify-between gap-2.5">
+          <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap flex items-center gap-1.5 shrink-0">
+            <Search className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>اختر الموظف</span>
+          </label>
+
+          <div className="relative flex-1 max-w-[230px]" ref={empMenuRef}>
+            <div className="relative flex items-center">
+              <input
+                type="text"
+                value={reportEmployeeQuery}
+                onFocus={() => {
+                  setEmpDropdownOpen(true);
+                  setMonthDropdownOpen(false);
+                }}
+                onChange={(e) => {
+                  setReportEmployeeQuery(e.target.value);
+                  setSelectedReportEmployee(null);
+                  setEmpDropdownOpen(true);
+                }}
+                placeholder="ابحث أو اختر موظفاً..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 placeholder:font-normal outline-none focus:border-blue-400 transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setEmpDropdownOpen(v => !v);
+                  setMonthDropdownOpen(false);
+                }}
+                className="absolute left-2 p-1 text-slate-500 hover:text-slate-700 cursor-pointer"
+                aria-label="عرض موظفي التشكيل"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${empDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+
+            {empDropdownOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-[114px] overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredReportEmployees.length === 0 ? (
+                  <div className="px-3 py-3 text-center text-xs text-slate-400">
+                    لا يوجد موظف مطابق في التشكيل
+                  </div>
+                ) : (
+                  filteredReportEmployees.map((emp) => (
+                    <button
+                      key={emp.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedReportEmployee(emp);
+                        setReportEmployeeQuery(getTripartiteName(emp.full_name));
+                        setEmpDropdownOpen(false);
+                      }}
+                      className={`w-full text-right px-3 h-[37px] text-xs font-bold truncate transition-colors ${
+                        selectedReportEmployee?.id === emp.id
+                          ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {getTripartiteName(emp.full_name)}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* سطر 3: زرا طباعة وتراجع */}
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={handlePrintReport}
+            className="flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer"
+          >
+            <Printer className="w-4 h-4 shrink-0" />
+            <span>طباعة</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetReportFields}
+            className="flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold border border-slate-200 dark:border-slate-600 transition-all active:scale-95 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      </div>
+
       {/* مودال تخصيص شفتات المناوبة الأسبوعية */}
       {rosterEmployee && (
         <EmployeeRosterModal
@@ -340,6 +613,17 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
               await loadDepartmentEmployees(selectedDeptId, freshSchedules);
             }
           }}
+        />
+      )}
+
+      {/* نافذة معاينة وطباعة تقرير البصمة الشهري لموظف واحد */}
+      {activeReportTarget && (
+        <SupervisedEmployeeReportModal
+          employeeId={activeReportTarget.employeeId}
+          employeeName={activeReportTarget.employeeName}
+          year={activeReportTarget.year}
+          month={activeReportTarget.month}
+          onClose={() => setActiveReportTarget(null)}
         />
       )}
     </div>
