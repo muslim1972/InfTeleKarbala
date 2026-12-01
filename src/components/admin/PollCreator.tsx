@@ -52,7 +52,11 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
         handleNextQuestion,
         handleJumpToStep,
         handleAddQuestion,
-        handleDeleteQuestion
+        handleDeleteQuestion,
+        isEditingFromReview,
+        handleSaveAndReturnToReview,
+        allowGeneralComment,
+        setAllowGeneralComment
     } = usePollBuilder();
 
     const [isLoading, setIsLoading] = useState(false);
@@ -274,7 +278,8 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                     description: '',
                     created_by: user.id,
                     is_active: true,
-                    category: category
+                    category: category,
+                    allow_general_comment: allowGeneralComment
                 })
                 .select()
                 .single();
@@ -1019,14 +1024,26 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                             </button>
                         ) : <div />}
 
-                        <button
-                            type="button"
-                            onClick={handleNextQuestion}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm transition-all shadow-sm active:scale-95"
-                        >
-                            <span>{currentStep === totalQuestions ? 'إتمام وإنهاء' : 'السؤال التالي'}</span>
-                            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                            {isEditingFromReview && (
+                                <button
+                                    type="button"
+                                    onClick={handleSaveAndReturnToReview}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm transition-all shadow-sm active:scale-95"
+                                >
+                                    <Save className="w-4 h-4" />
+                                    <span>حفظ التعديل</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={handleNextQuestion}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm transition-all shadow-sm active:scale-95"
+                            >
+                                <span>{currentStep === totalQuestions ? 'إتمام وإنهاء' : 'السؤال التالي'}</span>
+                                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -1078,7 +1095,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                                 {/* Action Buttons per Question */}
                                 <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                     <button
-                                        onClick={() => handleJumpToStep(i + 1)}
+                                        onClick={() => handleJumpToStep(i + 1, true)}
                                         className="p-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-500 rounded-lg"
                                         title="تعديل السؤال"
                                     >
@@ -1105,6 +1122,24 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                         </button>
                     </div>
 
+                    {/* خيار إظهار حقل التعليق العام للاستطلاع */}
+                    <label className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 cursor-pointer hover:border-emerald-500/40 transition-colors">
+                        <input
+                            type="checkbox"
+                            checked={allowGeneralComment}
+                            onChange={(e) => setAllowGeneralComment(e.target.checked)}
+                            className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <div className="flex flex-col">
+                            <span className="text-sm font-bold text-slate-800 dark:text-white">
+                                إظهار حقل التعليق الخاص بكل الاستطلاع
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-white/50">
+                                يتيح للمشارك كتابة تعليق عام في نهاية الاستطلاع عند تفعيله
+                            </span>
+                        </div>
+                    </label>
+
                     <div className="flex gap-4 pt-4">
                         <button
                             onClick={() => {
@@ -1114,7 +1149,7 @@ export function PollCreator({ category = 'media' }: PollCreatorProps = {}) {
                                 // Actually 'totalQuestions' state is master. But modifying it in config might require logic.
                                 // For now, simple return to config is fine, user sees current count.
                             }}
-                            className="bg-white/5 hover:bg-white/10 text-white font-bold py-3 px-6 rounded-xl transition-colors flex items-center gap-2"
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white font-bold py-3 px-6 rounded-xl transition-colors flex items-center gap-2"
                         >
                             <Edit className="w-4 h-4" />
                             تعديل العنوان

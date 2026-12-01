@@ -3732,3 +3732,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
    - البناء الإنتاجي: اكتمل بنجاح تام في 46.93s.
    - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=391, DIFF=0, MISSING=0`).
+
+
+---
+
+### 2026-12-01 23:30 — إضافة زر «حفظ التعديل» عند تعديل سؤال الاستطلاع والتحكم بحقل التعليق العام للاستطلاع (D147)
+
+1. **تعديل الأسئلة والعودة المباشرة للمراجعة ([usePollBuilder.ts](file:///D:/InfTeleKarbala/src/hooks/usePollBuilder.ts) و [PollCreator.tsx](file:///D:/InfTeleKarbala/src/components/admin/PollCreator.tsx)):**
+   - إضافة حالة `isEditingFromReview` ودالة `handleSaveAndReturnToReview()` في `usePollBuilder.ts`.
+   - إظهار زر **«حفظ التعديل»** بجانب **«السؤال التالي»** عند الدخول لتعديل أي سؤال من شاشة «مراجعة الاستطلاع»، للتحقق والحفظ والعودة فوراً إلى شاشة النشر دون المرور ببقية الأسئلة.
+   - إصلاح تباين زر **«تعديل العنوان»** في الوضع النهاري ليظهر بوضوح تام.
+2. **التحكم في إظهار/إخفاء حقل التعليق العام للاستطلاع (`allow_general_comment`):**
+   - **قاعدة البيانات (`polls`):** إضافة العمود `allow_general_comment BOOLEAN NOT NULL DEFAULT true` (يحافظ على الاستطلاعات القديمة ويدعم التحكم الصريح للجديدة) مع تحديث مخطط PostgREST.
+   - **واجهة المشرف (`PollCreator.tsx` + `usePollBuilder.ts`):** إضافة Checkbox **«إظهار حقل التعليق الخاص بكل الاستطلاع»** في شاشة المراجعة قبل النشر (مفصول عن تعليقات الأسئلة الفردية، غير مفعّل افتراضياً للاستطلاعات الجديدة).
+   - **واجهة المشارك ([usePolls.ts](file:///D:/InfTeleKarbala/src/hooks/usePolls.ts) و [PollItem.tsx](file:///D:/InfTeleKarbala/src/components/features/PollItem.tsx)):** إظهار وحفظ حقل «رأيي الشخصي» في نهاية الاستطلاع استناداً إلى `Boolean(poll.allow_general_comment)` حصراً.
+3. **سير الإنفاذ المعماري، محرك الهجمات السيبرانية، النشر والرفع:**
+   - محرك الإنفاذ الحتمي لإطار B.R.I.C.K (OPS-03): اجتياز كامل 100% (356/356 ملفاً) وتحديث اللقطة `--snapshot`.
+   - فحص الأنواع TypeScript الصارم (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء في الملفات المعدلة.
+   - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
+   - البناء الإنتاجي (`npm run build`): اكتمل بنجاح تام في 23.57s.

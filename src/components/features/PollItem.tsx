@@ -28,7 +28,7 @@ export function PollItem({ poll }: PollItemProps) {
     const [isAnonymous, setIsAnonymous] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
 
-    const hasPerQuestionComments = poll.questions.some(q => Boolean(q.has_comment));
+    const showGeneralComment = Boolean(poll.allow_general_comment);
 
     const MAX_WORDS = 100;
 
@@ -206,7 +206,7 @@ export function PollItem({ poll }: PollItemProps) {
                 }
             }
 
-            if (!hasPerQuestionComments && comment.trim()) {
+            if (showGeneralComment && comment.trim()) {
                 commentsToInsert.push({
                     poll_id: poll.id,
                     question_id: null,
@@ -401,8 +401,8 @@ export function PollItem({ poll }: PollItemProps) {
                         ))}
                     </div>
 
-                    {/* Personal Opinion Section — يظهر للاستطلاعات القديمة التي لا تستخدم تعليقات الأسئلة */}
-                    {!hasPerQuestionComments && (
+                    {/* Personal Opinion Section — يظهر عند تفعيله في الاستطلاع */}
+                    {showGeneralComment && (
                     <div className="bg-card border border-border rounded-xl p-5 space-y-3">
                         <label className="text-foreground font-bold flex items-center gap-2">
                             <MessageSquare className="w-5 h-5 text-brand-yellow" />

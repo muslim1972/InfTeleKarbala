@@ -54,6 +54,8 @@ export function usePollBuilder() {
 
     // الأسئلة المجمعة
     const [collectedQuestions, setCollectedQuestions] = useState<QuestionDraft[]>([]);
+    const [isEditingFromReview, setIsEditingFromReview] = useState(false);
+    const [allowGeneralComment, setAllowGeneralComment] = useState(false);
 
     const resetCurrentQuestion = useCallback(() => {
         setCurrentQuestionText('');
@@ -70,6 +72,8 @@ export function usePollBuilder() {
         setTotalQuestions(1);
         setCurrentStep(1);
         setCollectedQuestions([]);
+        setIsEditingFromReview(false);
+        setAllowGeneralComment(false);
         resetCurrentQuestion();
     }, [resetCurrentQuestion]);
 
@@ -170,6 +174,7 @@ export function usePollBuilder() {
             const formElement = document.getElementById('poll-creator-form');
             if (formElement) formElement.scrollIntoView({ behavior: 'smooth' });
         } else {
+            setIsEditingFromReview(false);
             setPhase('review');
         }
     }, [
@@ -186,7 +191,60 @@ export function usePollBuilder() {
         loadQuestionIntoState
     ]);
 
-    const handleJumpToStep = useCallback((step: number) => {
+    // حفظ التعديل والعودة الفورية إلى واجهة مراجعة ونشر الاستطلاع
+    const handleSaveAndReturnToReview = useCallback(() => {
+        if (!currentQuestionText.trim()) {
+            toast.error('يرجى كتابة نص السؤال');
+            return;
+        }
+
+        const activeOptions = currentOptions.slice(0, currentOptionsCount);
+        const validOptions = activeOptions.filter(o => o.text.trim().length > 0);
+        if (validOptions.length < 2) {
+            toast.error('يجب كتابة خيارين على الأقل');
+            return;
+        }
+
+        if (currentHasComment && !currentCommentLabel.trim()) {
+            toast.error('يرجى كتابة نص اسم حقل التعليق لهذا السؤال');
+            return;
+        }
+
+        const questionDraft: QuestionDraft = {
+            text: currentQuestionText.trim(),
+            type: currentQuestionType,
+            options: validOptions.map(o => ({
+                text: o.text.trim(),
+                hasReason: o.hasReason,
+                reasonRequired: o.hasReason ? o.reasonRequired : false
+            })),
+            hasComment: currentHasComment,
+            commentLabel: currentHasComment ? currentCommentLabel.trim() : '',
+            commentRequired: currentHasComment ? currentCommentRequired : false
+        };
+
+        const updatedQuestions = [...collectedQuestions];
+        updatedQuestions[currentStep - 1] = questionDraft;
+        setCollectedQuestions(updatedQuestions);
+        setIsEditingFromReview(false);
+        setPhase('review');
+        toast.success('تم حفظ التعديل');
+    }, [
+        currentQuestionText,
+        currentOptions,
+        currentOptionsCount,
+        currentHasComment,
+        currentCommentLabel,
+        currentCommentRequired,
+        currentQuestionType,
+        collectedQuestions,
+        currentStep
+    ]);
+
+    const handleJumpToStep = useCallback((step: number, fromReview = false) => {
+        if (fromReview) {
+            setIsEditingFromReview(true);
+        }
         setPhase('building');
         setTotalQuestions(prev => Math.max(collectedQuestions.length, step, prev));
         setCurrentStep(step);
@@ -196,7 +254,7 @@ export function usePollBuilder() {
     const handleAddQuestion = useCallback(() => {
         const newTotal = collectedQuestions.length + 1;
         setTotalQuestions(newTotal);
-        handleJumpToStep(newTotal);
+        handleJumpToStep(newTotal, true);
     }, [collectedQuestions.length, handleJumpToStep]);
 
     const handleDeleteQuestion = useCallback((index: number) => {
@@ -234,9 +292,13 @@ export function usePollBuilder() {
         setCurrentCommentRequired,
         collectedQuestions,
         setCollectedQuestions,
+        isEditingFromReview,
+        allowGeneralComment,
+        setAllowGeneralComment,
         resetBuilder,
         startBuilding,
         handleNextQuestion,
+        handleSaveAndReturnToReview,
         handleJumpToStep,
         handleAddQuestion,
         handleDeleteQuestion

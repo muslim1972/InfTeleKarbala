@@ -30,6 +30,7 @@ export interface Poll {
     title: string;
     description: string;
     is_active: boolean;
+    allow_general_comment?: boolean;
     questions: PollQuestion[];
 }
 
@@ -95,6 +96,7 @@ async function fetchPolls(category: 'media' | 'training' = 'media', governorate:
             title: poll.title,
             description: poll.description,
             is_active: poll.is_active,
+            allow_general_comment: poll.allow_general_comment ?? true,
             questions: pollQuestions
         };
     });
