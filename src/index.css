@@ -488,9 +488,30 @@ select:not([multiple]):not([size]):disabled,
     overflow: visible !important;
   }
 
-  #poll-stats-print-root,
-  #live-board-print-root,
-  .print-area {
+  body:has(#live-board-print-root) header,
+  body:has(#live-board-print-root) footer {
+    display: none !important;
+  }
+
+  body:has(#live-board-print-root) main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  #live-board-print-root {
+    visibility: visible !important;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: white !important;
+    color: black !important;
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  #poll-stats-print-root {
     visibility: visible !important;
     display: block !important;
     position: absolute;
@@ -507,15 +528,12 @@ select:not([multiple]):not([size]):disabled,
   }
 
   #poll-stats-print-root *,
-  #live-board-print-root *,
-  .print-area * {
+  #live-board-print-root * {
     visibility: visible !important;
   }
 
   #live-board-print-root .no-print,
-  #live-board-print-root .print\:hidden,
-  .print-area .no-print,
-  .print-area .print\:hidden {
+  #live-board-print-root .print\:hidden {
     display: none !important;
     visibility: hidden !important;
   }

@@ -3601,3 +3601,21 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
    - البناء الإنتاجي: اكتمل بنجاح تام في 25.79s.
    - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=389, DIFF=0, MISSING=0`).
+
+---
+
+### 2026-12-01 15:01 — إزالة الفراغ العلوي عند الطباعة وتفعيل النسق العرضي (A4 Landscape) للوحة الحية (D140)
+
+1. **الدافع والمشكلة المرصودة:**
+   - عند طباعة تقرير اللوحة الحية، كان يظهر فراغ علوي كبير أعلى الترويسة الرسمية نتيجة بقاء عنصر `<header>` محتفظاً بارتفاعه في تدفق الصفحة رغم إخفائه بـ `visibility: hidden`، كما كان الورق العمودي (`Portrait`) يقص الأعمدة اليسرى للجدول.
+2. **المعالجة الهندسية المنفذة ([LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx)، [AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)، [index.css](file:///D:/InfTeleKarbala/src/index.css)):**
+   - إخفاء `<header>` و `<footer>` بـ `display: none !important` عند طباعة `#live-board-print-root` وتصفير الهوامش والحشو لـ `main` و `.print-area` مع `position: static !important`، ليبدأ التقرير فوراً من أعلى حافة الورقة الأولى دون أي فراغ.
+   - فرض اتجاه الصفحة العرضي **`@page { size: A4 landscape; margin: 6mm 8mm; }`**.
+   - صف البطاقات الإحصائية الست في سطر واحد أفقي عند الطباعة (`print:grid-cols-6`) وإخفاء زر التحديث `print:hidden`.
+   - إزالة قيود العرض الدنيا على رؤوس أعمدة الجدول (`print:min-w-0 print:px-1.5 print:text-[10px]`) ليستوعب العرض الأفقي للورقة كافة أعمدة الجدول التسعة دون أي اقتطاع.
+3. **سير الإنفاذ المعماري، محرك الهجمات السيبرانية، النشر والرفع:**
+   - محرك الإنفاذ الحتمي لإطار B.R.I.C.K (OPS-03): اجتياز كامل 100% (354/354 ملفاً) وتحديث اللقطة `--snapshot`.
+   - فحص الأنواع TypeScript الصارم: صفر أخطاء.
+   - محرك الهجمات السيبرانية الاستباقية الـ 15 (OPS-04): اجتياز تام بنسبة 100% (15/15 BLOCKED / PROTECTED / PASS).
+   - البناء الإنتاجي: اكتمل بنجاح تام في 25.23s.
+   - النشر المعتمد عبر `deploy-dist.ps1`: مطابقة MD5 كاملة (`SAME=389, DIFF=0, MISSING=0`).

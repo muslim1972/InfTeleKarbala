@@ -298,13 +298,13 @@ export default function LiveAttendanceBoard() {
     <div id="live-board-print-root" className="print-area space-y-4 print:space-y-3" ref={printRef}>
 
       {/* ─── Official Print Header (وزارة الاتصالات - الكتب الرسمية) ─── */}
-      <div className="hidden print:block text-center mb-6">
-        <h1 className="text-xl font-bold text-black">وزارة الاتصالات - الشركة العامة للاتصالات والمعلوماتية</h1>
-        <h2 className="text-lg font-bold text-slate-900 mt-1">مديرية اتصالات ومعلوماتية {governorateLabel}</h2>
-        <h3 className="text-sm font-bold text-slate-700 mt-2">
+      <div className="hidden print:block text-center mb-2">
+        <h1 className="text-base font-bold text-black">وزارة الاتصالات - الشركة العامة للاتصالات والمعلوماتية</h1>
+        <h2 className="text-sm font-bold text-slate-900 mt-0.5">مديرية اتصالات ومعلوماتية {governorateLabel}</h2>
+        <h3 className="text-xs font-bold text-slate-700 mt-1">
           تقرير موقف حضور وانصراف الموظفين {isLive ? 'اللحظي' : 'المعتمد'} لتاريخ: {selectedDate} ({dutyInfo?.dayTypeLabel || ''})
         </h3>
-        <div className="w-full border-b-2 border-slate-900 mt-4 mb-4"></div>
+        <div className="w-full border-b-2 border-slate-900 mt-2 mb-2"></div>
       </div>
 
       {/* ─── Smart Temporal Control Strip (تحديد التاريخ الذكي بدون تلوث بصري) ─── */}
@@ -428,7 +428,7 @@ export default function LiveAttendanceBoard() {
               </div>
             </div>
 
-            <div className="border-r border-white/20 pr-3 flex items-center gap-1.5">
+            <div className="border-r border-white/20 pr-3 flex items-center gap-1.5 print:hidden">
               <button
                 onClick={handlePrint}
                 title="طباعة تقرير الموقف اللحظي"
@@ -440,7 +440,7 @@ export default function LiveAttendanceBoard() {
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 title="تحديث البيانات فوراً"
-                className="p-1.5 sm:p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center"
+                className="p-1.5 sm:p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center print:hidden"
               >
                 <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-300' : ''}`} />
               </button>
@@ -450,7 +450,7 @@ export default function LiveAttendanceBoard() {
       </motion.div>
 
       {/* ─── Executive KPI Cards (Interactive Filters) ─── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 print:grid-cols-6 print:gap-1.5">
         
         {/* 1. Total Present */}
         <motion.div
@@ -723,18 +723,18 @@ export default function LiveAttendanceBoard() {
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
           {/* الحاوية المحددة بارتفاع 4 أسماء كحد مرئي مع سكرول داخلي وترويسة ثابتة */}
           <div className="overflow-x-auto max-h-[290px] overflow-y-auto scrollbar-thin print:max-h-none print:overflow-visible">
-            <table className="w-full text-right text-xs border-collapse">
-              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm">
+            <table className="w-full text-right text-xs print:text-[10px] border-collapse">
+              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm print:static">
                 <tr className="text-slate-600 dark:text-slate-400 font-extrabold select-none">
-                  <th className="py-3 px-3 w-10 text-center">#</th>
-                  <th className="py-3 px-3 min-w-[200px]">الموظف والرقم الوظيفي</th>
-                  <th className="py-3 px-3 min-w-[140px]">القسم / الشعبة</th>
-                  <th className="py-3 px-3 min-w-[120px]">جدول الدوام</th>
-                  <th className="py-3 px-3 text-center min-w-[90px]">الحضور</th>
-                  <th className="py-3 px-3 text-center min-w-[90px]">الانصراف</th>
-                  <th className="py-3 px-3 text-center min-w-[100px]">ساعات التواجد</th>
-                  <th className="py-3 px-3 text-center min-w-[140px]">الحالة المباشرة</th>
-                  <th className="py-3 px-3 min-w-[180px]">الملاحظات والجزاءات</th>
+                  <th className="py-3 px-3 w-10 text-center print:w-7 print:py-1.5 print:px-1">#</th>
+                  <th className="py-3 px-3 min-w-[200px] print:min-w-0 print:py-1.5 print:px-1.5">الموظف والرقم الوظيفي</th>
+                  <th className="py-3 px-3 min-w-[140px] print:min-w-0 print:py-1.5 print:px-1.5">القسم / الشعبة</th>
+                  <th className="py-3 px-3 min-w-[120px] print:min-w-0 print:py-1.5 print:px-1.5">جدول الدوام</th>
+                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:py-1.5 print:px-1">الحضور</th>
+                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:py-1.5 print:px-1">الانصراف</th>
+                  <th className="py-3 px-3 text-center min-w-[100px] print:min-w-0 print:py-1.5 print:px-1">ساعات التواجد</th>
+                  <th className="py-3 px-3 text-center min-w-[140px] print:min-w-0 print:py-1.5 print:px-1.5">الحالة المباشرة</th>
+                  <th className="py-3 px-3 min-w-[180px] print:min-w-0 print:py-1.5 print:px-1.5">الملاحظات والجزاءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 font-medium">

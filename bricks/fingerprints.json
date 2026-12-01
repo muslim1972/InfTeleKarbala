@@ -1,5 +1,5 @@
 {
- "created": "2026-12-01T11:14:41.480Z",
+ "created": "2026-12-01T11:57:15.815Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -623,7 +623,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "5771e58976a7"
+   "sha": "defc2d917426"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -667,7 +667,7 @@
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "1cab405cc2c2"
+   "sha": "f58d04797af9"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -1295,7 +1295,7 @@
   },
   "src/index.css": {
    "brick": "FE-CORE-01",
-   "sha": "5952185b8752"
+   "sha": "e01b04a6f8c5"
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",

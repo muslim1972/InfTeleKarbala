@@ -768,13 +768,20 @@ export default function AttendanceAdminSettings() {
         
         {/* Print Stylesheet */}
         <style>{`
+          @page {
+            size: A4 landscape;
+            margin: 6mm 8mm;
+          }
           @media print {
+            header, nav, footer, aside, .no-print, .print\\:hidden { display: none !important; }
+            main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
             body * { visibility: hidden; background: white !important; color: black !important; }
             .print-area, .print-area * { visibility: visible; }
-            .print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 8mm; }
-            .no-print, .print\\:hidden, .print-area .no-print, .print-area .print\\:hidden { display: none !important; visibility: hidden !important; }
-            table { border-collapse: collapse; width: 100%; margin-top: 12px; }
-            th, td { border: 1px solid #cbd5e1; padding: 8px 6px; text-align: right; font-size: 12px; }
+            .print-area { position: static !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+            .print-area .no-print, .print-area .print\\:hidden { display: none !important; visibility: hidden !important; }
+            table { border-collapse: collapse; width: 100%; margin-top: 8px; page-break-inside: auto; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            th, td { border: 1px solid #cbd5e1; padding: 4px 5px; text-align: right; font-size: 10px; }
             th { background-color: #f1f5f9 !important; font-weight: bold; }
           }
         `}</style>
