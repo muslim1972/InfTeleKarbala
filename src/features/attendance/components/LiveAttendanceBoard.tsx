@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { ScheduledEmployeeLiveInfo, LiveEmployeeStatus } from '../../../lib/attendanceHelpers';
 import { baghdadDateStr } from '../../../lib/attendanceHelpers';
+import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 
 // A simple timer component that ticks every minute to update the "worked duration" visually
 const LiveDurationBadge = ({ employee, isLive = true }: { employee: ScheduledEmployeeLiveInfo; isLive?: boolean }) => {
@@ -66,7 +67,7 @@ const LiveDurationBadge = ({ employee, isLive = true }: { employee: ScheduledEmp
   const formatted = `${h} س و ${m.toString().padStart(2, '0')} د`;
 
   return (
-    <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-md border border-blue-200/60 dark:border-blue-800/40">
+    <span className="font-mono font-bold text-xs whitespace-nowrap text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-md border border-blue-200/60 dark:border-blue-800/40 print:border-0 print:px-1">
       {formatted}
     </span>
   );
@@ -154,56 +155,65 @@ export default function LiveAttendanceBoard() {
         return {
           bg: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
           dot: 'bg-emerald-500 animate-pulse',
-          label: 'على رأس العمل'
+          label: 'على رأس العمل',
+          printLabel: 'متواجد'
         };
       case 'on_break':
         return {
           bg: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
           dot: 'bg-amber-500',
-          label: 'في استراحة / زمنية'
+          label: 'في استراحة / زمنية',
+          printLabel: 'استراحة / زمنية'
         };
       case 'checked_out':
         return {
           bg: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
           dot: 'bg-slate-400',
-          label: 'أكمل دوامه (انصرف)'
+          label: 'أكمل دوامه (انصرف)',
+          printLabel: 'انصراف'
         };
       case 'missing_checkout':
         return {
           bg: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800',
           dot: 'bg-orange-500 animate-ping',
-          label: 'معلق (لم يسجل خروج)'
+          label: 'معلق (لم يسجل خروج)',
+          printLabel: 'معلق'
         };
       case 'late':
         return {
           bg: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
           dot: 'bg-rose-500',
-          label: 'متأخر (على رأس العمل)'
+          label: 'متأخر (على رأس العمل)',
+          printLabel: 'متأخر'
         };
       case 'on_leave':
         return {
           bg: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
           dot: 'bg-blue-500',
-          label: 'مجاز برخصة رسمية'
+          label: 'مجاز برخصة رسمية',
+          printLabel: 'مجاز'
         };
       case 'on_duty':
         return {
           bg: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800',
           dot: 'bg-purple-500',
-          label: 'واجب رسمي / إيفاد'
+          label: 'واجب رسمي / إيفاد',
+          printLabel: 'واجب رسمي'
         };
       case 'upcoming_shift':
         return {
           bg: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
           dot: 'bg-sky-400',
-          label: 'بانتظار بدء المناوبة'
+          label: 'بانتظار بدء المناوبة',
+          printLabel: 'بانتظار المناوبة'
         };
       case 'absent':
       default:
         return {
           bg: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800',
           dot: 'bg-red-500',
-          label: 'غائب غير مبرر'
+          label: 'غائب غير مبرر',
+          printLabel: 'غائب'
         };
     }
   };
@@ -382,23 +392,23 @@ export default function LiveAttendanceBoard() {
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="p-5 rounded-2xl border bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg relative overflow-hidden"
+        className="p-5 print:py-2 print:px-3 rounded-2xl border bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg relative overflow-hidden"
       >
         {/* Subtle background glow */}
-        <div className="absolute -left-10 -top-10 w-48 h-48 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-10 -top-10 w-48 h-48 bg-blue-500/20 rounded-full blur-3xl pointer-events-none print:hidden" />
+        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none print:hidden" />
 
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 sm:gap-4 relative z-10">
-          <div className="flex items-start gap-3 w-full min-w-0">
-            <div className="p-2.5 sm:p-3 rounded-xl bg-blue-600/30 border border-blue-400/30 text-blue-300 shrink-0">
-              <Calendar className="w-5 h-5 sm:w-6 sm:h-6" />
+        <div className="flex flex-col lg:flex-row print:flex-row items-start lg:items-center print:items-center justify-between gap-3 sm:gap-4 print:gap-2 relative z-10">
+          <div className="flex items-start gap-3 w-full print:w-auto print:flex-1 min-w-0">
+            <div className="p-2.5 sm:p-3 print:p-1.5 rounded-xl bg-blue-600/30 border border-blue-400/30 text-blue-300 shrink-0">
+              <Calendar className="w-5 h-5 sm:w-6 sm:h-6 print:w-4 print:h-4" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-extrabold text-base sm:text-lg text-white tracking-wide">
+                <h2 className="font-extrabold text-base sm:text-lg print:text-sm text-white tracking-wide">
                   {isLive ? (dutyInfo?.dayTypeLabel || 'الموقف الحي لدوام اليوم') : `سجل موقف دوام: ${selectedDate}`}
                 </h2>
-                <span className={`text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold border flex items-center gap-1 ${
+                <span className={`text-[11px] sm:text-xs print:text-[10px] px-2.5 py-0.5 rounded-full font-bold border flex items-center gap-1 ${
                   isLive 
                     ? 'bg-amber-500/20 text-amber-300 border-amber-400/30' 
                     : 'bg-slate-700/60 text-slate-200 border-slate-600'
@@ -407,14 +417,14 @@ export default function LiveAttendanceBoard() {
                   {isLive ? (dutyInfo?.dayPhaseLabel || 'فترة العمل الحالية') : 'سجل تاريخي معتمد'}
                 </span>
               </div>
-              <p className="text-xs mt-1.5 text-slate-300 leading-normal truncate w-full">
+              <p className="text-xs print:text-[11px] mt-1.5 print:mt-0.5 text-slate-300 leading-normal truncate w-full">
                 إجمالي الموظفين عدا المناوبين لهذا اليوم: <span className="font-bold text-white">{totalScheduled} موظفاً</span>
               </p>
             </div>
           </div>
 
           {/* Coverage KPI Widget — سطر مدمج أفقي موحد */}
-          <div className="flex items-center justify-between w-full lg:w-auto gap-3.5 bg-white/10 dark:bg-slate-800/40 backdrop-blur-md px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl border border-white/15 shrink-0">
+          <div className="flex items-center justify-between w-full lg:w-auto print:w-auto gap-3.5 bg-white/10 dark:bg-slate-800/40 backdrop-blur-md px-3.5 py-2 sm:px-4 sm:py-2.5 print:px-2.5 print:py-1 rounded-xl border border-white/15 shrink-0">
             <div className="flex items-center gap-2.5">
               <span className="text-xl sm:text-2xl font-black text-white">{coveragePercent}%</span>
               <span className="text-xs text-slate-300 font-medium">
@@ -726,15 +736,18 @@ export default function LiveAttendanceBoard() {
             <table className="w-full text-right text-xs print:text-[10px] border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm print:static">
                 <tr className="text-slate-600 dark:text-slate-400 font-extrabold select-none">
-                  <th className="py-3 px-3 w-10 text-center print:w-7 print:py-1.5 print:px-1">#</th>
-                  <th className="py-3 px-3 min-w-[200px] print:min-w-0 print:py-1.5 print:px-1.5">الموظف والرقم الوظيفي</th>
-                  <th className="py-3 px-3 min-w-[140px] print:min-w-0 print:py-1.5 print:px-1.5">القسم / الشعبة</th>
-                  <th className="py-3 px-3 min-w-[120px] print:min-w-0 print:py-1.5 print:px-1.5">جدول الدوام</th>
-                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:py-1.5 print:px-1">الحضور</th>
-                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:py-1.5 print:px-1">الانصراف</th>
-                  <th className="py-3 px-3 text-center min-w-[100px] print:min-w-0 print:py-1.5 print:px-1">ساعات التواجد</th>
-                  <th className="py-3 px-3 text-center min-w-[140px] print:min-w-0 print:py-1.5 print:px-1.5">الحالة المباشرة</th>
-                  <th className="py-3 px-3 min-w-[180px] print:min-w-0 print:py-1.5 print:px-1.5">الملاحظات والجزاءات</th>
+                  <th className="py-3 px-3 w-10 text-center print:w-[4%] print:py-1.5 print:px-1">#</th>
+                  <th className="py-3 px-3 min-w-[200px] print:min-w-0 print:w-[16%] print:py-1.5 print:px-1.5">
+                    <span className="print:hidden">الموظف والرقم الوظيفي</span>
+                    <span className="hidden print:inline">اسم الموظف</span>
+                  </th>
+                  <th className="py-3 px-3 min-w-[140px] print:min-w-0 print:w-[15%] print:py-1.5 print:px-1.5">القسم / الشعبة</th>
+                  <th className="py-3 px-3 min-w-[120px] print:min-w-0 print:w-[9%] print:py-1.5 print:px-1">جدول الدوام</th>
+                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:w-[7%] print:py-1.5 print:px-1">الحضور</th>
+                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:w-[7%] print:py-1.5 print:px-1">الانصراف</th>
+                  <th className="py-3 px-3 text-center min-w-[100px] print:min-w-0 print:w-[11%] print:whitespace-nowrap print:py-1.5 print:px-1">ساعات التواجد</th>
+                  <th className="py-3 px-3 text-center min-w-[140px] print:min-w-0 print:w-[10%] print:py-1.5 print:px-1">الحالة المباشرة</th>
+                  <th className="py-3 px-3 min-w-[180px] print:min-w-0 print:w-[21%] print:py-1.5 print:px-1.5">الملاحظات والجزاءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 font-medium">
@@ -756,16 +769,19 @@ export default function LiveAttendanceBoard() {
                       </td>
 
                       {/* Employee */}
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 print:py-1.5 print:px-1.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-xs shrink-0 border border-slate-200 dark:border-slate-600">
+                          <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-xs shrink-0 border border-slate-200 dark:border-slate-600 print:hidden">
                             {emp.fullName?.charAt(0) || 'م'}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-slate-800 dark:text-white block truncate">
+                            <span className="font-bold text-slate-800 dark:text-white block truncate print:hidden">
                               {emp.fullName}
                             </span>
-                            <span className="text-[11px] text-slate-400 font-mono">
+                            <span className="hidden print:block font-bold text-black leading-tight">
+                              {getTripartiteName(emp.fullName)}
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-mono print:hidden">
                               {emp.jobNumber || 'بدون رقم وظيفي'}
                             </span>
                           </div>
@@ -773,16 +789,19 @@ export default function LiveAttendanceBoard() {
                       </td>
 
                       {/* Department */}
-                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300 text-xs">
-                        <span className="truncate block max-w-[160px]" title={emp.departmentName}>
+                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300 text-xs print:py-1.5 print:px-1.5 print:text-[10px]">
+                        <span className="truncate block max-w-[160px] print:max-w-none print:whitespace-normal print:leading-tight" title={emp.departmentName}>
                           {emp.departmentName}
                         </span>
                       </td>
 
                       {/* Schedule Pattern */}
-                      <td className="py-3 px-3">
-                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
+                      <td className="py-3 px-3 print:py-1.5 print:px-1 text-center">
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300 border border-slate-200 dark:border-slate-600 print:hidden">
                           {emp.shiftLabel}
+                        </span>
+                        <span className="hidden print:inline-block px-1.5 py-0.5 rounded text-[10px] font-bold border border-slate-300 whitespace-nowrap">
+                          {(emp.shiftLabel || '').replace(/^دوام\s+/, '')}
                         </span>
                       </td>
 
@@ -816,40 +835,41 @@ export default function LiveAttendanceBoard() {
                       </td>
 
                       {/* Live Status Badge */}
-                      <td className="py-3 px-3 text-center">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${cfg.bg}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
-                          <span>{cfg.label}</span>
+                      <td className="py-3 px-3 text-center print:py-1.5 print:px-1">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 print:px-1.5 print:py-0.5 rounded-lg text-[11px] print:text-[10px] font-bold border ${cfg.bg}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 print:hidden ${cfg.dot}`} />
+                          <span className="print:hidden">{cfg.label}</span>
+                          <span className="hidden print:inline whitespace-nowrap">{cfg.printLabel}</span>
                         </span>
                       </td>
 
                       {/* Notes / Details */}
-                      <td className="py-3 px-3 text-xs">
+                      <td className="py-3 px-3 text-xs print:py-1.5 print:px-1.5 print:text-[10px]">
                         {isPendingDevice ? (
                           <span className="text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
-                            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                            <ShieldAlert className="w-3.5 h-3.5 shrink-0 print:hidden" />
                             جهاز غير معتمد (معلق)
                           </span>
                         ) : emp.leaveInfo ? (
-                          <span className="text-blue-700 dark:text-blue-300 font-bold flex items-center gap-1 truncate" title={emp.leaveInfo.reason || ''}>
-                            <FileCheck className="w-3.5 h-3.5 shrink-0 text-blue-500" />
+                          <span className="text-blue-700 dark:text-blue-300 font-bold flex items-center gap-1 truncate print:whitespace-normal print:leading-tight" title={emp.leaveInfo.reason || ''}>
+                            <FileCheck className="w-3.5 h-3.5 shrink-0 text-blue-500 print:hidden" />
                             {emp.liveStatusLabel}
                             {emp.leaveInfo.destination ? ` (${emp.leaveInfo.destination})` : ''}
                           </span>
                         ) : emp.notes ? (
-                          <span className="text-slate-500 dark:text-slate-400 truncate block max-w-[200px]" title={emp.notes}>
+                          <span className="text-slate-500 dark:text-slate-400 truncate block max-w-[200px] print:max-w-none print:whitespace-normal print:leading-tight" title={emp.notes}>
                             {emp.notes}
                           </span>
                         ) : emp.liveStatus === 'upcoming_shift' ? (
-                          <span className="text-sky-600 dark:text-sky-400 text-[11px]">
+                          <span className="text-sky-600 dark:text-sky-400 text-[11px] print:text-[10px]">
                             الموعد المقرر: {emp.expectedStart}
                           </span>
                         ) : emp.liveStatus === 'absent' ? (
-                          <span className="text-red-500 text-[11px] font-medium">
+                          <span className="text-red-500 text-[11px] print:text-[10px] font-medium">
                             تخلف عن الحضور
                           </span>
                         ) : (
-                          <span className="text-slate-300 dark:text-slate-600 text-[11px]">منتظم</span>
+                          <span className="text-slate-300 dark:text-slate-600 text-[11px] print:text-[10px]">منتظم</span>
                         )}
                       </td>
                     </tr>
