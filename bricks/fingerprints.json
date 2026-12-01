@@ -1,9 +1,9 @@
 {
- "created": "2026-12-01T18:31:30.121Z",
+ "created": "2026-12-01T20:04:29.792Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "e22399be7fe2"
+   "sha": "be6a4f1b84fa"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -163,7 +163,7 @@
   },
   "src/components/admin/PollCreator.tsx": {
    "brick": "FE-MED-01",
-   "sha": "273df6824489"
+   "sha": "33bb7a8dde4f"
   },
   "src/components/admin/PollMatrixPrintModal.tsx": {
    "brick": "FE-MED-01",
@@ -399,7 +399,7 @@
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
-   "sha": "793351622b82"
+   "sha": "c5afa5a0cb7f"
   },
   "src/components/features/RecordList.tsx": {
    "brick": "FE-HR-01",
@@ -1277,9 +1277,13 @@
    "brick": "FE-MED-01",
    "sha": "c7e11d6201f0"
   },
+  "src/hooks/usePollBuilder.ts": {
+   "brick": "FE-MED-01",
+   "sha": "6a23e7bd1794"
+  },
   "src/hooks/usePolls.ts": {
    "brick": "FE-MED-01",
-   "sha": "4ad3c316ca9c"
+   "sha": "66e241f010ed"
   },
   "src/hooks/useSmoothScroll.ts": {
    "brick": "FE-UI-01",

@@ -8,26 +8,9 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { GlassCard } from '../ui/GlassCard';
+import type { Poll, PollOption, PollQuestion } from '../../hooks/usePolls';
 
-interface Option {
-    id: string;
-    option_text: string;
-}
-
-interface Question {
-    id: string;
-    question_text: string;
-    allow_multiple_answers: boolean;
-    options: Option[];
-}
-
-export interface Poll {
-    id: string;
-    title: string;
-    description: string;
-    is_active: boolean;
-    questions: Question[];
-}
+export type { Poll, PollOption, PollQuestion };
 
 interface PollItemProps {
     poll: Poll;
@@ -38,10 +21,14 @@ export function PollItem({ poll }: PollItemProps) {
     const [submitting, setSubmitting] = useState(false);
     const [mode, setMode] = useState<'view' | 'edit'>('edit');
     const [answers, setAnswers] = useState<Record<string, string[]>>({});
+    const [reasons, setReasons] = useState<Record<string, string>>({});
+    const [questionComments, setQuestionComments] = useState<Record<string, string>>({});
     const [comment, setComment] = useState('');
     const [wordCount, setWordCount] = useState(0);
     const [isAnonymous, setIsAnonymous] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
+
+    const hasPerQuestionComments = poll.questions.some(q => Boolean(q.has_comment));
 
     const MAX_WORDS = 100;
 
@@ -54,42 +41,58 @@ export function PollItem({ poll }: PollItemProps) {
     const fetchUserResponses = async () => {
         if (!user?.id) return;
 
-        // جلب الردود والتعليقات بالتوازي (محسّن!)
-        const [responsesResult, commentResult] = await Promise.all([
+        const [responsesResult, commentsResult] = await Promise.all([
             supabase
                 .from('poll_responses')
-                .select('question_id, option_id')
+                .select('question_id, option_id, reason_text')
                 .eq('poll_id', poll.id)
                 .eq('user_id', user.id),
 
             supabase
                 .from('poll_comments')
-                .select('comment_text, is_anonymous')
+                .select('question_id, comment_text, is_anonymous')
                 .eq('poll_id', poll.id)
                 .eq('user_id', user.id)
-                .maybeSingle()
         ]);
 
         const responses = responsesResult.data;
-        const commentData = commentResult.data;
+        const commentsData = commentsResult.data;
 
         if (responsesResult.error) {
             console.error('Error fetching responses:', responsesResult.error);
             return;
         }
 
-        if ((responses && responses.length > 0) || commentData) {
+        if ((responses && responses.length > 0) || (commentsData && commentsData.length > 0)) {
             const loadedAnswers: Record<string, string[]> = {};
+            const loadedReasons: Record<string, string> = {};
             responses?.forEach((r: any) => {
                 if (!loadedAnswers[r.question_id]) loadedAnswers[r.question_id] = [];
                 loadedAnswers[r.question_id].push(r.option_id);
+                if (r.reason_text) {
+                    loadedReasons[r.option_id] = r.reason_text;
+                }
+            });
+
+            const loadedQComments: Record<string, string> = {};
+            let generalComment = '';
+            let anonFlag = false;
+
+            commentsData?.forEach((c: any) => {
+                if (c.is_anonymous) anonFlag = true;
+                if (c.question_id) {
+                    loadedQComments[c.question_id] = c.comment_text || '';
+                } else {
+                    generalComment = c.comment_text || '';
+                }
             });
 
             setAnswers(loadedAnswers);
-            const savedComment = commentData?.comment_text || '';
-            setComment(savedComment);
-            setWordCount(savedComment.trim() === '' ? 0 : savedComment.trim().split(/\s+/).length);
-            setIsAnonymous(commentData?.is_anonymous || false);
+            setReasons(loadedReasons);
+            setQuestionComments(loadedQComments);
+            setComment(generalComment);
+            setWordCount(generalComment.trim() === '' ? 0 : generalComment.trim().split(/\s+/).length);
+            setIsAnonymous(anonFlag);
 
             setMode('view');
         } else {
@@ -138,6 +141,22 @@ export function PollItem({ poll }: PollItemProps) {
             return;
         }
 
+        // التحقق الإلزامي من الأسباب والتعليقات المخصصة لكل سؤال
+        for (const q of poll.questions) {
+            const selectedIds = answers[q.id] || [];
+            for (const optId of selectedIds) {
+                const opt = q.options.find(o => o.id === optId);
+                if (opt?.has_reason && opt.reason_required && !reasons[optId]?.trim()) {
+                    toast.error(`يرجى إدخال السبب لاختيار «${opt.option_text}»`);
+                    return;
+                }
+            }
+            if (q.has_comment && q.comment_required && !questionComments[q.id]?.trim()) {
+                toast.error(`يرجى تعبئة حقل «${q.comment_label || 'التعليق'}»`);
+                return;
+            }
+        }
+
         setSubmitting(true);
         try {
             await supabase.from('poll_responses').delete()
@@ -147,14 +166,18 @@ export function PollItem({ poll }: PollItemProps) {
                 .eq('poll_id', poll.id).eq('user_id', user.id);
 
             const responsesToInsert: any[] = [];
-            for (const [qId, optionIds] of Object.entries(answers)) {
+            for (const q of poll.questions) {
+                const optionIds = answers[q.id] || [];
                 for (const optId of optionIds) {
+                    const opt = q.options.find(o => o.id === optId);
+                    const reasonVal = opt?.has_reason ? (reasons[optId]?.trim() || null) : null;
                     responsesToInsert.push({
                         poll_id: poll.id,
-                        question_id: qId,
+                        question_id: q.id,
                         option_id: optId,
+                        reason_text: reasonVal,
                         user_id: user.id,
-                        is_anonymous: isAnonymous // Ensure this column exists in DB
+                        is_anonymous: isAnonymous
                     });
                 }
             }
@@ -166,21 +189,43 @@ export function PollItem({ poll }: PollItemProps) {
                 if (insertError) throw insertError;
             }
 
-            if (comment.trim()) {
+            // حفظ تعليقات الأسئلة المخصصة + التعليق العام (إن وجد)
+            const commentsToInsert: any[] = [];
+            for (const q of poll.questions) {
+                if (q.has_comment) {
+                    const qCommentVal = questionComments[q.id]?.trim();
+                    if (qCommentVal) {
+                        commentsToInsert.push({
+                            poll_id: poll.id,
+                            question_id: q.id,
+                            user_id: user.id,
+                            comment_text: qCommentVal,
+                            is_anonymous: isAnonymous
+                        });
+                    }
+                }
+            }
+
+            if (!hasPerQuestionComments && comment.trim()) {
+                commentsToInsert.push({
+                    poll_id: poll.id,
+                    question_id: null,
+                    user_id: user.id,
+                    comment_text: comment.trim(),
+                    is_anonymous: isAnonymous
+                });
+            }
+
+            if (commentsToInsert.length > 0) {
                 const { error: commentError } = await supabase
                     .from('poll_comments')
-                    .insert({
-                        poll_id: poll.id,
-                        user_id: user.id,
-                        comment_text: comment,
-                        is_anonymous: isAnonymous
-                    });
+                    .insert(commentsToInsert);
                 if (commentError) throw commentError;
             }
 
             toast.success("تم إرسال إجاباتك بنجاح");
             setMode('view');
-            setIsExpanded(false); // Optional: collapse after submit
+            setIsExpanded(false);
 
         } catch (error: any) {
             console.error("Submission error:", error);
@@ -276,32 +321,88 @@ export function PollItem({ poll }: PollItemProps) {
                                     {q.options.map((opt) => {
                                         const isSelected = answers[q.id]?.includes(opt.id);
                                         return (
-                                            <button
-                                                key={opt.id}
-                                                onClick={() => handleOptionSelect(q.id, opt.id, q.allow_multiple_answers)}
-                                                disabled={mode === 'view' || !poll.is_active}
-                                                className={cn(
-                                                    "w-full text-right p-4 rounded-xl border transition-all duration-200 flex items-center justify-between group",
-                                                    isSelected
-                                                        ? "bg-brand-green text-white border-brand-green shadow-[0_0_15px_rgba(16,185,129,0.3)]"
-                                                        : "bg-muted text-foreground border-border hover:bg-muted/80",
-                                                    (mode === 'view' || !poll.is_active) && !isSelected && "opacity-50 grayscale"
+                                            <div key={opt.id} className="space-y-2">
+                                                <button
+                                                    onClick={() => handleOptionSelect(q.id, opt.id, q.allow_multiple_answers)}
+                                                    disabled={mode === 'view' || !poll.is_active}
+                                                    className={cn(
+                                                        "w-full text-right p-4 rounded-xl border transition-all duration-200 flex items-center justify-between group",
+                                                        isSelected
+                                                            ? "bg-brand-green text-white border-brand-green shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+                                                            : "bg-muted text-foreground border-border hover:bg-muted/80",
+                                                        (mode === 'view' || !poll.is_active) && !isSelected && "opacity-50 grayscale"
+                                                    )}
+                                                >
+                                                    <span className="font-medium">{opt.option_text}</span>
+                                                    {isSelected && <CheckCircle2 className="w-5 h-5" />}
+                                                </button>
+
+                                                {/* حقل إدخال السبب — يظهر فقط تحت الخيار الذي اختاره المستخدم إذا فعّله المشرف */}
+                                                {isSelected && opt.has_reason && (
+                                                    <div className="pr-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                                                        <div className="flex items-center justify-between mb-1">
+                                                            <label className="text-xs font-bold text-foreground">
+                                                                أدخل السبب
+                                                            </label>
+                                                            <span className={cn(
+                                                                "text-[10px] px-2 py-0.5 rounded font-bold",
+                                                                opt.reason_required
+                                                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                                                    : "bg-muted text-muted-foreground"
+                                                            )}>
+                                                                {opt.reason_required ? 'إجباري' : 'اختياري'}
+                                                            </span>
+                                                        </div>
+                                                        <input
+                                                            type="text"
+                                                            value={reasons[opt.id] || ''}
+                                                            onChange={(e) => setReasons(prev => ({ ...prev, [opt.id]: e.target.value }))}
+                                                            disabled={mode === 'view' || !poll.is_active}
+                                                            placeholder={`اكتب السبب (${opt.reason_required ? 'إجباري' : 'اختياري'})...`}
+                                                            className="w-full bg-background border border-input rounded-xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-brand-green"
+                                                        />
+                                                    </div>
                                                 )}
-                                            >
-                                                <span className="font-medium">{opt.option_text}</span>
-                                                {isSelected && <CheckCircle2 className="w-5 h-5" />}
-                                            </button>
+                                            </div>
                                         );
                                     })}
                                 </div>
                                 {q.allow_multiple_answers && (
                                     <p className="text-xs text-muted-foreground pr-11">يمكنك اختيار أكثر من إجابة</p>
                                 )}
+
+                                {/* حقل التعليق الخاص بهذا السؤال (إذا فعّله المشرف) */}
+                                {q.has_comment && (
+                                    <div className="pt-2 pr-11 animate-in fade-in duration-200">
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                                                <MessageSquare className="w-3.5 h-3.5 text-brand-green" />
+                                                <span>{q.comment_label || 'تعليق إضافي'}</span>
+                                            </label>
+                                            <span className={cn(
+                                                "text-[10px] px-2 py-0.5 rounded font-bold",
+                                                q.comment_required
+                                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                                    : "bg-muted text-muted-foreground"
+                                            )}>
+                                                {q.comment_required ? 'إجباري' : 'اختياري'}
+                                            </span>
+                                        </div>
+                                        <textarea
+                                            value={questionComments[q.id] || ''}
+                                            onChange={(e) => setQuestionComments(prev => ({ ...prev, [q.id]: e.target.value }))}
+                                            disabled={mode === 'view' || !poll.is_active}
+                                            placeholder={`اكتب ${q.comment_label || 'تعليقك'} هنا (${q.comment_required ? 'إجباري' : 'اختياري'})...`}
+                                            className="w-full bg-muted/40 border border-input rounded-xl p-3 text-sm text-foreground focus:outline-none focus:border-brand-green min-h-[70px] max-h-[150px] resize-y"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>
 
-                    {/* Personal Opinion Section */}
+                    {/* Personal Opinion Section — يظهر للاستطلاعات القديمة التي لا تستخدم تعليقات الأسئلة */}
+                    {!hasPerQuestionComments && (
                     <div className="bg-card border border-border rounded-xl p-5 space-y-3">
                         <label className="text-foreground font-bold flex items-center gap-2">
                             <MessageSquare className="w-5 h-5 text-brand-yellow" />
@@ -326,6 +427,7 @@ export function PollItem({ poll }: PollItemProps) {
                             </div>
                         </div>
                     </div>
+                    )}
 
                     {/* View/Edit Actions */}
                     <div className={cn(

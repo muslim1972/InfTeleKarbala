@@ -8,17 +8,29 @@ import { cacheManager } from '../cache/CacheManager';
 import { CACHE_CONFIG, getOptimalSettings } from '../cache/CacheConfig';
 import { useAuth } from '../context/AuthContext';
 
+export interface PollOption {
+    id: string;
+    option_text: string;
+    has_reason?: boolean;
+    reason_required?: boolean;
+}
+
+export interface PollQuestion {
+    id: string;
+    question_text: string;
+    allow_multiple_answers: boolean;
+    has_comment?: boolean;
+    comment_label?: string | null;
+    comment_required?: boolean;
+    options: PollOption[];
+}
+
 export interface Poll {
     id: string;
     title: string;
     description: string;
     is_active: boolean;
-    questions: {
-        id: string;
-        question_text: string;
-        allow_multiple_answers: boolean;
-        options: { id: string; option_text: string }[];
-    }[];
+    questions: PollQuestion[];
 }
 
 /**
@@ -47,11 +59,11 @@ async function fetchPolls(category: 'media' | 'training' = 'media', governorate:
     if (pollsError) throw pollsError;
     if (!pollsData || pollsData.length === 0) return [];
 
-    // جلب الأسئلة والخيارات
+    // جلب الأسئلة والخيارات مع إعدادات السبب والتعليق
     const pollIds = pollsData.map(p => p.id);
     const { data: questionsData, error: qError } = await supabase
         .from('poll_questions')
-        .select('id, question_text, allow_multiple_answers, order_index, poll_id, poll_options(id, option_text, order_index)')
+        .select('id, question_text, allow_multiple_answers, has_comment, comment_label, comment_required, order_index, poll_id, poll_options(id, option_text, has_reason, reason_required, order_index)')
         .in('poll_id', pollIds)
         .order('order_index');
 
@@ -65,7 +77,17 @@ async function fetchPolls(category: 'media' | 'training' = 'media', governorate:
                 id: q.id,
                 question_text: q.question_text,
                 allow_multiple_answers: q.allow_multiple_answers,
-                options: (q.poll_options || []).sort((a: any, b: any) => a.order_index - b.order_index)
+                has_comment: Boolean(q.has_comment),
+                comment_label: q.comment_label || null,
+                comment_required: Boolean(q.comment_required),
+                options: (q.poll_options || [])
+                    .sort((a: any, b: any) => a.order_index - b.order_index)
+                    .map((o: any) => ({
+                        id: o.id,
+                        option_text: o.option_text,
+                        has_reason: Boolean(o.has_reason),
+                        reason_required: Boolean(o.reason_required)
+                    }))
             }));
 
         return {

@@ -290,6 +290,7 @@
         "src/context/KnowledgeContext.tsx",
         "src/hooks/useKnowledgeProgress.ts",
         "src/hooks/useMediaContent.ts",
+        "src/hooks/usePollBuilder.ts",
         "src/hooks/usePolls.ts",
         "src/services/GlobalAudioManager.ts",
         "src/context/AudioContext.tsx",
