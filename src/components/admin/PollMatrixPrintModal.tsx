@@ -154,8 +154,15 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
     window.print();
   };
 
+  const COLS_PER_ROW = 6;
+  const questionChunks: QuestionItem[][] = [];
+  for (let i = 0; i < questions.length; i += COLS_PER_ROW) {
+    questionChunks.push(questions.slice(i, i + COLS_PER_ROW));
+  }
+  const rowsPerEmployee = Math.max(1, questionChunks.length);
+
   return createPortal(
-    <div className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex flex-col p-2 sm:p-4 overflow-y-auto">
+    <div id="poll-matrix-portal-root" className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex flex-col p-2 sm:p-4 overflow-y-auto">
       {/* Stylesheet الخاصة بالطباعة العرضية A4 Landscape */}
       <style>{`
         @media print {
@@ -163,23 +170,41 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
             size: A4 landscape;
             margin: 8mm 6mm;
           }
-          body {
+          html, body {
             background: white !important;
             color: black !important;
+            height: auto !important;
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
-          body * {
-            visibility: hidden;
+          #root {
+            display: none !important;
           }
-          #poll-matrix-print-area, #poll-matrix-print-area * {
-            visibility: visible;
+          #poll-matrix-portal-root,
+          #poll-matrix-modal-card,
+          #poll-matrix-scroll-wrap {
+            position: static !important;
+            inset: auto !important;
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: white !important;
+            box-shadow: none !important;
+            border: none !important;
+            border-radius: 0 !important;
           }
           #poll-matrix-print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 0;
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
             background: white !important;
             color: black !important;
             box-shadow: none !important;
@@ -191,12 +216,25 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
           table {
             border-collapse: collapse !important;
             width: 100% !important;
-            font-size: 10px !important;
+            table-layout: fixed !important;
+            font-size: 9.5px !important;
+          }
+          thead {
+            display: table-header-group !important;
+          }
+          tbody.employee-block {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          tr {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
           th, td {
             border: 1px solid #64748b !important;
-            padding: 4px 6px !important;
+            padding: 3px 5px !important;
             color: black !important;
+            word-wrap: break-word !important;
           }
           th {
             background-color: #f1f5f9 !important;
@@ -205,7 +243,7 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
         }
       `}</style>
 
-      <div className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-[98vw] sm:max-w-7xl mx-auto my-auto flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div id="poll-matrix-modal-card" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-[98vw] sm:max-w-7xl mx-auto my-auto flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* شريط الإجراءات العلوي الثابت — واضح ومميز */}
         <div className="sticky top-0 z-30 p-3 sm:px-6 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 no-print shadow-sm">
@@ -250,7 +288,7 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
         </div>
 
         {/* جسم المعاينة والطباعة */}
-        <div className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-100/60 dark:bg-slate-950/60">
+        <div id="poll-matrix-scroll-wrap" className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-100/60 dark:bg-slate-950/60">
           {loading ? (
             <div className="py-20 text-center">
               <Loader2 className="w-10 h-10 animate-spin mx-auto text-purple-600 mb-4" />
@@ -304,64 +342,106 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                 </div>
               </div>
 
-              {/* جدول المصفوفة العرضي */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-right border-collapse border border-slate-400 text-xs">
+              {/* دليل الأسئلة المرجعي الديناميكي */}
+              {questions.length > 0 && (
+                <div className="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-300">
+                  <div className="text-[11px] font-black text-slate-800 mb-1.5">
+                    دليل أسئلة الاستطلاع ({questions.length} سؤالاً):
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1 text-[10px] leading-snug text-slate-700">
+                    {questions.map((q, idx) => (
+                      <div key={q.id} className="flex items-start gap-1">
+                        <span className="font-black text-blue-900 shrink-0">س{idx + 1}:</span>
+                        <span className="break-words">{q.question_text}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* جدول المصفوفة الديناميكي متعدد الأسطر (6 أسئلة لكل سطر أمام كل منتسب) */}
+              <div className="w-full">
+                <table className="w-full text-right border-collapse border border-slate-400 text-xs table-fixed">
                   <thead>
-                    <tr className="bg-slate-100 text-slate-900 border-b border-slate-400 font-bold">
-                      <th className="p-2 border border-slate-400 text-center w-10">ت</th>
-                      <th className="p-2 border border-slate-400 min-w-[170px] whitespace-nowrap">
+                    <tr className="bg-slate-100 text-slate-900 border-b-2 border-slate-500 font-bold">
+                      <th className="p-1.5 border border-slate-400 text-center w-9">ت</th>
+                      <th className="p-1.5 border border-slate-400 w-[19%]">
                         اسم الموظف الثلاثي (أبجدياً)
                       </th>
-                      <th className="p-2 border border-slate-400 text-center min-w-[80px] whitespace-nowrap">
+                      <th className="p-1.5 border border-slate-400 text-center w-[9%]">
                         الرقم الوظيفي
                       </th>
-                      {questions.map((q, idx) => (
-                        <th
-                          key={q.id}
-                          className="p-2 border border-slate-400 min-w-[130px] max-w-[200px] text-xs leading-snug align-top"
-                          title={q.question_text}
-                        >
-                          <div className="font-black text-blue-900 mb-0.5">س{idx + 1}</div>
-                          <div className="font-normal text-[11px] text-slate-800 line-clamp-3">
-                            {q.question_text}
-                          </div>
-                        </th>
-                      ))}
+                      <th
+                        colSpan={COLS_PER_ROW}
+                        className="p-1.5 border border-slate-400 text-center"
+                      >
+                        إجابات الاستطلاع ({questions.length} سؤال — موزعة بواقع {Math.min(COLS_PER_ROW, questions.length)} أسئلة في كل سطر)
+                      </th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {matrix.map((row, rIdx) => (
-                      <tr
-                        key={row.employeeId}
-                        className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70 hover:bg-slate-100/50'}
-                      >
-                        <td className="p-2 border border-slate-300 text-center font-bold text-slate-600">
-                          {rIdx + 1}
-                        </td>
-                        <td className="p-2 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">
-                          {row.fullName}
-                        </td>
-                        <td className="p-2 border border-slate-300 text-center text-slate-600 font-mono text-[11px]">
-                          {row.jobNumber}
-                        </td>
-                        {questions.map((q) => {
-                          const ans = row.answers[q.id];
-                          const hasAnswer = Boolean(ans);
+                  {matrix.map((row, rIdx) => {
+                    const rowBg = rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/80';
+                    return (
+                      <tbody key={row.employeeId} className={`employee-block ${rowBg}`}>
+                        {questionChunks.map((chunk, cIdx) => {
+                          const isFirstChunk = cIdx === 0;
+                          const isLastChunk = cIdx === rowsPerEmployee - 1;
                           return (
-                            <td
-                              key={q.id}
-                              className={`p-2 border border-slate-300 text-center text-[11px] leading-snug font-medium ${
-                                !hasAnswer ? 'text-slate-400 italic' : 'text-slate-800'
-                              }`}
+                            <tr
+                              key={`${row.employeeId}-chunk-${cIdx}`}
+                              className={isLastChunk ? 'border-b-2 border-slate-400' : ''}
                             >
-                              {hasAnswer ? ans : '—'}
-                            </td>
+                              {isFirstChunk && (
+                                <>
+                                  <td
+                                    rowSpan={rowsPerEmployee}
+                                    className="p-1.5 border border-slate-300 text-center font-bold text-slate-700 align-middle"
+                                  >
+                                    {rIdx + 1}
+                                  </td>
+                                  <td
+                                    rowSpan={rowsPerEmployee}
+                                    className="p-1.5 border border-slate-300 font-bold text-slate-900 align-middle break-words"
+                                  >
+                                    {row.fullName}
+                                  </td>
+                                  <td
+                                    rowSpan={rowsPerEmployee}
+                                    className="p-1.5 border border-slate-300 text-center text-slate-700 font-mono text-[10px] align-middle"
+                                  >
+                                    {row.jobNumber}
+                                  </td>
+                                </>
+                              )}
+                              {chunk.map((q, qSubIdx) => {
+                                const qNumber = cIdx * COLS_PER_ROW + qSubIdx + 1;
+                                const ans = row.answers[q.id];
+                                const hasAnswer = Boolean(ans);
+                                return (
+                                  <td
+                                    key={q.id}
+                                    className="p-1.5 border border-slate-300 text-right align-top text-[10px] leading-snug"
+                                  >
+                                    <span className="font-black text-blue-900 ml-1">س{qNumber}:</span>
+                                    <span className={hasAnswer ? 'font-medium text-slate-800' : 'text-slate-400 italic'}>
+                                      {hasAnswer ? ans : '—'}
+                                    </span>
+                                  </td>
+                                );
+                              })}
+                              {/* إكمال الخلايا الفارغة في السطر الأخير إذا لم يكن العدد من مضاعفات 6 */}
+                              {Array.from({ length: COLS_PER_ROW - chunk.length }).map((_, emptyIdx) => (
+                                <td
+                                  key={`empty-${emptyIdx}`}
+                                  className="p-1.5 border border-slate-300 bg-slate-50/40"
+                                />
+                              ))}
+                            </tr>
                           );
                         })}
-                      </tr>
-                    ))}
-                  </tbody>
+                      </tbody>
+                    );
+                  })}
                 </table>
               </div>
 
