@@ -163,42 +163,18 @@ export const RequestsTabContent = () => {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.96 }}
                 transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="absolute top-[calc(100%+6px)] left-0 right-0 z-50 w-full bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-slate-700 overflow-hidden"
+                className="absolute top-[calc(100%+6px)] left-0 right-0 z-50 w-full bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-slate-700 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[70vh] overflow-y-auto"
               >
-                {/* Leave group header */}
-                <div className="px-4 py-2 text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider border-b border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
-                  طلبات الإجازات
-                </div>
-
-                {REQUEST_TYPE_OPTIONS.filter(o => o.category === 'leave').map((opt, idx, arr) => (
+                {REQUEST_TYPE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
+                    type="button"
                     onClick={() => handleSelect(opt.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 text-right transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/60 ${idx < arr.length - 1 ? 'border-b border-gray-50 dark:border-slate-700/40' : ''}`}
-                  >
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-base ${opt.bgColor}`}>
-                      {opt.emoji}
-                    </div>
-                    <div className="flex-1 text-right min-w-0">
-                      <div className="font-bold text-gray-800 dark:text-white text-sm">{opt.label}</div>
-                      <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{opt.description}</div>
-                    </div>
-                    {selectedId === opt.id && (
-                      <CheckCircle2 size={16} className="text-blue-500 shrink-0" />
-                    )}
-                  </button>
-                ))}
-
-                {/* Administrative group header */}
-                <div className="px-4 py-2 text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider border-t border-b border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
-                  الطلبات الإدارية
-                </div>
-
-                {REQUEST_TYPE_OPTIONS.filter(o => o.category === 'administrative').map((opt, idx, arr) => (
-                  <button
-                    key={opt.id}
-                    onClick={() => handleSelect(opt.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 text-right transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/60 ${idx < arr.length - 1 ? 'border-b border-gray-50 dark:border-slate-700/40' : ''}`}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-right rounded-xl border transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/60 ${
+                      selectedId === opt.id
+                        ? "border-blue-500/50 bg-blue-50/50 dark:bg-blue-900/20"
+                        : "border-gray-100 dark:border-slate-700/60"
+                    }`}
                   >
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-base ${opt.bgColor}`}>
                       {opt.emoji}
@@ -239,14 +215,28 @@ export const RequestsTabContent = () => {
           </motion.div>
         ) : (
           <motion.div
-            key="empty"
+            key="request-types-grid"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="text-center py-16 text-gray-400 dark:text-gray-600"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3"
           >
-            <div className="text-5xl mb-3">📋</div>
-            <p className="font-medium text-sm">اختر نوع الطلب من القائمة أعلاه لبدء التقديم</p>
+            {REQUEST_TYPE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSelect(opt.id)}
+                className="w-full flex items-center gap-3 px-4 py-3 text-right rounded-2xl bg-white dark:bg-slate-800/80 border border-gray-100 dark:border-slate-700/70 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700/60 transition-all active:scale-[0.99]"
+              >
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg ${opt.bgColor}`}>
+                  {opt.emoji}
+                </div>
+                <div className="flex-1 text-right min-w-0">
+                  <div className="font-bold text-gray-800 dark:text-white text-sm">{opt.label}</div>
+                  <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{opt.description}</div>
+                </div>
+              </button>
+            ))}
           </motion.div>
         )}
       </AnimatePresence>

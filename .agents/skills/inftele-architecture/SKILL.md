@@ -3769,3 +3769,31 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء.
    - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15 (`BLOCKED / PROTECTED / PASS / SECURED / REVOKED`).
    - البناء الإنتاجي (`npm run build`): `23.24s`.
+
+
+---
+
+### 2026-12-02 07:22 — انعقاد مجلس المداولة (جلسة 149): تطوير واجهة الطلبات ودورة حياة الإجازة الطويلة ونموذج الانفكاك وتأجيل خصم الرصيد ليوم الانفكاك (D149)
+
+1. **انعقاد اللجنة الخماسية بجولتيها (جلسة 149):**
+   - تم فحص كافة القيود الجدولية ودوال قاعدة البيانات ومكونات الواجهة وتنفيذ التعديلات التكاملية التالية:
+2. **تطوير واجهة الطلبات ([RequestsTabContent.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/RequestsTabContent.tsx)):**
+   - عرض أنواع الطلبات مباشرةً في عمودين (`grid-cols-1 sm:grid-cols-2`) عند فتح التبويبة، مع حذف عناوين الأقسام («طلبات الإجازات» و«الطلبات الإدارية»)، وإخفاء شبكة الأنواع تلقائياً فور اختيار أي طلب لعرض نموذجه.
+3. **إصلاح إشعار المسؤول المباشر (`respond_to_substitute_request` في PostgreSQL):**
+   - جلب اسم الموظف مقدم الطلب (`v_emp_name`) وإدراجه صراحةً في نص إشعار المسؤول المباشر بعد موافقة البديل.
+4. **دورة حياة الإجازة الطويلة وحظر التكرار ([LeaveRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/LeaveRequestForm.tsx) و[EditLeaveRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/EditLeaveRequestForm.tsx)):**
+   - إظهار الإجازة الطويلة المعتمدة في بطاقة «إجازة اعتيادية حالية معتمدة» حتى قبل تقديم الانفكاك (`start_date IS NULL`)، مع إتاحة زري **«تعديل»** و**«طلب إلغاء»** طالما لم يحن يوم الانفكاك المحدد.
+   - قفل زر **«نموذج طلب إجازة طويلة أكثر من 9 أيام»** (`disabled`) ما دامت هناك إجازة طويلة قائمة لم تكتمل ولم تُلغَ.
+5. **تطوير نموذج الانفكاك ([MovementRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/MovementRequestForm.tsx) و`hr_movement_requests` + `submit_hr_movement_request`):**
+   - تكبير عبارة الإشعار إلى: **«توجد إجازة طويلة: X يوم (...) تحتاج إلى انفكاك»**.
+   - حذف عبارة «حسب الإجازة المرقمة»، وجعل حقلي **«رقم كتاب الإجازة»** و**«تاريخ الكتاب»** في صف واحد اختياريين، وجعل **«صورة كتاب الإجازة»** اختيارية فعلياً في الواجهة وقاعدة البيانات (`DROP NOT NULL`).
+6. **تأجيل خصم رصيد الإجازة الطويلة ليوم الانفكاك الفعلي (`handle_leave_state_machine` + `apply_due_long_leave_deductions` + `pg_cron`):**
+   - منع الخصم الفوري عند الموافقة على الانفكاك إذا كان `start_date` مستقبلياً (`start_date > CURRENT_DATE`).
+   - إنشاء دالة `apply_due_long_leave_deductions()` وجدولتها يومياً عبر `pg_cron` (`00:05 Asia/Baghdad`) لخصم العدد النهائي للأيام عند حلول يوم الانفكاك الفعلي إن لم تُلغَ الإجازة.
+7. **إصلاح التبويبة الافتراضية لحسابات المشرفين مثل «تجريبي 1» ([Dashboard.tsx](file:///D:/InfTeleKarbala/src/pages/Dashboard.tsx)):**
+   - حصر الفتح التلقائي على `attendance_admin` بحساب `attend` فقط، لتفتح كافة الحسابات الأخرى افتراضياً على تبويبة **«الأساسية»** (`administrative`).
+8. **التحقق والبناء:**
+   - محرك الإنفاذ الحتمي (OPS-03): 100% (`356/356`).
+   - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء في الملفات المعدّلة.
+   - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15 (`BLOCKED / PROTECTED / PASS / SECURED / REVOKED`).
+   - البناء الإنتاجي (`npm run build`): `25.16s`.

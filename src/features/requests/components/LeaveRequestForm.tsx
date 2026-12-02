@@ -247,6 +247,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
   // Latest request logic
   const [latestRequest, setLatestRequest] = useState<any>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [isCancelingEdit, setIsCancelingEdit] = useState(false);
 
   // Personal Archive State
   const [isArchiveExpanded, setIsArchiveExpanded] = useState(false);
@@ -847,21 +848,29 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
         // cut_date = يوم المباشرة (العودة للعمل) → الإجازة فعلياً انتهت قبله
         return parseDateObj(req.cut_date).getTime() > todayDate.getTime();
     }
+
+    // الإجازة الطويلة قبل تقديم الانفكاك (end_date IS NULL) تبقى فعالة ونشطة لحين إتمامها أو إلغائها
+    if (req.leave_type === 'long_regular' && !req.end_date) {
+        return true;
+    }
     
     // end_date = آخر يوم إجازة (شامل) → الإجازة فعالة في هذا اليوم
     return parseDateObj(req.end_date).getTime() >= todayDate.getTime();
   };
 
   const showLatestRequest = latestRequest && isActiveRequest(latestRequest);
-  const canModifyLatest = showLatestRequest && latestRequest.status !== 'rejected' && latestRequest.modification_type !== 'canceled' && parseDateObj(latestRequest.end_date).getTime() >= todayDate.getTime();
+  const canModifyLatest = showLatestRequest && latestRequest.status !== 'rejected' && latestRequest.modification_type !== 'canceled' && (!latestRequest.end_date || parseDateObj(latestRequest.end_date).getTime() >= todayDate.getTime());
+  const isLongRegularLocked = formData.leaveType === 'long_regular' && Boolean(latestRequest && latestRequest.leave_type === 'long_regular' && isActiveRequest(latestRequest));
 
   if (isEditing && latestRequest) {
     return (
       <EditLeaveRequestForm
         request={latestRequest}
-        onCancelEdit={() => setIsEditing(false)}
+        initialCanceling={isCancelingEdit}
+        onCancelEdit={() => { setIsEditing(false); setIsCancelingEdit(false); }}
         onSuccess={async () => {
           setIsEditing(false);
+          setIsCancelingEdit(false);
           await invalidateCache(); // Refresh balance after cancel/edit
           fetchLatestRequest();
         }}
@@ -891,7 +900,9 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
               )}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              من {latestRequest.start_date} إلى {latestRequest.end_date} ({latestRequest.days_count} يوم)
+              {latestRequest.start_date && latestRequest.end_date
+                ? `من ${latestRequest.start_date} إلى ${latestRequest.end_date} (${latestRequest.days_count} يوم)`
+                : `(${latestRequest.days_count} يوم) — بانتظار تقديم طلب الانفكاك`}
               <span className={`mx-2 px-2 py-0.5 rounded-full text-xs font-bold ${
                 latestRequest.status === 'pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' :
                 latestRequest.status === 'approved' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' :
@@ -906,13 +917,25 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
             </p>
           </div>
           {canModifyLatest && (
-            <button
-              onClick={() => setIsEditing(true)}
-              className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:from-indigo-700 hover:to-purple-700 transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
-            >
-              <Edit2 size={14} />
-              تعديل
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => { setIsCancelingEdit(false); setIsEditing(true); }}
+                className="flex items-center gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium hover:from-indigo-700 hover:to-purple-700 transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
+              >
+                <Edit2 size={14} />
+                تعديل
+              </button>
+              {(!latestRequest.start_date || new Date().toISOString().split('T')[0] < latestRequest.start_date) && (
+                <button
+                  type="button"
+                  onClick={() => { setIsCancelingEdit(true); setIsEditing(true); }}
+                  className="flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:text-red-300 border border-red-200 dark:border-red-800/50 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95"
+                >
+                  طلب إلغاء
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -932,8 +955,11 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
         <button
           id="leave-request-form-header"
           type="button"
-          onClick={() => setIsFormExpanded(!isFormExpanded)}
-          className="w-full flex items-center justify-between p-5 focus:outline-none hover:bg-gray-50/50 dark:hover:bg-slate-700/30 transition-colors"
+          disabled={isLongRegularLocked}
+          onClick={() => {
+            if (!isLongRegularLocked) setIsFormExpanded(!isFormExpanded);
+          }}
+          className={`w-full flex items-center justify-between p-5 focus:outline-none transition-colors ${isLongRegularLocked ? 'opacity-50 cursor-not-allowed bg-gray-50 dark:bg-slate-800/60' : 'hover:bg-gray-50/50 dark:hover:bg-slate-700/30'}`}
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
@@ -943,15 +969,19 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
               <h2 className="text-base font-bold text-gray-800 dark:text-white">
                 {formData.leaveType === 'long_regular' ? 'نموذج طلب إجازة طويلة أكثر من 9 أيام' : 'نموذج طلب إجازة'}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">تقديم طلب إجازة جديد</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {isLongRegularLocked
+                  ? 'لديك إجازة طويلة قائمة — لا يمكن تقديم طلب جديد قبل إتمامها أو إلغائها'
+                  : 'تقديم طلب إجازة جديد'}
+              </p>
             </div>
           </div>
-          <div className={`p-2 rounded-full transition-all duration-300 ${isFormExpanded ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' : 'bg-gray-100 dark:bg-slate-700 text-gray-500'}`}>
-            {isFormExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          <div className={`p-2 rounded-full transition-all duration-300 ${isFormExpanded && !isLongRegularLocked ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' : 'bg-gray-100 dark:bg-slate-700 text-gray-500'}`}>
+            {isFormExpanded && !isLongRegularLocked ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </div>
         </button>
 
-        {isFormExpanded && (
+        {isFormExpanded && !isLongRegularLocked && (
           <div className="px-5 pb-6 animate-in slide-in-from-top-2 duration-200">
             <div className="border-t border-gray-100 dark:border-slate-700 pt-5">
 

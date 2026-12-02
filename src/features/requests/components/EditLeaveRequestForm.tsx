@@ -25,13 +25,14 @@ const HOLIDAYS = [
 
 interface EditLeaveRequestFormProps {
     request: any;
+    initialCanceling?: boolean;
     onSuccess: () => void;
     onCancelEdit: () => void;
 }
 
-const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, onSuccess, onCancelEdit }) => {
+const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, initialCanceling = false, onSuccess, onCancelEdit }) => {
     const [formData, setFormData] = useState({
-        startDate: request.start_date,
+        startDate: request.start_date || '',
         daysCount: request.days_count,
     });
     const [cutDate, setCutDate] = useState('');
@@ -40,12 +41,12 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, on
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const [isCanceling, setIsCanceling] = useState(false);
+    const [isCanceling, setIsCanceling] = useState(Boolean(initialCanceling));
     const [cancellationReason, setCancellationReason] = useState('');
 
     const today = new Date().toISOString().split('T')[0];
-    const isBeforeStart = today < request.start_date;
-    const isAfterStartButBeforeEnd = today >= request.start_date && today <= request.end_date;
+    const isBeforeStart = !request.start_date || today < request.start_date;
+    const isAfterStartButBeforeEnd = Boolean(request.start_date && request.end_date && today >= request.start_date && today <= request.end_date);
     
     // إذا كان الموظف قد ألغى الإجازة في أول يوم لها (نادرة الحدوث) فسيقوم بقطعها بمدة صفر، وهذا تتم معالجته في الكود
 
@@ -90,9 +91,9 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, on
             };
 
             if (type === 'edited') {
-                params.p_start_date = formData.startDate;
+                params.p_start_date = formData.startDate || null;
                 params.p_days_count = formData.daysCount;
-                params.p_end_date = endDate;
+                params.p_end_date = formData.startDate ? endDate : null;
             } else if (type === 'cut') {
                 if (!cutDate) {
                     throw new Error('يرجى تحديد تاريخ المباشرة');
@@ -173,7 +174,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, on
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">تاريخ البداية الجديد</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">تاريخ البداية الجديد {!request.start_date && <span className="text-xs text-amber-600">(يُحدد لاحقاً عبر طلب الانفكاك)</span>}</label>
                             <DateInput
                                 value={formData.startDate}
                                 onChange={(val) => setFormData(prev => ({ ...prev, startDate: val }))}
@@ -184,7 +185,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, on
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">عدد الأيام الجديد</label>
                             <input
                                 type="number"
-                                min="1"
+                                min={request.leave_type === 'long_regular' ? 10 : 1}
                                 value={formData.daysCount}
                                 onChange={(e) => setFormData(prev => ({ ...prev, daysCount: parseInt(e.target.value) || 0 }))}
                                 className="w-full px-4 py-3 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl outline-none"

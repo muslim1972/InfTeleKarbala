@@ -1,5 +1,5 @@
 {
- "created": "2026-12-01T20:48:27.246Z",
+ "created": "2026-12-02T04:22:43.837Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -1107,7 +1107,7 @@
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "4f9978791522"
+   "sha": "33dc11af7608"
   },
   "src/features/requests/components/EmployeeNotifications.tsx": {
    "brick": "FE-LEV-01",
@@ -1127,7 +1127,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "fc92053e46b2"
+   "sha": "16ee0b4a1c0e"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",
@@ -1143,11 +1143,11 @@
   },
   "src/features/requests/components/MovementRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "dfef89862ec3"
+   "sha": "5a052a0e4d08"
   },
   "src/features/requests/components/RequestsTabContent.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "e62728653d20"
+   "sha": "5ea41a73b19c"
   },
   "src/features/requests/components/ServiceContinuityRequestForm.tsx": {
    "brick": "FE-LEV-01",
@@ -1335,7 +1335,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "b5e91711d62e"
+   "sha": "50c44d0f9db0"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",

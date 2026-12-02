@@ -102,27 +102,15 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
       setError(`يرجى تحديد ${dateFieldLabel}`);
       return;
     }
-    if (!leaveOrderNumber.trim()) {
-      setError('يرجى إدخال رقم كتاب الإجازة');
-      return;
-    }
-    if (!leaveOrderDate) {
-      setError('يرجى تحديد تاريخ إصدار أمر الإجازة');
-      return;
-    }
-    if (!attachmentUrl) {
-      setError('تحميل صورة كتاب الإجازة إلزامي لإتمام الطلب');
-      return;
-    }
 
     setSubmitting(true);
     try {
       const { data, error: rpcErr } = await supabase.rpc('submit_hr_movement_request', {
         p_movement_type: movementType,
         p_effective_date: effectiveDate,
-        p_leave_order_number: leaveOrderNumber.trim(),
-        p_leave_order_date: leaveOrderDate,
-        p_attachment_url: attachmentUrl,
+        p_leave_order_number: leaveOrderNumber.trim() || null,
+        p_leave_order_date: leaveOrderDate || null,
+        p_attachment_url: attachmentUrl || null,
         p_with_pay: withPay,
         p_linked_leave_id: linkedLeaveId,
       });
@@ -195,9 +183,9 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
 
       <form onSubmit={handleSubmit} className="p-5 space-y-5">
         {linkedLeaveInfo && (
-          <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200/70 dark:border-blue-800/50 text-xs text-blue-900 dark:text-blue-200 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-blue-50/80 dark:bg-blue-900/20 border border-blue-200/80 dark:border-blue-800/50 text-sm sm:text-base font-bold text-blue-900 dark:text-blue-200 flex items-center justify-between">
             <span>
-              إجازة طويلة مرتبطة: <strong>{linkedLeaveInfo.days_count} يوم</strong> ({linkedLeaveInfo.with_pay ? 'براتب تام' : 'بدون راتب'})
+              توجد إجازة طويلة: <strong>{linkedLeaveInfo.days_count} يوم</strong> ({linkedLeaveInfo.with_pay ? 'براتب تام' : 'بدون راتب'}) {isDisengagement ? 'تحتاج إلى انفكاك' : 'تحتاج إلى مباشرة'}
             </span>
           </div>
         )}
@@ -215,20 +203,16 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
           />
         </div>
 
-        {/* حسب الإجازة المرقمة + بتاريخ */}
+        {/* رقم كتاب الإجازة وتاريخ الكتاب (اختياري) في صف واحد */}
         <div className="p-4 rounded-xl bg-gray-50 dark:bg-slate-900/60 border border-gray-200 dark:border-slate-700 space-y-3">
-          <div className="text-xs font-bold text-gray-600 dark:text-gray-300">
-            حسب الإجازة المرقمة:
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5 flex items-center gap-1">
                 <Hash size={13} />
-                رقم كتاب الإجازة <span className="text-red-500">*</span>
+                رقم كتاب الإجازة
               </label>
               <input
                 type="text"
-                required
                 value={leaveOrderNumber}
                 onChange={(e) => setLeaveOrderNumber(e.target.value)}
                 placeholder="مثال: 1452"
@@ -237,12 +221,11 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">
-                بتاريخ (تاريخ إصدار أمر الإجازة) <span className="text-red-500">*</span>
+                تاريخ الكتاب
               </label>
               <DateInput
                 value={leaveOrderDate}
                 onChange={setLeaveOrderDate}
-                required
               />
             </div>
           </div>
@@ -272,11 +255,11 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
           </div>
         </div>
 
-        {/* تحميل صورة كتاب الإجازة (إلزامي) */}
+        {/* تحميل صورة كتاب الإجازة (اختياري) */}
         <div className="space-y-2">
           <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
             <ImageIcon size={15} className="text-indigo-500" />
-            صورة كتاب الإجازة <span className="text-red-500 font-extrabold">(إلزامي *)</span>
+            صورة كتاب الإجازة <span className="text-gray-400 dark:text-gray-500 font-normal text-xs">(اختياري)</span>
           </label>
 
           {attachmentUrl ? (
@@ -322,7 +305,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
                 <Upload size={24} className="text-indigo-500" />
               )}
               <span className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                {uploading ? 'جارٍ رفع الصورة...' : 'اضغط لرفع صورة كتاب الإجازة (إلزامي)'}
+                {uploading ? 'جارٍ رفع الصورة...' : 'اضغط لرفع صورة كتاب الإجازة (اختياري)'}
               </span>
               <span className="text-[11px] text-gray-400">JPG, PNG, WEBP, PDF (الحد الأقصى 5MB)</span>
               <input

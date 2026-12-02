@@ -33,11 +33,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
 
-    const isBiometricOnly = Boolean(
-        (user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.username === 'attend') &&
-        user?.admin_role !== 'general' &&
-        !isDeveloperLevel(user?.admin_role)
-    );
+    const isBiometricOnly = Boolean(user?.username === 'attend');
 
     const isAdminSupervisor = Boolean(
         user?.role === 'admin' && (
