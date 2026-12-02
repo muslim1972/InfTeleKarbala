@@ -4,6 +4,7 @@ import { Printer, X, Loader2, FileSpreadsheet, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../utils/formatDate';
 import { fetchAllPollResponses, fetchProfilesByIds } from '../../hooks/usePolls';
+import { getSmartTripleName } from '../../utils/profileUtils';
 
 interface PollMatrixPrintModalProps {
   pollId: string;
@@ -106,9 +107,10 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
 
         const rows: MatrixRow[] = userIds.map(uid => {
           const prof = profilesMap.get(uid);
+          const tripleName = getSmartTripleName(prof?.full_name || '');
           return {
             employeeId: uid,
-            fullName: prof?.full_name?.trim() || 'موظف مشارك',
+            fullName: tripleName || prof?.full_name?.trim() || 'موظف مشارك',
             jobNumber: prof?.job_number || '-',
             answers: userAnswersMap.get(uid) || {}
           };
@@ -171,6 +173,7 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
             margin: 8mm 6mm;
           }
           html, body {
+            visibility: visible !important;
             background: white !important;
             color: black !important;
             height: auto !important;
@@ -180,6 +183,10 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
           }
           #root {
             display: none !important;
+          }
+          #poll-matrix-portal-root,
+          #poll-matrix-portal-root * {
+            visibility: visible !important;
           }
           #poll-matrix-portal-root,
           #poll-matrix-modal-card,
@@ -210,14 +217,16 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
             box-shadow: none !important;
             border: none !important;
           }
-          .no-print {
+          #poll-matrix-portal-root .no-print,
+          #poll-matrix-portal-root .no-print * {
             display: none !important;
+            visibility: hidden !important;
           }
           table {
             border-collapse: collapse !important;
             width: 100% !important;
             table-layout: fixed !important;
-            font-size: 9.5px !important;
+            font-size: 10.5px !important;
           }
           thead {
             display: table-header-group !important;
@@ -311,42 +320,45 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
               id="poll-matrix-print-area"
               className="bg-white text-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 mx-auto max-w-full font-tajawal"
             >
-              {/* ترويسة التقرير الرسمية */}
-              <div className="border-b-2 border-slate-800 pb-4 mb-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="text-right space-y-0.5">
-                    <p className="text-xs font-bold text-slate-600">جمهورية العراق</p>
-                    <p className="text-xs font-bold text-slate-600">وزارة الاتصالات</p>
-                    <p className="text-xs font-bold text-slate-800">الشركة العامة للاتصالات والمعلوماتية</p>
+              {/* ترويسة التقرير الرسمية المدمجة */}
+              <div className="border-b-2 border-slate-800 pb-2 mb-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-right space-y-0.5 leading-tight">
+                    <p className="text-[11px] font-bold text-slate-600">وزارة الاتصالات</p>
+                    <p className="text-[11px] font-bold text-slate-800">الشركة العامة للاتصالات والمعلوماتية</p>
                     <p className="text-xs font-black text-blue-900">مديرية اتصالات ومعلوماتية كربلاء المقدسة</p>
-                    <p className="text-[11px] font-bold text-slate-500">شعبة العلاقات والإعلام</p>
+                    <p className="text-[10px] font-bold text-slate-500">شعبة العلاقات والإعلام</p>
                   </div>
 
                   <div className="text-center">
-                    <div className="inline-block px-4 py-1.5 bg-slate-100 rounded-xl border border-slate-300">
-                      <h2 className="text-base sm:text-lg font-black text-slate-900">
+                    <div className="inline-block px-4 py-1 bg-slate-100 rounded-xl border border-slate-300">
+                      <h2 className="text-sm sm:text-base font-black text-slate-900">
                         كشف نواتج وتفاصيل استطلاع الرأي
                       </h2>
                     </div>
-                    <p className="text-sm font-bold text-purple-900 mt-1.5 max-w-xl">
+                    <p className="text-xs sm:text-sm font-bold text-purple-900 mt-1 max-w-xl">
                       «{poll?.title}»
                     </p>
                   </div>
 
-                  <div className="text-left text-xs space-y-1 text-slate-600">
+                  <div className="text-left text-[11px] space-y-0.5 text-slate-600 leading-tight">
                     <p><span className="font-bold">تاريخ الاستطلاع:</span> {formatDate(poll?.created_at)}</p>
                     <p><span className="font-bold">تاريخ استخراج التقرير:</span> {formatDate(new Date().toISOString())}</p>
-                    <p><span className="font-bold">إجمالي المشاركين:</span> {matrix.length} موظف</p>
-                    <p><span className="font-bold">عدد الأسئلة:</span> {questions.length} سؤال</p>
                   </div>
                 </div>
               </div>
 
-              {/* دليل الأسئلة المرجعي الديناميكي */}
+              {/* دليل الأسئلة المرجعي الديناميكي مع إجمالي المشاركين وعدد الأسئلة في نفس السطر */}
               {questions.length > 0 && (
-                <div className="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-300">
-                  <div className="text-[11px] font-black text-slate-800 mb-1.5">
-                    دليل أسئلة الاستطلاع ({questions.length} سؤالاً):
+                <div className="mb-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-slate-200">
+                    <span className="text-[11px] font-black text-slate-800">
+                      دليل أسئلة الاستطلاع
+                    </span>
+                    <div className="flex items-center gap-4 text-[11px] font-bold text-slate-700">
+                      <span><span className="text-blue-900">إجمالي المشاركين:</span> {matrix.length} موظف</span>
+                      <span><span className="text-blue-900">عدد الأسئلة:</span> {questions.length} سؤال</span>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1 text-[10px] leading-snug text-slate-700">
                     {questions.map((q, idx) => (
@@ -359,17 +371,21 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                 </div>
               )}
 
-              {/* جدول المصفوفة الديناميكي متعدد الأسطر (6 أسئلة لكل سطر أمام كل منتسب) */}
+              {/* جدول المصفوفة الديناميكي متعدد الأسطر (6 أسئلة متساوية العرض لكل سطر أمام كل منتسب) */}
               <div className="w-full">
                 <table className="w-full text-right border-collapse border border-slate-400 text-xs table-fixed">
+                  <colgroup>
+                    <col style={{ width: '4%' }} />
+                    <col style={{ width: '15%' }} />
+                    {Array.from({ length: COLS_PER_ROW }).map((_, colIdx) => (
+                      <col key={`col-${colIdx}`} style={{ width: '13.5%' }} />
+                    ))}
+                  </colgroup>
                   <thead>
                     <tr className="bg-slate-100 text-slate-900 border-b-2 border-slate-500 font-bold">
-                      <th className="p-1.5 border border-slate-400 text-center w-9">ت</th>
-                      <th className="p-1.5 border border-slate-400 w-[19%]">
+                      <th className="p-1.5 border border-slate-400 text-center">ت</th>
+                      <th className="p-1.5 border border-slate-400">
                         اسم الموظف الثلاثي (أبجدياً)
-                      </th>
-                      <th className="p-1.5 border border-slate-400 text-center w-[9%]">
-                        الرقم الوظيفي
                       </th>
                       <th
                         colSpan={COLS_PER_ROW}
@@ -395,21 +411,15 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                                 <>
                                   <td
                                     rowSpan={rowsPerEmployee}
-                                    className="p-1.5 border border-slate-300 text-center font-bold text-slate-700 align-middle"
+                                    className="p-1.5 border border-slate-300 text-center font-bold text-slate-700 align-middle text-[11px]"
                                   >
                                     {rIdx + 1}
                                   </td>
                                   <td
                                     rowSpan={rowsPerEmployee}
-                                    className="p-1.5 border border-slate-300 font-bold text-slate-900 align-middle break-words"
+                                    className="p-1.5 border border-slate-300 font-bold text-slate-900 align-middle break-words text-[11px] leading-snug"
                                   >
                                     {row.fullName}
-                                  </td>
-                                  <td
-                                    rowSpan={rowsPerEmployee}
-                                    className="p-1.5 border border-slate-300 text-center text-slate-700 font-mono text-[10px] align-middle"
-                                  >
-                                    {row.jobNumber}
                                   </td>
                                 </>
                               )}
@@ -420,7 +430,7 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                                 return (
                                   <td
                                     key={q.id}
-                                    className="p-1.5 border border-slate-300 text-right align-top text-[10px] leading-snug"
+                                    className="p-1.5 border border-slate-300 text-right align-top text-[11px] leading-snug"
                                   >
                                     <span className="font-black text-blue-900 ml-1">س{qNumber}:</span>
                                     <span className={hasAnswer ? 'font-medium text-slate-800' : 'text-slate-400 italic'}>

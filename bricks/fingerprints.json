@@ -1,5 +1,5 @@
 {
- "created": "2026-12-02T21:03:57.382Z",
+ "created": "2026-12-02T21:27:38.141Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -167,7 +167,7 @@
   },
   "src/components/admin/PollMatrixPrintModal.tsx": {
    "brick": "FE-MED-01",
-   "sha": "d192e875724b"
+   "sha": "1eadfd95baf0"
   },
   "src/components/admin/PollStats.tsx": {
    "brick": "FE-MED-01",
