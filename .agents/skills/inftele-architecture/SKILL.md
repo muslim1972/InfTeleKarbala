@@ -3797,3 +3797,19 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء في الملفات المعدّلة.
    - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15 (`BLOCKED / PROTECTED / PASS / SECURED / REVOKED`).
    - البناء الإنتاجي (`npm run build`): `25.16s`.
+
+
+---
+
+### 2026-12-02 07:40 — قفل الإجازة الاعتيادية (1-9) أيام عند وجود إجازة طويلة قائمة وإصلاح حالة الانفكاك الصادر (D150)
+
+1. **قفل نموذج الإجازة الاعتيادية (1-9) أيام ([LeaveRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/LeaveRequestForm.tsx)):**
+   - توسيع شرط `isLongRegularLocked` ليشمل `formData.leaveType === 'regular'` إضافةً إلى `'long_regular'` عندما توجد إجازة طويلة قائمة (`isActiveRequest(latestRequest)`).
+2. **إصلاح جلب أحدث إجازة طويلة وإظهار حالة الانفكاك الصادر ([MovementRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/MovementRequestForm.tsx)):**
+   - تعديل استعلام الإجازة الطويلة ليستثني الملغاة والمقطوعة ويجلب أحدث إجازة طويلة (`data[0]`) بدلاً من القفز إلى إجازات سابقة قديمة.
+   - التحقق من وجود انفكاك صادر (`start_date` أو سجل غير مرفوض في `hr_movement_requests`) وعرض عبارة **«هناك انفكاك صادر لإجازة طويلة: X يوم (...) والإجازة لم تنتهِ بعد»** مع تعطيل زر الإرسال لمنع تكرار الانفكاك.
+3. **التحقق والبناء:**
+   - محرك الإنفاذ الحتمي (OPS-03): 100% (`356/356`).
+   - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء.
+   - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15.
+   - البناء الإنتاجي (`npm run build`): `22.84s`.

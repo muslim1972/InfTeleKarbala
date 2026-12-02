@@ -860,7 +860,8 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
 
   const showLatestRequest = latestRequest && isActiveRequest(latestRequest);
   const canModifyLatest = showLatestRequest && latestRequest.status !== 'rejected' && latestRequest.modification_type !== 'canceled' && (!latestRequest.end_date || parseDateObj(latestRequest.end_date).getTime() >= todayDate.getTime());
-  const isLongRegularLocked = formData.leaveType === 'long_regular' && Boolean(latestRequest && latestRequest.leave_type === 'long_regular' && isActiveRequest(latestRequest));
+  const isLongRegularLocked = (formData.leaveType === 'long_regular' || formData.leaveType === 'regular')
+    && Boolean(latestRequest && latestRequest.leave_type === 'long_regular' && isActiveRequest(latestRequest));
 
   if (isEditing && latestRequest) {
     return (

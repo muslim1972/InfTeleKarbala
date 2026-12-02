@@ -21,7 +21,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
   const [leaveOrderDate, setLeaveOrderDate] = useState('');
   const [withPay, setWithPay] = useState(true);
   const [linkedLeaveId, setLinkedLeaveId] = useState<string | null>(null);
-  const [linkedLeaveInfo, setLinkedLeaveInfo] = useState<{ days_count: number; with_pay: boolean } | null>(null);
+  const [linkedLeaveInfo, setLinkedLeaveInfo] = useState<{ days_count: number; with_pay: boolean; start_date?: string | null; has_disengagement?: boolean } | null>(null);
   const [attachmentUrl, setAttachmentUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -34,10 +34,12 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
     const loadActiveLongLeave = async () => {
       const q = supabase
         .from('leave_requests')
-        .select('id, days_count, with_pay, start_date, hr_cut_status')
+        .select('id, days_count, with_pay, start_date, end_date, hr_cut_status, cancellation_status')
         .eq('user_id', user.id)
         .eq('leave_type', 'long_regular')
         .eq('status', 'approved')
+        .neq('cancellation_status', 'approved')
+        .neq('hr_cut_status', 'approved')
         .order('created_at', { ascending: false })
         .limit(5);
 
@@ -45,12 +47,30 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
       if (!mounted || !data || data.length === 0) return;
 
       const target = isDisengagement
-        ? data.find((r: any) => !r.start_date) || data[0]
+        ? data[0]
         : data.find((r: any) => r.start_date && r.hr_cut_status !== 'approved') || data[0];
 
       if (target) {
+        let hasDisengagement = Boolean(target.start_date);
+        if (isDisengagement && !hasDisengagement) {
+          const { data: movs } = await supabase
+            .from('hr_movement_requests')
+            .select('id, status')
+            .eq('user_id', user.id)
+            .eq('movement_type', 'disengagement')
+            .eq('linked_leave_id', target.id)
+            .neq('status', 'rejected')
+            .limit(1);
+          if (movs && movs.length > 0) hasDisengagement = true;
+        }
+        if (!mounted) return;
         setLinkedLeaveId(target.id);
-        setLinkedLeaveInfo({ days_count: target.days_count, with_pay: target.with_pay !== false });
+        setLinkedLeaveInfo({
+          days_count: target.days_count,
+          with_pay: target.with_pay !== false,
+          start_date: target.start_date,
+          has_disengagement: hasDisengagement
+        });
         setWithPay(target.with_pay !== false);
       }
     };
@@ -183,9 +203,21 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
 
       <form onSubmit={handleSubmit} className="p-5 space-y-5">
         {linkedLeaveInfo && (
-          <div className="p-4 rounded-xl bg-blue-50/80 dark:bg-blue-900/20 border border-blue-200/80 dark:border-blue-800/50 text-sm sm:text-base font-bold text-blue-900 dark:text-blue-200 flex items-center justify-between">
+          <div className={`p-4 rounded-xl border text-sm sm:text-base font-bold flex items-center justify-between ${
+            isDisengagement && linkedLeaveInfo.has_disengagement
+              ? 'bg-amber-50/90 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
+              : 'bg-blue-50/80 dark:bg-blue-900/20 border-blue-200/80 dark:border-blue-800/50 text-blue-900 dark:text-blue-200'
+          }`}>
             <span>
-              توجد إجازة طويلة: <strong>{linkedLeaveInfo.days_count} يوم</strong> ({linkedLeaveInfo.with_pay ? 'براتب تام' : 'بدون راتب'}) {isDisengagement ? 'تحتاج إلى انفكاك' : 'تحتاج إلى مباشرة'}
+              {isDisengagement ? (
+                linkedLeaveInfo.has_disengagement ? (
+                  <>هناك انفكاك صادر لإجازة طويلة: <strong>{linkedLeaveInfo.days_count} يوم</strong> ({linkedLeaveInfo.with_pay ? 'براتب تام' : 'بدون راتب'}) والإجازة لم تنتهِ بعد</>
+                ) : (
+                  <>توجد إجازة طويلة: <strong>{linkedLeaveInfo.days_count} يوم</strong> ({linkedLeaveInfo.with_pay ? 'براتب تام' : 'بدون راتب'}) تحتاج إلى انفكاك</>
+                )
+              ) : (
+                <>توجد إجازة طويلة: <strong>{linkedLeaveInfo.days_count} يوم</strong> ({linkedLeaveInfo.with_pay ? 'براتب تام' : 'بدون راتب'}) تحتاج إلى مباشرة</>
+              )}
             </span>
           </div>
         )}
@@ -328,8 +360,8 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
 
         <button
           type="submit"
-          disabled={submitting || uploading}
-          className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/25 transition active:scale-[0.98] disabled:opacity-60"
+          disabled={submitting || uploading || (isDisengagement && Boolean(linkedLeaveInfo?.has_disengagement))}
+          className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-500/25 transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {submitting ? 'جارٍ الإرسال...' : `إرسال طلب ${titleLabel} للمسؤول`}
         </button>
