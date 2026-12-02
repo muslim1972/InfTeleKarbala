@@ -67,10 +67,19 @@ export function validateFinancialRecord(record: any): ValidationResult {
         // 2.5 Engineering Allowance (Accept from Excel unless certificate is below Bachelor)
         const actualEng = parseNum(record.engineering_allowance);
         if (actualEng > 0) {
-            const certText = String(record.certificate_text || '');
-            const isBelowBachelor = /(دبلوم|اعدادي|متوسط|ابتدائي|يقرأ|أمي|بدون)/.test(certText);
-            
-            if (isBelowBachelor && !certText.includes('بكالوريوس') && !certText.includes('بكلوريوس')) {
+            const certText = String(record.certificate_text || '').trim();
+            const normalizedCert = certText.replace(/[ًٌٍَُِّْ\s]/g, '');
+            const isBachelorOrHigher =
+                normalizedCert.includes('بكالوريوس') ||
+                normalizedCert.includes('بكلوريوس') ||
+                normalizedCert.includes('دبلومعالي') ||
+                normalizedCert.includes('دبلومعالى') ||
+                normalizedCert.includes('دبلومعال') ||
+                normalizedCert.includes('ماجستير') ||
+                normalizedCert.includes('دكتوراه');
+            const isBelowBachelor = /(دبلوم|اعدادي|متوسط|ابتدائي|يقرأ|أمي|بدون)/.test(certText) && !isBachelorOrHigher;
+
+            if (isBelowBachelor) {
                 expected.engineering_allowance = 0;
                 discrepancies.engineering_allowance = `غير مطابق (لا يستحق مخصصات هندسية لأن الشهادة أقل من بكالوريوس)`;
                 isValid = false;

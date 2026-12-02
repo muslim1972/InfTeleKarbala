@@ -1,5 +1,5 @@
 {
- "created": "2026-12-02T04:58:27.551Z",
+ "created": "2026-12-02T11:43:57.112Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -1439,7 +1439,7 @@
   },
   "src/utils/payrollValidation.ts": {
    "brick": "FE-FIN-01",
-   "sha": "42900a13a5e4"
+   "sha": "2375cd1e1047"
   },
   "src/utils/pdfGenerator.ts": {
    "brick": "FE-HR-01",
@@ -1459,7 +1459,7 @@
   },
   "src/utils/salaryRules.ts": {
    "brick": "FE-FIN-01",
-   "sha": "22feb896f63d"
+   "sha": "b24deafc1029"
   },
   "src/utils/salaryScale.ts": {
    "brick": "FE-FIN-01",

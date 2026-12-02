@@ -205,7 +205,7 @@ export function resolveApprovedPercentage(fieldKey: string, finData: any): numbe
 
         if (normalized.includes('دكتوراه')) return 150;
         if (normalized.includes('ماجستير')) return 125;
-        if (normalized.includes('دبلومعالي')) return 55; // دبلوم عالي
+        if (normalized.includes('دبلومعالي') || normalized.includes('دبلومعالى') || normalized.includes('دبلومعال')) return 55; // دبلوم عالي
         if (normalized.includes('بكلوريوس') || normalized.includes('بكالوريوس')) return 45;
         if (normalized.includes('دبلوم') || normalized.includes('معهد')) return 35; // دبلوم أو معهد
         if (normalized.includes('اعدادية') || normalized.includes('إعدادية')) return 25;
@@ -232,7 +232,7 @@ export function resolveApprovedPercentage(fieldKey: string, finData: any): numbe
 
         const isEngineer = /مهندس|هندس/.test(title);
         const cert = finData.certificate_text ? finData.certificate_text.trim() : '';
-        const isBachelorOrHigher = cert.includes('بكلوريوس') || cert.includes('بكالوريوس') || cert.includes('ماجستير') || cert.includes('دكتوراه') || cert.includes('دبلوم عالي');
+        const isBachelorOrHigher = cert.includes('بكلوريوس') || cert.includes('بكالوريوس') || cert.includes('ماجستير') || cert.includes('دكتوراه') || /دبلوم\s*عال[يلى]?/.test(cert);
         if (isEngineer && isBachelorOrHigher) return 35;
 
         return 0;
