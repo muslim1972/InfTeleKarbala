@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Printer, X, Loader2, FileSpreadsheet, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../utils/formatDate';
+import { fetchAllPollResponses, fetchProfilesByIds } from '../../hooks/usePolls';
 
 interface PollMatrixPrintModalProps {
   pollId: string;
@@ -73,37 +74,34 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
           });
         }
 
-        // 4. جلب كافة إجابات الموظفين
-        const { data: respData, error: respErr } = await supabase
-          .from('poll_responses')
-          .select('id, user_id, question_id, option_id')
-          .eq('poll_id', pollId);
+        // 4. جلب كافة إجابات الموظفين (مع تجاوز حد الـ 1000 صف في PostgREST)
+        const respData = await fetchAllPollResponses<{ id: string; user_id: string; question_id: string; option_id: string }>(
+          pollId,
+          'id, user_id, question_id, option_id'
+        );
 
-        if (respErr) throw respErr;
-
-        // 5. جلب بيانات الموظفين المشاركين
-        const userIds = Array.from(new Set((respData || []).map(r => r.user_id)));
+        // 5. جلب بيانات الموظفين المشاركين على دفعات آمنة
+        const userIds = Array.from(new Set(respData.map(r => r.user_id)));
         const profilesMap = new Map<string, { id: string; full_name: string; job_number?: string }>();
 
         if (userIds.length > 0) {
-          const { data: profData, error: profErr } = await supabase
-            .from('profiles')
-            .select('id, full_name, job_number')
-            .in('id', userIds);
-
-          if (!profErr && profData) {
+          try {
+            const profData = await fetchProfilesByIds(userIds, 'id, full_name, job_number');
             profData.forEach(p => profilesMap.set(p.id, p));
+          } catch (profErr) {
+            console.error('Failed to fetch poll participant profiles:', profErr);
           }
         }
 
         // 6. بناء مصفوفة التقاطع (الموظف × الأسئلة)
         const userAnswersMap = new Map<string, Record<string, string>>();
-        (respData || []).forEach(r => {
+        respData.forEach(r => {
           if (!userAnswersMap.has(r.user_id)) {
             userAnswersMap.set(r.user_id, {});
           }
           const answerText = optionsMap.get(r.option_id) || 'تمت الإجابة';
-          userAnswersMap.get(r.user_id)![r.question_id] = answerText;
+          const existing = userAnswersMap.get(r.user_id)![r.question_id];
+          userAnswersMap.get(r.user_id)![r.question_id] = existing ? `${existing}، ${answerText}` : answerText;
         });
 
         const rows: MatrixRow[] = userIds.map(uid => {

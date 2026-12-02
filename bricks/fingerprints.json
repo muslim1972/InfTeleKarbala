@@ -1,5 +1,5 @@
 {
- "created": "2026-12-02T11:43:57.112Z",
+ "created": "2026-12-02T20:31:57.117Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -167,11 +167,11 @@
   },
   "src/components/admin/PollMatrixPrintModal.tsx": {
    "brick": "FE-MED-01",
-   "sha": "590680d37920"
+   "sha": "a0da9069e59e"
   },
   "src/components/admin/PollStats.tsx": {
    "brick": "FE-MED-01",
-   "sha": "26e3e0753719"
+   "sha": "88ded834dbb6"
   },
   "src/components/admin/ProfileDataUpdater.tsx": {
    "brick": "FE-HR-01",
@@ -1283,7 +1283,7 @@
   },
   "src/hooks/usePolls.ts": {
    "brick": "FE-MED-01",
-   "sha": "038f86d9c3a1"
+   "sha": "15d09f5a92a9"
   },
   "src/hooks/useSmoothScroll.ts": {
    "brick": "FE-UI-01",

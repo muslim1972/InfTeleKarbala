@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
+import { fetchAllPollResponses } from '../../hooks/usePolls';
 import { User, Clock, ArrowRight, MessageSquare, Loader2, Printer, ChevronUp, ChevronDown } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils';
@@ -66,12 +67,11 @@ export function PollStats({ pollId, onBack }: PollStatsProps) {
                 .order('order_index');
             if (qError) throw qError;
 
-            // 3. Fetch ALL Responses
-            const { data: rData, error: rError } = await supabase
-                .from('poll_responses')
-                .select('question_id, option_id, user_id')
-                .eq('poll_id', pollId);
-            if (rError) throw rError;
+            // 3. Fetch ALL Responses (without 1000-row PostgREST truncation)
+            const rData = await fetchAllPollResponses<{ question_id: string; option_id: string; user_id: string }>(
+                pollId,
+                'question_id, option_id, user_id'
+            );
 
             // 4. Fetch Comments
             const { data: cData, error: cError } = await supabase

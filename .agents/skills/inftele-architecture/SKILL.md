@@ -3813,3 +3813,19 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء.
    - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15.
    - البناء الإنتاجي (`npm run build`): `22.84s`.
+
+
+---
+
+### 2026-12-02 23:31 — انعقاد مجلس المداولة (جلسة 151): إصلاح حد الـ 1000 صف في تقرير وإحصائيات الاستطلاع (D151)
+
+1. **التشخيص الفعلي بالأرقام (PostgreSQL):**
+   - تبيّن أن استطلاع «قياس مستوى الشفافية» يحتوي فعلياً على **`2,376` إجابة** لـ **`132` موظفاً** (من ضمنهم `مسلم عقيل عبد الحسن حمود النجفي` بـ 18 إجابة)، بينما كان التقرير يعرض `56` موظفاً فقط بسبب حد PostgREST الافتراضي (`1,000` صف، حيث `1000 ÷ 18 ≈ 55.55`).
+2. **الحل الهندسي المعزول ([usePolls.ts](file:///D:/InfTeleKarbala/src/hooks/usePolls.ts), [PollMatrixPrintModal.tsx](file:///D:/InfTeleKarbala/src/components/admin/PollMatrixPrintModal.tsx), [PollStats.tsx](file:///D:/InfTeleKarbala/src/components/admin/PollStats.tsx)):**
+   - إضافة دالة `fetchAllPollResponses` في `usePolls.ts` بسحب مرقّم حتمي (`.order('id', { ascending: true }).range(from, from + 999)`) حتى استنفاد كافة الصفوف.
+   - إضافة `fetchProfilesByIds` لجلب بيانات المشاركين على دفعات (`150` معرّف لكل دفعة) تفادياً لحد طول URL.
+   - دعم دمج الإجابات المتعددة في مصفوفة التقرير بفواصل دون طمس الإجابات.
+3. **التحقق والبناء:**
+   - محرك الإنفاذ الحتمي (OPS-03): 100% (`356/356`).
+   - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء في الملفات المعدّلة.
+   - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15.

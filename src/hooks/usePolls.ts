@@ -131,3 +131,61 @@ export function usePolls(category: 'media' | 'training' = 'media') {
         invalidateCache,
     };
 }
+
+/**
+ * جلب كافة إجابات الاستطلاع بدون التقيد بحد الـ 1000 صف الافتراضي في PostgREST
+ */
+export async function fetchAllPollResponses<T = any>(
+    pollId: string,
+    selectColumns: string
+): Promise<T[]> {
+    const PAGE_SIZE = 1000;
+    const allRows: T[] = [];
+    let from = 0;
+
+    while (true) {
+        const { data, error } = await supabase
+            .from('poll_responses')
+            .select(selectColumns)
+            .eq('poll_id', pollId)
+            .order('id', { ascending: true })
+            .range(from, from + PAGE_SIZE - 1);
+
+        if (error) throw error;
+        const batch = (data || []) as T[];
+        allRows.push(...batch);
+
+        if (batch.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+    }
+
+    return allRows;
+}
+
+/**
+ * جلب بيانات الموظفين على دفعات آمنة لتفادي تجاوز طول رابط الاستعلام
+ */
+export async function fetchProfilesByIds(
+    userIds: string[],
+    selectColumns = 'id, full_name, job_number'
+): Promise<any[]> {
+    if (userIds.length === 0) return [];
+    const CHUNK_SIZE = 150;
+    const chunks: string[][] = [];
+    for (let i = 0; i < userIds.length; i += CHUNK_SIZE) {
+        chunks.push(userIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    const results = await Promise.all(
+        chunks.map(async (ids) => {
+            const { data, error } = await supabase
+                .from('profiles')
+                .select(selectColumns)
+                .in('id', ids);
+            if (error) throw error;
+            return data || [];
+        })
+    );
+
+    return results.flat();
+}
