@@ -117,9 +117,9 @@ export const REQUEST_TYPE_OPTIONS: RequestTypeOption[] = [
   },
   {
     id: 'service_extension',
-    label: 'تأييد استمرارية بالخدمة',
+    label: 'كتاب تأييد',
     emoji: '📋',
-    description: 'طلب إصدار كتاب رسمي باستمرارية الخدمة',
+    description: 'طلب إصدار كتاب تأييد',
     color: 'text-cyan-600 dark:text-cyan-400',
     bgColor: 'bg-cyan-50 dark:bg-cyan-900/20',
     category: 'administrative',

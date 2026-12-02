@@ -1,5 +1,5 @@
 {
- "created": "2026-12-02T04:40:02.269Z",
+ "created": "2026-12-02T04:58:27.551Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -1171,7 +1171,7 @@
   },
   "src/features/requests/components/requestTypes.ts": {
    "brick": "FE-LEV-01",
-   "sha": "f0ffad2839af"
+   "sha": "17135fd0b660"
   },
   "src/features/requests/pages/LeaveRequestPage.tsx": {
    "brick": "FE-LEV-01",
