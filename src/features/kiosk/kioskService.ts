@@ -109,7 +109,7 @@ export const playKioskAudio = (sound: KioskSound): Promise<void> => {
 const STORAGE_KEY = 'kiosk_activation_v2';
 const LEGACY_STORAGE_KEY = 'kiosk_activation_v1';
 
-export const DEFAULT_KIOSK_EMAIL = 'kiosk.system@inftelekarbala.iq';
+export const DEFAULT_KIOSK_EMAIL = 'ksk-000000@inftele.com';
 export const DEFAULT_KIOSK_PASSWORD = 'InfTele#KioskKarbala2026';
 
 export interface KioskActivation {
