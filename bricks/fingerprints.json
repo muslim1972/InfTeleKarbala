@@ -1,5 +1,5 @@
 {
- "created": "2026-12-03T13:38:58.490Z",
+ "created": "2026-12-03T14:04:33.248Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -1055,7 +1055,7 @@
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "69d0bdab4fcb"
+   "sha": "37da3b043349"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",

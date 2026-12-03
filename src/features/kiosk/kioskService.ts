@@ -480,11 +480,12 @@ export const kioskRegisterPunch = async (
     updates.status = 'present';
   }
 
-  // 4. حفظ البصمة في السيرفر عبر دالة RPC المحصنة
+  // 4. حفظ البصمة في السيرفر عبر دالة RPC المحصنة مع إرفاق رمز الطرفية للتحقق
   const { data: savedData, error: saveErr } = await kioskSupabase.rpc('submit_attendance_record_secure', {
     p_employee_id: emp.id,
     p_record_id: prevRecord?.id || null,
-    p_updates: updates
+    p_updates: updates,
+    p_kiosk_code: code.trim().toUpperCase()
   });
 
   if (saveErr) {

@@ -3891,3 +3891,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - محرك الإنفاذ الحتمي (OPS-03): 100% (`356/356`).
    - فحص الأنواع (`tsc --noEmit -p tsconfig.app.json`): صفر أخطاء في `kioskService.ts`.
    - محرك الهجمات السيبرانية الـ 15 (OPS-04): 15/15.
+
+
+---
+
+### 2026-12-03 17:04 — انعقاد اللجنة الخماسية (جلسة 156): تصحيح دور حساب الكيوسك والتحصين السيبراني الصارم (Zero Free Permissions) (D156)
+
+1. **السبب الجذري لفشل تسجيل البصمة في الكيوسك (`غير مصرح: لا يمكنك تعديل أو تسجيل حضور لموظف آخر`):**
+   - حساب خدمة الكيوسك (`25971357-feec-4e7d-80c8-97f708072310` — `ksk-000000@inftele.com`) كان يحمل `role = 'user'` في `public.profiles` بدلاً من `'kiosk'`، مما جعل `v_is_kiosk` في `submit_attendance_record_secure` و`is_kiosk_user()` تُرجعان `false`.
+2. **التحصين السيبراني الصارم (Zero Free Permissions — [d156_kiosk_hardening.sql](file:///D:/InfTeleKarbala/_archive/sql/d156_kiosk_hardening.sql) و[kioskService.ts](file:///D:/InfTeleKarbala/src/features/kiosk/kioskService.ts)):**
+   - تعيين `role = 'kiosk'` لحساب الخدمة في `public.profiles`.
+   - سحب الصلاحيات المجانية من الكيوسك: إزالة `is_kiosk_user()` من `sec02_profiles_select` على `profiles`، وحذف `kiosk_read_leave_requests` من `leave_requests`، وتقييد `kiosk_read_attendance` على `attendance_records` بسجلات **اليوم الحالي (توقيت بغداد)** فقط.
+   - إسقاط التوقيع القديم لـ `submit_attendance_record_secure` وإلزام جلسة الكيوسك بتمرير `p_kiosk_code` فعّال ومطابق في `kiosk_devices` وتطابق المحافظة مع الموظف غير الزائر/الكيوسك.
+3. **التحقق:**
+   - اختبار طرفي وأمني حي (`_archive/node/test_kiosk_e2e.mjs`): نجاح التفعيل وجلب 338 موظفاً، وحظر القراءة المباشرة على `leave_requests` (0) و`profiles` (صف الكيوسك فقط)، وحظر `submit_attendance_record_secure` بدون رمز أو برمز مزيف.
+   - محرك الإنفاذ الحتمي (`OPS-03`): 100% (`356/356`، 486 بصمة) | `OPS-04`: 15/15 | `tsc`: 0 أخطاء في `kioskService.ts`.
