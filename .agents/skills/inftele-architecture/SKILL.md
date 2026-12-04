@@ -3939,3 +3939,15 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **التحقق:**
    - `modify_leave_request_count = 1` في قاعدة البيانات.
    - `test_roster_scenarios.mjs`: `6/6` | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15` | `tsc`: `0` أخطاء | `deploy-dist.ps1`: `SAME=391, DIFF=0, MISSING=0`.
+
+
+---
+
+### 2026-12-04 06:15 — تنظيف الدوال المكررة في قاعدة البيانات (`Overloaded Functions`) (D159)
+
+1. **إسقاط النسخ القديمة المكررة ([d159_cleanup_overloaded_rpcs.sql](file:///D:/InfTeleKarbala/_archive/sql/d159_cleanup_overloaded_rpcs.sql)):**
+   - `authenticate_training_student(text, text)` (النسخة القديمة غير المقيدة بالمحافظة) ← أُبقيت النسخة المحصنة `(text, text, text)`.
+   - `set_promotion_permission(uuid, boolean, boolean)` (النسخة الوسيطة المسببة لاحتمال تعارض PostgREST) ← أُبقيت النسخة الموحدة ذات الـ 5 معاملات مع `DEFAULT NULL`.
+   - `submit_leave_request` (إسقاط النسختين القديمتين غير المستخدمتين والإبقاء على نسخة واحدة).
+2. **النتيجة:** أصبح عدد الدوال المكررة الاسم (`HAVING count(*) > 1`) في `public` = **`0`**.
+3. **التحقق:** `OPS-03`: `356/356` (100%) | `OPS-04`: `15/15`.
