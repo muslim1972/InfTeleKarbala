@@ -5,9 +5,9 @@ import type { WorkLocation } from '../types';
 import {
   MapPin, Users, Plus, Search, Calendar,
   MapPinned, UserPlus, UserMinus,
-  Check, X, Navigation, ShieldCheck, AlertTriangle, Edit2, Save,
+  Check, X, Navigation, ShieldCheck, AlertTriangle, Edit2,
   Activity, FileSpreadsheet, Smartphone,
-  RefreshCw, Clock, AlertCircle, Tablet, Menu
+  RefreshCw, Clock, AlertCircle, Tablet, Menu, ChevronDown, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
@@ -60,6 +60,53 @@ export default function AttendanceAdminSettings() {
   const [selectedScheduleId] = useState<string>('');
   const [rosterEmployee, setRosterEmployee] = useState<any | null>(null);
   const [highlightedEmpId, setHighlightedEmpId] = useState<string | null>(null);
+  const [isLocationsCollapsed, setIsLocationsCollapsed] = useState<boolean>(false);
+  const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
+  const [updatingEmpId, setUpdatingEmpId] = useState<string | null>(null);
+
+  const getTripartiteName = (name?: string) => (name || '').trim().split(/\s+/).slice(0, 3).join(' ');
+
+  const handleQuickDutyChange = async (emp: any, targetMode: 'morning' | 'roster') => {
+    setOpenDutyMenuId(null);
+    if (!emp?.id) return;
+    if (targetMode === 'roster') {
+      const empSchedule = emp.work_schedule || workSchedules.find(s => s.id === emp.work_schedule_id);
+      if (empSchedule?.type === 'roster') {
+        toast('هذا الموظف مضبوط على الدوام المناوب بالفعل — استخدم أيقونة القلم لتعديل الشفتات');
+        return;
+      }
+      const existingRoster = workSchedules.find(s => s.type === 'roster' && s.name?.includes(emp.full_name));
+      if (existingRoster) {
+        setUpdatingEmpId(emp.id);
+        try {
+          await workLocationService.updateEmployeeSchedule(emp.id, existingRoster.id);
+          toast.success(`تم تحويل دوام ${getTripartiteName(emp.full_name)} إلى مناوب`);
+          await loadWorkSchedules();
+          if (selectedLocId) await loadAssignments(selectedLocId);
+        } catch (err: any) {
+          toast.error('تعذر تحديث الدوام: ' + err.message);
+        } finally {
+          setUpdatingEmpId(null);
+        }
+      } else {
+        setRosterEmployee({ ...emp, work_schedule_id: emp.work_schedule_id });
+      }
+      return;
+    }
+
+    setUpdatingEmpId(emp.id);
+    try {
+      const defaultMorning = workSchedules.find(s => s.is_default) || workSchedules.find(s => s.name?.includes('صباحي'));
+      await workLocationService.updateEmployeeSchedule(emp.id, defaultMorning?.id || null);
+      toast.success(`تم تحويل دوام ${getTripartiteName(emp.full_name)} إلى صباحي`);
+      await loadWorkSchedules();
+      if (selectedLocId) await loadAssignments(selectedLocId);
+    } catch (err: any) {
+      toast.error('تعذر تحديث الدوام: ' + err.message);
+    } finally {
+      setUpdatingEmpId(null);
+    }
+  };
 
   // فلترة المواقع والتحسس الذكي لنوع الشاشة (موبايل: 3 بطاقات / كمبيوتر وتابلت: 6 بطاقات)
   const [workLocQuery, setWorkLocQuery] = useState('');
@@ -91,6 +138,7 @@ export default function AttendanceAdminSettings() {
       if (locId) {
         setSelectedLocId(locId);
         setHighlightedEmpId(emp.id);
+        setIsLocationsCollapsed(true);
         const loc = locations.find(l => l.id === locId);
         toast.success(`تم الانتقال إلى: ${loc?.name || 'موقع العمل'} وتحديد الموظف (${emp.full_name})`);
 
@@ -179,51 +227,7 @@ export default function AttendanceAdminSettings() {
   const [adminNotes, setAdminNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Inline Editing State
-  const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
-  const [editDutyType, setEditDutyType] = useState<'morning' | 'roster'>('morning');
-  const [editScheduleId, setEditScheduleId] = useState<string>('');
-
-  const handleUpdateShift = async (employeeId: string) => {
-    if (!selectedLocId) return;
-    try {
-      let targetScheduleId: string | null = null;
-      if (editDutyType === 'morning') {
-        const defaultSch = workSchedules.find(s => s.is_default) || workSchedules.find(s => s.name?.includes('صباحي'));
-        targetScheduleId = defaultSch?.id || null;
-      } else {
-        // Duty type is 'roster' - find current employee & roster schedule
-        const currentEmp = assignedEmployees.find(ae => ae.employee_id === employeeId);
-        const currentSchedId = editScheduleId || currentEmp?.employee?.work_schedule_id;
-        const currentSched = currentEmp?.employee?.work_schedule || workSchedules.find(s => s.id === currentSchedId);
-
-        if (currentSched?.type === 'roster' || currentSchedId) {
-          targetScheduleId = currentSchedId;
-        } else {
-          // Look for an existing roster schedule by employee name
-          const existingRoster = workSchedules.find(s => s.type === 'roster' && s.name?.includes(currentEmp?.employee?.full_name));
-          if (existingRoster) {
-            targetScheduleId = existingRoster.id;
-          } else {
-            toast.error('يرجى تحديد جدول المناوبة للموظف أولاً');
-            setRosterEmployee({
-              ...(currentEmp?.employee || {}),
-              id: employeeId
-            });
-            return;
-          }
-        }
-      }
-
-      await workLocationService.updateEmployeeSchedule(employeeId, targetScheduleId);
-      toast.success('تم تحديث نوع دوام الموظف بنجاح');
-      setEditingEmployeeId(null);
-      await loadWorkSchedules();
-      await loadAssignments(selectedLocId);
-    } catch (err: any) {
-      toast.error('فشل تحديث الدوام: ' + err.message);
-    }
-  };
+  // Inline editing state replaced by quick dropdown + roster modal
 
   // Fetch Locations
   const loadLocations = async () => {
@@ -791,8 +795,8 @@ export default function AttendanceAdminSettings() {
             ========================================================================= */}
         {(() => {
           const attendanceSubTabs = [
-            { id: 'liveBoard' as Tab, label: 'اللوحة الحية (الموقف المباشر والأرشيفي)', icon: Activity, show: isAttendanceAdmin },
-            { id: 'timesheets' as Tab, label: 'التقارير المتقدمة (Timesheets)', icon: FileSpreadsheet, show: isAttendanceAdmin },
+            { id: 'liveBoard' as Tab, label: 'الموقف الحي والأرشيفي', icon: Activity, show: isAttendanceAdmin },
+            { id: 'timesheets' as Tab, label: 'تقارير متقدمة', icon: FileSpreadsheet, show: isAttendanceAdmin },
             { id: 'locations' as Tab, label: 'إدارة مواقع العمل', icon: MapPinned, show: true },
             { id: 'assignments' as Tab, label: 'ربط الموظفين بالمواقع', icon: UserPlus, show: true },
             { id: 'deviceLogs' as Tab, label: 'سجل توثيق الأجهزة', icon: ShieldCheck, show: true },
@@ -800,7 +804,7 @@ export default function AttendanceAdminSettings() {
             { id: 'workSchedules' as Tab, label: 'جداول العمل', icon: Calendar, show: true },
             { id: 'workHoursModification' as Tab, label: 'تعديل ساعات الدوام', icon: Clock, show: true },
             { id: 'holidays' as Tab, label: 'إعدادات العطل', icon: Calendar, show: true },
-            { id: 'kiosks' as Tab, label: 'البصمة البايومترية العامة', icon: Tablet, show: canManageKiosks },
+            { id: 'kiosks' as Tab, label: 'البصمة البايومترية العامة', shortLabel: 'البصمة البايومترية', icon: Tablet, show: canManageKiosks },
           ].filter(t => t.show);
 
           const currentTabInfo = attendanceSubTabs.find(t => t.id === activeTab) || attendanceSubTabs[0];
@@ -808,25 +812,25 @@ export default function AttendanceAdminSettings() {
 
           return (
             <>
-              {/* Compact Header Bar with 3-Lines Button */}
-              <div className="flex items-center justify-between gap-2.5 mb-3 p-2 sm:p-2.5 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs no-print">
+              {/* Sticky Compact Header Bar with 3-Lines Button */}
+              <div className="sticky top-0 z-30 flex items-center justify-between gap-2 mb-2 p-1.5 sm:p-2 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs no-print">
                 {/* 3-lines Menu Button */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <button
                     type="button"
                     onClick={() => setIsSubTabsMenuOpen(true)}
-                    className="flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 text-white rounded-xl shadow-sm shadow-blue-500/25 transition-all transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                    title="فتح قائمة أقسام إدارة البصمة"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 text-white rounded-xl shadow-sm shadow-blue-500/25 transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                    title="فتح قائمة أقسام الإدارة"
                   >
-                    <Menu className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                    <span className="text-xs sm:text-sm font-bold">أقسام إدارة البصمة</span>
+                    <Menu className="w-4 h-4 shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold whitespace-nowrap">أقسام الإدارة</span>
                   </button>
 
                   {/* Active tab badge / indicator */}
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 rounded-xl">
-                    <CurrentTabIcon className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                    <span className="text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-300">
-                      {currentTabInfo?.label}
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 rounded-xl min-w-0">
+                    <CurrentTabIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-300 truncate">
+                      {(currentTabInfo as any)?.shortLabel || currentTabInfo?.label}
                     </span>
                   </div>
                 </div>
@@ -955,7 +959,7 @@ export default function AttendanceAdminSettings() {
             TAB 1: MANAGING WORK LOCATIONS (redesigned — compact cards + live search)
             ========================================================================= */}
         {!loading && activeTab === 'locations' && (
-          <div className="space-y-4 no-print">
+          <div className="space-y-2.5 no-print">
 {/* Search + Add button in one line with live interactive filter */}
             <div className="flex gap-2 items-center">
               <div className="relative flex-1 min-w-0">
@@ -1126,28 +1130,24 @@ export default function AttendanceAdminSettings() {
         )}
 
         {/* =========================================================================
-            TAB 2: EMPLOYEE ASSIGNMENTS & SCHEDULES
+            TAB 2: EMPLOYEE ASSIGNMENTS & SCHEDULES (Compact & Collapsible Mobile UX)
             ========================================================================= */}
         {!loading && activeTab === 'assignments' && (
-          <div className="space-y-6 no-print animate-in fade-in duration-300">
-            {/* Global Employee Search to Navigate to Location and Schedule */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/60 p-5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                <Search className="w-4 h-4 text-blue-500" />
-                البحث السريع عن موظف للانتقال المباشر لموقعه وتعديل دوامه
-              </label>
+          <div className="space-y-2.5 no-print animate-in fade-in duration-300">
+            {/* بحث سريع عن موظف بدون عنوان زائد */}
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-700/60 p-2.5">
               <EmployeeSearch
                 onSelect={handleSelectGlobalEmployee}
                 placeholder="ابحث بالاسم أو الرقم الوظيفي للوصول المباشر للموظف في موقعه..."
               />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Right Side: Locations Selector */}
-              <div className="lg:col-span-1 space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {/* Right Side: Locations Selector (4 rows visible + collapsible on selection) */}
+              <div className="lg:col-span-1 space-y-2">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold flex items-center gap-2">
-                    <MapPin className="w-5 h-5 text-blue-500" />
+                  <h2 className="text-base font-bold flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-blue-500" />
                     اختر موقع العمل
                   </h2>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
@@ -1157,235 +1157,221 @@ export default function AttendanceAdminSettings() {
 
                 {/* Filter locations search input */}
                 <div className="relative">
-                  <Search className="w-4 h-4 absolute right-3 top-3 text-slate-400" />
+                  <Search className="w-4 h-4 absolute right-3 top-2.5 text-slate-400" />
                   <input
                     type="text"
                     value={locFilterSearch}
-                    onChange={(e) => setLocFilterSearch(e.target.value)}
+                    onChange={(e) => {
+                      setLocFilterSearch(e.target.value);
+                      if (isLocationsCollapsed) setIsLocationsCollapsed(false);
+                    }}
                     placeholder="ابحث عن موقع أو قسم أو مجمع..."
-                    className="w-full pr-9 pl-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all shadow-sm"
+                    className="w-full pr-9 pl-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all shadow-2xs"
                   />
                   {locFilterSearch && (
                     <button
                       onClick={() => setLocFilterSearch('')}
-                      className="absolute left-2.5 top-2.5 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full"
+                      className="absolute left-2.5 top-2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
 
-                <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700/50 p-4 space-y-2 max-h-[480px] overflow-y-auto custom-scrollbar">
-                  {locations.filter(l => 
-                    l.is_active && 
-                    (!activeGovernorate || activeGovernorate === 'all' || l.governorate === activeGovernorate) &&
-                    (!locFilterSearch.trim() || l.name.toLowerCase().includes(locFilterSearch.trim().toLowerCase()))
-                  ).map((loc) => (
-                    <button
-                      key={loc.id}
-                      id={`loc-btn-${loc.id}`}
-                      onClick={() => {
-                        setSelectedLocId(loc.id);
-                        setHighlightedEmpId(null);
-                      }}
-                      className={`w-full text-right p-4 rounded-xl font-bold transition-all border flex items-center justify-between ${
-                        selectedLocId === loc.id
-                          ? 'bg-blue-500 text-white border-blue-600 shadow-md shadow-blue-500/20 ring-2 ring-blue-400'
-                          : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      <span>{loc.name}</span>
-                      <MapPin className={`w-4 h-4 ${selectedLocId === loc.id ? 'text-white' : 'text-slate-400'}`} />
-                    </button>
-                  ))}
-                  {locations.filter(l => 
-                    l.is_active && 
-                    (!activeGovernorate || activeGovernorate === 'all' || l.governorate === activeGovernorate) &&
-                    (!locFilterSearch.trim() || l.name.toLowerCase().includes(locFilterSearch.trim().toLowerCase()))
-                  ).length === 0 && (
-                    <p className="text-sm text-slate-500 text-center py-4">
-                      {locFilterSearch ? 'لا توجد مواقع عمل مطابقة للبحث.' : 'يرجى إضافة أو تفعيل موقع عمل واحد على الأقل.'}
-                    </p>
-                  )}
-                </div>
+                {/* إذا تم اختيار موقع وطُوِيت القائمة: يظهر الموقع المختار فقط مع زر التبديل */}
+                {isLocationsCollapsed && selectedLocId ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsLocationsCollapsed(false)}
+                    className="w-full text-right p-2.5 rounded-xl font-bold transition-all border bg-blue-600 text-white border-blue-600 shadow-sm flex items-center justify-between gap-2 cursor-pointer"
+                    title="اضغط لعرض كل المواقع واختيار موقع آخر"
+                  >
+                    <span className="text-xs sm:text-sm truncate">{locations.find(l => l.id === selectedLocId)?.name}</span>
+                    <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded-lg shrink-0 flex items-center gap-1">
+                      تغيير
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                ) : (
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/50 p-2 space-y-1.5 max-h-[212px] overflow-y-auto custom-scrollbar">
+                    {locations.filter(l => 
+                      l.is_active && 
+                      (!activeGovernorate || activeGovernorate === 'all' || l.governorate === activeGovernorate) &&
+                      (!locFilterSearch.trim() || l.name.toLowerCase().includes(locFilterSearch.trim().toLowerCase()))
+                    ).map((loc) => (
+                      <button
+                        key={loc.id}
+                        id={`loc-btn-${loc.id}`}
+                        onClick={() => {
+                          setSelectedLocId(loc.id);
+                          setHighlightedEmpId(null);
+                          setIsLocationsCollapsed(true);
+                        }}
+                        className={`w-full text-right px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border flex items-center justify-between cursor-pointer ${
+                          selectedLocId === loc.id
+                            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                            : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        <span className="truncate">{loc.name}</span>
+                        <MapPin className={`w-3.5 h-3.5 shrink-0 ${selectedLocId === loc.id ? 'text-white' : 'text-slate-400'}`} />
+                      </button>
+                    ))}
+                    {locations.filter(l => 
+                      l.is_active && 
+                      (!activeGovernorate || activeGovernorate === 'all' || l.governorate === activeGovernorate) &&
+                      (!locFilterSearch.trim() || l.name.toLowerCase().includes(locFilterSearch.trim().toLowerCase()))
+                    ).length === 0 && (
+                      <p className="text-xs text-slate-500 text-center py-3">
+                        {locFilterSearch ? 'لا توجد مواقع عمل مطابقة للبحث.' : 'يرجى إضافة أو تفعيل موقع عمل واحد على الأقل.'}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Left Side: Assign Panel */}
-              <div className="lg:col-span-2 space-y-6">
+              <div className="lg:col-span-2 space-y-2.5">
                 {selectedLocId ? (
                   <>
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700/50 p-6 space-y-6">
-                      <h2 className="text-xl font-bold flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pb-3">
-                        <Users className="w-6 h-6 text-blue-500" />
-                        إدارة المنتسبين لـ: <span className="text-blue-500">{locations.find(l => l.id === selectedLocId)?.name}</span>
-                      </h2>
-
-                      {/* Search & Assign Input */}
-                      <div className="relative">
-                        <label className="text-sm font-bold block mb-2">إضافة موظف جديد لهذا الموقع</label>
-                        <EmployeeSearch
-                          onSelect={(emp) => handleAssignEmployee(emp.id)}
-                          placeholder="ابحث عن موظف لربطه بهذا الموقع..."
-                        />
-                      </div>
+                    {/* إضافة موظف جديد لهذا الموقع (مضغوط بدون ترويسة زائدة) */}
+                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-700/50 p-3">
+                      <label className="text-xs font-bold block mb-1.5 text-slate-700 dark:text-slate-200">إضافة موظف جديد لهذا الموقع</label>
+                      <EmployeeSearch
+                        onSelect={(emp) => handleAssignEmployee(emp.id)}
+                        placeholder="ابحث عن موظف لربطه بهذا الموقع..."
+                      />
                     </div>
 
-                    {/* Assigned list */}
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700/50 p-6 flex flex-col">
-                      <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-                        قائمة الموظفين المرتبطين بالموقع ({assignedEmployees.length})
+                    {/* Assigned list — Compact 4-row design matching SupervisedDutyRoster */}
+                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-700/50 p-3 flex flex-col">
+                      <h3 className="font-bold text-sm mb-2 flex items-center gap-1.5 text-slate-800 dark:text-white">
+                        <Users className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>المرتبطون بالموقع ({assignedEmployees.length})</span>
                       </h3>
                       
                       {assignedEmployees.length === 0 ? (
-                        <div className="text-center py-12 text-slate-500">
-                          <Users className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-                          <p>لا يوجد موظفون مرتبطون بهذا الموقع حالياً.</p>
+                        <div className="text-center py-6 text-slate-500">
+                          <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                          <p className="text-xs">لا يوجد موظفون مرتبطون بهذا الموقع حالياً.</p>
                         </div>
                       ) : (
-                        <div className="divide-y divide-slate-100 dark:divide-slate-700/50 max-h-[440px] overflow-y-auto custom-scrollbar pr-1">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-700/50 max-h-[192px] overflow-y-auto custom-scrollbar pr-0.5">
                           {[...assignedEmployees].sort((a, b) => {
                             if (a.employee_id === highlightedEmpId) return -1;
                             if (b.employee_id === highlightedEmpId) return 1;
                             return (a.employee?.full_name || '').localeCompare(b.employee?.full_name || '', 'ar');
                           }).map((ae) => {
-                            const isEditing = editingEmployeeId === ae.employee_id;
+                            const emp = ae.employee;
                             const isHighlighted = highlightedEmpId === ae.employee_id;
-                            const empSchedule = ae.employee?.work_schedule || workSchedules.find(s => s.id === ae.employee?.work_schedule_id);
+                            const empSchedule = emp?.work_schedule || workSchedules.find(s => s.id === emp?.work_schedule_id);
                             const isRoster = empSchedule?.type === 'roster';
-
-                            let scheduleBadge = (
-                              <span className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 text-[11px] px-2.5 py-1 rounded-md font-bold">
-                                دوام صباحي (08:00 - 15:00)
-                              </span>
-                            );
-
-                            if (isRoster) {
-                              scheduleBadge = (
-                                <div className="flex items-center gap-2">
-                                  <span className="bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 text-[11px] px-2.5 py-1 rounded-md font-bold">
-                                    دوام مناوب (شفتات أسبوعية)
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRosterEmployee({
-                                        ...ae.employee,
-                                        work_schedule_id: ae.employee?.work_schedule_id
-                                      });
-                                    }}
-                                    className="text-[11px] bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 px-2.5 py-0.5 rounded-lg font-bold transition-colors flex items-center gap-1 border border-purple-200 dark:border-purple-800 shadow-2xs"
-                                    title="تعديل جدول شفتات المناوبة لهذا الموظف"
-                                  >
-                                    <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                                    تعديل الجدول
-                                  </button>
-                                </div>
-                              );
-                            }
+                            const isUpdating = updatingEmpId === ae.employee_id;
+                            const isMenuOpen = openDutyMenuId === ae.employee_id;
 
                             return (
-                            <div 
-                              key={ae.id} 
-                              className={`py-4 px-3 rounded-xl transition-all flex flex-col md:flex-row justify-between md:items-center gap-3 ${
-                                isHighlighted ? 'bg-blue-50/80 dark:bg-blue-950/30 ring-2 ring-blue-500/30' : ''
-                              }`}
-                            >
-                              <div className="flex-1">
-                                <p className="font-bold text-sm text-slate-800 dark:text-slate-200">{ae.employee?.full_name}</p>
-                                <div className="flex flex-wrap items-center gap-3 mt-1.5">
-                                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                                    الرقم الوظيفي: {ae.employee?.job_number || '---'}
-                                  </p>
-                                  
-                                  {isEditing ? (
-                                    <div className="flex flex-wrap items-center gap-2 mt-2 md:mt-0">
-                                      <select
-                                        value={editDutyType}
-                                        onChange={e => setEditDutyType(e.target.value as 'morning' | 'roster')}
-                                        className="text-xs bg-slate-50 border rounded-lg px-2.5 py-1.5 dark:bg-slate-900 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-200 outline-none"
-                                      >
-                                        <option value="morning">دوام صباحي (08:00 - 15:00)</option>
-                                        <option value="roster">دوام مناوب (شفتات متغيرة)</option>
-                                      </select>
+                              <div
+                                key={ae.id}
+                                className={`h-[46px] px-2 rounded-xl transition-colors flex items-center justify-between gap-2 ${
+                                  isHighlighted ? 'bg-blue-50/80 dark:bg-blue-950/30 ring-1 ring-blue-500/40' : 'hover:bg-slate-50/80 dark:hover:bg-slate-700/30'
+                                }`}
+                              >
+                                {/* الاسم الثلاثي للموظف */}
+                                <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate flex-1">
+                                  {getTripartiteName(emp?.full_name)}
+                                </span>
 
-                                      {editDutyType === 'roster' && (
+                                {/* أدوات التحكم: صباحي/مناوب + تعديل + فك ربط */}
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="relative">
+                                    <button
+                                      type="button"
+                                      disabled={isUpdating}
+                                      onClick={() => setOpenDutyMenuId(isMenuOpen ? null : ae.employee_id)}
+                                      className={`flex items-center justify-between gap-1 min-w-[74px] text-xs font-bold px-2 py-1 rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                                        isRoster
+                                          ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100/80 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800/60'
+                                          : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100/80 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-800/60'
+                                      } ${isUpdating ? 'opacity-60 cursor-wait' : ''}`}
+                                    >
+                                      <span>{isRoster ? 'مناوب' : 'صباحي'}</span>
+                                      {isUpdating ? (
+                                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                                      ) : (
+                                        <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`} />
+                                      )}
+                                    </button>
+
+                                    {isMenuOpen && (
+                                      <div className="absolute left-0 top-full mt-1 z-40 w-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden">
                                         <button
                                           type="button"
-                                          onClick={() => {
-                                            setRosterEmployee({
-                                              ...ae.employee,
-                                              work_schedule_id: ae.employee?.work_schedule_id
-                                            });
-                                          }}
-                                          className="text-xs bg-purple-100 hover:bg-purple-200 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 px-3 py-1.5 rounded-lg font-bold transition-colors flex items-center gap-1 shadow-2xs"
+                                          onClick={() => handleQuickDutyChange(emp || { id: ae.employee_id }, 'morning')}
+                                          className={`w-full text-right px-3 py-1.5 text-xs font-bold transition-colors ${
+                                            !isRoster
+                                              ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                          }`}
                                         >
-                                          <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                                          تخصيص جدول المناوبة (شفتات)
+                                          صباحي
                                         </button>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="text-xs text-slate-400">نوع الدوام:</span>
-                                      {scheduleBadge}
-                                    </div>
-                                  )}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleQuickDutyChange(emp || { id: ae.employee_id }, 'roster')}
+                                          className={`w-full text-right px-3 py-1.5 text-xs font-bold transition-colors border-t border-slate-100 dark:border-slate-800 ${
+                                            isRoster
+                                              ? 'bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
+                                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                          }`}
+                                        >
+                                          مناوب
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* زر تعديل الجدول (القلم) */}
+                                  <button
+                                    type="button"
+                                    disabled={!isRoster || isUpdating}
+                                    onClick={() => {
+                                      setRosterEmployee({
+                                        ...emp,
+                                        id: ae.employee_id,
+                                        work_schedule_id: emp?.work_schedule_id
+                                      });
+                                    }}
+                                    title={isRoster ? 'تعديل جدول المناوبة والشفتات' : 'متاح فقط عند اختيار دوام مناوب'}
+                                    className={`p-1.5 rounded-xl border transition-all flex items-center justify-center ${
+                                      isRoster
+                                        ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 active:scale-95 cursor-pointer dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800/60'
+                                        : 'bg-slate-100 text-slate-400 border-slate-200/70 opacity-45 cursor-not-allowed dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700/50'
+                                    }`}
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  {/* زر إلغاء الربط بالموقع */}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveEmployee(ae.employee_id)}
+                                    className="p-1.5 rounded-xl border border-rose-200/70 bg-rose-50 text-rose-500 hover:bg-rose-100 dark:bg-rose-950/20 dark:border-rose-900/50 transition-all"
+                                    title="إلغاء الربط بالموقع"
+                                  >
+                                    <UserMinus className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
                               </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                {isEditing ? (
-                                  <>
-                                    <button
-                                      onClick={() => handleUpdateShift(ae.employee_id)}
-                                      className="text-emerald-500 hover:text-emerald-600 bg-emerald-50 hover:bg-emerald-100 p-2.5 rounded-xl transition-all"
-                                      title="حفظ"
-                                    >
-                                      <Save className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      onClick={() => setEditingEmployeeId(null)}
-                                      className="text-slate-500 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 p-2.5 rounded-xl transition-all"
-                                      title="إلغاء"
-                                    >
-                                      <X className="w-4 h-4" />
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button
-                                      onClick={() => {
-                                        setEditingEmployeeId(ae.employee_id);
-                                        const isRost = (ae.employee?.work_schedule?.type === 'roster') || (empSchedule?.type === 'roster');
-                                        setEditDutyType(isRost ? 'roster' : 'morning');
-                                        setEditScheduleId(ae.employee?.work_schedule_id || '');
-                                      }}
-                                      className="text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 p-2 rounded-xl transition-all flex items-center gap-1 text-xs font-bold"
-                                      title="تعديل نوع الدوام"
-                                    >
-                                      <Edit2 className="w-3.5 h-3.5" />
-                                      تعديل
-                                    </button>
-                                    <button
-                                      onClick={() => handleRemoveEmployee(ae.employee_id)}
-                                      className="text-rose-500 hover:text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 p-2 rounded-xl transition-all"
-                                      title="إلغاء الربط بالموقع"
-                                    >
-                                      <UserMinus className="w-4 h-4" />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          )})}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
                   </>
                 ) : (
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700/50 p-12 text-center text-slate-500">
-                    <MapPin className="w-12 h-12 mx-auto mb-3 text-slate-400 animate-bounce" />
-                    <p>يرجى اختيار أحد مواقع العمل من القائمة الجانبية لإدارة موظفيه وتخصيص شفتاتهم.</p>
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-8 text-center text-slate-500">
+                    <MapPin className="w-10 h-10 mx-auto mb-2 text-slate-400" />
+                    <p className="text-xs sm:text-sm">يرجى اختيار أحد مواقع العمل لإدارة موظفيه.</p>
                   </div>
                 )}
               </div>
@@ -1798,7 +1784,6 @@ export default function AttendanceAdminSettings() {
           onClose={() => setRosterEmployee(null)}
           onSave={async () => {
             setRosterEmployee(null);
-            setEditingEmployeeId(null);
             await loadWorkSchedules();
             if (selectedLocId) await loadAssignments(selectedLocId);
           }}

@@ -3,11 +3,7 @@ import { useLiveAttendance } from '../hooks/useLiveAttendance';
 import { useGovernorate } from '../../../context/GovernorateContext';
 import { motion } from 'framer-motion';
 import { 
-  Users, 
-  Clock, 
-  LogOut, 
   AlertCircle, 
-  AlertTriangle, 
   Search, 
   Filter, 
   Calendar, 
@@ -15,11 +11,8 @@ import {
   Table as TableIcon, 
   Printer, 
   RefreshCw, 
-  CheckCircle2, 
   ShieldAlert, 
   Building2,
-  ChevronRight,
-  ChevronLeft,
   X,
   FileCheck
 } from 'lucide-react';
@@ -101,12 +94,6 @@ export default function LiveAttendanceBoard() {
 
   const governorateLabel = activeGovernorate === 'babil' ? 'بابل' : 'كربلاء المقدسة';
 
-  const handleShiftDay = (delta: number) => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + delta);
-    setSelectedDate(d.toISOString().split('T')[0]);
-  };
-
   const handleResetToToday = () => {
     setSelectedDate(todayStr);
   };
@@ -118,14 +105,6 @@ export default function LiveAttendanceBoard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const printRef = useRef<HTMLDivElement>(null);
-  const tabsScrollRef = useRef<HTMLDivElement>(null);
-
-  const scrollTabs = (dir: 'left' | 'right') => {
-    if (tabsScrollRef.current) {
-      const offset = dir === 'left' ? -160 : 160;
-      tabsScrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
-    }
-  };
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -300,12 +279,10 @@ export default function LiveAttendanceBoard() {
   const onLeaveCount = dutyInfo?.onLeaveCount ?? allEmployees.filter(e => e.liveStatus === 'on_leave').length;
   const onDutyCount = dutyInfo?.onDutyCount ?? allEmployees.filter(e => e.liveStatus === 'on_duty').length;
   const absentCount = dutyInfo?.absentCount ?? allEmployees.filter(e => e.liveStatus === 'absent').length;
-  const lateCount = dutyInfo?.lateCount ?? allEmployees.filter(e => e.liveStatus === 'late').length;
-  const upcomingShiftCount = dutyInfo?.upcomingShiftCount ?? allEmployees.filter(e => e.liveStatus === 'upcoming_shift').length;
   const coveragePercent = dutyInfo?.coveragePercent ?? Math.round(((totalPresent + onLeaveCount + onDutyCount) / (totalScheduled || 1)) * 100);
 
   return (
-    <div id="live-board-print-root" className="print-area space-y-4 print:space-y-3" ref={printRef}>
+    <div id="live-board-print-root" className="print-area space-y-2 print:space-y-2" ref={printRef}>
 
       {/* ─── Official Print Header (وزارة الاتصالات - الكتب الرسمية) ─── */}
       <div className="hidden print:block text-center mb-2">
@@ -317,63 +294,35 @@ export default function LiveAttendanceBoard() {
         <div className="w-full border-b-2 border-slate-900 mt-2 mb-2"></div>
       </div>
 
-      {/* ─── Smart Temporal Control Strip (تحديد التاريخ الذكي بدون تلوث بصري) ─── */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 p-2 sm:p-2.5 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs no-print">
-        {/* Live vs History Switch & Quick Navigation */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {isLive ? (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span className="text-xs font-bold tracking-wide">الموقف المباشر (اليوم)</span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleResetToToday}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
-              title="العودة للموقف المباشر لليوم"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>العودة لليوم</span>
-            </button>
-          )}
-
-          {/* Quick Day Stepper */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-900/80 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={() => handleShiftDay(-1)}
-              className="px-2.5 py-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-              title="اليوم السابق"
-            >
-              ◀ الأمس
-            </button>
-            <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5"></div>
-            <button
-              type="button"
-              onClick={() => handleShiftDay(1)}
-              disabled={selectedDate >= todayStr}
-              className="px-2.5 py-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              title="اليوم التالي"
-            >
-              غداً ▶
-            </button>
+      {/* ─── 1. شريط التاريخ المدمج + البحث (ملاصقاً للأعلى) ─── */}
+      <div className="bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs p-2 sm:p-2.5 space-y-2 no-print">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {isLive ? (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span className="text-xs font-bold whitespace-nowrap">الموقف المباشر ليوم</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">سجل ليوم</span>
+                <button
+                  type="button"
+                  onClick={handleResetToToday}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-all cursor-pointer"
+                  title="العودة للموقف المباشر لليوم"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>اليوم</span>
+                </button>
+              </div>
+            )}
           </div>
-        </div>
 
-        {/* Calendar Date Picker & Archive Status Pill */}
-        <div className="flex items-center gap-2">
-          {!isLive && (
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              سجل أرشيفي محفوظ
-            </span>
-          )}
-
-          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs shrink-0">
             <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
             <input
               type="date"
@@ -386,344 +335,191 @@ export default function LiveAttendanceBoard() {
             />
           </div>
         </div>
+
+        {/* حقل البحث عن موظف (مرتفع أسفل الموقف المباشر ليوم) */}
+        <div className="relative w-full">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="البحث بالاسم، الرقم الوظيفي، أو القسم..."
+            className="w-full pl-8 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all dark:text-white"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
-      
-      {/* ─── Smart Header & Day Phase Banner ─── */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="p-5 print:py-2 print:px-3 rounded-2xl border bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg relative overflow-hidden"
-      >
-        {/* Subtle background glow */}
-        <div className="absolute -left-10 -top-10 w-48 h-48 bg-blue-500/20 rounded-full blur-3xl pointer-events-none print:hidden" />
-        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none print:hidden" />
 
-        <div className="flex flex-col lg:flex-row print:flex-row items-start lg:items-center print:items-center justify-between gap-3 sm:gap-4 print:gap-2 relative z-10">
-          <div className="flex items-start gap-3 w-full print:w-auto print:flex-1 min-w-0">
-            <div className="p-2.5 sm:p-3 print:p-1.5 rounded-xl bg-blue-600/30 border border-blue-400/30 text-blue-300 shrink-0">
-              <Calendar className="w-5 h-5 sm:w-6 sm:h-6 print:w-4 print:h-4" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-extrabold text-base sm:text-lg print:text-sm text-white tracking-wide">
-                  {isLive ? (dutyInfo?.dayTypeLabel || 'الموقف الحي لدوام اليوم') : `سجل موقف دوام: ${selectedDate}`}
-                </h2>
-                <span className={`text-[11px] sm:text-xs print:text-[10px] px-2.5 py-0.5 rounded-full font-bold border flex items-center gap-1 ${
-                  isLive 
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/30' 
-                    : 'bg-slate-700/60 text-slate-200 border-slate-600'
-                }`}>
-                  <Clock className="w-3 h-3" />
-                  {isLive ? (dutyInfo?.dayPhaseLabel || 'فترة العمل الحالية') : 'سجل تاريخي معتمد'}
-                </span>
-              </div>
-              <p className="text-xs print:text-[11px] mt-1.5 print:mt-0.5 text-slate-300 leading-normal truncate w-full">
-                إجمالي الموظفين عدا المناوبين لهذا اليوم: <span className="font-bold text-white">{totalScheduled} موظفاً</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Coverage KPI Widget — سطر مدمج أفقي موحد */}
-          <div className="flex items-center justify-between w-full lg:w-auto print:w-auto gap-3.5 bg-white/10 dark:bg-slate-800/40 backdrop-blur-md px-3.5 py-2 sm:px-4 sm:py-2.5 print:px-2.5 print:py-1 rounded-xl border border-white/15 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <span className="text-xl sm:text-2xl font-black text-white">{coveragePercent}%</span>
-              <span className="text-xs text-slate-300 font-medium">
-                ({totalPresent + onLeaveCount + onDutyCount} من {totalScheduled})
-              </span>
-              <div className="w-20 sm:w-28 bg-white/20 h-1.5 rounded-full overflow-hidden hidden sm:block">
-                <div 
-                  className="bg-emerald-400 h-full rounded-full transition-all duration-500" 
-                  style={{ width: `${Math.min(100, coveragePercent)}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="border-r border-white/20 pr-3 flex items-center gap-1.5 print:hidden">
-              <button
-                onClick={handlePrint}
-                title="طباعة تقرير الموقف اللحظي"
-                className="p-1.5 sm:p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center print:hidden"
-              >
-                <Printer className="w-4 h-4" />
-              </button>
-              <button
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-                title="تحديث البيانات فوراً"
-                className="p-1.5 sm:p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center print:hidden"
-              >
-                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-300' : ''}`} />
-              </button>
-            </div>
+      {/* ─── 2. شريط النسبة والطباعة والتحديث (مضغوط بدون الكتلة العلوية) ─── */}
+      <div className="px-3 py-2 print:py-1.5 print:px-3 rounded-2xl border bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-sm flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="text-lg sm:text-xl font-black text-white">{coveragePercent}%</span>
+          <span className="text-xs text-slate-300 font-medium">
+            ({totalPresent + onLeaveCount + onDutyCount} من {totalScheduled})
+          </span>
+          <div className="w-20 sm:w-28 bg-white/20 h-1.5 rounded-full overflow-hidden hidden sm:block">
+            <div
+              className="bg-emerald-400 h-full rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(100, coveragePercent)}%` }}
+            />
           </div>
         </div>
-      </motion.div>
 
-      {/* ─── Executive KPI Cards (Interactive Filters) ─── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 print:grid-cols-6 print:gap-1.5">
-        
-        {/* 1. Total Present */}
-        <motion.div
-          whileHover={{ y: -2 }}
+        <div className="flex items-center gap-1.5 print:hidden">
+          <button
+            onClick={handlePrint}
+            title="طباعة تقرير الموقف اللحظي"
+            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+          <button
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            title="تحديث البيانات فوراً"
+            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center justify-center cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-300' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* ─── 3. البطاقات الست التفاعلية (سطر واحد لكل بطاقة بدون أيقونات) ─── */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2 print:grid-cols-6 print:gap-1.5">
+        {/* 1. حضر اليوم */}
+        <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'present_today' ? 'all' : 'present_today')}
-          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+          className={`px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'present_today'
-              ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 dark:bg-blue-950/40 dark:border-blue-500'
-              : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+              ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-500/20 dark:bg-blue-950/40 dark:border-blue-500'
+              : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 hover:border-slate-300'
           }`}
         >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-0.5">
-            <span className="text-xs font-bold">حضروا اليوم</span>
-            <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-white min-w-[3.5rem] tracking-tight">{totalPresent}</span>
-            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate text-left" dir="rtl">
-              {totalPresent - lateCount} بالوقت • {lateCount} بتأخير
-            </span>
-          </div>
-        </motion.div>
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">حضر اليوم</span>
+          <span className="text-base sm:text-lg font-black text-slate-800 dark:text-white shrink-0">{totalPresent}</span>
+        </button>
 
-        {/* 2. Active Now */}
-        <motion.div
-          whileHover={{ y: -2 }}
+        {/* 2. متواجد */}
+        <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'active_now' ? 'all' : 'active_now')}
-          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+          className={`px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'active_now'
-              ? 'bg-emerald-50/80 border-emerald-500 ring-2 ring-emerald-500/20 dark:bg-emerald-950/40 dark:border-emerald-500'
-              : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-800/40 hover:border-emerald-300'
+              ? 'bg-emerald-100 border-emerald-500 ring-2 ring-emerald-500/20 dark:bg-emerald-950/60 dark:border-emerald-500'
+              : 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/40 hover:border-emerald-400'
           }`}
         >
-          <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 mb-0.5">
-            <span className="text-xs font-bold">على رأس العمل الآن</span>
-            <Clock className="w-4 h-4 animate-pulse" />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-300 min-w-[3.5rem] tracking-tight">{activeNow}</span>
-            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate text-left" dir="rtl">
-              {dutyInfo?.dayPhase.includes('evening') || dutyInfo?.dayPhase.includes('night') ? 'مناوبات مستمرة' : 'متواجدون حالياً'}
-            </span>
-          </div>
-        </motion.div>
+          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 truncate">متواجد</span>
+          <span className="text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-300 shrink-0">{activeNow}</span>
+        </button>
 
-        {/* 3. Completed Shift (Checked Out) */}
-        <motion.div
-          whileHover={{ y: -2 }}
+        {/* 3. انصرفوا */}
+        <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'checked_out' ? 'all' : 'checked_out')}
-          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+          className={`px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'checked_out'
-              ? 'bg-slate-100 border-slate-500 ring-2 ring-slate-500/20 dark:bg-slate-700 dark:border-slate-400'
+              ? 'bg-slate-200 border-slate-500 ring-2 ring-slate-500/20 dark:bg-slate-700 dark:border-slate-400'
               : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300'
           }`}
         >
-          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-0.5">
-            <span className="text-xs font-bold">أكملوا وانصرفوا</span>
-            <LogOut className="w-4 h-4 text-slate-500" />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 min-w-[3.5rem] tracking-tight">{completedDuty}</span>
-            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate text-left" dir="rtl">
-              بصمات خروج نظامية
-            </span>
-          </div>
-        </motion.div>
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">انصرفوا</span>
+          <span className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 shrink-0">{completedDuty}</span>
+        </button>
 
-        {/* 4. Missing Checkout (Pending Alert) */}
-        <motion.div
-          whileHover={{ y: -2 }}
+        {/* 4. معلق */}
+        <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'missing_checkout' ? 'all' : 'missing_checkout')}
-          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+          className={`px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'missing_checkout'
               ? 'bg-orange-100 border-orange-500 ring-2 ring-orange-500/20 dark:bg-orange-950/60 dark:border-orange-400'
-              : missingCheckout > 0 
-                ? 'bg-orange-50/60 dark:bg-orange-950/20 border-orange-200 dark:border-orange-800/40 hover:border-orange-400'
-                : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700'
+              : missingCheckout > 0
+                ? 'bg-orange-50/70 dark:bg-orange-950/20 border-orange-200 dark:border-orange-800/40 hover:border-orange-400'
+                : 'bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700'
           }`}
         >
-          <div className="flex items-center justify-between text-orange-700 dark:text-orange-400 mb-0.5">
-            <span className="text-xs font-bold">معلق (بدون خروج)</span>
-            <AlertTriangle className="w-4 h-4" />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-orange-700 dark:text-orange-300 min-w-[3.5rem] tracking-tight">{missingCheckout}</span>
-            <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 truncate text-left" dir="rtl">
-              انتهى دوامهم ولم يبصموا
-            </span>
-          </div>
-        </motion.div>
+          <span className="text-xs font-bold text-orange-700 dark:text-orange-300 truncate">معلق</span>
+          <span className="text-base sm:text-lg font-black text-orange-700 dark:text-orange-300 shrink-0">{missingCheckout}</span>
+        </button>
 
-        {/* 5. Authorized (Leaves & Duties) */}
-        <motion.div
-          whileHover={{ y: -2 }}
+        {/* 5. بعذر */}
+        <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'authorized' ? 'all' : 'authorized')}
-          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+          className={`px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'authorized'
               ? 'bg-blue-100 border-blue-500 ring-2 ring-blue-500/20 dark:bg-blue-950/60 dark:border-blue-400'
-              : 'bg-blue-50/40 dark:bg-blue-950/20 border-blue-100 dark:border-blue-800/40 hover:border-blue-300'
+              : 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-200/80 dark:border-blue-800/40 hover:border-blue-400'
           }`}
         >
-          <div className="flex items-center justify-between text-blue-700 dark:text-blue-400 mb-0.5">
-            <span className="text-xs font-bold">مأذونون (إجازات وواجب)</span>
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-blue-700 dark:text-blue-300 min-w-[3.5rem] tracking-tight">
-              {onLeaveCount + onDutyCount}
-            </span>
-            <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 truncate text-left" dir="rtl">
-              {onLeaveCount} إجازات • {onDutyCount} واجب
-            </span>
-          </div>
-        </motion.div>
+          <span className="text-xs font-bold text-blue-700 dark:text-blue-300 truncate">بعذر</span>
+          <span className="text-base sm:text-lg font-black text-blue-700 dark:text-blue-300 shrink-0">{onLeaveCount + onDutyCount}</span>
+        </button>
 
-        {/* 6. Unexcused Absent */}
-        <motion.div
-          whileHover={{ y: -2 }}
+        {/* 6. غياب */}
+        <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'absent' ? 'all' : 'absent')}
-          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+          className={`px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'absent'
               ? 'bg-red-100 border-red-500 ring-2 ring-red-500/20 dark:bg-red-950/60 dark:border-red-400'
-              : 'bg-red-50/40 dark:bg-red-950/20 border-red-100 dark:border-red-800/40 hover:border-red-300'
+              : 'bg-red-50/50 dark:bg-red-950/20 border-red-200/80 dark:border-red-800/40 hover:border-red-400'
           }`}
         >
-          <div className="flex items-center justify-between text-red-700 dark:text-red-400 mb-0.5">
-            <span className="text-xs font-bold">غياب غير مبرر</span>
-            <AlertCircle className="w-4 h-4" />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-red-700 dark:text-red-300 min-w-[3.5rem] tracking-tight">{absentCount}</span>
-            <span className="text-[11px] font-bold text-red-700 dark:text-red-300 truncate text-left" dir="rtl">
-              بدون طلب إجازة أو مهمة
-            </span>
-          </div>
-        </motion.div>
-
+          <span className="text-xs font-bold text-red-700 dark:text-red-300 truncate">غياب</span>
+          <span className="text-base sm:text-lg font-black text-red-700 dark:text-red-300 shrink-0">{absentCount}</span>
+        </button>
       </div>
 
-      {/* ─── Control Bar: Search, Department Filter, Status Tabs & View Toggle ─── */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm space-y-3.5 print:hidden">
-        
-        {/* Top Controls Row */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          
-          {/* Universal Search Field */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="البحث بالاسم، الرقم الوظيفي، أو القسم..."
-              className="w-full pl-9 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all dark:text-white"
-            />
-            {search && (
-              <button 
-                onClick={() => setSearch('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            {/* Department Selector (Dynamic width, shrinks gracefully) */}
-            <div className="flex-1 min-w-0 md:w-56 flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-medium">
-              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <select
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                className="w-full bg-transparent border-none outline-none text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer truncate"
-              >
-                <option value="all">كافة الأقسام والشعب</option>
-                {departments.map((dept) => (
-                  <option key={dept.id} value={dept.name}>{dept.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* View Mode Toggle (Fixed width, never wraps) */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0">
-              <button
-                onClick={() => setViewMode('table')}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  viewMode === 'table'
-                    ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                }`}
-                title="عرض الجدول التنفيذي"
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">جدول تنفيذي</span>
-              </button>
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  viewMode === 'grid'
-                    ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                }`}
-                title="عرض البطاقات"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">بطاقات</span>
-              </button>
-            </div>
-          </div>
+      {/* ─── 4. فلتر القسم/الشعبة ومبدل العرض فقط (تم حذف تبويبات الكل المكررة) ─── */}
+      <div className="bg-white dark:bg-slate-800 px-2.5 py-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs flex items-center gap-2 print:hidden">
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-medium">
+          <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <select
+            value={selectedDept}
+            onChange={(e) => setSelectedDept(e.target.value)}
+            className="w-full bg-transparent border-none outline-none text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer truncate"
+          >
+            <option value="all">كافة الأقسام والشعب</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.name}>{dept.name}</option>
+            ))}
+          </select>
         </div>
 
-        {/* Filter Tabs Row with Smooth Navigation Arrows */}
-        <div className="relative flex items-center gap-1">
+        <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0">
           <button
-            type="button"
-            onClick={() => scrollTabs('right')}
-            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/60 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition shrink-0 shadow-sm border border-slate-200/60 dark:border-slate-600"
-            title="تمرير لليمين"
+            onClick={() => setViewMode('table')}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              viewMode === 'table'
+                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+            }`}
+            title="عرض الجدول التنفيذي"
           >
-            <ChevronRight className="w-4 h-4" />
+            <TableIcon className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">جدول</span>
           </button>
-
-          <div 
-            ref={tabsScrollRef}
-            className="flex-1 flex gap-1.5 overflow-x-auto py-1 scroll-smooth [&::-webkit-scrollbar]:hidden"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            {[
-              { id: 'all', label: 'الكل', count: allEmployees.length },
-              { id: 'active_now', label: 'على رأس العمل الآن', count: activeNow },
-              { id: 'checked_out', label: 'أكملوا دوامهم (انصرفوا)', count: completedDuty },
-              { id: 'authorized', label: 'مأذونون (إجازة/واجب)', count: onLeaveCount + onDutyCount },
-              { id: 'late', label: 'متأخرون / جزاءات', count: lateCount },
-              { id: 'missing_checkout', label: 'معلق (لم يسجل خروج)', count: missingCheckout },
-              { id: 'upcoming_shift', label: 'بانتظار المناوبة', count: upcomingShiftCount },
-              { id: 'absent', label: 'غياب غير مبرر', count: absentCount }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
-                  statusFilter === tab.id
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 ring-2 ring-blue-500/20'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                  statusFilter === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                }`}>
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
           <button
-            type="button"
-            onClick={() => scrollTabs('left')}
-            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/60 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition shrink-0 shadow-sm border border-slate-200/60 dark:border-slate-600"
-            title="تمرير لليسار"
+            onClick={() => setViewMode('grid')}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              viewMode === 'grid'
+                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+            }`}
+            title="عرض البطاقات"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">بطاقات</span>
           </button>
         </div>
       </div>
@@ -731,8 +527,8 @@ export default function LiveAttendanceBoard() {
       {/* ─── Main Content: High-Density Table or Grid View ─── */}
       {viewMode === 'table' ? (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
-          {/* الحاوية المحددة بارتفاع 4 أسماء كحد مرئي مع سكرول داخلي وترويسة ثابتة */}
-          <div className="overflow-x-auto max-h-[290px] overflow-y-auto scrollbar-thin print:max-h-none print:overflow-visible">
+          {/* الحاوية المحددة بارتفاع 4 أسماء كحد أقصى مع سكرول داخلي وترويسة ثابتة */}
+          <div className="overflow-x-auto max-h-[252px] overflow-y-auto scrollbar-thin print:max-h-none print:overflow-visible">
             <table className="w-full text-right text-xs print:text-[10px] border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm print:static">
                 <tr className="text-slate-600 dark:text-slate-400 font-extrabold select-none">
@@ -890,7 +686,7 @@ export default function LiveAttendanceBoard() {
         </div>
       ) : (
         /* ─── Grid View (Cards) ─── */
-        <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[320px] overflow-y-auto scrollbar-thin pr-0.5">
           {filteredEmployees.map((emp) => {
             const cfg = getStatusConfig(emp.liveStatus);
             const isPendingDevice = emp.isDevicePending;

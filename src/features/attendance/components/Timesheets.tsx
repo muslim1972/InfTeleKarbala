@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { timesheetService } from '../services/timesheetService';
 import { supabase } from '../../../lib/supabase';
 import { useGovernorate } from '../../../context/GovernorateContext';
-import { governorateName } from '../../../constants/governorates';
 import { computeWorkedMinutes, formatDurationDot, computeDeficitMinutes, computeOvertimeMinutes } from '../utils/attendanceCalc';
 import { temporaryWorkHoursService } from '../services/temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows, minutesToHHMM, parseTimeToMinutes, type EffectiveWorkHours } from '../utils/shiftScheduleUtils';
@@ -1355,52 +1354,34 @@ export default function Timesheets() {
 
 
   return (
-    <div className="space-y-6">
-      {/* Header & Filters */}
-      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-sm space-y-3">
-        {/* Row 1: السنة والشهر والمحافظة في سطر واحد ثابت وديناميكي دائماً */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full">
+    <div className="space-y-2.5">
+      {/* Header & Filters — تصميم مضغوط بدون فراغات */}
+      <div className="bg-white dark:bg-slate-800 p-2.5 sm:p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-sm space-y-2">
+        {/* Row 1: حقل الشهر والسنة المدمج + كل الأقسام في سطر واحد (تم حذف المحافظة لاختصار المساحة) */}
+        <div className="grid grid-cols-2 gap-2 w-full">
           <div>
-            <label className="block text-[11px] sm:text-xs font-medium text-slate-500 mb-1">السنة</label>
-            <select 
-              value={year} 
-              onChange={e => setYear(Number(e.target.value))} 
-              className="w-full h-10 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-700 rounded-xl px-2 sm:px-3 text-xs sm:text-sm outline-none dark:text-white text-center font-medium"
-            >
-              {[0, 1, 2, 3].map(offset => (
-                <option key={offset} value={new Date().getFullYear() - offset}>{new Date().getFullYear() - offset}</option>
-              ))}
-            </select>
+            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">الشهر والسنة</label>
+            <input
+              type="month"
+              value={`${year}-${String(month).padStart(2, '0')}`}
+              onChange={e => {
+                const val = e.target.value;
+                if (!val) return;
+                const [y, m] = val.split('-').map(Number);
+                if (y && m) {
+                  setYear(y);
+                  setMonth(m);
+                }
+              }}
+              className="w-full h-9 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-700 rounded-xl px-2 sm:px-3 text-xs sm:text-sm outline-none dark:text-white font-bold cursor-pointer"
+            />
           </div>
           <div>
-            <label className="block text-[11px] sm:text-xs font-medium text-slate-500 mb-1">الشهر</label>
-            <select 
-              value={month} 
-              onChange={e => setMonth(Number(e.target.value))} 
-              className="w-full h-10 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-700 rounded-xl px-1.5 sm:px-3 text-xs sm:text-sm outline-none dark:text-white text-center font-medium"
-            >
-              {Array.from({ length: 12 }).map((_, i) => (
-                <option key={i+1} value={i+1}>{format(new Date(2000, i, 1), 'MMMM', { locale: arSA })}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] sm:text-xs font-medium text-slate-500 mb-1">المحافظة</label>
-            <div className="w-full h-10 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-xl text-xs sm:text-sm font-bold border border-blue-200/60 dark:border-blue-700/50">
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0"></span>
-              <span className="truncate">{governorateName(activeGovernorate)}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2: القسم (1/3) والموظف (2/3) في سطر واحد دائماً */}
-        <div className="flex items-end gap-2 sm:gap-3 w-full">
-          <div className="w-1/3 min-w-0">
-            <label className="block text-[11px] sm:text-xs font-medium text-slate-500 mb-1">القسم</label>
+            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">القسم</label>
             <select 
               value={departmentId} 
               onChange={e => setDepartmentId(e.target.value)} 
-              className="w-full h-10 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-700 rounded-xl px-2 sm:px-3 text-xs sm:text-sm outline-none dark:text-white truncate font-medium"
+              className="w-full h-9 bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-700 rounded-xl px-2 sm:px-3 text-xs sm:text-sm outline-none dark:text-white truncate font-medium"
             >
               <option value="all">كل الأقسام</option>
               {departments.map(dep => (
@@ -1408,14 +1389,16 @@ export default function Timesheets() {
               ))}
             </select>
           </div>
-          <div className="w-2/3 min-w-0">
-            <TimesheetEmployeeFilter 
-              onSelectEmployee={setEmployeeId} 
-              currentEmpId={employeeId} 
-              governorate={activeGovernorate} 
-              className="w-full"
-            />
-          </div>
+        </div>
+
+        {/* Row 2: شريط البحث عن الموظف بعرض السطر بالكامل */}
+        <div className="w-full">
+          <TimesheetEmployeeFilter 
+            onSelectEmployee={setEmployeeId} 
+            currentEmpId={employeeId} 
+            governorate={activeGovernorate} 
+            className="w-full"
+          />
         </div>
 
         {/* Row 3: أزرار التحديث والتصدير */}
