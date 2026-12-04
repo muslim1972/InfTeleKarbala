@@ -804,8 +804,7 @@ export default function Timesheets() {
             )
           );
           const isOvertimePending = Boolean(
-            rec.notes?.includes('ساعات إضافية') ||
-            (!isVirtualOut && overtimeMins > 0)
+            rec.notes?.includes('ساعات إضافية غير معتمدة')
           );
 
           const outTimeColor = (isForgotCheckout || rec.is_auto_check_out || isVirtualOut || isEarlyOut || isOvertimePending) ? 'color: #e11d48; font-weight: bold;' : '';
@@ -1242,8 +1241,7 @@ export default function Timesheets() {
           )
         );
         const isOvertimePending = Boolean(
-          rec.notes?.includes('ساعات إضافية') ||
-          (!isVirtualOut && overtimeMins > 0)
+          rec.notes?.includes('ساعات إضافية غير معتمدة')
         );
 
         const outTimeColor = (isForgotCheckout || rec.is_auto_check_out || isVirtualOut || isEarlyOut || isOvertimePending) ? 'color: #e11d48; font-weight: bold;' : '';
@@ -1719,8 +1717,7 @@ export default function Timesheets() {
                             )
                           );
                           const isOvertimePending = Boolean(
-                            rec.notes?.includes('ساعات إضافية') ||
-                            (!isVirtualOut && overtimeMins > 0)
+                            rec.notes?.includes('ساعات إضافية غير معتمدة')
                           );
                           const isLateIn = rec.status === 'late' || isVirtualIn || unverified;
                           const isOutRed = isForgotCheckout || rec.is_auto_check_out || isVirtualOut || isEarlyOut || isOvertimePending || unverified;

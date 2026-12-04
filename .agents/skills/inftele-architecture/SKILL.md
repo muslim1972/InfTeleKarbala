@@ -3951,3 +3951,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - `submit_leave_request` (إسقاط النسختين القديمتين غير المستخدمتين والإبقاء على نسخة واحدة).
 2. **النتيجة:** أصبح عدد الدوال المكررة الاسم (`HAVING count(*) > 1`) في `public` = **`0`**.
 3. **التحقق:** `OPS-03`: `356/356` (100%) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-04 16:21 — انعقاد اللجنة الخماسية (جلسة 160): معالجة حالة `خفر + مسائي`، وتوزيع البصمة 6/7، وإزالة اللون الأحمر من الخروج بعد انتهاء الدوام (D160)
+
+1. **إضافة `connected_night_evening` في [rosterAttendanceEngine.ts](file:///D:/InfTeleKarbala/src/features/attendance/engines/rosterAttendanceEngine.ts):**
+   - فصل بصمات تسليم خفر الأمس (قبل `11:00` صباحاً، مثل `06:08`) عن بصمة دخول الشفت المسائي الجديد (`13:30` -> `check_in`) مع توثيق الخروج المبكر من خفر الأمس عند غياب بصمة `08:00`.
+   - في `connected_night_rest`: تحويل آخر بصمة صباحية قبل `07:30` إلى `check_out` (خروج مبكر) عند `isEndOfDay = true`.
+   - تطبيق قاعدة الـ 6 بصمات + استبدال السادسة بالسابعة عند وصول 6+ بصمات في يوم الخفر الأول.
+2. **إصلاح لون الخروج الطبيعي في [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx):**
+   - إزالة `(!isVirtualOut && overtimeMins > 0)` من `isOvertimePending` في الجدول والـ PDF حتى لا يظهر الخروج الطبيعي بعد الدوام (`14:34`) باللون الأحمر.
+3. **إكمال تعريب جدول المناوبة ([EmployeeRosterModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/EmployeeRosterModal.tsx)):**
+   - تحويل بقية `استراحة` إلى `تعويضية`، وضبط الأزرار على `صباحي (08:00 - 14:30)` و`مسائي (14:00 - 20:00)`.
+4. **التحقق:** `test_roster_scenarios.mjs` (`6/6 PASS`) | `OPS-03` (`356/356`, 486 بصمة) | `OPS-04` (`15/15`) | `deploy-dist.ps1` (`SAME=391, DIFF=0, MISSING=0`).

@@ -681,7 +681,7 @@ export default function EmployeeRosterModal({
                 <span>جدول شفتات أيام الأسبوع (يقبل أي مزيج للشفتات بما فيها الـ 24 ساعة):</span>
               </h4>
               <span className="text-[11px] text-slate-500">
-                أي يوم غير مؤشر فيه شفت يُعتبر <strong>استراحة</strong>
+                أي يوم غير مؤشر فيه شفت يُعتبر <strong>تعويضية</strong>
               </span>
             </div>
 
@@ -719,7 +719,7 @@ export default function EmployeeRosterModal({
                               className="w-3.5 h-3.5 text-emerald-600 rounded focus:ring-emerald-500 border-slate-300 cursor-pointer"
                             />
                             <span className={`text-[11px] font-bold ${isRest ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}>
-                              استراحة
+                              تعويضية
                             </span>
                           </label>
 
@@ -734,7 +734,7 @@ export default function EmployeeRosterModal({
                         <div className="flex flex-wrap items-center gap-2 flex-1 md:justify-end">
                           {isRest ? (
                             <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-900/30 px-3 py-1 rounded-xl">
-                              استراحة (راحة تامة بدون دوام)
+                              تعويضية (راحة تامة بدون دوام)
                             </div>
                           ) : (
                             <>
@@ -751,7 +751,7 @@ export default function EmployeeRosterModal({
                                   className="w-3.5 h-3.5 text-amber-600 rounded focus:ring-amber-500 border-slate-300"
                                 />
                                 <Sun className="w-3.5 h-3.5 text-amber-500" />
-                                <span>صباحي (08:00 - 15:00)</span>
+                                <span>صباحي (08:00 - 14:30)</span>
                               </label>
 
                               {/* Evening */}
@@ -767,7 +767,7 @@ export default function EmployeeRosterModal({
                                   className="w-3.5 h-3.5 text-orange-600 rounded focus:ring-orange-500 border-slate-300"
                                 />
                                 <Sunset className="w-3.5 h-3.5 text-orange-500" />
-                                <span>مسائي (14:30 - 20:00)</span>
+                                <span>مسائي (14:00 - 20:00)</span>
                               </label>
 
                               {/* Night */}
