@@ -1767,8 +1767,8 @@ export default function AttendanceCheckInOut({
         </motion.div>
       )}
 
-      {/* تذكير حي: خارج الدوام حالياً (خروج زمني) ولم يرجع */}
-      {todayAttendance?.time_leave_out && !todayAttendance?.time_leave_return && !todayAttendance?.time_leave_return_2 && !todayAttendance?.check_out && (
+      {/* تذكير حي: خارج الدوام حالياً (خروج زمني) — للدوام الصباحي فقط؛ المناوب يعتبرها بصمة إثبات حضور */}
+      {dutyCtx?.shiftType !== 'shift' && todayAttendance?.time_leave_out && !todayAttendance?.time_leave_return && !todayAttendance?.time_leave_return_2 && !todayAttendance?.check_out && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900/40 p-4 flex items-start gap-3">
           <LogIn className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
           <p className="text-sm font-bold text-amber-800 dark:text-amber-300">
@@ -1819,7 +1819,7 @@ export default function AttendanceCheckInOut({
                         ? (todayAttendance.is_device_pending || isVirtualIn) ? 'text-red-500' : 'text-emerald-500'
                         : 'text-slate-400'
                     }`} />
-                    <span className="font-bold text-slate-700 dark:text-slate-300">دخول رئيسي</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">حضور</span>
                   </div>
                   {isVirtualIn && (
                     <span className="text-[10px] bg-red-100 text-red-700 font-bold px-1.5 py-0.5 rounded">
@@ -1844,7 +1844,7 @@ export default function AttendanceCheckInOut({
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
                   <LogOut className={`w-4 h-4 ${todayAttendance?.time_leave_out ? 'text-amber-500' : 'text-slate-400'}`} />
-                  <span className="font-bold text-slate-700 dark:text-slate-300">ب. استراحة 1</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 1</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
                   todayAttendance?.time_leave_out ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-slate-500'
@@ -1861,7 +1861,7 @@ export default function AttendanceCheckInOut({
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
                   <LogIn className={`w-4 h-4 ${todayAttendance?.time_leave_return ? 'text-indigo-500' : 'text-slate-400'}`} />
-                  <span className="font-bold text-slate-700 dark:text-slate-300">ع. استراحة 1</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 2</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
                   todayAttendance?.time_leave_return ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'
@@ -1878,7 +1878,7 @@ export default function AttendanceCheckInOut({
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
                   <LogOut className={`w-4 h-4 ${todayAttendance?.time_leave_out_2 ? 'text-amber-500' : 'text-slate-400'}`} />
-                  <span className="font-bold text-slate-700 dark:text-slate-300">ب. استراحة 2</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 3</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
                   todayAttendance?.time_leave_out_2 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-slate-500'
@@ -1895,7 +1895,7 @@ export default function AttendanceCheckInOut({
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
                   <LogIn className={`w-4 h-4 ${todayAttendance?.time_leave_return_2 ? 'text-indigo-500' : 'text-slate-400'}`} />
-                  <span className="font-bold text-slate-700 dark:text-slate-300">ع. استراحة 2</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 4</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
                   todayAttendance?.time_leave_return_2 ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'
@@ -1919,7 +1919,7 @@ export default function AttendanceCheckInOut({
                         ? (todayAttendance.is_device_pending || isVirtualOut) ? 'text-red-500' : 'text-teal-500'
                         : 'text-slate-400'
                     }`} />
-                    <span className="font-bold text-slate-700 dark:text-slate-300">انصراف نهائي</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">خروج</span>
                   </div>
                   {isVirtualOut && (
                     <span className="text-[10px] bg-red-100 text-red-700 font-bold px-1.5 py-0.5 rounded">

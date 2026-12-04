@@ -1,5 +1,5 @@
 {
- "created": "2026-12-04T02:13:55.649Z",
+ "created": "2026-12-04T02:31:06.559Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -627,7 +627,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "d2ad4befaa76"
+   "sha": "0ed9f7dfcf8f"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
