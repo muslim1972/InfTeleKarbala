@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
-import { FileText, AlertCircle, Scissors } from 'lucide-react';
+import { FileText, AlertCircle, Scissors, XCircle } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { DateInput } from '../../../components/ui/DateInput';
 import { sendPushNotification } from '../../../services/notifications';
@@ -139,7 +140,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
                 throw new Error(response?.message || 'فشلت عملية التعديل');
             }
 
-            alert('تم إرسال الطلب بنجاح'); onSuccess();
+            toast.success('تم إرسال الطلب بنجاح'); onSuccess();
         } catch (err: any) {
             console.error(err);
             setError(err.message || 'حدث خطأ أثناء التعديل');
@@ -285,7 +286,51 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
                             className="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-70 flex items-center justify-center gap-2"
                         >
                             إرسال طلب قطع الإجازة
-                        </button>
+                        </button>
+
+                        {today === request.start_date && (
+                            <div className="pt-3 border-t border-gray-200 dark:border-slate-700">
+                                {isCanceling ? (
+                                    <div className="space-y-3">
+                                        <label className="block text-sm font-bold text-red-700 dark:text-red-400">
+                                            سبب إلغاء الإجازة بالكامل (في يوم بدئها)
+                                        </label>
+                                        <textarea
+                                            required
+                                            value={cancellationReason}
+                                            onChange={(e) => setCancellationReason(e.target.value)}
+                                            className="w-full px-4 py-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl outline-none min-h-[80px] text-red-900 dark:text-red-100"
+                                            placeholder="اكتب سبب إلغاء الإجازة..."
+                                        />
+                                        <div className="flex gap-3">
+                                            <button
+                                                onClick={() => handleModify('canceled')}
+                                                disabled={isSubmitting || !cancellationReason.trim()}
+                                                className="flex-1 bg-red-600 text-white font-bold py-2.5 rounded-xl hover:bg-red-700 transition disabled:opacity-50"
+                                            >
+                                                تأكيد إلغاء الإجازة بالكامل
+                                            </button>
+                                            <button
+                                                onClick={() => setIsCanceling(false)}
+                                                disabled={isSubmitting}
+                                                className="px-5 bg-gray-100 text-gray-700 font-bold py-2.5 rounded-xl hover:bg-gray-200 transition"
+                                            >
+                                                تراجع
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <button
+                                        onClick={() => setIsCanceling(true)}
+                                        disabled={isSubmitting}
+                                        className="w-full bg-red-50 text-red-600 font-bold py-3 rounded-xl border border-red-200 hover:bg-red-100 transition flex items-center justify-center gap-2"
+                                    >
+                                        <XCircle size={18} />
+                                        إلغاء الإجازة بالكامل (عدم التمتع بها)
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 );
             })() : (

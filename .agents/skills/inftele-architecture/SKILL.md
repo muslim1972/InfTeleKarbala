@@ -3925,3 +3925,17 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 4. **التحقق:**
    - اختبار السيناريوهات الـ 6 (`_archive/node/test_roster_scenarios.mjs`): **6/6 PASS**.
    - `OPS-03`: 100% (`356/356`، 486 بصمة) | `OPS-04`: 15/15 | `tsc`: 0 أخطاء في الملفات المعدّلة.
+
+
+---
+
+### 2026-12-04 05:56 — انعقاد اللجنة الخماسية (جلسة 158): إسقاط النسخة المكررة من `modify_leave_request` وتحسين التحكم بالإجازة الطويلة (D158)
+
+1. **إصلاح خطأ قطع/تعديل الإجازة (`Could not choose the best candidate function`):**
+   - سبب الخطأ: وجود نسختين محمّلتين (Overloaded) من `public.modify_leave_request` في PostgreSQL (نسخة قديمة بـ 6 معاملات وأخرى جديدة بـ 7 معاملات `p_cancellation_reason DEFAULT NULL` وبدون `SET search_path`).
+   - تم إسقاط النسخة القديمة بـ `DROP FUNCTION` ([d158_fix_modify_leave_overload.sql](file:///D:/InfTeleKarbala/_archive/sql/d158_fix_modify_leave_overload.sql)) والإبقاء على نسخة وحيدة محصّنة بـ `SET search_path TO 'public', 'pg_temp'` مع إرسال إشعارات قطع الإجازة للمسؤول المباشر ومشرفي HR.
+2. **توسيع خيارات التحكم بالإجازة الطويلة ([EditLeaveRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/EditLeaveRequestForm.tsx)):**
+   - إضافة زر «إلغاء الإجازة بالكامل (عدم التمتع بها)» في يوم بدء الإجازة بجانب زر «إرسال طلب قطع الإجازة»، واستبدال `alert` بـ `toast.success`.
+3. **التحقق:**
+   - `modify_leave_request_count = 1` في قاعدة البيانات.
+   - `test_roster_scenarios.mjs`: `6/6` | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15` | `tsc`: `0` أخطاء | `deploy-dist.ps1`: `SAME=391, DIFF=0, MISSING=0`.
