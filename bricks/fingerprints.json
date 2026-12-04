@@ -1,5 +1,5 @@
 {
- "created": "2026-12-03T14:04:33.248Z",
+ "created": "2026-12-04T02:13:55.649Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -655,7 +655,7 @@
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "9da5ca6eff22"
+   "sha": "61d1c58c9365"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -691,11 +691,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "545153d69f4d"
+   "sha": "6721dfa45c3e"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "b4b5e451b468"
+   "sha": "405f6c3e2adf"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -727,7 +727,7 @@
   },
   "src/features/attendance/engines/rosterAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e8bb98969e87"
+   "sha": "e2d9e1bfb207"
   },
   "src/features/attendance/hooks/useAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -763,7 +763,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "fcdd9ff987bb"
+   "sha": "e3b79979e3e1"
   },
   "src/features/attendance/services/geofenceService.ts": {
    "brick": "FE-ATT-01",
@@ -811,7 +811,7 @@
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
-   "sha": "c20d4b33b248"
+   "sha": "c2f836b32cf2"
   },
   "src/features/attendance/utils/imageEnhancement.ts": {
    "brick": "FE-ATT-01",
@@ -839,7 +839,7 @@
   },
   "src/features/attendance/utils/shiftScheduleUtils.ts": {
    "brick": "FE-ATT-01",
-   "sha": "eb36950e1f3f"
+   "sha": "779e2f87d3c7"
   },
   "src/features/attendance/utils/snapshotStorage.ts": {
    "brick": "FE-ATT-01",
@@ -847,7 +847,7 @@
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "2edb00c06935"
+   "sha": "5288a24094ca"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1055,7 +1055,7 @@
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "37da3b043349"
+   "sha": "b2e777e3a78a"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",
@@ -1103,7 +1103,7 @@
   },
   "src/features/requests/components/DutyRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "f692546e419f"
+   "sha": "0ed95db8d57c"
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
@@ -1127,7 +1127,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "0fd366b83137"
+   "sha": "773cd44d383b"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",

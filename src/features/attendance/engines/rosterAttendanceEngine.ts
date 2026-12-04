@@ -15,7 +15,15 @@
 
 import { resolveEffectiveDutyWindows, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
 
-export type RosterShiftType = 'morning' | 'evening' | 'night' | 'connected_evening_night' | 'connected_night_morning' | 'rest';
+export type RosterShiftType =
+  | 'morning'
+  | 'evening'
+  | 'night'
+  | 'connected_morning_evening'
+  | 'connected_evening_night'
+  | 'connected_night_morning'
+  | 'connected_night_rest'
+  | 'rest';
 
 export interface RosterPunch {
   time: string; // ISO String UTC
@@ -107,15 +115,27 @@ export function createBaghdadIso(dateStr: string, hour: number, minute: number, 
 export function resolveRosterShiftType(
   schedule: RosterDaySchedule,
   prevDaySchedule?: { is_night: boolean },
-  hasPunches: boolean = false
+  _hasPunches: boolean = false
 ): RosterShiftType {
-  if (schedule.is_rest_day || (!schedule.is_morning && !schedule.is_evening && !schedule.is_night)) {
-    if (prevDaySchedule?.is_night && hasPunches) {
-      return 'connected_night_morning';
-    }
+  const prevWasNight = Boolean(prevDaySchedule?.is_night);
+  const isRest = schedule.is_rest_day || (!schedule.is_morning && !schedule.is_evening && !schedule.is_night);
+
+  if (isRest) {
+    // يوم تعويضية يلي خفر الأمس: يستكمل فيه الموظف النصف الثاني من الخفر (00:00 حتى 08:00)
+    if (prevWasNight) return 'connected_night_rest';
     return 'rest';
   }
+  // خفر الأمس المتصل بصباحي اليوم (يستمر من 00:00 حتى 14:30)
+  if (prevWasNight && schedule.is_morning && !schedule.is_evening && !schedule.is_night) {
+    return 'connected_night_morning';
+  }
+  if (schedule.is_morning && schedule.is_evening && !schedule.is_night) {
+    return 'connected_morning_evening';
+  }
   if (schedule.is_evening && schedule.is_night) {
+    return 'connected_evening_night';
+  }
+  if (schedule.is_morning && schedule.is_night) {
     return 'connected_evening_night';
   }
   if (schedule.is_night && !schedule.is_evening && !schedule.is_morning) {
@@ -127,7 +147,7 @@ export function resolveRosterShiftType(
   if (schedule.is_morning && !schedule.is_evening && !schedule.is_night) {
     return 'morning';
   }
-  return 'connected_evening_night'; // الافتراضي للحالات المتعددة
+  return 'connected_evening_night';
 }
 
 /**
@@ -216,33 +236,38 @@ export function evaluateRosterAttendance(
     pIdx = nextIdx;
   }
 
-  // 4. النوافذ الزمنية لانصراف الشفت
-  // بغداد دقائق اليوم (0 - 1440)
+  // 4. النوافذ الزمنية لانصراف الشفت (بتوقيت بغداد بالدقائق 0 - 1440)
   let checkOutWindowStartMins = 0;
   let checkOutWindowEndMins = 0;
 
   switch (shiftType) {
     case 'morning':
-      checkOutWindowStartMins = Math.max(0, windows.morningEndMinutes - 45);
-      checkOutWindowEndMins = windows.morningEndMinutes + 60;
+      checkOutWindowStartMins = 14 * 60 + 30; // 14:30 فما فوق
+      checkOutWindowEndMins = 16 * 60;
       break;
     case 'evening':
-      checkOutWindowStartMins = windows.eveningCheckoutStartMinutes;
+    case 'connected_morning_evening':
+      checkOutWindowStartMins = windows.eveningEndMinutes; // 20:00 فما فوق
       checkOutWindowEndMins = windows.eveningCheckoutEndMinutes;
       break;
-    case 'night':
-      // نهاية الخفر صباح اليوم التالي
+    case 'connected_night_rest':
+      // استكمال خفر الأمس في يوم التعويضية: الخروج صباحاً من 07:30 إلى 09:30
       checkOutWindowStartMins = windows.nightCheckoutStartMinutes;
       checkOutWindowEndMins = windows.nightCheckoutEndMinutes;
       break;
-    case 'connected_evening_night':
     case 'connected_night_morning':
-      // نهاية النوبة الممتدة صباح اليوم التالي
-      checkOutWindowStartMins = windows.nightCheckoutStartMinutes;
-      checkOutWindowEndMins = windows.nightCheckoutEndMinutes;
+      // استكمال خفر الأمس المتصل بصباحي اليوم: يستمر الشفت حتى 14:30
+      checkOutWindowStartMins = 14 * 60 + 30;
+      checkOutWindowEndMins = 16 * 60;
+      break;
+    case 'night':
+    case 'connected_evening_night':
+      // شفت اليوم الأول يستمر عبر منتصف الليل إلى اليوم التالي، لذا لا ينتهي في اليوم الأول
+      checkOutWindowStartMins = 1441;
+      checkOutWindowEndMins = 1441;
       break;
     default:
-      checkOutWindowStartMins = windows.eveningCheckoutStartMinutes;
+      checkOutWindowStartMins = windows.eveningEndMinutes;
       checkOutWindowEndMins = windows.eveningCheckoutEndMinutes;
   }
 
@@ -278,62 +303,77 @@ export function evaluateRosterAttendance(
   let midnightVerified = false;
   let hasOverflow = false;
 
+  const isSecondDayContinuation = shiftType === 'connected_night_rest' || shiftType === 'connected_night_morning';
+
   if (filteredPunches.length > 0) {
-    if (shiftType === 'connected_night_morning') {
-      // في يوم استكمال الخفارة الممتدة صباحاً: البصمة الصباحية هي بصمة انصراف نهاية الخفارة
-      const lastPunch = filteredPunches[filteredPunches.length - 1];
-      slots.check_out = lastPunch.time;
-      slots.check_out_location = lastPunch.location;
-      slots.check_out_device_id = lastPunch.device_id;
-      slots.check_out_snapshot_url = lastPunch.snapshot_url;
-      slots.check_out_verified_by_biometric = lastPunch.verified_by_biometric;
-      if (filteredPunches.length > 1) {
-        slots.time_leave_out = filteredPunches[0].time;
+    if (isSecondDayContinuation) {
+      // في اليوم الثاني (بعد انقلاب 00:00):
+      // أي بصمة قبل نافذة الخروج النهائي (00:00-00:30 أو 08:00 في الشفت المتصل) هي إثبات حضور،
+      // وأي بصمة ضمن نافذة الخروج النهائي (08:00 للتعويضية أو 14:30 للصباحي المتصل) هي خروج نهائي.
+      for (const punch of filteredPunches) {
+        const { hours, minutes, totalMinutes } = getBaghdadMinutes(punch.time);
+        if (hours === 0 && minutes <= 30) {
+          midnightVerified = true;
+        }
+        const isFinalOut =
+          (totalMinutes >= checkOutWindowStartMins && totalMinutes <= checkOutWindowEndMins) ||
+          punch.target_slot === 'check_out';
+
+        if (isFinalOut) {
+          slots.check_out = punch.time;
+          slots.check_out_location = punch.location;
+          slots.check_out_device_id = punch.device_id;
+          slots.check_out_snapshot_url = punch.snapshot_url;
+          slots.check_out_verified_by_biometric = punch.verified_by_biometric;
+        } else {
+          heartbeats.push(punch);
+        }
       }
     } else {
-    // الخانة 1: الدخول الرئيسي (أول بصمة مقبولة)
-    const firstPunch = filteredPunches[0];
-    slots.check_in = firstPunch.time;
-    slots.check_in_location = firstPunch.location;
-    slots.check_in_device_id = firstPunch.device_id;
-    slots.check_in_snapshot_url = firstPunch.snapshot_url;
-    slots.check_in_verified_by_biometric = firstPunch.verified_by_biometric;
+      // الخانة 1: الدخول الرئيسي (أول بصمة مقبولة في اليوم)
+      const firstPunch = filteredPunches[0];
+      slots.check_in = firstPunch.time;
+      slots.check_in_location = firstPunch.location;
+      slots.check_in_device_id = firstPunch.device_id;
+      slots.check_in_snapshot_url = firstPunch.snapshot_url;
+      slots.check_in_verified_by_biometric = firstPunch.verified_by_biometric;
 
-    // فحص البصمات التالية
-    for (let i = 1; i < filteredPunches.length; i++) {
-      const punch = filteredPunches[i];
-      const { hours, minutes, totalMinutes } = getBaghdadMinutes(punch.time);
+      const { hours: h0, minutes: m0 } = getBaghdadMinutes(firstPunch.time);
+      if (h0 === 23 && m0 >= 30) midnightVerified = true;
 
-      // فحص بصمة منتصف الليل (بين 23:15 و 00:45)
-      if ((hours === 23 && minutes >= 15) || (hours === 0 && minutes <= 45)) {
-        midnightVerified = true;
+      // فحص البصمات التالية
+      for (let i = 1; i < filteredPunches.length; i++) {
+        const punch = filteredPunches[i];
+        const { hours, minutes, totalMinutes } = getBaghdadMinutes(punch.time);
+
+        // فحص بصمة منتصف الليل (نصف ساعة قبل الانقلاب: 23:30 إلى 23:59)
+        if (hours === 23 && minutes >= 30) {
+          midnightVerified = true;
+        }
+
+        // هل هذه البصمة تقع في نافذة الانصراف النهائي للشفت؟
+        const isNormalOut =
+          (shiftType === 'morning' || shiftType === 'evening' || shiftType === 'connected_morning_evening') &&
+          totalMinutes >= checkOutWindowStartMins &&
+          totalMinutes <= checkOutWindowEndMins;
+
+        const isExplicitCheckout = punch.target_slot === 'check_out';
+
+        if (isNormalOut || isExplicitCheckout) {
+          slots.check_out = punch.time;
+          slots.check_out_location = punch.location;
+          slots.check_out_device_id = punch.device_id;
+          slots.check_out_snapshot_url = punch.snapshot_url;
+          slots.check_out_verified_by_biometric = punch.verified_by_biometric;
+        } else {
+          // بصمة إثبات حضور بينية (لا تقفل الشفت أبداً)
+          heartbeats.push(punch);
+        }
       }
-
-      // هل هذه البصمة تقع في نافذة الانصراف النهائي للشفت؟
-      const isNightNextDayOut = (shiftType === 'night' || shiftType === 'connected_evening_night') &&
-        totalMinutes >= checkOutWindowStartMins && totalMinutes <= checkOutWindowEndMins;
-
-      const isNormalOut = (shiftType === 'morning' || shiftType === 'evening') &&
-        totalMinutes >= checkOutWindowStartMins && totalMinutes <= checkOutWindowEndMins;
-
-      const isExplicitCheckout = punch.target_slot === 'check_out';
-
-      if (isNightNextDayOut || isNormalOut || isExplicitCheckout) {
-        // بصمة انصراف نهائي معتمدة
-        slots.check_out = punch.time;
-        slots.check_out_location = punch.location;
-        slots.check_out_device_id = punch.device_id;
-        slots.check_out_snapshot_url = punch.snapshot_url;
-        slots.check_out_verified_by_biometric = punch.verified_by_biometric;
-      } else {
-        // نبضة تواجد بينية (Presence Heartbeat)
-        heartbeats.push(punch);
-      }
-    }
     }
   }
 
-  // توزيع نبضات التواجد على الخانات الوسطى (استراحة 1 و 2) دون المساس بالانصراف
+  // توزيع بصمات إثبات الحضور البينية على الخانات 2..5 (تُعرض كـ إثبات 1..4)
   if (heartbeats.length > 0 && !slots.time_leave_out) {
     slots.time_leave_out = heartbeats[0].time;
   }
@@ -352,78 +392,74 @@ export function evaluateRosterAttendance(
     hasOverflow = true;
   }
 
-  // 7. معالجة شرط بصمة الجسر عند منتصف الليل (طلب الإدارة وملاحظة م. مسلم)
+  // 7. حالة بصمة منتصف الليل (23:30-23:59 في اليوم الأول أو 00:00-00:30 في اليوم الثاني — تكفي بصمة واحدة)
   let midnightStatus: RosterEvaluationResult['midnightStatus'] = 'not_applicable';
   let supervisorAlert: string | undefined;
 
-  const requiresMidnightBridge = shiftType === 'night' || shiftType === 'connected_evening_night';
+  const requiresMidnightBridge =
+    shiftType === 'night' ||
+    shiftType === 'connected_evening_night' ||
+    isSecondDayContinuation;
+
   if (requiresMidnightBridge) {
     if (midnightVerified) {
       midnightStatus = 'verified';
-    } else if (isEndOfDay) {
-      // فقط عند نهاية اليوم أو التدقيق البعدي لليوم السابق:
-      // الموظف حاضر ولكن لم يثبت حضوره عند منتصف الليل:
-      // نولد بصمة الجسر الافتراضية باللون الأحمر (23:59:59)
+    } else if (isEndOfDay && isSecondDayContinuation) {
       midnightStatus = 'missing_virtual_red';
-      supervisorAlert = '⚠️ تنبيه تدقيق: لم يثبت الموظف حضوره عند منتصف الليل لشفت الخفر. يرجى مراجعة الكاميرات للتحقق من التواجد الفعلي بالمقر.';
-
-      // إضافة البصمة الافتراضية الحمراء للأرشيف ليقرأها تقرير المشرف
-      const virtualMidnightPunch: RosterPunch = {
-        time: createBaghdadIso(dateStr, 23, 59, 59),
-        notes: '(بصمة منتصف ليل افتراضية حمراء - تنبيه تدقيق كاميرات)',
-        is_virtual: true
-      };
-      filteredPunches.push(virtualMidnightPunch);
+      supervisorAlert = 'لم يثبت الموظف حضوره في الخفارة عند الساعة 00:00 (23:30–00:30)';
     } else {
-      // أثناء اليوم وقبل حلول منتصف الليل: الحالة قيد الانتظار ولا تُحقن بصمة افتراضية في المستقبل
       midnightStatus = 'pending';
     }
   }
 
-  // 8. تحديد الحالة العامة (Status) والملاحظات
+  // 8. تحديد الحالة العامة (Status) والملاحظات المختصرة الموحدة
   let status: RosterEvaluationResult['status'] = 'present';
   let notes = '';
 
-  if (shiftType === 'connected_night_morning') {
+  if (shiftType === 'connected_night_rest' || shiftType === 'connected_night_morning') {
     status = 'present';
-    notes = 'انصراف خفارة ممتدة (امتداد شفت ليلة الأمس)';
+    notes = shiftType === 'connected_night_morning'
+      ? 'استكمال خفارة متصل بصباحي (حتى 14:30)'
+      : 'استكمال خفارة (حتى 08:00)';
   } else if (!slots.check_in) {
     status = 'absent';
     notes = 'غياب — لم تُسجل بصمة حضور للشفت';
   } else {
-    // فحص التأخير (مزحف)
+    // فحص التأخير بدون سماحية (0 دقيقة)
     const { totalMinutes } = getBaghdadMinutes(slots.check_in);
     let shiftExpectedStartMins = 0;
-    if (shiftType === 'morning') shiftExpectedStartMins = windows.morningStartMinutes;
-    else if (shiftType === 'evening' || shiftType === 'connected_evening_night') shiftExpectedStartMins = windows.eveningStartMinutes;
-    else if (shiftType === 'night') shiftExpectedStartMins = windows.nightStartMinutes;
+    if (shiftType === 'morning' || shiftType === 'connected_morning_evening') {
+      shiftExpectedStartMins = windows.morningStartMinutes; // 08:00
+    } else if (shiftType === 'evening' || shiftType === 'connected_evening_night') {
+      shiftExpectedStartMins = windows.eveningStartMinutes; // 14:00
+    } else if (shiftType === 'night') {
+      shiftExpectedStartMins = windows.nightStartMinutes; // 20:00
+    }
 
-    // المناوب ليس لديه سماحية 30 دقيقة
-    const graceMinutes = 0;
+    const graceMinutes = 0; // المناوب ليس لديه سماحية 30 دقيقة
     const allowedLimit = shiftExpectedStartMins + graceMinutes;
 
     if (totalMinutes > allowedLimit && !startTo) {
       status = 'late';
       const lateMins = totalMinutes - shiftExpectedStartMins;
-      notes = `تأخر عن استلام الشفت بمقدار ${lateMins} دقيقة`;
+      notes = `تأخر في الحضور (${lateMins} دقيقة)`;
     } else {
       status = 'present';
       notes = 'حضور مثبت للشفت';
     }
 
     if (startTo) {
-      notes += ` | تغطية زمنية بداية الشفت (${startTo.time_duration_minutes || 0} دقيقة)`;
+      notes += ` | زمنية بداية الشفت (${startTo.time_duration_minutes || 0}د)`;
     }
     if (endTo) {
-      notes += ` | مغادرة مبكرة معتمدة بزمنية (${endTo.time_duration_minutes || 0} دقيقة)`;
+      notes += ` | زمنية نهاية الشفت (${endTo.time_duration_minutes || 0}د)`;
     }
   }
 
-  // الملاحظة الإلزامية للـ PDF في حال وجود أكثر من 6 بصمات
   let pdfNote: string | undefined;
   if (hasOverflow) {
-    pdfNote = 'تنبيه: هناك بصمات إضافية مؤرشفة في النظام لهذا اليوم';
-    notes += ' | هناك بصمات أكثر من 6';
+    pdfNote = 'توجد بصمات إثبات إضافية مؤرشفة (أكثر من 6)';
+    notes += ' | توجد بصمات إضافية (>6)';
   }
 
   return {

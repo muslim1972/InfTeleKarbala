@@ -21,6 +21,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../lib/supabase';
 import { sendPushNotification } from '../../../services/notifications';
 import { DateInput } from '../../../components/ui/DateInput';
+import { SubstituteSelector, type SubstituteEmployee } from './SubstituteSelector';
 
 interface Props {
   onSuccess?: () => void;
@@ -56,6 +57,24 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [isRosterSchedule, setIsRosterSchedule] = useState(false);
+  const [substitute, setSubstitute] = useState<SubstituteEmployee | null>(null);
+
+  useEffect(() => {
+    if (!user?.work_schedule_id) {
+      setIsRosterSchedule(false);
+      return;
+    }
+    supabase
+      .from('work_schedules')
+      .select('type, name')
+      .eq('id', user.work_schedule_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        const isRoster = data?.type === 'roster' || Boolean(data?.name?.includes('مناوب') || data?.name?.includes('خفر'));
+        setIsRosterSchedule(isRoster);
+      });
+  }, [user?.work_schedule_id]);
 
   // ── Manager / routing state ───────────────────────────────────────────────
   const [managerInfo, setManagerInfo] = useState<ManagerInfo | null>(null);
@@ -345,8 +364,13 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
     const timeInMinutes = h * 60 + m;
     const maxTime = 14 * 60; // 14:00
 
-    if (timeInMinutes > maxTime) {
-      setError('وقت المغادرة يجب أن لا يتجاوز الساعة 14:00 (الثانية ظهراً).');
+    if (!isRosterSchedule && timeInMinutes > maxTime) {
+      setError('وقت المغادرة للدوام الصباحي يجب أن لا يتجاوز الساعة 14:00 (الثانية ظهراً).');
+      return false;
+    }
+
+    if (isRosterSchedule && !substitute) {
+      setError('يلزم تحديد الموظف البديل المكلف بتغطية شفتك أثناء تنفيذ الواجب.');
       return false;
     }
 
@@ -366,7 +390,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
     setError(null);
     return true;
-  }, [dutyExecutionDate, dutyType, destination, departureTime, todayStr, tomorrowStr, supervisorId, conflictWarning]);
+  }, [dutyExecutionDate, dutyType, destination, departureTime, todayStr, tomorrowStr, supervisorId, conflictWarning, isRosterSchedule, substitute]);
 
   // ── Submit flow ───────────────────────────────────────────────────────────
   const handleSubmit = (e: React.FormEvent) => {
@@ -399,7 +423,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
         p_with_request: true,
         p_leave_start_time: departureTime ? (departureTime.length === 5 ? `${departureTime}:00` : departureTime) : null,
         p_leave_end_time: null,
-        p_substitute_id: null,
+        p_substitute_id: substitute?.id || null,
       });
 
       if (rpcError) throw rpcError;
@@ -410,19 +434,34 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
         return;
       }
 
-      // إشعار دفع فوري للمسؤول
+      // إشعار دفع فوري للبديل أولاً إن وُجد، وإلا للمسؤول المباشر
       try {
-        const { data: supProfile } = await supabase
-          .from('available_profiles')
-          .select('push_token')
-          .eq('id', supervisorId)
-          .single();
-        if (supProfile?.push_token) {
-          await sendPushNotification(
-            supProfile.push_token,
-            `الموظف: (${user.full_name || 'موظف'}) يطلب الخروج لتنفيذ واجب رسمي إلى (${destination})`,
-            { title: 'طلب واجب رسمي جديد' }
-          );
+        if (substitute) {
+          const { data: subProfile } = await supabase
+            .from('available_profiles')
+            .select('push_token')
+            .eq('id', substitute.id)
+            .single();
+          if (subProfile?.push_token) {
+            await sendPushNotification(
+              subProfile.push_token,
+              `زميلك (${user.full_name || 'موظف'}) يطلب تكليفك كبديل لتنفيذ واجب رسمي إلى (${destination}) بتاريخ ${dutyExecutionDate}`,
+              { title: 'طلب تغطية واجب رسمي (مناوب)' }
+            );
+          }
+        } else {
+          const { data: supProfile } = await supabase
+            .from('available_profiles')
+            .select('push_token')
+            .eq('id', supervisorId)
+            .single();
+          if (supProfile?.push_token) {
+            await sendPushNotification(
+              supProfile.push_token,
+              `الموظف: (${user.full_name || 'موظف'}) يطلب الخروج لتنفيذ واجب رسمي إلى (${destination})`,
+              { title: 'طلب واجب رسمي جديد' }
+            );
+          }
         }
       } catch { /* push notification is non-critical */ }
 
@@ -698,8 +737,24 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
                 required
                 className="w-full px-4 py-3 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition dir-ltr text-left text-base font-bold text-gray-900 dark:text-white"
               />
-              <p className="text-xs text-gray-500 mt-1">يجب أن يكون وقت المغادرة بين بداية الدوام والساعة 14:00 (الثانية ظهراً).</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {isRosterSchedule
+                  ? 'يمكنك تحديد وقت المغادرة وفق شفتك المجدول (يستوعب الواجب الشفت بالكامل).'
+                  : 'يجب أن يكون وقت المغادرة بين بداية الدوام والساعة 14:00 (الثانية ظهراً).'}
+              </p>
             </div>
+
+            {/* الموظف البديل للمناوب */}
+            {isRosterSchedule && (
+              <div className="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl p-3">
+                <SubstituteSelector
+                  selectedSubstitute={substitute}
+                  onSelect={setSubstitute}
+                  label="الموظف البديل المكلف بتغطية شفت المناوبة أثناء الواجب"
+                  helpText="يلزم تحديد بديل من نفس المحافظة للموافقة أولاً قبل توجيه الطلب للمسؤول المباشر."
+                />
+              </div>
+            )}
 
             {/* Error Message */}
             {error && (
@@ -719,7 +774,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
                 <span className="flex items-center justify-center gap-2">
                   <Loader2 size={18} className="animate-spin" /> جاري الإرسال...
                 </span>
-              ) : 'إرسال الطلب للمسؤول'}
+              ) : substitute ? 'إرسال طلب التكليف للبديل' : 'إرسال الطلب للمسؤول'}
             </button>
           </form>
         </div>

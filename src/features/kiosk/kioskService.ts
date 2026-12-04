@@ -460,15 +460,43 @@ export const kioskRegisterPunch = async (
 
   rawPunches.push(newPunch);
 
-  // 3. تصنيف البصمات وفق قواعد الورديات وتزحيف ساعات الدوام
-  const shiftType = (emp.today_is_night || emp.today_is_evening) ? 'shift' : 'morning';
+  // 3. تصنيف البصمات وفق محرك الصباحي أو محرك المناوبين المعزول (توحيداً مع التطبيق)
+  const isRosterShift = Boolean(emp.today_is_night || emp.today_is_evening || emp.schedule_name?.includes('مناوب') || emp.schedule_name?.includes('خفر'));
+  const shiftType = isRosterShift ? 'shift' : 'morning';
   const effectiveHours = await temporaryWorkHoursService.getEffectiveWorkHoursForDate(
     today,
     (emp as any).governorate || device.governorate || 'karbala',
     kioskSupabase as any
   );
   const dutyWindows = resolveEffectiveDutyWindows(effectiveHours);
-  const updates = categorizePunches(rawPunches, null, today, shiftType, false, false, dutyWindows);
+
+  let updates: Partial<AttendanceRecord>;
+  if (shiftType === 'shift') {
+    const { evaluateRosterAttendance } = await import('../attendance/engines/rosterAttendanceEngine');
+    const rosterRes = evaluateRosterAttendance(
+      rawPunches,
+      today,
+      {
+        is_morning: Boolean((emp as any).today_is_morning),
+        is_evening: Boolean(emp.today_is_evening),
+        is_night: Boolean(emp.today_is_night),
+        is_rest_day: Boolean((emp as any).today_rest)
+      },
+      { is_night: false },
+      [],
+      [],
+      false,
+      dutyWindows
+    );
+    updates = {
+      raw_punches: rosterRes.rawPunches,
+      ...(rosterRes.slots as any),
+      status: rosterRes.status,
+      notes: rosterRes.notes || undefined
+    };
+  } else {
+    updates = categorizePunches(rawPunches, null, today, shiftType, false, false, dutyWindows);
+  }
   if (!updates.raw_punches || updates.raw_punches.length === 0) {
     updates.raw_punches = rawPunches;
   }

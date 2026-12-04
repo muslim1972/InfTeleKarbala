@@ -452,10 +452,10 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
                     <th className="p-1 border border-slate-300">التحقق</th>
                     <th className="p-1 border border-slate-300">الدوام</th>
                     <th className="p-1 border border-slate-300">دخول</th>
-                    <th className="p-1 border border-slate-300">ب. راحة 1</th>
-                    <th className="p-1 border border-slate-300">ع. راحة 1</th>
-                    <th className="p-1 border border-slate-300">ب. راحة 2</th>
-                    <th className="p-1 border border-slate-300">ع. راحة 2</th>
+                    <th className="p-1 border border-slate-300">إثبات 1</th>
+                    <th className="p-1 border border-slate-300">إثبات 2</th>
+                    <th className="p-1 border border-slate-300">إثبات 3</th>
+                    <th className="p-1 border border-slate-300">إثبات 4</th>
                     <th className="p-1 border border-slate-300">خروج</th>
                     <th className="p-1 border border-slate-300">الصافي</th>
                     <th className="p-1 border border-slate-300">النقص</th>

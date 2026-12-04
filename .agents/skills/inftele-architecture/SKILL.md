@@ -3906,3 +3906,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **التحقق:**
    - اختبار طرفي وأمني حي (`_archive/node/test_kiosk_e2e.mjs`): نجاح التفعيل وجلب 338 موظفاً، وحظر القراءة المباشرة على `leave_requests` (0) و`profiles` (صف الكيوسك فقط)، وحظر `submit_attendance_record_secure` بدون رمز أو برمز مزيف.
    - محرك الإنفاذ الحتمي (`OPS-03`): 100% (`356/356`، 486 بصمة) | `OPS-04`: 15/15 | `tsc`: 0 أخطاء في `kioskService.ts`.
+
+
+---
+
+### 2026-12-04 05:14 — انعقاد اللجنة الخماسية (جلسة 157): توحيد وإعادة هندسة منطق بصمة المناوبين وإشعاراتهم واختباره (D157)
+
+1. **توحيد الأوقات والمحركات (إزالة التضارب بين الكود وDB والكيوسك):**
+   - ضبط بداية الشفت المسائي على `14:00` (بدون سماحية) والصباحي للمناوب `08:00–14:30` في [shiftScheduleUtils.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/shiftScheduleUtils.ts)، [dutyScheduleValidator.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/dutyScheduleValidator.ts)، [EmployeeRosterModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/EmployeeRosterModal.tsx)، وفي دالة قاعدة البيانات `roster_evaluate_day` ([d157_roster_rules_sync.sql](file:///D:/InfTeleKarbala/_archive/sql/d157_roster_rules_sync.sql)).
+   - توحيد [kioskService.ts](file:///D:/InfTeleKarbala/src/features/kiosk/kioskService.ts) لاستدعاء `evaluateRosterAttendance` للمناوبين بدلاً من `categorizePunches` القديمة.
+2. **قاعدة انقلاب اليوم `00:00` وإثبات منتصف الليل (`23:30–00:30`):**
+   - إزالة ترحيل بصمات ما بعد `00:00` إلى سجل الأمس في [attendanceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/attendanceService.ts)؛ كل بصمة تثبت في صف اليوم الذي تنتمي إليه ساعة `00:00` فعلاً.
+   - دعم شفت `connected_night_morning` (خفر الأمس + صباحي اليوم حتى `14:30`) وشفت `connected_night_rest` (استكمال الخفر في يوم التعويضية حتى `08:00`)، وعدم إغلاق `check_out` في اليوم الأول لشفت الخفر قبل منتصف الليل.
+   - توحيد إشعار عدم إثبات حضور الخفارة (`23:30–00:30`) للمسؤول المباشر وبديله ومسؤول البصمة.
+3. **توحيد الأعمدة والملاحظات ونماذج المناوبين:**
+   - تسمية الأعمدة الأربعة الوسطى في [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx) و[SupervisedEmployeeReportModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedEmployeeReportModal.tsx) بـ **`إثبات 1`..`إثبات 4`**، ومنع [timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts) من احتسابها «مغادرة مؤقتة» أو «مغادرة خفر مبكراً» في اليوم الأول.
+   - استبدال «استراحة» بـ «تعويضية» للمناوبين، وإضافة اختيار البديل الإجباري للمناوبين في [DutyRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/DutyRequestForm.tsx) مع إزالة قيد `14:00` عن المناوب.
+4. **التحقق:**
+   - اختبار السيناريوهات الـ 6 (`_archive/node/test_roster_scenarios.mjs`): **6/6 PASS**.
+   - `OPS-03`: 100% (`356/356`، 486 بصمة) | `OPS-04`: 15/15 | `tsc`: 0 أخطاء في الملفات المعدّلة.

@@ -294,24 +294,27 @@ export function evaluateOfficialDutyStatus(
   }
 
   // 3. معالجة الدوام المناوب (Roster / Shifts)
-  // أ. معالجة امتداد شفت الخفر عابر منتصف الليل (Cross-Midnight Night Shift)
-  if (currentMinutes <= w.nightEndMinutes + 30) {
-    const yesterdaySched = ctx.scheduleDays.find(d => d.day_of_week === yesterdayDow);
-    if (yesterdaySched?.is_night) {
+  const todaySched = ctx.scheduleDays.find(d => d.day_of_week === dow);
+  const yesterdaySched = ctx.scheduleDays.find(d => d.day_of_week === yesterdayDow);
+
+  // أ. معالجة امتداد شفت الخفر عابر منتصف الليل (00:00 حتى نهاية الخفر 08:00 + 30د، أو 14:30 إذا اتصل بصباحي اليوم)
+  if (yesterdaySched?.is_night) {
+    const connectedMorningEnd = todaySched?.is_morning ? (14 * 60 + 30 + 60) : (w.nightEndMinutes + 30);
+    if (currentMinutes <= connectedMorningEnd) {
       return {
         isWithinOfficialDuty: true,
-        reason: 'ضمن ساعات شفت الخفر الليلي (امتداد دوام الأمس)',
-        badgeText: 'مناوب خفر ليلي',
+        reason: todaySched?.is_morning
+          ? 'ضمن ساعات الشفت المتصل (امتداد خفر الأمس + الصباحي حتى 14:30)'
+          : 'ضمن ساعات شفت الخفر الليلي (امتداد دوام الأمس حتى 08:00)',
+        badgeText: todaySched?.is_morning ? 'خفر + صباحي متصل' : 'مناوب خفر ليلي',
         shiftType: 'shift',
-        shiftName: 'خفر ليلي',
+        shiftName: todaySched?.is_morning ? 'خفر + صباحي متصل' : 'خفر ليلي',
         suggestedAction: 'allow'
       };
     }
   }
 
   // ب. جدول اليوم الحالي في مصفوفة المناوبة
-  const todaySched = ctx.scheduleDays.find(d => d.day_of_week === dow);
-
   if (!todaySched) {
     return {
       isWithinOfficialDuty: false,
@@ -325,8 +328,8 @@ export function evaluateOfficialDutyStatus(
   if (todaySched.is_rest_day) {
     return {
       isWithinOfficialDuty: false,
-      reason: 'اليوم هو يوم استراحة في جدول مناوبتك المعتمد',
-      badgeText: 'يوم استراحة',
+      reason: 'اليوم هو يوم تعويضية في جدول مناوبتك المعتمد — هل تريد تثبيت الحضور على أية حال؟',
+      badgeText: 'يوم تعويضية',
       shiftType: 'shift',
       suggestedAction: 'prompt_override'
     };
@@ -340,40 +343,40 @@ export function evaluateOfficialDutyStatus(
   if (!isMorning && !isEvening && !isNight) {
     return {
       isWithinOfficialDuty: false,
-      reason: 'لا توجد مناوبة مقررة لك في جدول اليوم',
-      badgeText: 'بدون شفت مجدول',
+      reason: 'لا توجد مناوبة مقررة لك في جدول اليوم (تعويضية)',
+      badgeText: 'تعويضية',
       shiftType: 'shift',
       suggestedAction: 'prompt_override'
     };
   }
 
-  // فحص توافق الساعة الحالية مع أي شفت مخصص لليوم
+  // فحص توافق الساعة الحالية مع أي شفت مخصص لليوم (المناوب: الصباحي 08:00-14:30، المسائي 14:00-20:00، الخفر 20:00-08:00)
   let isCurrentTimeInShift = false;
   let activeShiftLabel = '';
 
-  // 1. شفت صباحي للمناوب
+  // 1. شفت صباحي للمناوب (قبول مبكر 30د من 07:30، ونهاية 14:30 + 60د للخروج)
   if (isMorning) {
-    const startM = w.isOverridden ? w.morningCheckInWindowStartMinutes : (parseTimeToMinutes(todaySched.start_time) ?? w.morningCheckInWindowStartMinutes);
-    const endM = w.isOverridden ? w.morningCheckoutMaxMinutes : (parseTimeToMinutes(todaySched.end_time) ?? w.morningCheckoutMaxMinutes);
+    const startM = Math.max(0, w.morningStartMinutes - 30);
+    const endM = isEvening ? w.eveningEndMinutes : (14 * 60 + 30 + 60);
     if (currentMinutes >= startM && currentMinutes <= endM) {
       isCurrentTimeInShift = true;
-      activeShiftLabel = 'مناوبة صباحية';
+      activeShiftLabel = isEvening ? 'مناوبة صباحي + مسائي' : 'مناوبة صباحية';
     }
   }
 
-  // 2. شفت مسائي للمناوب
+  // 2. شفت مسائي للمناوب (يبدأ 14:00 بالضبط — قبول مبكر 30د من 13:30)
   if (!isCurrentTimeInShift && isEvening) {
-    const startM = w.isOverridden ? Math.max(0, w.eveningStartMinutes - 30) : (parseTimeToMinutes(todaySched.start_time) ?? Math.max(0, w.eveningStartMinutes - 30));
-    const endM = w.isOverridden ? (w.eveningEndMinutes + 15) : (parseTimeToMinutes(todaySched.end_time) ?? (w.eveningEndMinutes + 15));
+    const startM = Math.max(0, w.eveningStartMinutes - 30);
+    const endM = isNight ? 1440 : (w.eveningEndMinutes + 60);
     if (currentMinutes >= startM && currentMinutes <= endM) {
       isCurrentTimeInShift = true;
-      activeShiftLabel = 'مناوبة مسائية';
+      activeShiftLabel = isNight ? 'مناوبة مسائي + خفر' : 'مناوبة مسائية';
     }
   }
 
-  // 3. شفت خفر للمناوب
+  // 3. شفت خفر للمناوب (يبدأ 20:00 — قبول مبكر 30د من 19:30)
   if (!isCurrentTimeInShift && isNight) {
-    const startM = w.isOverridden ? Math.max(0, w.nightStartMinutes - 30) : (parseTimeToMinutes(todaySched.start_time) ?? Math.max(0, w.nightStartMinutes - 30));
+    const startM = Math.max(0, w.nightStartMinutes - 30);
     if (currentMinutes >= startM) {
       isCurrentTimeInShift = true;
       activeShiftLabel = 'مناوبة خفر ليلي';
@@ -393,7 +396,7 @@ export function evaluateOfficialDutyStatus(
 
   // إن كان مناوباً اليوم ولكن الساعة الحالية خارج الشفت
   const scheduledShiftsList: string[] = [];
-  if (isMorning) scheduledShiftsList.push(`صباحي (${w.morningStart} - ${w.morningEnd})`);
+  if (isMorning) scheduledShiftsList.push(`صباحي (${w.morningStart} - 14:30)`);
   if (isEvening) scheduledShiftsList.push(`مسائي (${w.eveningStart} - ${w.eveningEnd})`);
   if (isNight) scheduledShiftsList.push(`خفر ليلي (${w.nightStart} - ${w.nightEnd})`);
 
@@ -401,7 +404,7 @@ export function evaluateOfficialDutyStatus(
 
   return {
     isWithinOfficialDuty: false,
-    reason: `أنت مناوب اليوم (${shiftsDesc})، ولكن الساعة الحالية ليست ضمن موعد مناوبتك`,
+    reason: `أنت لست في مناوبتك الآن — مناوبتك المجدولة (${shiftsDesc}). هل تريد تثبيت الحضور على أية حال؟`,
     badgeText: 'خارج وقت الشفت',
     shiftType: 'shift',
     suggestedAction: 'prompt_override'

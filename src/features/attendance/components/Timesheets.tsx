@@ -662,10 +662,10 @@ export default function Timesheets() {
                   <th style="border: 1px solid #d1d5db; width: 42px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الدوام</span></th>
 
                   <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">دخول</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">ب. راحة 1</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">ع. راحة 1</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">ب. راحة 2</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">ع. راحة 2</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 1</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 2</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 3</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 4</span></th>
                   <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">خروج</span></th>
                   <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الصافي</span></th>
                   <th style="border: 1px solid #d1d5db; width: 36px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">النقص</span></th>
@@ -1118,10 +1118,10 @@ export default function Timesheets() {
                 <th style="padding: 2px; border: 1px solid #d1d5db;">التحقق</th>
                 <th style="padding: 2px; border: 1px solid #d1d5db;">الدوام</th>
                 <th style="padding: 2px; border: 1px solid #d1d5db;">دخول</th>
-                <th style="padding: 2px; border: 1px solid #d1d5db;">ب. راحة 1</th>
-                <th style="padding: 2px; border: 1px solid #d1d5db;">ع. راحة 1</th>
-                <th style="padding: 2px; border: 1px solid #d1d5db;">ب. راحة 2</th>
-                <th style="padding: 2px; border: 1px solid #d1d5db;">ع. راحة 2</th>
+                <th style="padding: 2px; border: 1px solid #d1d5db;">إثبات 1</th>
+                <th style="padding: 2px; border: 1px solid #d1d5db;">إثبات 2</th>
+                <th style="padding: 2px; border: 1px solid #d1d5db;">إثبات 3</th>
+                <th style="padding: 2px; border: 1px solid #d1d5db;">إثبات 4</th>
                 <th style="padding: 2px; border: 1px solid #d1d5db;">خروج</th>
                 <th style="padding: 2px; border: 1px solid #d1d5db;">الصافي</th>
                 <th style="padding: 2px; border: 1px solid #d1d5db;">النقص</th>
@@ -1537,10 +1537,10 @@ export default function Timesheets() {
                           <th className="px-3 py-3">الدوام</th>
                           <th className="px-2 py-2 text-center">الصور</th>
                           <th className="px-3 py-3">دخول</th>
-                          <th className="px-3 py-3">ب. راحة 1</th>
-                          <th className="px-3 py-3">ع. راحة 1</th>
-                          <th className="px-3 py-3">ب. راحة 2</th>
-                          <th className="px-3 py-3">ع. راحة 2</th>
+                          <th className="px-3 py-3">إثبات 1</th>
+                          <th className="px-3 py-3">إثبات 2</th>
+                          <th className="px-3 py-3">إثبات 3</th>
+                          <th className="px-3 py-3">إثبات 4</th>
                           <th className="px-3 py-3">خروج</th>
                           <th className="px-3 py-3">الصافي</th>
                           <th className="px-3 py-3">النقص</th>

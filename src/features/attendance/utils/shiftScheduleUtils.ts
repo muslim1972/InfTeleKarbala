@@ -87,14 +87,14 @@ export function minutesToHHMMSS(totalMinutes: number): string {
 export function resolveEffectiveDutyWindows(override?: EffectiveWorkHours | null): ResolvedDutyWindows {
   const morningStart = normalizeHHMM(override?.morning_start, '08:00');
   const morningEnd = normalizeHHMM(override?.morning_end, '15:00');
-  const eveningStart = normalizeHHMM(override?.evening_start, '14:30');
+  const eveningStart = normalizeHHMM(override?.evening_start, '14:00');
   const eveningEnd = normalizeHHMM(override?.evening_end, '20:00');
   const nightStart = normalizeHHMM(override?.night_start, '20:00');
   const nightEnd = normalizeHHMM(override?.night_end, '08:00');
 
   const morningStartMinutes = parseTimeToMinutes(morningStart, 8 * 60);
   const morningEndMinutes = parseTimeToMinutes(morningEnd, 15 * 60);
-  const eveningStartMinutes = parseTimeToMinutes(eveningStart, 14 * 60 + 30);
+  const eveningStartMinutes = parseTimeToMinutes(eveningStart, 14 * 60);
   const eveningEndMinutes = parseTimeToMinutes(eveningEnd, 20 * 60);
   const nightStartMinutes = parseTimeToMinutes(nightStart, 20 * 60);
   const nightEndMinutes = parseTimeToMinutes(nightEnd, 8 * 60);

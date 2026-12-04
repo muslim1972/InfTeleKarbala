@@ -240,15 +240,15 @@ export default function EmployeeRosterModal({
   };
 
   const getShiftDescription = (d: any) => {
-    if (d.is_rest_day) return 'استراحة';
+    if (d.is_rest_day) return 'تعويضية';
     if (d.is_morning && d.is_evening && d.is_night) return 'نوبة كاملة 24 ساعة (08:00 إلى 08:00 ص)';
     if (d.is_morning && d.is_evening) return 'صباحي + مسائي (08:00 إلى 20:00)';
-    if (d.is_evening && d.is_night) return 'مسائي + خفر (14:30 إلى 08:00 ص)';
+    if (d.is_evening && d.is_night) return 'مسائي + خفر (14:00 إلى 08:00 ص)';
     if (d.is_morning && d.is_night) return 'صباحي + خفر (08:00 إلى 08:00 ص)';
-    if (d.is_morning) return 'صباحي (08:00 إلى 15:00)';
-    if (d.is_evening) return 'مسائي (14:30 إلى 20:00)';
+    if (d.is_morning) return 'صباحي (08:00 إلى 14:30)';
+    if (d.is_evening) return 'مسائي (14:00 إلى 20:00)';
     if (d.is_night) return 'خفر (20:00 إلى 08:00 ص)';
-    return 'استراحة';
+    return 'تعويضية';
   };
 
   const handleApplyPresetWeeks = (weeks: number) => {

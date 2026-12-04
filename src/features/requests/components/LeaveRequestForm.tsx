@@ -141,7 +141,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     if (isRest) {
       setRosterNotice({
         type: 'warning',
-        text: '⚠️ هذا اليوم هو يوم استراحة في جدول مناوبتك ولا يتطلب تقديم إجازة اعتيادية.'
+        text: '⚠️ هذا اليوم هو يوم تعويضية في جدول مناوبتك ولا يتطلب تقديم إجازة اعتيادية.'
       });
       setAvailableShiftOptions([]);
       setSelectedShiftOptionId(null);
@@ -584,7 +584,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       const isRest = daySchedule?.is_rest_day ?? !hasShifts;
 
       if (isRest) {
-        setError('لا يمكن تقديم إجازة اعتيادية في يوم استراحة (Off) في جدول المناوبة.');
+        setError('لا يمكن تقديم إجازة اعتيادية في يوم تعويضية في جدول المناوبة.');
         return;
       }
 

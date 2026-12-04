@@ -190,17 +190,20 @@ export function getTimesheetDayStatus(params: {
       const outDate = parseISO(rec.check_out);
       if (isValid(outDate)) {
         if (shiftInfo.isRoster && shiftInfo.isNight) {
-          const expectedOutDate = new Date(currentDateObj);
-          expectedOutDate.setDate(expectedOutDate.getDate() + 1);
-          const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
-          expectedOutDate.setHours(Math.floor(nightOutMins / 60), nightOutMins % 60, 0, 0);
-          const earlyMins = differenceInMinutes(expectedOutDate, outDate);
-          if (earlyMins > 120) {
-            return {
-              text: 'مغادرة الخفر مبكراً',
-              badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
-              style: 'color: #e11d48; font-weight: bold;'
-            };
+          // في اليوم الأول للخفر لا يُحسب الخروج المبكر لأن الشفت مستمر لليوم التالي بعد 00:00
+          if (format(outDate, 'yyyy-MM-dd') !== format(currentDateObj, 'yyyy-MM-dd')) {
+            const expectedOutDate = new Date(currentDateObj);
+            expectedOutDate.setDate(expectedOutDate.getDate() + 1);
+            const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
+            expectedOutDate.setHours(Math.floor(nightOutMins / 60), nightOutMins % 60, 0, 0);
+            const earlyMins = differenceInMinutes(expectedOutDate, outDate);
+            if (earlyMins > 120) {
+              return {
+                text: 'مغادرة الخفر مبكراً',
+                badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
+                style: 'color: #e11d48; font-weight: bold;'
+              };
+            }
           }
         } else if (shiftInfo.expectedOut) {
           const expectedOutStr = `${format(outDate, 'yyyy-MM-dd')}T${shiftInfo.expectedOut}`;
@@ -377,7 +380,7 @@ export function getTimesheetSmartNotes(params: {
           if (shiftInfo.isEvening && shiftInfo.isNight) {
             expectedTimeStr = '20:00';
           } else if (shiftInfo.isMorning && shiftInfo.isEvening) {
-            expectedTimeStr = '14:30';
+            expectedTimeStr = '14:00';
           }
         }
 
@@ -409,15 +412,17 @@ export function getTimesheetSmartNotes(params: {
       const outDate = parseISO(rec.check_out);
       if (isValid(outDate)) {
         if (shiftInfo.isRoster && shiftInfo.isNight) {
-          const expectedOutDate = new Date(currentDateObj);
-          expectedOutDate.setDate(expectedOutDate.getDate() + 1);
-          const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
-          expectedOutDate.setHours(Math.floor(nightOutMins / 60), nightOutMins % 60, 0, 0);
-          const earlyMins = differenceInMinutes(expectedOutDate, outDate);
-          if (earlyMins > 30) {
-            const h = Math.floor(earlyMins / 60);
-            const m = earlyMins % 60;
-            notes.push(`⚠️ انصراف قبل نهاية شفت الخفر (${h > 0 ? `${h}س و ` : ''}${m}د)`);
+          if (format(outDate, 'yyyy-MM-dd') !== format(currentDateObj, 'yyyy-MM-dd')) {
+            const expectedOutDate = new Date(currentDateObj);
+            expectedOutDate.setDate(expectedOutDate.getDate() + 1);
+            const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
+            expectedOutDate.setHours(Math.floor(nightOutMins / 60), nightOutMins % 60, 0, 0);
+            const earlyMins = differenceInMinutes(expectedOutDate, outDate);
+            if (earlyMins > 30) {
+              const h = Math.floor(earlyMins / 60);
+              const m = earlyMins % 60;
+              notes.push(`⚠️ انصراف قبل نهاية شفت الخفر (${h > 0 ? `${h}س و ` : ''}${m}د)`);
+            }
           }
         } else if (shiftInfo.expectedOut) {
           const expectedOutStr = `${format(outDate, 'yyyy-MM-dd')}T${shiftInfo.expectedOut}`;
@@ -433,8 +438,8 @@ export function getTimesheetSmartNotes(params: {
     } catch { }
   }
 
-  // 11. مغادرة مؤقتة (فترات الراحة بين الدخول والخروج)
-  if (rec.time_leave_out && rec.time_leave_return) {
+  // 11. مغادرة مؤقتة (فترات الراحة بين الدخول والخروج — للموظف الصباحي فقط؛ المناوب يعتبرها بصمات إثبات حضور)
+  if (!shiftInfo?.isRoster && rec.time_leave_out && rec.time_leave_return) {
     try {
       const outD = parseISO(rec.time_leave_out);
       const retD = parseISO(rec.time_leave_return);
@@ -445,7 +450,7 @@ export function getTimesheetSmartNotes(params: {
         }
       }
     } catch { }
-  } else if (rec.time_leave_out && !rec.time_leave_return && !rec.check_out) {
+  } else if (!shiftInfo?.isRoster && rec.time_leave_out && !rec.time_leave_return && !rec.check_out) {
     notes.push('⚠️ مغادرة مؤقتة (خروج دون تسجيل عودة)');
   }
 
