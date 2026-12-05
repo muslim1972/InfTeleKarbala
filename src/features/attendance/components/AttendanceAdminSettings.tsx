@@ -5,7 +5,7 @@ import type { WorkLocation } from '../types';
 import {
   MapPin, Users, Plus, Search, Calendar,
   MapPinned, UserPlus, UserMinus,
-  Check, X, Navigation, ShieldCheck, AlertTriangle, Edit2,
+  X, Navigation, ShieldCheck, AlertTriangle, Edit2,
   Activity, FileSpreadsheet, Smartphone,
   RefreshCw, Clock, AlertCircle, Tablet, Menu, ChevronDown, Loader2
 } from 'lucide-react';
@@ -1499,21 +1499,20 @@ export default function AttendanceAdminSettings() {
                   لا توجد أي سجلات تطابق عوامل البحث المحددة حالياً
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-right">
-                    <thead className="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400">
+                <div className="overflow-x-auto max-h-[215px] overflow-y-auto scrollbar-thin border border-slate-100 dark:border-slate-700/60 rounded-xl">
+                  <table className="w-full text-xs sm:text-sm text-right">
+                    <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 shadow-xs">
                       <tr>
-                        <th className="px-4 py-3 font-semibold rounded-r-lg">الموظف</th>
-                        <th className="px-4 py-3 font-semibold">حالة التوثيق</th>
-                        <th className="px-4 py-3 font-semibold">نوع ومعلومات الجهاز</th>
-                        <th className="px-4 py-3 font-semibold">تاريخ ووقت العملية</th>
-                        <th className="px-4 py-3 font-semibold rounded-l-lg text-center">الإجراءات</th>
+                        <th className="px-2.5 sm:px-4 py-2.5 font-semibold whitespace-nowrap">الموظف</th>
+                        <th className="px-2.5 sm:px-4 py-2.5 font-semibold whitespace-nowrap text-center">حالة التوثيق</th>
+                        <th className="px-2.5 sm:px-4 py-2.5 font-semibold whitespace-nowrap">نوع ومعلومات الجهاز</th>
+                        <th className="px-2.5 sm:px-4 py-2.5 font-semibold whitespace-nowrap">تاريخ ووقت العملية</th>
+                        <th className="px-2.5 sm:px-4 py-2.5 font-semibold whitespace-nowrap text-center">الإجراءات</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
                       {filteredLogs.map((log) => {
                         const newDev = parseDeviceDetails(log.new_device_id);
-                        const oldDev = log.old_device_id ? parseDeviceDetails(log.old_device_id) : null;
                         const dateObj = new Date(log.created_at || log.updated_at);
                         const formattedDateTime = !isNaN(dateObj.getTime())
                           ? dateObj.toLocaleString('ar-IQ', {
@@ -1530,35 +1529,32 @@ export default function AttendanceAdminSettings() {
                         return (
                           <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/20 transition-colors">
                             {/* Employee — اسم ثلاثي فقط بدون رقم وظيفي */}
-                            <td className="px-2.5 sm:px-4 py-2.5">
+                            <td className="px-2.5 sm:px-4 py-2 whitespace-nowrap">
                               <div className="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                                 {getTripartiteName(log.profiles?.full_name || 'غير معروف')}
                               </div>
                             </td>
 
-                            {/* Status */}
-                            <td className="px-4 py-3.5">
+                            {/* Status — كلمة واحدة فقط في سطر واحد */}
+                            <td className="px-2.5 sm:px-4 py-2 whitespace-nowrap text-center">
                               {log.status === 'approved' ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50">
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                  جهاز موثق معتمد
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50 whitespace-nowrap">
+                                  موثق
                                 </span>
                               ) : log.status === 'pending' ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50">
-                                  <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                  طلب قيد المراجعة
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50 whitespace-nowrap">
+                                  معلق
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/50">
-                                  <X className="w-3.5 h-3.5 text-rose-600" />
-                                  تم الرفض / ملغي
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/50 whitespace-nowrap">
+                                  مرفوض
                                 </span>
                               )}
                             </td>
 
-                            {/* Device details */}
-                            <td className="px-4 py-3.5">
-                              <div className="flex items-center gap-2">
+                            {/* Device details — سطر واحد قابل للسحب */}
+                            <td className="px-2.5 sm:px-4 py-2 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
                                 <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
                                   {newDev.type}
                                 </span>
@@ -1566,25 +1562,15 @@ export default function AttendanceAdminSettings() {
                                   {newDev.label}
                                 </span>
                               </div>
-                              {newDev.hash && (
-                                <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-1 truncate max-w-[260px]" title={newDev.hash}>
-                                  رمز العتاد: [{newDev.hash.substring(0, 16)}...]
-                                </div>
-                              )}
-                              {oldDev && oldDev.label !== newDev.label && (
-                                <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                                  بديل عن: {oldDev.label}
-                                </div>
-                              )}
                             </td>
 
                             {/* Date & Time */}
-                            <td className="px-4 py-3.5 font-medium text-slate-600 dark:text-slate-300 text-xs">
+                            <td className="px-2.5 sm:px-4 py-2 font-medium text-slate-600 dark:text-slate-300 text-xs whitespace-nowrap">
                               {formattedDateTime}
                             </td>
 
                             {/* Action Buttons */}
-                            <td className="px-4 py-3.5 text-center">
+                            <td className="px-2.5 sm:px-4 py-2 text-center whitespace-nowrap">
                               {log.status === 'approved' ? (
                                 canManageDevices ? (
                                   <button

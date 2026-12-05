@@ -1,5 +1,5 @@
 {
- "created": "2026-12-05T18:18:58.233Z",
+ "created": "2026-12-05T22:07:09.627Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -623,7 +623,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "9b7c06d607f2"
+   "sha": "fa35355748ae"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -667,7 +667,7 @@
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "e528568c80ca"
+   "sha": "a86eb2aacc67"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -695,7 +695,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "491fe7699fe0"
+   "sha": "2cdf361e998d"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",

@@ -4028,3 +4028,16 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 5. **تحذير تسجيل خروج الطرفيات ([KioskAdminPanel.tsx](file:///D:/InfTeleKarbala/src/features/kiosk/KioskAdminPanel.tsx)):**
    - إضافة تحذير صريح أسفل حقل تعيين كلمة سر الطرفيات: «عند تعيين كلمة سر جديدة، سيتم تسجيل خروج (Sign Out) جميع الطرفيات العاملة حالياً فوراً»، وإزالة كلمة «عامة» من عنوان «إضافة طرفية جديدة».
 6. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-06 01:07 — تبسيط قوائم الموظفين وتقليص سجل توثيق الأجهزة إلى 4 أسطر (D165)
+
+1. **الموقف المباشر ([LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx)):**
+   - تغيير عنوان العمود من `الموظف والرقم الوظيفي` إلى `الموظف`، وحذف دائرة الحرف الأول والرقم الوظيفي، واعتماد الاسم الثلاثي فقط (`getTripartiteName`) في الجدول والبطاقات.
+2. **التقارير المتقدمة ([Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)):**
+   - حذف الدائرة والرقم الوظيفي من صفوف الموظفين وعرض الاسم الثلاثي فقط (`getTripartiteName`).
+3. **سجل توثيق الأجهزة ([AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)):**
+   - تقييد حاوية جدول السجل بـ 4 صفوف مرئية (`max-h-[215px]`) مع ترويسة ثابتة وتمرير عمودي وأفقي باللمس (`overflow-x-auto overflow-y-auto`)، واختصار شارة الحالة إلى كلمة واحدة في سطر واحد (`موثق` / `معلق` / `مرفوض`).
+4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.

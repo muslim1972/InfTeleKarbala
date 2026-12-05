@@ -524,8 +524,8 @@ export default function LiveAttendanceBoard() {
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm print:static">
                 <tr className="text-slate-600 dark:text-slate-400 font-extrabold select-none">
                   <th className="py-3 px-3 w-10 text-center print:w-[4%] print:py-1.5 print:px-1">#</th>
-                  <th className="py-3 px-3 min-w-[200px] print:min-w-0 print:w-[16%] print:py-1.5 print:px-1.5">
-                    <span className="print:hidden">الموظف والرقم الوظيفي</span>
+                  <th className="py-2.5 px-2.5 min-w-[140px] print:min-w-0 print:w-[16%] print:py-1.5 print:px-1.5">
+                    <span className="print:hidden">الموظف</span>
                     <span className="hidden print:inline">اسم الموظف</span>
                   </th>
                   <th className="py-3 px-3 min-w-[140px] print:min-w-0 print:w-[15%] print:py-1.5 print:px-1.5">القسم / الشعبة</th>
@@ -555,24 +555,14 @@ export default function LiveAttendanceBoard() {
                         {rowNumber}
                       </td>
 
-                      {/* Employee */}
-                      <td className="py-3 px-3 print:py-1.5 print:px-1.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 text-xs shrink-0 border border-slate-200 dark:border-slate-600 print:hidden">
-                            {emp.fullName?.charAt(0) || 'م'}
-                          </div>
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-800 dark:text-white block truncate print:hidden">
-                              {emp.fullName}
-                            </span>
-                            <span className="hidden print:block font-bold text-black leading-tight">
-                              {getTripartiteName(emp.fullName)}
-                            </span>
-                            <span className="text-[11px] text-slate-400 font-mono print:hidden">
-                              {emp.jobNumber || 'بدون رقم وظيفي'}
-                            </span>
-                          </div>
-                        </div>
+                      {/* Employee — اسم ثلاثي فقط بدون دائرة أو رقم وظيفي */}
+                      <td className="py-2.5 px-2.5 print:py-1.5 print:px-1.5">
+                        <span className="font-bold text-slate-800 dark:text-white block whitespace-nowrap print:hidden">
+                          {getTripartiteName(emp.fullName)}
+                        </span>
+                        <span className="hidden print:block font-bold text-black leading-tight">
+                          {getTripartiteName(emp.fullName)}
+                        </span>
                       </td>
 
                       {/* Department */}
@@ -707,14 +697,11 @@ export default function LiveAttendanceBoard() {
                 }`} />
 
                 <div>
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-700 dark:text-slate-300 shrink-0 border border-slate-200 dark:border-slate-600 text-sm">
-                      {emp.fullName?.charAt(0) || 'م'}
-                    </div>
+                  <div className="flex items-start gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
                         <h4 className="font-bold text-slate-800 dark:text-white truncate text-sm">
-                          {emp.fullName}
+                          {getTripartiteName(emp.fullName)}
                         </h4>
                         {isPendingDevice && (
                           <span className="text-[10px] bg-red-600 text-white font-bold px-1.5 py-0.5 rounded shrink-0">

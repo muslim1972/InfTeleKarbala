@@ -12,6 +12,7 @@ import { arSA } from 'date-fns/locale';
 import { toast } from 'react-hot-toast';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { smoothScrollToId } from '../../../hooks/useSmoothScroll';
+import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 // ─── تكامل الإجازات (تقارير): عرض أيام الإجازات والدوام الإضافي فيها ───
 import {
   getApprovedLeavesInRange,
@@ -1449,22 +1450,10 @@ export default function Timesheets() {
                       : 'hover:bg-slate-50/80 dark:hover:bg-slate-700/40'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 transition-colors ${
-                      isExpanded 
-                        ? 'bg-blue-600 text-white shadow-sm' 
-                        : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
-                    }`}>
-                      {group.employee.full_name.charAt(0)}
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-white truncate">
-                        {group.employee.full_name}
-                      </h4>
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-                        {group.employee.job_number}
-                      </p>
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-white truncate">
+                      {getTripartiteName(group.employee.full_name)}
+                    </h4>
                   </div>
                   
                   {/* Desktop KPI stats */}
