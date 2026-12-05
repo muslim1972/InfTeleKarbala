@@ -17,6 +17,11 @@ export interface EmployeeSearchResult {
     role?: string;
     username?: string;
     financial_records?: any;
+    administrative_status?: string | null;
+    admin_status_entity?: string | null;
+    admin_status_order_number?: string | null;
+    admin_status_order_date?: string | null;
+    admin_status_detachment_date?: string | null;
     [key: string]: any;
 }
 

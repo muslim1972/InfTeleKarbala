@@ -423,7 +423,12 @@ export const TabManageEmployees = ({
                                                 setSelectedEmployee({
                                                     ...selectedEmployee,
                                                     is_retired: true,
-                                                    retirement_date: selectedEmployee.retirement_date || todayStr
+                                                    retirement_date: selectedEmployee.retirement_date || todayStr,
+                                                    administrative_status: null,
+                                                    admin_status_entity: null,
+                                                    admin_status_order_number: null,
+                                                    admin_status_order_date: null,
+                                                    admin_status_detachment_date: null
                                                 });
                                             }}
                                             className={cn(
@@ -488,6 +493,170 @@ export const TabManageEmployees = ({
                                             />
                                         </div>
                                     </div>
+                                </div>
+                            )}
+
+                            {/* الحالات الإدارية الخاصة (مانعة الجمع): منسب / مجاز 5 سنوات / إجازة معيل */}
+                            {!selectedEmployee.is_retired && (
+                                <div className="space-y-3 pt-1">
+                                    <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
+                                        <div className="flex justify-start pl-2">
+                                            <label className="text-xs font-bold block text-muted-foreground text-right w-full">الحالة الإدارية</label>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 relative">
+                                            <div className="hidden md:block w-6 shrink-0" />
+                                            <div className="grid grid-cols-3 gap-2 flex-1">
+                                                {[
+                                                    { id: 'secondment', label: 'منسب', activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm', ringCls: 'border-indigo-300 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30' },
+                                                    { id: 'five_year_leave', label: 'مجاز 5 سنوات', activeCls: 'bg-purple-600 text-white border-purple-600 shadow-sm', ringCls: 'border-purple-300 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30' },
+                                                    { id: 'caregiver_leave', label: 'إجازة معيل', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30' }
+                                                ].map((opt) => {
+                                                    const isChecked = selectedEmployee.administrative_status === opt.id;
+                                                    return (
+                                                        <label
+                                                            key={opt.id}
+                                                            className={cn(
+                                                                "flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none",
+                                                                isChecked ? opt.activeCls : `bg-background ${opt.ringCls}`,
+                                                                !isRoleEditable && "opacity-60 cursor-not-allowed"
+                                                            )}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={isChecked}
+                                                                disabled={!isRoleEditable}
+                                                                onChange={() => {
+                                                                    if (isChecked) {
+                                                                        setSelectedEmployee({
+                                                                            ...selectedEmployee,
+                                                                            administrative_status: null,
+                                                                            admin_status_entity: null,
+                                                                            admin_status_order_number: null,
+                                                                            admin_status_order_date: null,
+                                                                            admin_status_detachment_date: null
+                                                                        });
+                                                                    } else {
+                                                                        setSelectedEmployee({
+                                                                            ...selectedEmployee,
+                                                                            administrative_status: opt.id,
+                                                                            admin_status_entity: opt.id === 'secondment' ? (selectedEmployee.admin_status_entity || '') : null
+                                                                        });
+                                                                    }
+                                                                }}
+                                                                className="w-3.5 h-3.5 accent-current rounded cursor-pointer"
+                                                            />
+                                                            <span className="truncate">{opt.label}</span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {selectedEmployee.administrative_status && (
+                                        <div
+                                            className={cn(
+                                                "p-3.5 sm:p-4 rounded-2xl border-2 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200",
+                                                selectedEmployee.administrative_status === 'secondment'
+                                                    ? "bg-indigo-500/5 border-indigo-500/30"
+                                                    : selectedEmployee.administrative_status === 'five_year_leave'
+                                                        ? "bg-purple-500/5 border-purple-500/30"
+                                                        : "bg-teal-500/5 border-teal-500/30"
+                                            )}
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                                                <span>
+                                                    {selectedEmployee.administrative_status === 'secondment'
+                                                        ? 'بيانات التنسيب'
+                                                        : selectedEmployee.administrative_status === 'five_year_leave'
+                                                            ? 'بيانات إجازة الـ 5 سنوات'
+                                                            : 'بيانات إجازة المعيل'}
+                                                </span>
+                                                <span className="text-[11px] font-normal text-muted-foreground">
+                                                    (يُحجب من البصمة والتقارير والإشعارات والطلبات اعتباراً من تاريخ الانفكاك)
+                                                </span>
+                                            </div>
+
+                                            {selectedEmployee.administrative_status === 'secondment' && (
+                                                <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
+                                                    <div className="flex justify-start pl-2">
+                                                        <label className="text-xs font-bold block text-muted-foreground text-right w-full">جهة التنسيب</label>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 relative">
+                                                        <div className="hidden md:block w-6 shrink-0" />
+                                                        <Input
+                                                            type="text"
+                                                            value={selectedEmployee.admin_status_entity || ""}
+                                                            onChange={(e) => setSelectedEmployee({ ...selectedEmployee, admin_status_entity: e.target.value })}
+                                                            placeholder="أدخل اسم الجهة / الدائرة المنسب إليها..."
+                                                            disabled={!isRoleEditable}
+                                                            className="flex-1 text-right"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
+                                                <div className="flex justify-start pl-2">
+                                                    <label className="text-xs font-bold block text-muted-foreground text-right w-full">
+                                                        {selectedEmployee.administrative_status === 'secondment'
+                                                            ? 'رقم كتاب التنسيب'
+                                                            : selectedEmployee.administrative_status === 'five_year_leave'
+                                                                ? 'رقم أمر الإجازة'
+                                                                : 'رقم الأمر'}
+                                                    </label>
+                                                </div>
+                                                <div className="flex items-center gap-2 relative">
+                                                    <div className="hidden md:block w-6 shrink-0" />
+                                                    <Input
+                                                        type="text"
+                                                        value={selectedEmployee.admin_status_order_number || ""}
+                                                        onChange={(e) => setSelectedEmployee({ ...selectedEmployee, admin_status_order_number: e.target.value })}
+                                                        placeholder="أدخل رقم الكتاب أو الأمر الإداري..."
+                                                        disabled={!isRoleEditable}
+                                                        className="flex-1 text-right"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
+                                                <div className="flex justify-start pl-2">
+                                                    <label className="text-xs font-bold block text-muted-foreground text-right w-full">تاريخه</label>
+                                                </div>
+                                                <div className="flex items-center gap-2 relative">
+                                                    <div className="hidden md:block w-6 shrink-0" />
+                                                    <div className="flex-1">
+                                                        <DateInput
+                                                            value={selectedEmployee.admin_status_order_date || ""}
+                                                            onChange={(val: string) => setSelectedEmployee({ ...selectedEmployee, admin_status_order_date: val })}
+                                                            placeholder="dd/mm/yyyy"
+                                                            disabled={!isRoleEditable}
+                                                            className="text-center font-mono"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
+                                                <div className="flex justify-start pl-2">
+                                                    <label className="text-xs font-bold block text-muted-foreground text-right w-full">تاريخ الانفكاك</label>
+                                                </div>
+                                                <div className="flex items-center gap-2 relative">
+                                                    <div className="hidden md:block w-6 shrink-0" />
+                                                    <div className="flex-1">
+                                                        <DateInput
+                                                            value={selectedEmployee.admin_status_detachment_date || ""}
+                                                            onChange={(val: string) => setSelectedEmployee({ ...selectedEmployee, admin_status_detachment_date: val })}
+                                                            placeholder="dd/mm/yyyy"
+                                                            disabled={!isRoleEditable}
+                                                            className="text-center font-mono"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 

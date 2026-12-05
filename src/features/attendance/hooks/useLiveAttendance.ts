@@ -52,10 +52,10 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
 
       setRecords(filteredRecords);
 
-      // 2. Fetch profiles count for current governorate
+      // 2. Fetch active profiles count for current governorate (excluding retired/detached)
       let pQuery = supabase
         .from('profiles')
-        .select('*', { count: 'exact', head: true })
+        .select('id, is_retired, retirement_date, administrative_status, admin_status_detachment_date')
         .eq('role', 'user');
 
       if (gov && gov !== 'all') {
@@ -63,7 +63,12 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
       }
 
       const countRes = await pQuery;
-      setTotalEmployees(countRes.count || 0);
+      const activeProfilesCount = (countRes.data || []).filter((p: any) => {
+        if (p.is_retired && (!p.retirement_date || dateStr >= p.retirement_date)) return false;
+        if (p.administrative_status && (!p.admin_status_detachment_date || dateStr >= p.admin_status_detachment_date)) return false;
+        return true;
+      }).length;
+      setTotalEmployees(activeProfilesCount);
 
       // 3. Compute accurate daily attendance stats (with holiday & shift worker schedule)
       const stats = await fetchDailyAttendanceStats(dateStr, gov);

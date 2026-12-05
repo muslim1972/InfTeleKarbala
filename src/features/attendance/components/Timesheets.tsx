@@ -13,6 +13,7 @@ import { toast } from 'react-hot-toast';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { smoothScrollToId } from '../../../hooks/useSmoothScroll';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
+import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 // ─── تكامل الإجازات (تقارير): عرض أيام الإجازات والدوام الإضافي فيها ───
 import {
   getApprovedLeavesInRange,
@@ -475,11 +476,14 @@ export default function Timesheets() {
   const groupedData = useMemo(() => {
     const groups: Record<string, { employee: any, records: any[], totalWorkMins: number, totalDeficit: number, totalOvertime: number, lateCount: number, absenceCount: number, leaveCount: number }> = {};
 
+    const monthStartStr = `${year}-${String(month).padStart(2, '0')}-01`;
     const relevantEmployees = allEmployees.filter(emp => {
       // عزل المحافظة: استبعاد أي موظف خارج المحافظة النشطة
       if (activeGovernorate && activeGovernorate !== 'all' && emp.governorate && emp.governorate !== activeGovernorate) {
         return false;
       }
+      if (emp.is_retired && (!emp.retirement_date || monthStartStr >= emp.retirement_date)) return false;
+      if (isEmployeeDetached(emp, monthStartStr)) return false;
       if (departmentId !== 'all' && emp.department_id !== departmentId) return false;
       if (employeeId !== 'all' && emp.id !== employeeId) return false;
       return true;
@@ -501,10 +505,16 @@ export default function Timesheets() {
     records.forEach(rec => {
       const empId = rec.employee_id;
       if (!groups[empId]) {
-        // حماية حتمية: نتأكد من المحافظة أولاً
+        // حماية حتمية: نتأكد من المحافظة والحالة الإدارية أولاً
         const recGov = rec.employee?.governorate;
         if (activeGovernorate && activeGovernorate !== 'all' && recGov && recGov !== activeGovernorate) {
           return; // استبعاد قطعي لأي سجل من محافظة أخرى
+        }
+        if (rec.employee?.is_retired && (!rec.employee?.retirement_date || monthStartStr >= rec.employee.retirement_date)) {
+          return;
+        }
+        if (isEmployeeDetached(rec.employee, monthStartStr)) {
+          return;
         }
         if (departmentId !== 'all' && rec.department_id !== departmentId && rec.employee?.department_id !== departmentId) {
           return;

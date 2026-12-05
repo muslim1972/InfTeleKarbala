@@ -4051,3 +4051,19 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - إضافة زر قلم (`Edit3`) بجانب قالبي `نظافة وخدمات` و`عقود` فقط دون `صباحي كامل` (`editable: false`).
    - عند النقر على القلم يتحول القالب مباشرة إلى حقلي وقت (`input[type="time"]`) قابلين للتعديل الفوري مع زر علامة صح خضراء (`Check`)؛ وعند الحفظ يُتحقق من صحة المدى (`start < end`) ويُحفظ التعديل محلياً (`localStorage`) ويعود القالب لحالته الرمادية مع زر القلم.
 2. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-06 02:18 — انعقاد اللجنة الخماسية (جلسة 167): منظومة الحالات الإدارية الخاصة مانعة الجمع (منسب / مجاز 5 سنوات / إجازة معيل) (D167)
+
+1. **قاعدة البيانات ([d167_administrative_status.sql](file:///D:/InfTeleKarbala/_archive/sql/d167_administrative_status.sql)):**
+   - إضافة الأعمدة (`administrative_status` بقيد `CHECK` لمانعة الجمع بين `'secondment'` و`'five_year_leave'` و`'caregiver_leave'`، و`admin_status_entity`، و`admin_status_order_number`، و`admin_status_order_date`، و`admin_status_detachment_date`) إلى `profiles` و`available_profiles` وتحديث `sync_available_profiles()` و`search_available_profiles()`.
+   - إنشاء `is_employee_detached(status, detachment_date, check_date)` وتضمينها في `roster_evaluate_all()` و`evaluate_morning_shift_daily_attendance()` لحجب الإشعارات والتقييم اليومي اعتباراً من تاريخ الانفكاك.
+   - تحصين `submit_attendance_record_secure()` و`submit_leave_request()` وتريغر `trg_block_detached_leave_requests` لمنع أي بصمة أو طلب اعتباراً من تاريخ الانفكاك.
+2. **واجهة إدارة الموظفين والبحث والتقارير والطلبات:**
+   - إنشاء المساعد المعزول [employeeStatusHelpers.ts](file:///D:/InfTeleKarbala/src/utils/employeeStatusHelpers.ts) وتسجيله في [registry.json](file:///D:/InfTeleKarbala/bricks/registry.json).
+   - إضافة 3 مربعات CheckBox مانعة الجمع في [TabManageEmployees.tsx](file:///D:/InfTeleKarbala/src/components/admin/dashboard/TabManageEmployees.tsx) وحفظها عبر [useEmployeeManager.ts](file:///D:/InfTeleKarbala/src/hooks/useEmployeeManager.ts) وتحديث [AuthContext.tsx](file:///D:/InfTeleKarbala/src/context/AuthContext.tsx).
+   - إظهار شارة التنسيب/الإجازة أمام الموظف في نتائج [EmployeeSearch.tsx](file:///D:/InfTeleKarbala/src/components/shared/EmployeeSearch.tsx) وتنبيه [LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx).
+   - حجب المنفكين من تقارير البصمة والموقف المباشر ([attendanceHelpers.ts](file:///D:/InfTeleKarbala/src/lib/attendanceHelpers.ts)، [useLiveAttendance.ts](file:///D:/InfTeleKarbala/src/features/attendance/hooks/useLiveAttendance.ts)، [timesheetService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/timesheetService.ts)، [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx))، ومنع البصمة ([AttendanceCheckInOut.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceCheckInOut.tsx)، [attendanceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/attendanceService.ts))، ومنع كافة الطلبات ([RequestsTabContent.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/RequestsTabContent.tsx)).
+3. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `357/357` (`487` بصمة) | `OPS-04`: `15/15`.

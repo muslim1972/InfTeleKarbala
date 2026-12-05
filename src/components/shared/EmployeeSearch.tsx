@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 import { useTheme } from '../../context/ThemeContext';
 import { useEmployeeSearch } from '../../hooks/useEmployeeSearch';
 import { useGovernorate } from '../../context/GovernorateContext';
+import { formatAdministrativeStatusBadge } from '../../utils/employeeStatusHelpers';
 
 interface EmployeeSearchProps {
     onSelect: (employee: any) => void;
@@ -220,7 +221,9 @@ export function EmployeeSearch({
                     )}
                     style={portalInfo.style}
                 >
-                    {suggestions.map((user, idx) => (
+                    {suggestions.map((user, idx) => {
+                        const statusBadge = formatAdministrativeStatusBadge(user);
+                        return (
                         <button
                             key={user.id || idx}
                             type="button"
@@ -231,15 +234,23 @@ export function EmployeeSearch({
                                 theme === 'light' ? 'hover:bg-gray-50 border-gray-100' : 'hover:bg-white/10 border-white/5'
                             )}
                         >
-                            <div className="flex items-center justify-between w-full mb-1">
-                                <span className={cn("text-sm font-bold", textClr)}>{user.full_name}</span>
-                                <span className={cn("text-xs font-mono", labelClr)}>{user.job_number || 'بدون رقم'}</span>
+                            <div className="flex items-center justify-between gap-2 w-full mb-1">
+                                <span className={cn("text-sm font-bold truncate", textClr)}>{user.full_name}</span>
+                                <span className={cn("text-xs font-mono shrink-0", labelClr)}>{user.job_number || 'بدون رقم'}</span>
                             </div>
-                            {user.username && (
-                                <span className={cn("text-[10px]", labelClr)}>@{user.username}</span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5 w-full">
+                                {user.username && (
+                                    <span className={cn("text-[10px]", labelClr)}>@{user.username}</span>
+                                )}
+                                {statusBadge && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                        {statusBadge}
+                                    </span>
+                                )}
+                            </div>
                         </button>
-                    ))}
+                        );
+                    })}
                 </div>,
                 document.body
             )}

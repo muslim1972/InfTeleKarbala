@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { temporaryWorkHoursService } from '../features/attendance/services/temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows } from '../features/attendance/utils/shiftScheduleUtils';
+import { isEmployeeDetached } from '../utils/employeeStatusHelpers';
 
 // ─── توقيت بغداد المعتمد (UTC+3 ثابت بلا توقيت صيفي) ───
 // كل منطق «أي يوم نحن فيه» في البصمة يجب أن يمر عبر هذه المساعدات
@@ -109,7 +110,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   // 1. Fetch active profiles for governorate
   let profilesQuery = supabase
     .from('profiles')
-    .select('id, full_name, job_number, work_schedule_id, governorate, department_id')
+    .select('id, full_name, job_number, work_schedule_id, governorate, department_id, is_retired, retirement_date, administrative_status, admin_status_detachment_date')
     .eq('role', 'user');
 
   if (gov && gov !== 'all') {
@@ -154,7 +155,11 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
 
   const dutyWindows = resolveEffectiveDutyWindows(effectiveHours);
 
-  const allProfiles = profilesRes.data || [];
+  const allProfiles = (profilesRes.data || []).filter((p: any) => {
+    if (p.is_retired && (!p.retirement_date || dateStr >= p.retirement_date)) return false;
+    if (isEmployeeDetached(p, dateStr)) return false;
+    return true;
+  });
   const weekendDays = settingsRes.data?.weekend_days || ['Friday', 'Saturday'];
   const isWeekend = weekendDays.includes(todayEng);
   const matchedHoliday = (holidaysRes.data && holidaysRes.data.length > 0) ? holidaysRes.data[0] : null;

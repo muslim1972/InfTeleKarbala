@@ -18,6 +18,7 @@ import type {
   AttendanceStats
 } from '../types';
 import { getBaghdadDate } from '../utils/shiftRules';
+import { isEmployeeDetached, getDetachedBlockMessage } from '../../../utils/employeeStatusHelpers';
 import { temporaryWorkHoursService } from './temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows } from '../utils/shiftScheduleUtils';
 
@@ -729,7 +730,7 @@ export const attendanceRecordService = {
     // 2. Fetch profile & schedule to determine shift type
     const { data: profile } = await supabase
       .from('profiles')
-      .select('department_id, primary_device_id, work_schedule_id, full_name, governorate, is_retired, retirement_date')
+      .select('department_id, primary_device_id, work_schedule_id, full_name, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date')
       .eq('id', employeeId)
       .single();
 
@@ -741,6 +742,9 @@ export const attendanceRecordService = {
 
     if (profile?.is_retired && (!profile.retirement_date || today >= profile.retirement_date)) {
       throw new Error(`الموظف محال للتقاعد ومعفى من نظام البصمة ${profile.retirement_date ? `اعتباراً من ${profile.retirement_date}` : ''}`);
+    }
+    if (isEmployeeDetached(profile, today)) {
+      throw new Error(getDetachedBlockMessage(profile));
     }
 
     let workSchedule = null;
@@ -1165,7 +1169,7 @@ export const attendanceRecordService = {
     // Get department, device info, and work schedule from employee profile
     const { data: profile } = await supabase
       .from('profiles')
-      .select('department_id, primary_device_id, work_schedule_id, full_name, governorate, is_retired, retirement_date')
+      .select('department_id, primary_device_id, work_schedule_id, full_name, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date')
       .eq('id', employeeId)
       .single();
 
@@ -1177,6 +1181,9 @@ export const attendanceRecordService = {
     const checkInWindows = resolveEffectiveDutyWindows(checkInWorkHours);
     if (profile?.is_retired && (!profile.retirement_date || todayStr >= profile.retirement_date)) {
       throw new Error(`الموظف محال للتقاعد ومعفى من نظام البصمة ${profile.retirement_date ? `اعتباراً من ${profile.retirement_date}` : ''}`);
+    }
+    if (isEmployeeDetached(profile, todayStr)) {
+      throw new Error(getDetachedBlockMessage(profile));
     }
 
     let isDevicePending = false;

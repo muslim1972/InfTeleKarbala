@@ -19,8 +19,10 @@
 import { useState, useRef, useEffect, lazy, Suspense, useCallback } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, CheckCircle2, Loader2 } from 'lucide-react';
+import { ChevronDown, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
 import { REQUEST_TYPE_OPTIONS } from './requestTypes';
+import { useAuth } from '../../../context/AuthContext';
+import { isEmployeeDetached, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 
 // ── Lazy-loaded forms (bundle-dynamic-imports) ────────────────────────────────
 const TimeOffRequestForm  = lazy(() => import('./TimeOffRequestForm'));
@@ -79,6 +81,8 @@ function SelectedForm({ typeId, leaveType, label, onSuccess }: {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export const RequestsTabContent = () => {
+  const { user } = useAuth();
+  const isDetached = isEmployeeDetached(user);
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialType = (location.state as any)?.openSubtype || searchParams.get('request_type');
@@ -122,6 +126,20 @@ export const RequestsTabContent = () => {
 
   return (
     <div className="w-full space-y-4" dir="rtl">
+      {isDetached ? (
+        <div className="p-5 sm:p-6 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/30 border-2 border-indigo-300/80 dark:border-indigo-700/60 text-center space-y-3 shadow-sm">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h3 className="text-base sm:text-lg font-black text-indigo-950 dark:text-indigo-200">
+            تقديم الطلبات غير متاح ({getAdministrativeStatusLabel(user?.administrative_status)})
+          </h3>
+          <p className="text-xs sm:text-sm font-semibold text-indigo-900/90 dark:text-indigo-300 leading-relaxed max-w-xl mx-auto">
+            {getDetachedBlockMessage(user)}
+          </p>
+        </div>
+      ) : (
+      <>
 
       {/* ── Selector row ──────────────────────────────────────────────────────── */}
       <div className="relative flex items-stretch gap-3" ref={dropdownRef}>
@@ -240,6 +258,8 @@ export const RequestsTabContent = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      </>
+      )}
     </div>
   );
 };

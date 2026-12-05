@@ -28,6 +28,7 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { type LocationTelemetryResult } from '../../../utils/antiSpoofing';
 import { useAuth } from '../../../context/AuthContext';
+import { isEmployeeDetached, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 import { FaceEnrollment } from './FaceEnrollment';
 import { useCamera } from '../hooks/useCamera';
 import { useFaceDetection } from '../hooks/useFaceDetection';
@@ -1116,6 +1117,25 @@ export default function AttendanceCheckInOut({
       minute: '2-digit'
     });
   };
+
+  // 🛑 بطاقة المنسب / مجاز 5 سنوات / إجازة معيل اعتباراً من تاريخ الانفكاك
+  if (isEmployeeDetached(user, getLocalDateStr())) {
+    return (
+      <div className="w-full max-w-2xl mx-auto p-6 md:p-8 bg-gradient-to-br from-indigo-50 via-white to-indigo-50/40 dark:from-zinc-900 dark:via-zinc-900/90 dark:to-indigo-950/20 rounded-3xl border-2 border-indigo-300/80 dark:border-indigo-600/40 shadow-xl text-center space-y-4 animate-in fade-in zoom-in-95 duration-300 my-6">
+        <div className="space-y-1.5">
+          <h2 className="text-xl md:text-2xl font-black text-indigo-950 dark:text-indigo-300 font-tajawal">
+            الحساب في حالة: {getAdministrativeStatusLabel(user?.administrative_status)}
+          </h2>
+          <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+            {user?.full_name}
+          </p>
+        </div>
+        <div className="p-4 bg-indigo-100/70 dark:bg-indigo-900/20 rounded-2xl border border-indigo-200 dark:border-indigo-800/50 text-xs md:text-sm text-indigo-950 dark:text-indigo-200 leading-relaxed font-semibold">
+          {getDetachedBlockMessage(user)}
+        </div>
+      </div>
+    );
+  }
 
   // 🎖️ بطاقة تكريم المتقاعد: إذا كان الموظف محالاً للتقاعد وتاريخ اليوم >= تاريخ التقاعد
   if (user?.is_retired) {

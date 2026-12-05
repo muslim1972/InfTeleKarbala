@@ -141,6 +141,7 @@
         "src/hooks/useEmployeeData.ts",
         "src/hooks/useEmployeeManager.ts",
         "src/utils/profileUtils.ts",
+        "src/utils/employeeStatusHelpers.ts",
         "src/utils/auditPrintUtils.ts",
         "src/utils/pdfGenerator.ts",
         "src/utils/pdfListGenerator.ts",

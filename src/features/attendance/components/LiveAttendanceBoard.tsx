@@ -18,6 +18,7 @@ import {
 import type { ScheduledEmployeeLiveInfo, LiveEmployeeStatus } from '../../../lib/attendanceHelpers';
 import { baghdadDateStr } from '../../../lib/attendanceHelpers';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
+import { isEmployeeDetached, formatAdministrativeStatusBadge } from '../../../utils/employeeStatusHelpers';
 
 // A simple timer component that ticks every minute to update the "worked duration" visually
 const LiveDurationBadge = ({ employee, isLive = true }: { employee: ScheduledEmployeeLiveInfo; isLive?: boolean }) => {
@@ -98,6 +99,7 @@ export default function LiveAttendanceBoard() {
   };
 
   const [search, setSearch] = useState('');
+  const [selectedSearchEmp, setSelectedSearchEmp] = useState<any>(null);
   const [selectedDept, setSelectedDept] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -336,15 +338,28 @@ export default function LiveAttendanceBoard() {
         </div>
 
         {/* حقل البحث العالمي عن موظف (منسدل 4 أسماء فقط) */}
-        <div className="w-full">
+        <div className="w-full space-y-1.5">
           <EmployeeSearch
             value={search}
-            onChange={setSearch}
-            onSelect={(emp) => setSearch(emp.full_name || emp.job_number || '')}
+            onChange={(val) => {
+              setSearch(val);
+              if (!val.trim()) setSelectedSearchEmp(null);
+            }}
+            onSelect={(emp) => {
+              setSearch(emp.full_name || emp.job_number || '');
+              setSelectedSearchEmp(emp);
+            }}
             limit={4}
             placeholder="البحث بالاسم، الرقم الوظيفي، أو القسم..."
             inputClassName="!py-2 !text-xs sm:!text-sm !rounded-xl"
           />
+          {selectedSearchEmp && isEmployeeDetached(selectedSearchEmp, selectedDate) && (
+            <div className="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-800 dark:text-indigo-200 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {getTripartiteName(selectedSearchEmp.full_name)}: {formatAdministrativeStatusBadge(selectedSearchEmp)} (محجوب من التقارير والبصمة)
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

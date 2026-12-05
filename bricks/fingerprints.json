@@ -1,9 +1,9 @@
 {
- "created": "2026-12-05T22:33:31.847Z",
+ "created": "2026-12-05T23:19:01.705Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "be6a4f1b84fa"
+   "sha": "b2d1d08b0c68"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -227,7 +227,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "da814f26d999"
+   "sha": "56b7eb16877b"
   },
   "src/components/admin/data-patcher/ManualStep.tsx": {
    "brick": "FE-HR-02",
@@ -487,7 +487,7 @@
   },
   "src/components/shared/EmployeeSearch.tsx": {
    "brick": "FE-UI-01",
-   "sha": "893cbb9223ef"
+   "sha": "554dbf771eeb"
   },
   "src/components/snapshots/SnapshotBrowser.tsx": {
    "brick": "FE-FIN-01",
@@ -587,7 +587,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "5a255ab1b2cf"
+   "sha": "ff56a95d7141"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -627,7 +627,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "0ed9f7dfcf8f"
+   "sha": "a46ae4af1aef"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -667,7 +667,7 @@
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a86eb2aacc67"
+   "sha": "d327f98ad545"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -695,7 +695,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "2cdf361e998d"
+   "sha": "516bb58ba118"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -743,7 +743,7 @@
   },
   "src/features/attendance/hooks/useLiveAttendance.ts": {
    "brick": "FE-ATT-01",
-   "sha": "c1fa2084ce11"
+   "sha": "35af9fb5704b"
   },
   "src/features/attendance/hooks/useServerTime.ts": {
    "brick": "FE-ATT-01",
@@ -763,7 +763,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e3b79979e3e1"
+   "sha": "196c0e0e3c46"
   },
   "src/features/attendance/services/geofenceService.ts": {
    "brick": "FE-ATT-01",
@@ -791,7 +791,7 @@
   },
   "src/features/attendance/services/timesheetService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "b31eab403957"
+   "sha": "115d64749fd3"
   },
   "src/features/attendance/services/webauthnService.ts": {
    "brick": "FE-ATT-01",
@@ -1147,7 +1147,7 @@
   },
   "src/features/requests/components/RequestsTabContent.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "5ea41a73b19c"
+   "sha": "8780639f38f9"
   },
   "src/features/requests/components/ServiceContinuityRequestForm.tsx": {
    "brick": "FE-LEV-01",
@@ -1255,11 +1255,11 @@
   },
   "src/hooks/useEmployeeManager.ts": {
    "brick": "FE-HR-01",
-   "sha": "250d7a3322a4"
+   "sha": "3649abf6e70f"
   },
   "src/hooks/useEmployeeSearch.ts": {
    "brick": "FE-UI-01",
-   "sha": "8616e4dbc975"
+   "sha": "7239e808e8be"
   },
   "src/hooks/useKnowledgeProgress.ts": {
    "brick": "FE-MED-01",
@@ -1307,7 +1307,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "4202ae233b74"
+   "sha": "8acb8e7eeade"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",
@@ -1420,6 +1420,10 @@
   "src/utils/deviceFingerprint.ts": {
    "brick": "FE-CORE-02",
    "sha": "9d5727c9ac5a"
+  },
+  "src/utils/employeeStatusHelpers.ts": {
+   "brick": "FE-HR-01",
+   "sha": "e0993d67e3ae"
   },
   "src/utils/errorMessageFormatter.ts": {
    "brick": "FE-CORE-04",

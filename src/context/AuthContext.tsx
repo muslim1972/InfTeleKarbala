@@ -44,6 +44,11 @@ export interface AppUser {
   is_retired?: boolean;
   retirement_date?: string;
   retirement_note?: string;
+  administrative_status?: 'secondment' | 'five_year_leave' | 'caregiver_leave' | null;
+  admin_status_entity?: string | null;
+  admin_status_order_number?: string | null;
+  admin_status_order_date?: string | null;
+  admin_status_detachment_date?: string | null;
   work_schedule_id?: string | null;
 }
 
@@ -222,6 +227,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               is_retired: profile.is_retired,
               retirement_date: profile.retirement_date,
               retirement_note: profile.retirement_note,
+              administrative_status: profile.administrative_status ?? null,
+              admin_status_entity: profile.admin_status_entity ?? null,
+              admin_status_order_number: profile.admin_status_order_number ?? null,
+              admin_status_order_date: profile.admin_status_order_date ?? null,
+              admin_status_detachment_date: profile.admin_status_detachment_date ?? null,
               work_schedule_id: profile.work_schedule_id
             };
             setUser(appUser);
@@ -424,6 +434,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         is_retired: fullProfile.is_retired,
         retirement_date: fullProfile.retirement_date,
         retirement_note: fullProfile.retirement_note,
+        administrative_status: fullProfile.administrative_status ?? null,
+        admin_status_entity: fullProfile.admin_status_entity ?? null,
+        admin_status_order_number: fullProfile.admin_status_order_number ?? null,
+        admin_status_order_date: fullProfile.admin_status_order_date ?? null,
+        admin_status_detachment_date: fullProfile.admin_status_detachment_date ?? null,
         work_schedule_id: fullProfile.work_schedule_id
       };
 
