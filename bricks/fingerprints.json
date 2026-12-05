@@ -1,5 +1,5 @@
 {
- "created": "2026-12-05T22:07:09.627Z",
+ "created": "2026-12-05T22:33:31.847Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -683,7 +683,7 @@
   },
   "src/features/attendance/components/SpecialWorkHoursSection.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "3245637cf79c"
+   "sha": "966f5930c8fa"
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",

@@ -4041,3 +4041,13 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **سجل توثيق الأجهزة ([AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)):**
    - تقييد حاوية جدول السجل بـ 4 صفوف مرئية (`max-h-[215px]`) مع ترويسة ثابتة وتمرير عمودي وأفقي باللمس (`overflow-x-auto overflow-y-auto`)، واختصار شارة الحالة إلى كلمة واحدة في سطر واحد (`موثق` / `معلق` / `مرفوض`).
 4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-06 01:34 — إتاحة التحرير المضمن لقوالب الدوام الخاص السريعة (`SpecialWorkHoursSection.tsx`) (D166)
+
+1. **تحرير قوالب «نظافة وخدمات» و«عقود» مع إبقاء «صباحي كامل» ثابتاً ([SpecialWorkHoursSection.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SpecialWorkHoursSection.tsx)):**
+   - إضافة زر قلم (`Edit3`) بجانب قالبي `نظافة وخدمات` و`عقود` فقط دون `صباحي كامل` (`editable: false`).
+   - عند النقر على القلم يتحول القالب مباشرة إلى حقلي وقت (`input[type="time"]`) قابلين للتعديل الفوري مع زر علامة صح خضراء (`Check`)؛ وعند الحفظ يُتحقق من صحة المدى (`start < end`) ويُحفظ التعديل محلياً (`localStorage`) ويعود القالب لحالته الرمادية مع زر القلم.
+2. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.
