@@ -234,20 +234,35 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
           tbody.employee-block {
             break-inside: avoid !important;
             page-break-inside: avoid !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          tbody.employee-block.employee-alt {
+            background-color: #f8fafc !important;
           }
           tr {
             break-inside: avoid !important;
             page-break-inside: avoid !important;
           }
           th, td {
-            border: 1px solid #64748b !important;
+            border: 1px solid #cbd5e1 !important;
             padding: 3px 5px !important;
             color: black !important;
             word-wrap: break-word !important;
           }
           th {
             background-color: #f1f5f9 !important;
+            border-color: #64748b !important;
+            border-bottom: 2px solid #1e293b !important;
             font-weight: bold !important;
+          }
+          tbody.employee-block tr:first-child td,
+          tbody.employee-block td[rowspan] {
+            border-top: 2.5px solid #1e3a8a !important;
+          }
+          tbody.employee-block tr:last-child td,
+          tbody.employee-block td[rowspan] {
+            border-bottom: 2.5px solid #1e3a8a !important;
           }
         }
       `}</style>
@@ -323,25 +338,25 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
               {/* ترويسة التقرير الرسمية المدمجة */}
               <div className="border-b-2 border-slate-800 pb-2 mb-2.5">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="text-right space-y-0.5 leading-tight">
+                  <div className="text-center space-y-0.5 leading-tight shrink-0">
                     <p className="text-[11px] font-bold text-slate-600">وزارة الاتصالات</p>
                     <p className="text-[11px] font-bold text-slate-800">الشركة العامة للاتصالات والمعلوماتية</p>
-                    <p className="text-xs font-black text-blue-900">مديرية اتصالات ومعلوماتية كربلاء المقدسة</p>
+                    <p className="text-xs font-black text-blue-900 whitespace-nowrap">مديرية اتصالات ومعلوماتية كربلاء المقدسة</p>
                     <p className="text-[10px] font-bold text-slate-500">شعبة العلاقات والإعلام</p>
                   </div>
 
-                  <div className="text-center">
+                  <div className="text-center flex-1 min-w-0 px-2">
                     <div className="inline-block px-4 py-1 bg-slate-100 rounded-xl border border-slate-300">
                       <h2 className="text-sm sm:text-base font-black text-slate-900">
                         كشف نواتج وتفاصيل استطلاع الرأي
                       </h2>
                     </div>
-                    <p className="text-xs sm:text-sm font-bold text-purple-900 mt-1 max-w-xl">
-                      «{poll?.title}»
+                    <p className="text-xs sm:text-sm font-bold text-purple-900 mt-1 max-w-xl mx-auto">
+                      {poll?.title}
                     </p>
                   </div>
 
-                  <div className="text-left text-[11px] space-y-0.5 text-slate-600 leading-tight">
+                  <div className="text-left text-[11px] space-y-0.5 text-slate-600 leading-tight shrink-0">
                     <p><span className="font-bold">تاريخ الاستطلاع:</span> {formatDate(poll?.created_at)}</p>
                     <p><span className="font-bold">تاريخ استخراج التقرير:</span> {formatDate(new Date().toISOString())}</p>
                   </div>
@@ -396,28 +411,30 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                     </tr>
                   </thead>
                   {matrix.map((row, rIdx) => {
-                    const rowBg = rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/80';
+                    const isAlt = rIdx % 2 === 1;
+                    const rowBg = isAlt ? 'bg-slate-50/90 employee-alt' : 'bg-white';
                     return (
                       <tbody key={row.employeeId} className={`employee-block ${rowBg}`}>
                         {questionChunks.map((chunk, cIdx) => {
                           const isFirstChunk = cIdx === 0;
                           const isLastChunk = cIdx === rowsPerEmployee - 1;
+                          const topEdgeClass = isFirstChunk ? 'border-t-[2.5px] border-t-blue-900' : '';
+                          const bottomEdgeClass = isLastChunk ? 'border-b-[2.5px] border-b-blue-900' : '';
                           return (
                             <tr
                               key={`${row.employeeId}-chunk-${cIdx}`}
-                              className={isLastChunk ? 'border-b-2 border-slate-400' : ''}
                             >
                               {isFirstChunk && (
                                 <>
                                   <td
                                     rowSpan={rowsPerEmployee}
-                                    className="p-1.5 border border-slate-300 text-center font-bold text-slate-700 align-middle text-[11px]"
+                                    className="p-1.5 border border-slate-200 border-t-[2.5px] border-t-blue-900 border-b-[2.5px] border-b-blue-900 text-center font-bold text-slate-700 align-middle text-[11px]"
                                   >
                                     {rIdx + 1}
                                   </td>
                                   <td
                                     rowSpan={rowsPerEmployee}
-                                    className="p-1.5 border border-slate-300 font-bold text-slate-900 align-middle break-words text-[11px] leading-snug"
+                                    className="p-1.5 border border-slate-200 border-t-[2.5px] border-t-blue-900 border-b-[2.5px] border-b-blue-900 font-bold text-slate-900 align-middle break-words text-[11px] leading-snug"
                                   >
                                     {row.fullName}
                                   </td>
@@ -430,7 +447,7 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                                 return (
                                   <td
                                     key={q.id}
-                                    className="p-1.5 border border-slate-300 text-right align-top text-[11px] leading-snug"
+                                    className={`p-1.5 border border-slate-200 ${topEdgeClass} ${bottomEdgeClass} text-right align-top text-[11px] leading-snug`}
                                   >
                                     <span className="font-black text-blue-900 ml-1">س{qNumber}:</span>
                                     <span className={hasAnswer ? 'font-medium text-slate-800' : 'text-slate-400 italic'}>
@@ -443,7 +460,7 @@ export const PollMatrixPrintModal: React.FC<PollMatrixPrintModalProps> = ({ poll
                               {Array.from({ length: COLS_PER_ROW - chunk.length }).map((_, emptyIdx) => (
                                 <td
                                   key={`empty-${emptyIdx}`}
-                                  className="p-1.5 border border-slate-300 bg-slate-50/40"
+                                  className={`p-1.5 border border-slate-200 ${topEdgeClass} ${bottomEdgeClass} bg-slate-50/40`}
                                 />
                               ))}
                             </tr>
