@@ -2,9 +2,9 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLiveAttendance } from '../hooks/useLiveAttendance';
 import { useGovernorate } from '../../../context/GovernorateContext';
 import { motion } from 'framer-motion';
+import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { 
   AlertCircle, 
-  Search, 
   Filter, 
   Calendar, 
   LayoutGrid, 
@@ -13,7 +13,6 @@ import {
   RefreshCw, 
   ShieldAlert, 
   Building2,
-  X,
   FileCheck
 } from 'lucide-react';
 import type { ScheduledEmployeeLiveInfo, LiveEmployeeStatus } from '../../../lib/attendanceHelpers';
@@ -336,24 +335,16 @@ export default function LiveAttendanceBoard() {
           </div>
         </div>
 
-        {/* حقل البحث عن موظف (مرتفع أسفل الموقف المباشر ليوم) */}
-        <div className="relative w-full">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
+        {/* حقل البحث العالمي عن موظف (منسدل 4 أسماء فقط) */}
+        <div className="w-full">
+          <EmployeeSearch
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            onSelect={(emp) => setSearch(emp.full_name || emp.job_number || '')}
+            limit={4}
             placeholder="البحث بالاسم، الرقم الوظيفي، أو القسم..."
-            className="w-full pl-8 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all dark:text-white"
+            inputClassName="!py-2 !text-xs sm:!text-sm !rounded-xl"
           />
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
       </div>
 

@@ -767,8 +767,8 @@ export default function AttendanceAdminSettings() {
   };
 
   return (
-    <div className="w-full text-slate-900 dark:text-white transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 pt-0 pb-4">
+    <div className="w-full text-slate-900 dark:text-white transition-colors duration-300 -mt-1 sm:-mt-2.5">
+      <div className="max-w-7xl mx-auto px-0 sm:px-3 pt-0 pb-4">
         
         {/* Print Stylesheet */}
         <style>{`
@@ -813,7 +813,10 @@ export default function AttendanceAdminSettings() {
           return (
             <>
               {/* Sticky Compact Header Bar with 3-Lines Button */}
-              <div className="sticky top-0 z-30 flex items-center justify-between gap-2 mb-2 p-1.5 sm:p-2 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs no-print">
+              <div
+                style={{ top: 'var(--app-header-height, 0px)' }}
+                className="sticky z-40 flex items-center justify-between gap-2 mb-2 p-1.5 sm:p-2 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs no-print"
+              >
                 {/* 3-lines Menu Button */}
                 <div className="flex items-center gap-2 min-w-0">
                   <button
@@ -1403,20 +1406,20 @@ export default function AttendanceAdminSettings() {
           const rejectedCount = deviceLogs.filter((l) => l.status === 'rejected').length;
 
           return (
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-3 sm:p-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                    <ShieldCheck className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+                  <h2 className="text-base sm:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400 shrink-0" />
                     سجل توثيق أجهزة الحضور
                   </h2>
-                  <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                  <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
                     يعرض هذا السجل كافة عمليات توثيق واعتماد أو إلغاء أجهزة الموظفين بالبصمة المشفرة
                   </p>
                 </div>
                 <button
                   onClick={loadDeviceLogs}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-medium transition-colors self-start md:self-auto"
+                  className="flex items-center justify-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs sm:text-sm font-medium transition-colors w-full sm:w-auto md:self-auto"
                   title="تحديث السجل"
                 >
                   <RefreshCw className={`w-4 h-4 ${loadingLogs ? 'animate-spin' : ''}`} />
@@ -1424,23 +1427,23 @@ export default function AttendanceAdminSettings() {
                 </button>
               </div>
 
-              {/* Stats Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800">
-                  <span className="text-xs text-slate-500 font-medium block mb-1">إجمالي الحركات</span>
-                  <span className="text-xl font-bold text-slate-800 dark:text-white">{totalCount}</span>
+              {/* Stats Bar — بطاقات سطر واحد مماثلة للموقف المباشر */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2 mb-4">
+                <div className="px-3 py-2 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 truncate">إجمالي الحركات</span>
+                  <span className="text-base sm:text-lg font-black text-slate-800 dark:text-white shrink-0">{totalCount}</span>
                 </div>
-                <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-xl border border-emerald-100 dark:border-emerald-900/40">
-                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium block mb-1">أجهزة موثقة ومعتمدة</span>
-                  <span className="text-xl font-bold text-emerald-700 dark:text-emerald-300">{approvedCount}</span>
+                <div className="px-3 py-2 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-xl border border-emerald-200/80 dark:border-emerald-900/40 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 truncate">موثقة ومعتمدة</span>
+                  <span className="text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-300 shrink-0">{approvedCount}</span>
                 </div>
-                <div className="p-3.5 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-100 dark:border-amber-900/40">
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-medium block mb-1">طلبات قيد المراجعة</span>
-                  <span className="text-xl font-bold text-amber-700 dark:text-amber-300">{pendingCount}</span>
+                <div className="px-3 py-2 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200/80 dark:border-amber-900/40 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 truncate">قيد المراجعة</span>
+                  <span className="text-base sm:text-lg font-black text-amber-700 dark:text-amber-300 shrink-0">{pendingCount}</span>
                 </div>
-                <div className="p-3.5 bg-rose-50/60 dark:bg-rose-950/20 rounded-xl border border-rose-100 dark:border-rose-900/40">
-                  <span className="text-xs text-rose-600 dark:text-rose-400 font-medium block mb-1">أجهزة مرفوضة / ملغاة</span>
-                  <span className="text-xl font-bold text-rose-700 dark:text-rose-300">{rejectedCount}</span>
+                <div className="px-3 py-2 bg-rose-50/60 dark:bg-rose-950/20 rounded-xl border border-rose-200/80 dark:border-rose-900/40 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-rose-700 dark:text-rose-300 truncate">مرفوضة / ملغاة</span>
+                  <span className="text-base sm:text-lg font-black text-rose-700 dark:text-rose-300 shrink-0">{rejectedCount}</span>
                 </div>
               </div>
 
@@ -1526,13 +1529,10 @@ export default function AttendanceAdminSettings() {
 
                         return (
                           <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/20 transition-colors">
-                            {/* Employee */}
-                            <td className="px-4 py-3.5">
-                              <div className="font-bold text-slate-800 dark:text-slate-200">
-                                {log.profiles?.full_name || 'غير معروف'}
-                              </div>
-                              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                الرقم الوظيفي: {log.profiles?.job_number || 'بدون رقم وظيفي'}
+                            {/* Employee — اسم ثلاثي فقط بدون رقم وظيفي */}
+                            <td className="px-2.5 sm:px-4 py-2.5">
+                              <div className="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                                {getTripartiteName(log.profiles?.full_name || 'غير معروف')}
                               </div>
                             </td>
 

@@ -11,7 +11,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Tablet, Plus, RefreshCw, Power, KeyRound, Copy, Loader2,
-  MapPin, Check, UserCheck, Trash2
+  MapPin, Check, UserCheck, Trash2, AlertTriangle
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
@@ -183,14 +183,14 @@ export const KioskAdminPanel = () => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 md:p-6 mb-6 shadow-sm">
+    <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 p-3 sm:p-5 md:p-6 mb-4 shadow-sm">
       {/* العنوان والوصف */}
-      <div className="flex items-center gap-3.5 mb-5">
-        <div className="bg-indigo-100 dark:bg-indigo-900/40 p-3 rounded-2xl">
-          <Tablet className="text-indigo-600 dark:text-indigo-400" size={24} />
+      <div className="flex items-center gap-2.5 sm:gap-3.5 mb-4">
+        <div className="bg-indigo-100 dark:bg-indigo-900/40 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl shrink-0">
+          <Tablet className="text-indigo-600 dark:text-indigo-400" size={22} />
         </div>
-        <div>
-          <h3 className="font-black text-slate-900 dark:text-white text-lg">طرفيات البصمة البايومترية العامة</h3>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-black text-slate-900 dark:text-white text-base sm:text-lg">طرفيات البصمة البايومترية العامة</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-0.5">
             تثبيت واجهة البصمة البايومترية العامة على الهواتف والطرفيات بالمواقع عبر الرابط <span dir="ltr" className="font-mono font-bold text-indigo-600 dark:text-indigo-400">…/kiosk</span> وتفعيلها مرة واحدة بمصادقة وجه المشرف المخوّل.
           </p>
@@ -198,34 +198,40 @@ export const KioskAdminPanel = () => {
       </div>
 
       {/* تعيين كلمة سر حساب الخدمة كبديل طوارئ */}
-      <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
-          <KeyRound size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>كلمة سر خدمة البصمة العامة (تُستخدم كبديل طوارئ إذا تعذر التحقق البيومتري من وجه المشرف)</span>
+      <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3 sm:p-4 mb-4 space-y-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="text-xs text-amber-800 dark:text-amber-300 flex items-start sm:items-center gap-2">
+            <KeyRound size={16} className="shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 sm:mt-0" />
+            <span>كلمة سر خدمة البصمة العامة (تُستخدم كبديل طوارئ إذا تعذر التحقق البيومتري من وجه المشرف)</span>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <input
+              dir="ltr"
+              type="text"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="كلمة سر (8+ أحرف)"
+              className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-1.5 text-xs flex-1 sm:w-48 font-mono focus:outline-none"
+            />
+            <button
+              onClick={handleSetPassword}
+              className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl px-4 py-1.5 text-xs font-bold transition-colors shadow-sm shrink-0 cursor-pointer"
+            >
+              تعيين
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2 shrink-0">
-          <input
-            dir="ltr"
-            type="text"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="كلمة سر (8+ أحرف)"
-            className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-1.5 text-xs w-48 font-mono focus:outline-none"
-          />
-          <button
-            onClick={handleSetPassword}
-            className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl px-4 py-1.5 text-xs font-bold transition-colors shadow-sm"
-          >
-            تعيين
-          </button>
+        <div className="flex items-start gap-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50 rounded-xl px-2.5 py-1.5">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          <span>تحذير: عند تعيين كلمة سر جديدة، سيتم تسجيل خروج (Sign Out) جميع الطرفيات العاملة حالياً فوراً.</span>
         </div>
       </div>
 
       {/* إنشاء طرفية جديدة */}
-      <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 mb-5 space-y-3.5">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-extrabold text-slate-800 dark:text-slate-200">إضافة طرفية عامة جديدة</h4>
-          <span className="text-xs text-slate-400 font-bold">المحافظة: {activeGovernorate || 'كربلاء المقدسة'}</span>
+      <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 sm:p-4 mb-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-extrabold text-slate-800 dark:text-slate-200">إضافة طرفية جديدة</h4>
+          <span className="text-xs text-slate-400 font-bold shrink-0">المحافظة: {activeGovernorate || 'كربلاء المقدسة'}</span>
         </div>
 
         <input

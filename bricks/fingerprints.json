@@ -1,5 +1,5 @@
 {
- "created": "2026-12-05T13:28:22.253Z",
+ "created": "2026-12-05T18:18:58.233Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -459,7 +459,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "730b6344b2ea"
+   "sha": "a725ed6c0090"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -475,7 +475,7 @@
   },
   "src/components/layout/Layout.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "4eab43275c9f"
+   "sha": "a08c0a0a7c37"
   },
   "src/components/notifications/NotificationHistoryModal.tsx": {
    "brick": "FE-CORE-05",
@@ -623,7 +623,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "5895f014608c"
+   "sha": "9b7c06d607f2"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -663,11 +663,11 @@
   },
   "src/features/attendance/components/HolidaysTab.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "165a2a6aab87"
+   "sha": "34a9c1a6dc71"
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a6aab66e90d2"
+   "sha": "e528568c80ca"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -1043,7 +1043,7 @@
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "b6f4e94cd339"
+   "sha": "aff15a8676a7"
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",

@@ -4009,3 +4009,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **تمييز الحدود العليا والدنيا لكل موظف في جدول الإجابات:**
    - تبهيت الحدود الداخلية بين الأسطر الثلاثة لنفس الموظف (`border-slate-200` / `#cbd5e1` في الطباعة) وتمييز الحد العلوي والسفلي لكل كتلة موظف بخط سميك كحلي (`2.5px solid #1e3a8a` في الشاشة والطباعة) مع تظليل متناوب خفيف (`bg-slate-50/90` / `#f8fafc`) لمنع تشتت نظر المشرف.
 4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-05 21:19 — انعقاد اللجنة الخماسية (جلسة 164): تثبيت شريط الإدارة ديناميكياً، ربط البحث العالمي، توسيع العرض على الموبايل، وتحذير تسجيل خروج الطرفيات (D164)
+
+1. **تثبيت شريط أقسام الإدارة واستغلال العرض الكامل على الموبايل ([AppHeader.tsx](file:///D:/InfTeleKarbala/src/components/layout/AppHeader.tsx)، [Layout.tsx](file:///D:/InfTeleKarbala/src/components/layout/Layout.tsx)، [AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)):**
+   - مزامنة ارتفاع الترويسة العلوية عبر `ResizeObserver` في متغير `--app-header-height` ليلتصق شريط `أقسام الإدارة` (`sticky top-[var(--app-header-height)] z-40`) أسفل الهيدر مباشرة بدون فراغ وبثبات فعلي أثناء التمرير.
+   - تقليص الهوامش العرضية على الموبايل في `Layout` (`px-1 py-1`) والحاويات الداخلية (`px-0 sm:px-3`، `p-3 sm:p-5`) لاستغلال كامل عرض الشاشة.
+2. **استدعاء البحث العالمي في الموقف المباشر ([LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx)):**
+   - استبدال حقل البحث اليدوي بالمكون العالمي [`EmployeeSearch`](file:///D:/InfTeleKarbala/src/components/shared/EmployeeSearch.tsx) مع `limit={4}` لإظهار 4 اقتراحات منسدلة تتحدث مع كل حرف.
+3. **تبسيط سجل توثيق الأجهزة ([AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx)):**
+   - تحويل البطاقات الأربع إلى سطر واحد (`grid-cols-2 lg:grid-cols-4`)، وعرض الاسم الثلاثي فقط (`getTripartiteName`) في عمود الموظف مع حذف سطر الرقم الوظيفي.
+4. **إعادة هندسة تخطيط العطل والأيام للموبايل والكمبيوتر ([HolidaysTab.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/HolidaysTab.tsx)):**
+   - جعل قسمي **إعدادات الدوام الافتراضي** و**العطل الرسمية العامة** أفقيي العنوان والوصف، مع زر الإجراء بعرض كامل أسفلهما على الموبايل وبالمحاذاة الأفقية على التاب والكمبيوتر.
+   - توزيع أيام الأسبوع ديناميكياً (`grid-cols-12`: 3 أيام في السطر الأول + 4 أيام في السطر الثاني على الموبايل، وسطر واحد على التاب والكمبيوتر).
+5. **تحذير تسجيل خروج الطرفيات ([KioskAdminPanel.tsx](file:///D:/InfTeleKarbala/src/features/kiosk/KioskAdminPanel.tsx)):**
+   - إضافة تحذير صريح أسفل حقل تعيين كلمة سر الطرفيات: «عند تعيين كلمة سر جديدة، سيتم تسجيل خروج (Sign Out) جميع الطرفيات العاملة حالياً فوراً»، وإزالة كلمة «عامة» من عنوان «إضافة طرفية جديدة».
+6. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `356/356` (`486` بصمة) | `OPS-04`: `15/15`.

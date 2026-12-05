@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { User, Power, Settings, Sun, Moon, History, MapPin, Lock } from "lucide-react";
 import { GlassCard } from "../ui/GlassCard";
 import { useAuth } from "../../context/AuthContext";
@@ -38,6 +38,24 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
     const [showSettings, setShowSettings] = useState(false);
     const [showSnapshots, setShowSnapshots] = useState(false);
     const [avatarFailed, setAvatarFailed] = useState(false);
+    const headerRef = useRef<HTMLElement>(null);
+
+    // مزامنة ارتفاع الترويسة العلوية ديناميكياً لالتصاق الشرائط الفرعية أسفلها مباشرة بدون فراغ
+    useEffect(() => {
+        const el = headerRef.current;
+        if (!el) return;
+        const updateHeight = () => {
+            const h = Math.round(el.getBoundingClientRect().height);
+            document.documentElement.style.setProperty('--app-header-height', `${h}px`);
+        };
+        updateHeight();
+        const ro = new ResizeObserver(updateHeight);
+        ro.observe(el);
+        return () => {
+            ro.disconnect();
+            document.documentElement.style.removeProperty('--app-header-height');
+        };
+    }, []);
 
     // إعادة محاولة الصورة عند تغيّر رابط الأفاتار
     useEffect(() => { setAvatarFailed(false); }, [user?.avatar_url]);
@@ -51,7 +69,7 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
 
     return (
         <>
-            <header className="sticky top-0 z-[60] px-2 w-full pt-[max(env(safe-area-inset-top),0.35rem)] pb-0.5">
+            <header ref={headerRef} className="sticky top-0 z-[60] px-1 sm:px-2 w-full pt-[max(env(safe-area-inset-top),0.35rem)] pb-0.5">
                 <GlassCard className={`flex flex-col px-2 py-1.5 !rounded-2xl backdrop-blur-xl transition-colors duration-300 !overflow-visible relative z-30 ${theme === 'light'
                     ? 'bg-brand-cream/80 border-gray-200/50 shadow-sm'
                     : '!bg-[#0f172a]/80 !border-white/10'

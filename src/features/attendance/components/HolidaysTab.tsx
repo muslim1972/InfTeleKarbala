@@ -159,29 +159,29 @@ export default function HolidaysTab() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-3 sm:space-y-5 animate-fade-in">
       {/* Global Settings Section */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <div className="flex justify-between items-center mb-6">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-xl">
-              <Settings className="w-6 h-6" />
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-3 sm:p-5 md:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4 sm:mb-6">
+          <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto min-w-0">
+            <div className="p-2.5 sm:p-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-xl shrink-0">
+              <Settings className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-slate-800 dark:text-white">إعدادات الدوام الافتراضية</h2>
-              <p className="text-sm text-slate-500 mt-1">تحديد أيام العمل وأيام العطل الأسبوعية الافتراضية للمديرية.</p>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base sm:text-xl font-bold text-slate-800 dark:text-white leading-snug">إعدادات الدوام الافتراضي</h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-snug">تحديد أيام العمل والعطل الافتراضية والثابتة.</p>
             </div>
           </div>
           {!isEditingSettings ? (
             <button
               onClick={() => setIsEditingSettings(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors font-medium"
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 rounded-xl transition-colors text-xs sm:text-sm font-bold w-full sm:w-auto shrink-0 whitespace-nowrap cursor-pointer"
             >
-              <Edit2 className="w-4 h-4" />
+              <Edit2 className="w-4 h-4 shrink-0" />
               تعديل الإعدادات
             </button>
           ) : (
-            <div className="flex gap-2">
+            <div className="flex gap-2 w-full sm:w-auto shrink-0">
               <button
                 onClick={() => {
                   setIsEditingSettings(false);
@@ -190,29 +190,29 @@ export default function HolidaysTab() {
                     setWeekendDays(settings.weekend_days || []);
                   }
                 }}
-                className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors font-medium"
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 rounded-xl transition-colors text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 onClick={handleSaveSettings}
-                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg transition-colors font-medium shadow-sm"
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl transition-colors text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap cursor-pointer"
               >
-                <Save className="w-4 h-4" />
+                <Save className="w-4 h-4 shrink-0" />
                 حفظ التغييرات
               </button>
             </div>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           <div>
-            <h3 className="font-bold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
-              <Activity className="w-4 h-4 text-emerald-500" />
+            <h3 className="font-bold text-sm sm:text-base text-slate-700 dark:text-slate-300 mb-2.5 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-emerald-500 shrink-0" />
               أيام العمل الأسبوعية الافتراضية
             </h3>
-            <div className="flex flex-wrap gap-2">
-              {daysOfWeek.map(day => {
+            <div className="grid grid-cols-12 sm:flex sm:flex-nowrap gap-1.5 sm:gap-2">
+              {daysOfWeek.map((day, idx) => {
                 const isSelected = workDays.includes(day);
                 return (
                   <button
@@ -226,7 +226,7 @@ export default function HolidaysTab() {
                         setWeekendDays(prev => prev.filter(d => d !== day)); // Remove from weekend if added to work
                       }
                     }}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                    className={`${idx < 3 ? 'col-span-4' : 'col-span-3'} sm:flex-1 px-1.5 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors border text-center whitespace-nowrap ${
                       isSelected 
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-900/30 dark:border-emerald-800 dark:text-emerald-400' 
                         : 'bg-white border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 opacity-60'
@@ -240,12 +240,12 @@ export default function HolidaysTab() {
           </div>
 
           <div>
-            <h3 className="font-bold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-rose-500" />
+            <h3 className="font-bold text-sm sm:text-base text-slate-700 dark:text-slate-300 mb-2.5 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-rose-500 shrink-0" />
               أيام العطل الأسبوعية الافتراضية
             </h3>
-            <div className="flex flex-wrap gap-2">
-              {daysOfWeek.map(day => {
+            <div className="grid grid-cols-12 sm:flex sm:flex-nowrap gap-1.5 sm:gap-2">
+              {daysOfWeek.map((day, idx) => {
                 const isSelected = weekendDays.includes(day);
                 return (
                   <button
@@ -259,7 +259,7 @@ export default function HolidaysTab() {
                         setWorkDays(prev => prev.filter(d => d !== day)); // Remove from work if added to weekend
                       }
                     }}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                    className={`${idx < 3 ? 'col-span-4' : 'col-span-3'} sm:flex-1 px-1.5 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors border text-center whitespace-nowrap ${
                       isSelected 
                         ? 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-900/30 dark:border-rose-800 dark:text-rose-400' 
                         : 'bg-white border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 opacity-60'
@@ -275,22 +275,22 @@ export default function HolidaysTab() {
       </div>
 
       {/* Official Holidays Section */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <div className="flex justify-between items-center mb-6">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-amber-100 dark:bg-amber-900/30 text-amber-600 rounded-xl">
-              <Calendar className="w-6 h-6" />
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-3 sm:p-5 md:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4 sm:mb-6">
+          <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto min-w-0">
+            <div className="p-2.5 sm:p-3 bg-amber-100 dark:bg-amber-900/30 text-amber-600 rounded-xl shrink-0">
+              <Calendar className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-slate-800 dark:text-white">العطل الرسمية العامة</h2>
-              <p className="text-sm text-slate-500 mt-1">تحديد أيام العطل الرسمية كالأعياد والمناسبات العامة.</p>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base sm:text-xl font-bold text-slate-800 dark:text-white leading-snug">العطل الرسمية العامة</h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-snug">تحديد أيام العطل الرسمية كالأعياد والمناسبات العامة.</p>
             </div>
           </div>
           <button
             onClick={openAddForm}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg transition-colors font-medium shadow-sm"
+            className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-xl transition-colors text-xs sm:text-sm font-bold shadow-sm w-full sm:w-auto shrink-0 whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             إضافة عطلة
           </button>
         </div>
@@ -303,9 +303,9 @@ export default function HolidaysTab() {
             <p>لا توجد عطل رسمية مضافة حالياً.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {holidays.map(holiday => (
-              <div key={holiday.id} className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4 flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 transition-colors">
+              <div key={holiday.id} className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 sm:p-4 flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 transition-colors">
                 <div>
                   <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">{holiday.name}</h3>
                   <div className="text-sm text-slate-600 dark:text-slate-400 space-y-1">
