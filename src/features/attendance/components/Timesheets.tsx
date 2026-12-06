@@ -391,9 +391,10 @@ export default function Timesheets() {
     } else if (isSpecial) {
       if (daySchedule && !daySchedule.is_rest_day) {
         expectedIn = daySchedule.start_time?.substring(0, 5) || '08:00';
-        expectedOut = daySchedule.end_time?.substring(0, 5) || '14:30';
+        expectedOut = daySchedule.end_time?.substring(0, 5) || '15:00';
+        // الدوام الخاص لا يخضع للسماحيات إطلاقاً (لا 30د بداية ولا 30د تقليص نهاية)
         earlyLeaveEnd = expectedOut;
-        graceMinutes = schedule?.grace_period_minutes ?? 15;
+        graceMinutes = 0;
       }
     } else if (matchingOverride) {
       if (isNight) {
@@ -424,6 +425,7 @@ export default function Timesheets() {
     return {
       schedule,
       isRoster,
+      isSpecial,
       isRest,
       isMorning,
       isEvening,

@@ -52,11 +52,11 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
 
       setRecords(filteredRecords);
 
-      // 2. Fetch active profiles count for current governorate (excluding retired/detached)
+      // 2. Fetch active profiles count for current governorate (excluding retired/detached/kiosk)
       let pQuery = supabase
         .from('profiles')
         .select('id, is_retired, retirement_date, administrative_status, admin_status_detachment_date')
-        .eq('role', 'user');
+        .in('role', ['user', 'admin']);
 
       if (gov && gov !== 'all') {
         pQuery = pQuery.eq('governorate', gov);

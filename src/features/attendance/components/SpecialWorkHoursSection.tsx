@@ -12,7 +12,8 @@ import {
   Sparkles, 
   AlertTriangle,
   ArrowUpDown,
-  Check
+  Check,
+  Plus
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -35,31 +36,69 @@ const DEFAULT_DAYS: DayScheduleRow[] = [
 ];
 
 interface QuickPreset {
-  id: 'cleaning' | 'contracts' | 'full_morning';
+  id: string;
   label: string;
   start: string;
   end: string;
   editable: boolean;
+  isCustom?: boolean;
 }
 
-const PRESETS_STORAGE_KEY = 'special_work_hours_presets_v1';
+const PRESETS_STORAGE_KEY = 'special_work_hours_presets_v2';
 
 const DEFAULT_PRESETS: QuickPreset[] = [
-  { id: 'cleaning', label: 'نظافة وخدمات', start: '06:30', end: '13:00', editable: true },
-  { id: 'contracts', label: 'عقود', start: '08:30', end: '13:00', editable: true },
-  { id: 'full_morning', label: 'صباحي كامل', start: '08:00', end: '15:00', editable: false },
+  { id: 'cleaning', label: 'نظافة وخدمات', start: '06:30', end: '13:00', editable: true, isCustom: false },
+  { id: 'contracts', label: 'عقود', start: '08:30', end: '13:00', editable: true, isCustom: false },
+  { id: 'full_morning', label: 'صباحي كامل', start: '08:00', end: '15:00', editable: false, isCustom: false },
 ];
 
-const loadSavedPresets = (): QuickPreset[] => {
+const mergeWithDefaults = (savedList: any): QuickPreset[] => {
+  if (!Array.isArray(savedList)) return DEFAULT_PRESETS;
+  const byId = new Map<string, any>();
+  savedList.forEach((item: any) => {
+    if (item && typeof item.id === 'string' && item.start && item.end) {
+      byId.set(item.id, item);
+    }
+  });
+
+  const builtIns = DEFAULT_PRESETS.map((def) => {
+    const found = byId.get(def.id);
+    if (def.editable && found?.start && found?.end) {
+      return { ...def, start: found.start, end: found.end };
+    }
+    return def;
+  });
+
+  const builtInIds = new Set(DEFAULT_PRESETS.map((p) => p.id));
+  const customs: QuickPreset[] = savedList
+    .filter((item: any) => item && typeof item.id === 'string' && !builtInIds.has(item.id) && item.label && item.start && item.end)
+    .map((item: any) => ({
+      id: item.id,
+      label: String(item.label).trim(),
+      start: String(item.start).substring(0, 5),
+      end: String(item.end).substring(0, 5),
+      editable: true,
+      isCustom: true,
+    }));
+
+  return [...builtIns, ...customs];
+};
+
+const loadLocalPresets = (): QuickPreset[] => {
   try {
-    const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
-    if (!raw) return DEFAULT_PRESETS;
-    const saved = JSON.parse(raw) as Record<string, { start: string; end: string }>;
-    return DEFAULT_PRESETS.map((p) =>
-      p.editable && saved[p.id]?.start && saved[p.id]?.end
-        ? { ...p, start: saved[p.id].start, end: saved[p.id].end }
-        : p
-    );
+    const rawV2 = localStorage.getItem(PRESETS_STORAGE_KEY);
+    if (rawV2) return mergeWithDefaults(JSON.parse(rawV2));
+    // ترحيل سلس من النسخة السابقة v1 إن وُجدت
+    const rawV1 = localStorage.getItem('special_work_hours_presets_v1');
+    if (rawV1) {
+      const saved = JSON.parse(rawV1) as Record<string, { start: string; end: string }>;
+      return DEFAULT_PRESETS.map((p) =>
+        p.editable && saved[p.id]?.start && saved[p.id]?.end
+          ? { ...p, start: saved[p.id].start, end: saved[p.id].end }
+          : p
+      );
+    }
+    return DEFAULT_PRESETS;
   } catch {
     return DEFAULT_PRESETS;
   }
@@ -73,11 +112,15 @@ export default function SpecialWorkHoursSection() {
   const [days, setDays] = useState<DayScheduleRow[]>(DEFAULT_DAYS);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Quick Presets inline edit state
-  const [presets, setPresets] = useState<QuickPreset[]>(loadSavedPresets);
+  // Quick Presets inline edit & creation state
+  const [presets, setPresets] = useState<QuickPreset[]>(loadLocalPresets);
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [draftStart, setDraftStart] = useState('');
   const [draftEnd, setDraftEnd] = useState('');
+  const [showCreatePreset, setShowCreatePreset] = useState(false);
+  const [newPresetLabel, setNewPresetLabel] = useState('');
+  const [newPresetStart, setNewPresetStart] = useState('08:00');
+  const [newPresetEnd, setNewPresetEnd] = useState('14:00');
 
   // Pre-check Modal State
   const [showPrecheckModal, setShowPrecheckModal] = useState(false);
@@ -132,6 +175,26 @@ export default function SpecialWorkHoursSection() {
   useEffect(() => {
     loadSpecialEmployees();
   }, [loadSpecialEmployees]);
+
+  // تحميل القوالب السريعة المشتركة من قاعدة البيانات (app_settings)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_special_work_presets');
+        if (!error && active && Array.isArray(data)) {
+          const merged = mergeWithDefaults(data);
+          setPresets(merged);
+          try {
+            localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(merged));
+          } catch { /* ignore */ }
+        }
+      } catch {
+        // البقاء على النسخة المحلية
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   // ── 2. Handle Employee Selection & Pre-Check ────────────────────────────────
   const handleSelectEmployee = async (emp: any) => {
@@ -237,7 +300,21 @@ export default function SpecialWorkHoursSection() {
     setDraftEnd(preset.end);
   };
 
-  const saveEditPreset = (presetId: string) => {
+  const persistPresets = async (updated: QuickPreset[]) => {
+    setPresets(updated);
+    try {
+      localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // تجاهل خطأ التخزين المحلي
+    }
+    try {
+      await supabase.rpc('save_special_work_presets', { p_presets: updated });
+    } catch {
+      // محفوظ محلياً كاحتياطي
+    }
+  };
+
+  const saveEditPreset = async (presetId: string) => {
     if (!draftStart || !draftEnd) {
       toast.error('يرجى تحديد وقت البداية والنهاية');
       return;
@@ -249,18 +326,48 @@ export default function SpecialWorkHoursSection() {
     const updated = presets.map((p) =>
       p.id === presetId && p.editable ? { ...p, start: draftStart, end: draftEnd } : p
     );
-    setPresets(updated);
-    try {
-      const toSave: Record<string, { start: string; end: string }> = {};
-      updated.forEach((p) => {
-        if (p.editable) toSave[p.id] = { start: p.start, end: p.end };
-      });
-      localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(toSave));
-    } catch {
-      // تجاهل خطأ التخزين المحلي
-    }
+    await persistPresets(updated);
     setEditingPresetId(null);
     toast.success('تم تحديث أوقات القالب بنجاح');
+  };
+
+  const handleCreatePreset = async () => {
+    const label = newPresetLabel.trim();
+    if (!label) {
+      toast.error('يرجى إدخال اسم القالب');
+      return;
+    }
+    if (!newPresetStart || !newPresetEnd) {
+      toast.error('يرجى تحديد ساعة البداية والنهاية (من / إلى)');
+      return;
+    }
+    if (newPresetStart >= newPresetEnd) {
+      toast.error('وقت النهاية (إلى) يجب أن يكون بعد وقت البداية (من)');
+      return;
+    }
+    const created: QuickPreset = {
+      id: `custom_${Date.now()}`,
+      label,
+      start: newPresetStart,
+      end: newPresetEnd,
+      editable: true,
+      isCustom: true,
+    };
+    const updated = [...presets, created];
+    await persistPresets(updated);
+    setNewPresetLabel('');
+    setNewPresetStart('08:00');
+    setNewPresetEnd('14:00');
+    setShowCreatePreset(false);
+    toast.success(`تم إنشاء قالب «${label}» بنجاح (بدون سماحيات)`);
+  };
+
+  const handleDeleteCustomPreset = async (preset: QuickPreset) => {
+    if (!preset.isCustom) return;
+    const updated = presets.filter((p) => p.id !== preset.id);
+    await persistPresets(updated);
+    if (editingPresetId === preset.id) setEditingPresetId(null);
+    toast.success(`تم حذف القالب «${preset.label}»`);
   };
 
   const copyFirstDayTimesToAll = () => {
@@ -343,6 +450,10 @@ export default function SpecialWorkHoursSection() {
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 تحديد أوقات دوام مخصصة (كالخدمات والنظافة أو العقود) خارج جدول الدوام الصباحي الافتراضي
               </p>
+              <p className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-800 dark:text-amber-300">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>علماً أن الأوقات لا تخضع للسماحيات</span>
+              </p>
             </div>
           </div>
           {selectedEmployee && (
@@ -379,88 +490,184 @@ export default function SpecialWorkHoursSection() {
             />
           </div>
 
-          {/* Quick Presets & Copy Toolbar */}
-          <div className="bg-slate-50 dark:bg-slate-750 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                قوالب سريعة:
-              </span>
-              {presets.map((preset) => {
-                const isEditing = editingPresetId === preset.id;
-                return (
-                  <div
-                    key={preset.id}
-                    className={`inline-flex items-center gap-1 rounded-lg border transition-colors ${
-                      isEditing
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 px-2 py-1'
-                        : 'bg-white dark:bg-slate-700 border-slate-200 dark:border-slate-600 hover:border-amber-500'
-                    }`}
-                  >
-                    {isEditing ? (
-                      <>
-                        <span className="font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
-                          {preset.label}:
-                        </span>
-                        <input
-                          type="time"
-                          dir="ltr"
-                          value={draftStart}
-                          onChange={(e) => setDraftStart(e.target.value)}
-                          className="bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                        />
-                        <span className="text-slate-400">-</span>
-                        <input
-                          type="time"
-                          dir="ltr"
-                          value={draftEnd}
-                          onChange={(e) => setDraftEnd(e.target.value)}
-                          className="bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => saveEditPreset(preset.id)}
-                          className="p-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shrink-0"
-                          title="حفظ أوقات القالب"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => applyPreset(preset.start, preset.end)}
-                          className="px-2.5 py-1 text-slate-700 dark:text-slate-200 font-medium cursor-pointer"
-                        >
-                          {preset.label} ({preset.start} - {preset.end})
-                        </button>
-                        {preset.editable && (
+          {/* Quick Presets & Copy / Create Preset Toolbar */}
+          <div className="bg-slate-50 dark:bg-slate-750 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  قوالب سريعة:
+                </span>
+                {presets.map((preset) => {
+                  const isEditing = editingPresetId === preset.id;
+                  return (
+                    <div
+                      key={preset.id}
+                      className={`inline-flex items-center gap-1 rounded-lg border transition-colors ${
+                        isEditing
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 px-2 py-1'
+                          : 'bg-white dark:bg-slate-700 border-slate-200 dark:border-slate-600 hover:border-amber-500'
+                      }`}
+                    >
+                      {isEditing ? (
+                        <>
+                          <span className="font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                            {preset.label}:
+                          </span>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={draftStart}
+                            onChange={(e) => setDraftStart(e.target.value)}
+                            className="bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          />
+                          <span className="text-slate-400">-</span>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={draftEnd}
+                            onChange={(e) => setDraftEnd(e.target.value)}
+                            className="bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          />
                           <button
                             type="button"
-                            onClick={() => startEditPreset(preset)}
-                            className="pl-1.5 pr-1 py-1 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-600"
-                            title={`تعديل أوقات قالب ${preset.label}`}
+                            onClick={() => saveEditPreset(preset.id)}
+                            className="p-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shrink-0"
+                            title="حفظ أوقات القالب"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Check className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
-              })}
+                          <button
+                            type="button"
+                            onClick={() => setEditingPresetId(null)}
+                            className="p-1 rounded-md bg-slate-200 hover:bg-slate-300 dark:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                            title="إلغاء التعديل"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => applyPreset(preset.start, preset.end)}
+                            className="px-2.5 py-1 text-slate-700 dark:text-slate-200 font-medium cursor-pointer"
+                          >
+                            {preset.label} ({preset.start} - {preset.end})
+                          </button>
+                          {preset.editable && (
+                            <button
+                              type="button"
+                              onClick={() => startEditPreset(preset)}
+                              className="pl-1.5 pr-1 py-1 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-600"
+                              title={`تعديل أوقات قالب ${preset.label}`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {preset.isCustom && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCustomPreset(preset)}
+                              className="pl-1.5 pr-1 py-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-600"
+                              title={`حذف قالب ${preset.label}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={copyFirstDayTimesToAll}
+                  className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold hover:bg-blue-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  title="نسخ توقيت أول يوم دوام لجميع الأيام النشطة"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  نسخ الأوقات لجميع أيام الدوام
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCreatePreset((prev) => !prev)}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    showCreatePreset
+                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                      : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                  }`}
+                  title="إنشاء قالب دوام خاص جديد وحفظه"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  إنشاء قالب جديد
+                </button>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={copyFirstDayTimesToAll}
-              className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold hover:bg-blue-100 transition-colors flex items-center gap-1.5 shrink-0"
-              title="نسخ توقيت أول يوم دوام لجميع الأيام النشطة"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              نسخ الأوقات لجميع أيام الدوام
-            </button>
+            {showCreatePreset && (
+              <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700 flex flex-wrap items-end gap-2 bg-white/80 dark:bg-slate-800/70 p-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-800/50">
+                <div className="flex-1 min-w-[150px]">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    اسم القالب
+                  </label>
+                  <input
+                    type="text"
+                    value={newPresetLabel}
+                    onChange={(e) => setNewPresetLabel(e.target.value)}
+                    placeholder="مثال: حراس، سائقين، مسائي خاص..."
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                  />
+                </div>
+                <div className="w-[115px]">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    من
+                  </label>
+                  <input
+                    type="time"
+                    dir="ltr"
+                    value={newPresetStart}
+                    onChange={(e) => setNewPresetStart(e.target.value)}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                  />
+                </div>
+                <div className="w-[115px]">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    إلى
+                  </label>
+                  <input
+                    type="time"
+                    dir="ltr"
+                    value={newPresetEnd}
+                    onChange={(e) => setNewPresetEnd(e.target.value)}
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCreatePreset}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    title="حفظ القالب الجديد"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    حفظ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreatePreset(false)}
+                    className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+                    title="إلغاء"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 7 Days Table */}

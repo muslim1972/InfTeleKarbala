@@ -177,41 +177,41 @@ export default function WorkSchedulesTab() {
                         </div>
                       </div>
 
-                      {/* Compact Days Container (Zero Gap - Full Width on Mobile) */}
+                      {/* Compact Days Container — أفقي مريح على الموبايل والتابلت، وعمودي متمركز على الكمبيوتر العريض (7 أعمدة بلا تداخل) */}
                       <div className="p-2.5 sm:p-3.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-2 sm:gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-2">
                           {schedule.days?.map((day: any) => {
                             const isRest = day.is_rest_day;
 
                             return (
                               <div 
                                 key={day.id || day.day_of_week} 
-                                className={`flex items-center justify-between px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl border transition-all ${
+                                className={`min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all xl:flex-col xl:items-center xl:justify-center xl:text-center xl:gap-1.5 xl:px-2 xl:py-2.5 ${
                                   isRest 
                                     ? 'bg-slate-50/90 border-slate-200/80 dark:bg-slate-900/50 dark:border-slate-800'
                                     : 'bg-blue-50/40 border-blue-100 hover:border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/30'
                                 }`}
                               >
                                 {/* اسم اليوم */}
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   <span className={`w-2 h-2 rounded-full shrink-0 ${isRest ? 'bg-slate-300 dark:bg-slate-600' : 'bg-blue-500 dark:bg-blue-400'}`}></span>
-                                  <span className="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                                  <span className="font-bold text-sm text-slate-800 dark:text-slate-100 whitespace-nowrap">
                                     {getDayName(day.day_of_week)}
                                   </span>
                                 </div>
                                 
-                                {/* التوقيتات أو العطلة على نفس السطر */}
+                                {/* التوقيتات أو العطلة */}
                                 {isRest ? (
-                                  <span className="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 bg-slate-200/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 bg-slate-200/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
                                     {day.day_of_week === 5 || day.day_of_week === 6 ? 'عطلة أسبوعية' : 'عطلة'}
                                   </span>
                                 ) : (
-                                  <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-blue-100 dark:border-slate-700 shadow-2xs font-mono">
-                                    <span className="text-sm sm:text-base font-bold text-blue-600 dark:text-blue-400">
+                                  <div className="flex items-center justify-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded-lg border border-blue-100 dark:border-slate-700 shadow-2xs font-mono shrink-0">
+                                    <span className="text-xs sm:text-sm xl:text-xs font-bold text-blue-600 dark:text-blue-400">
                                       {day.start_time?.substring(0, 5) || '08:00'}
                                     </span>
-                                    <span className="text-xs text-slate-400 dark:text-slate-500 font-sans font-medium px-0.5">إلى</span>
-                                    <span className="text-sm sm:text-base font-bold text-blue-600 dark:text-blue-400">
+                                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-sans font-medium">إلى</span>
+                                    <span className="text-xs sm:text-sm xl:text-xs font-bold text-blue-600 dark:text-blue-400">
                                       {day.end_time?.substring(0, 5) || '15:00'}
                                     </span>
                                   </div>

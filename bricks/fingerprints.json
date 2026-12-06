@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T21:01:02.105Z",
+ "created": "2026-12-06T21:46:32.418Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -671,7 +671,7 @@
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "d327f98ad545"
+   "sha": "72fc52da3a94"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -687,7 +687,7 @@
   },
   "src/features/attendance/components/SpecialWorkHoursSection.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "966f5930c8fa"
+   "sha": "880c043c7e92"
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
@@ -699,7 +699,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "2fabab7f1572"
+   "sha": "6e745b7761c5"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -719,7 +719,7 @@
   },
   "src/features/attendance/components/WorkSchedulesTab.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "0d4c54aa297a"
+   "sha": "2743cb50bddb"
   },
   "src/features/attendance/engines/morningAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
@@ -747,7 +747,7 @@
   },
   "src/features/attendance/hooks/useLiveAttendance.ts": {
    "brick": "FE-ATT-01",
-   "sha": "35af9fb5704b"
+   "sha": "c1cdaf2177b5"
   },
   "src/features/attendance/hooks/useServerTime.ts": {
    "brick": "FE-ATT-01",
@@ -767,7 +767,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e5b03e4fdbf0"
+   "sha": "e16026244051"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -1323,7 +1323,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "8acb8e7eeade"
+   "sha": "7fbe5f8bb42d"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",

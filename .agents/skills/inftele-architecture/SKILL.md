@@ -4195,3 +4195,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 2. **التحقق الحتمي على البيانات الحية ([verify-roster-audit-d174.ts](file:///D:/InfTeleKarbala/_archive/tests/verify-roster-audit-d174.ts)):**
    - اجتياز `31/31` اختباراً حتمياً (Unit Assertions) + تدقيق `75/75` يوم عمل/استراحة حياً لجميع موظفي المناوبة في ديسمبر 2026 بصفر مخالفات (`0 invariant violations`).
    - `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-07 00:48 — إصلاح الموقف الحي الأرشيفي، تداخل الجداول العامة، رفع السماحيات كلياً عن الدوام الخاص، وإنشاء قوالب سريعة مخصصة (D175)
+
+1. **إصلاح الموقف الحي والأرشيفي ([attendanceHelpers.ts](file:///D:/InfTeleKarbala/src/lib/attendanceHelpers.ts)، [LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx)، [useLiveAttendance.ts](file:///D:/InfTeleKarbala/src/features/attendance/hooks/useLiveAttendance.ts)):**
+   - **سبب علة `غياب = 0` بعد منتصف الليل:** كان `isBeforeShift` يقارن الساعة الحالية الآن (`00:36 < 08:00`) حتى للأيام الأرشيفية السابقة (`2026-12-03`)، فيُحوّل كافة الغائبين إلى «بانتظار بدء المناوبة». تم حصر `isBeforeShift` بـ `isTodayDate === true` حصراً، وحسم الأيام السابقة غياباً أو معلقاً (`missing_checkout`) فوراً.
+   - **إظهار كافة أصحاب العذر (بعذر) + شمول المشرفين الفعليين:** استبدال `.eq('role', 'user')` بـ `.in('role', ['user', 'admin'])` (مع استبعاد `kiosk` فقط) وإضافة جلب التفرغ الأسبوعي (`employee_weekly_exemptions`) والتعويضيات المعتمدة (`compensatory_days`) وإدراج المناوبين في يوم استراحتهم المجدولة (`on_rest`: `استراحة مناوب`) ضمن بطاقة **`بعذر`** بدلاً من إخفائهم وإخفاء من بصم منهم يوم الاستراحة (`باسل لازم`، `سمير شافي`، `نعمة هاشم`).
+2. **إصلاح تداخل الأيام السبعة في الجداول العامة على الكمبيوتر والتابلت ([WorkSchedulesTab.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/WorkSchedulesTab.tsx)):**
+   - تحويل بطاقة اليوم على الشاشات العريضة (`xl:grid-cols-7`) إلى تخطيط عمودي متمركز (`xl:flex-col xl:items-center`) مع `lg:grid-cols-3` للتابلت و`sm:grid-cols-2`، مما أزال التداخل والقص كلياً.
+3. **إلغاء السماحيات كلياً عن الدوام الخاص + عبارة التنبيه + زر «إنشاء قالب جديد» ([d175_special_zero_grace_and_presets.sql](file:///D:/InfTeleKarbala/_archive/sql/d175_special_zero_grace_and_presets.sql)، [SpecialWorkHoursSection.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SpecialWorkHoursSection.tsx)، [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)، [attendanceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/attendanceService.ts)):**
+   - **كشف ومعالجة السماحيات:** كانت دالة `save_employee_special_schedule` تُدخل `grace_period_minutes = 15` (فحملت الجداول الخاصة الـ 12 الحالية 15 دقيقة سماحية)، وكان `Timesheets.tsx` يقرأ `?? 15`، وكان `attendanceService.ts` يقيّم الدوام الخاص بنافذة الصباحي الاعتيادي (`08:30` / `14:30`). تم تصفير الجداول الـ 12 في DB وتحديث الدالة لتفرض `0` سماحية وتحديث التقرير ومحرك البصمة لاحتساب الأوقات المحددة بدقة (`0` سماحية بداية و`0` تقليص نهاية).
+   - إضافة عبارة **`علماً أن الأوقات لا تخضع للسماحيات`** في الموقع 5، وإضافة زر **`إنشاء قالب جديد`** في الموقع 4 (حقول: اسم القالب + من + إلى) مع حفظ مركزي مشترك عبر دالتي `get_special_work_presets` و`save_special_work_presets` مع بقاء `صباحي كامل` مقفلاً غير قابل للتعديل.
+4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15` | تصفير `12/12` جدول خاص في DB إلى `0`.

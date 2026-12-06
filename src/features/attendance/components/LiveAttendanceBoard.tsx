@@ -180,6 +180,13 @@ export default function LiveAttendanceBoard() {
           label: 'واجب رسمي / إيفاد',
           printLabel: 'واجب رسمي'
         };
+      case 'on_rest':
+        return {
+          bg: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800',
+          dot: 'bg-teal-500',
+          label: 'استراحة / إعفاء رسمي',
+          printLabel: 'استراحة'
+        };
       case 'upcoming_shift':
         return {
           bg: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
@@ -224,7 +231,7 @@ export default function LiveAttendanceBoard() {
       } else if (statusFilter === 'checked_out') {
         matchesStatus = emp.liveStatus === 'checked_out';
       } else if (statusFilter === 'authorized') {
-        matchesStatus = emp.liveStatus === 'on_leave' || emp.liveStatus === 'on_duty';
+        matchesStatus = emp.liveStatus === 'on_leave' || emp.liveStatus === 'on_duty' || emp.liveStatus === 'on_rest';
       } else if (statusFilter === 'late') {
         matchesStatus = emp.liveStatus === 'late' || (!!emp.checkIn && emp.liveStatusLabel.includes('متأخر'));
       } else if (statusFilter === 'absent') {
@@ -279,8 +286,10 @@ export default function LiveAttendanceBoard() {
   const missingCheckout = dutyInfo?.missingCheckout ?? allEmployees.filter(e => e.liveStatus === 'missing_checkout').length;
   const onLeaveCount = dutyInfo?.onLeaveCount ?? allEmployees.filter(e => e.liveStatus === 'on_leave').length;
   const onDutyCount = dutyInfo?.onDutyCount ?? allEmployees.filter(e => e.liveStatus === 'on_duty').length;
+  const onRestCount = dutyInfo?.onRestCount ?? allEmployees.filter(e => e.liveStatus === 'on_rest').length;
+  const excusedTotal = onLeaveCount + onDutyCount + onRestCount;
   const absentCount = dutyInfo?.absentCount ?? allEmployees.filter(e => e.liveStatus === 'absent').length;
-  const coveragePercent = dutyInfo?.coveragePercent ?? Math.round(((totalPresent + onLeaveCount + onDutyCount) / (totalScheduled || 1)) * 100);
+  const coveragePercent = dutyInfo?.coveragePercent ?? Math.round(((totalPresent + excusedTotal) / (totalScheduled || 1)) * 100);
 
   return (
     <div id="live-board-print-root" className="print-area space-y-2 print:space-y-2" ref={printRef}>
@@ -368,7 +377,7 @@ export default function LiveAttendanceBoard() {
         <div className="flex items-center gap-2.5">
           <span className="text-lg sm:text-xl font-black text-white">{coveragePercent}%</span>
           <span className="text-xs text-slate-300 font-medium">
-            ({totalPresent + onLeaveCount + onDutyCount} من {totalScheduled})
+            ({totalPresent + excusedTotal} من {totalScheduled})
           </span>
           <div className="w-20 sm:w-28 bg-white/20 h-1.5 rounded-full overflow-hidden hidden sm:block">
             <div
@@ -468,7 +477,7 @@ export default function LiveAttendanceBoard() {
           }`}
         >
           <span className="text-xs font-bold text-blue-700 dark:text-blue-300 truncate">بعذر</span>
-          <span className="text-base sm:text-lg font-black text-blue-700 dark:text-blue-300 shrink-0">{onLeaveCount + onDutyCount}</span>
+          <span className="text-base sm:text-lg font-black text-blue-700 dark:text-blue-300 shrink-0">{excusedTotal}</span>
         </button>
 
         {/* 6. غياب */}
@@ -630,8 +639,8 @@ export default function LiveAttendanceBoard() {
                       <td className="py-3 px-3 text-center print:py-1.5 print:px-1">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 print:px-1.5 print:py-0.5 rounded-lg text-[11px] print:text-[10px] font-bold border ${cfg.bg}`}>
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 print:hidden ${cfg.dot}`} />
-                          <span className="print:hidden">{cfg.label}</span>
-                          <span className="hidden print:inline whitespace-nowrap">{cfg.printLabel}</span>
+                          <span className="print:hidden">{emp.liveStatus === 'on_rest' ? emp.liveStatusLabel : cfg.label}</span>
+                          <span className="hidden print:inline whitespace-nowrap">{emp.liveStatus === 'on_rest' ? emp.liveStatusLabel : cfg.printLabel}</span>
                         </span>
                       </td>
 
@@ -651,6 +660,10 @@ export default function LiveAttendanceBoard() {
                         ) : emp.notes ? (
                           <span className="text-slate-500 dark:text-slate-400 truncate block max-w-[200px] print:max-w-none print:whitespace-normal print:leading-tight" title={emp.notes}>
                             {emp.notes}
+                          </span>
+                        ) : emp.liveStatus === 'on_rest' ? (
+                          <span className="text-teal-700 dark:text-teal-300 text-[11px] print:text-[10px] font-bold">
+                            {emp.liveStatusLabel}
                           </span>
                         ) : emp.liveStatus === 'upcoming_shift' ? (
                           <span className="text-sky-600 dark:text-sky-400 text-[11px] print:text-[10px]">
@@ -708,6 +721,7 @@ export default function LiveAttendanceBoard() {
                   emp.liveStatus === 'late' ? 'bg-rose-500' :
                   emp.liveStatus === 'on_leave' ? 'bg-blue-500' :
                   emp.liveStatus === 'on_duty' ? 'bg-purple-500' :
+                  emp.liveStatus === 'on_rest' ? 'bg-teal-500' :
                   emp.liveStatus === 'upcoming_shift' ? 'bg-sky-400' : 'bg-red-500'
                 }`} />
 

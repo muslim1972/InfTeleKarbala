@@ -745,7 +745,7 @@ export const attendanceRecordService = {
 
       const { data: sd } = await supabase
         .from('work_schedule_days')
-        .select('is_rest_day, is_morning, is_evening, is_night')
+        .select('is_rest_day, is_morning, is_evening, is_night, start_time, end_time')
         .eq('schedule_id', profile.work_schedule_id)
         .eq('day_of_week', dayOfWeek)
         .maybeSingle();
@@ -930,10 +930,41 @@ export const attendanceRecordService = {
       target_slot: targetSlot
     };
 
-    // فحص الحضور الصباحي قبل 6:00 ص لموظفي الصباحي (تحذير تفاعلي بدلاً من الحظر القاطع)
+    const isSpecialSchedule = Boolean(
+      workSchedule?.type === 'special' || workSchedule?.name?.includes('دوام خاص')
+    );
+
+    // نوافذ الدوام الفعلية للتقييم: الدوام الخاص لا يخضع للسماحيات نهائياً (0 دقيقة بداية و0 دقيقة تقليص نهاية)
+    const evalDutyWindows = (() => {
+      if (isSpecialSchedule && currentScheduleDay?.start_time && currentScheduleDay?.end_time) {
+        const sStr = String(currentScheduleDay.start_time).substring(0, 5);
+        const eStr = String(currentScheduleDay.end_time).substring(0, 5);
+        const [sh, sm] = sStr.split(':').map(Number);
+        const [eh, em] = eStr.split(':').map(Number);
+        if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
+          const sMins = sh * 60 + sm;
+          const eMins = eh * 60 + em;
+          return {
+            ...dutyWindows,
+            morningStart: sStr,
+            morningEnd: eStr,
+            morningStartMinutes: sMins,
+            morningEndMinutes: eMins,
+            morningOnTimeLimitMinutes: sMins,       // صفر سماحية تأخير
+            morningEarlyLeaveLimitMinutes: eMins,   // صفر سماحية خروج مبكر
+            morningEarlyPunchMinMinutes: Math.max(0, sMins - 120),
+            morningCheckInWindowStartMinutes: Math.max(0, sMins - 30),
+            morningCheckoutMaxMinutes: eMins + 60,
+          };
+        }
+      }
+      return dutyWindows;
+    })();
+
+    // فحص الحضور الصباحي قبل بداية النطاق المبكر لموظفي الصباحي (تحذير تفاعلي بدلاً من الحظر القاطع)
     if (shiftType === 'morning' && !record && !bypassLeaveWarning && !isRestDay) {
       const { checkMorningEarlyPunchAllowed } = await import('../engines/morningAttendanceEngine');
-      const earlyCheck = checkMorningEarlyPunchAllowed(nowIso);
+      const earlyCheck = checkMorningEarlyPunchAllowed(nowIso, evalDutyWindows);
       if (!earlyCheck.allowed) {
         throw new LeaveDayPunchWarning({
           id: 'morning_before_six_am',
@@ -991,7 +1022,7 @@ export const attendanceRecordService = {
         (approvedLeavesData || []) as any,
         { isRestDay, isOfficialHoliday, isCompensatory, label: dayTypeLabel },
         false,
-        dutyWindows
+        evalDutyWindows
       );
 
       updates = {
@@ -1239,13 +1270,15 @@ export const attendanceRecordService = {
         const isRestDay = daySchedule ? daySchedule.is_rest_day : (dayOfWeek === 5 || dayOfWeek === 6);
         
         if (!isRestDay) {
-          const defaultStart = scheduleData.type === 'special'
+          const isSpecialCheckIn = scheduleData.type === 'special' || Boolean(scheduleData.name?.includes('دوام خاص'));
+          const defaultStart = isSpecialCheckIn
             ? (daySchedule?.start_time || scheduleData.start_time || '08:00')
             : (checkInWindows.isOverridden ? checkInWindows.morningStart : (daySchedule?.start_time || scheduleData.start_time || '08:00'));
           const [hours, minutes] = defaultStart.split(':').map(Number);
           const currentMins = bDate.getHours() * 60 + bDate.getMinutes();
           const startMins = hours * 60 + minutes;
-          const graceMins = scheduleData.grace_period_minutes ?? 30;
+          // الدوام الخاص لا يخضع للسماحيات إطلاقاً (0 دقيقة)
+          const graceMins = isSpecialCheckIn ? 0 : (scheduleData.grace_period_minutes ?? 30);
           
           if (currentMins > startMins + graceMins) {
             initialStatus = 'late';
