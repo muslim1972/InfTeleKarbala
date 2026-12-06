@@ -24,6 +24,12 @@ import {
   type LeaveRequestLite
 } from '../services/leaveIntegrationService';
 import { getTimesheetDayStatus, getTimesheetSmartNotes } from '../utils/timesheetStatusHelper';
+import {
+  bucketEmployeeRealPunchesByBaghdadDate,
+  projectDayPunches,
+  buildProjectedRecord,
+  getBaghdadDateParts
+} from '../utils/timesheetPunchProjector';
 
 // ─── جدولة آمنة لاستمرار التصدير في التبويبات الخلفية ───
 // requestAnimationFrame لا يُطلق إطلاقاً عند إخفاء التبويبة (تجمّد كامل للحلقة)،
@@ -543,12 +549,15 @@ export default function Timesheets() {
 
     result.forEach(group => {
        const newRecords = [];
-       const recordsByDay: Record<number, any[]> = {};
+       // تجميع كل البصمات الحقيقية للموظف حسب اليوم التقويمي الفعلي بتوقيت بغداد (00:00..23:59)
+       // بحيث تُرحَّل أي بصمة بعد 00:00 (مثل 00:01 أو 00:40 أو 08:00) تلقائياً لليوم التالي وتُسقَط البصمات الوسطى في إثبات 1..4
+       const punchesByDate = bucketEmployeeRealPunchesByBaghdadDate(group.records);
+       const baseRecordByDate = new Map<string, any>();
        group.records.forEach(r => {
-           const dt = new Date(r.check_in || r.created_at);
-           const day = dt.getDate();
-           if (!recordsByDay[day]) recordsByDay[day] = [];
-           recordsByDay[day].push(r);
+           const parts = getBaghdadDateParts(r.check_in || r.created_at);
+           if (parts && !baseRecordByDate.has(parts.dateStr)) {
+             baseRecordByDate.set(parts.dateStr, r);
+           }
        });
 
        const empScheduleId = group.employee?.work_schedule_id;
@@ -556,20 +565,34 @@ export default function Timesheets() {
        for (let day = 1; day <= 31; day++) {
            if (day <= daysInMonth) {
                const currentDateObj = new Date(year, month - 1, day);
+               const prevDateObj = new Date(year, month - 1, day - 1);
+               const dateStrKey = format(currentDateObj, 'yyyy-MM-dd');
                const shiftInfo = getShiftInfo(empScheduleId, currentDateObj.toISOString(), group.employee?.id);
+               const prevShiftInfo = getShiftInfo(empScheduleId, prevDateObj.toISOString(), group.employee?.id);
                const isExemption = shiftInfo.hasExemption;
                const dayType = isExemption ? 'تفرغ' : getDayTypeStr(currentDateObj, shiftInfo.schedule);
                const isRestOrHoliday = isExemption || dayType === 'استراحة' || dayType.startsWith('عطلة') || dayType === 'تفرغ';
 
-               if (recordsByDay[day] && recordsByDay[day].length > 0) {
-                   const rec = recordsByDay[day][0];
+               const baseRec = baseRecordByDate.get(dateStrKey);
+               const projection = projectDayPunches({
+                 dateStrKey,
+                 currentDateObj,
+                 dayType,
+                 shiftInfo,
+                 prevShiftInfo,
+                 punchesByDate,
+                 baseRecord: baseRec
+               });
+
+               if (projection.totalRealPunchCount > 0) {
+                   const rec = buildProjectedRecord(baseRec, projection, dateStrKey);
                    newRecords.push(rec);
 
-                   const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut);
+                   const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
+                   const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut, shiftKind);
                    let defMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-                   const ovtMins = isRestOrHoliday ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut);
+                   const ovtMins = isRestOrHoliday ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
 
-                   const dateStrKey = format(currentDateObj, 'yyyy-MM-dd');
                    const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
                    if (dayLeave) {
                      rec.dayLeave = dayLeave;
@@ -600,7 +623,6 @@ export default function Timesheets() {
                    const isWorkingDay = !isExemption && dayType === 'يوم عمل';
 
                    // ─── تكامل الإجازات: هل اليوم مغطى بإجازة معتمدة (يوم كامل)؟ ───
-                   const dateStrKey = format(currentDateObj, 'yyyy-MM-dd');
                    const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
 
                    if (dayLeave) {
@@ -768,7 +790,7 @@ export default function Timesheets() {
           }
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in;
+          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
           
           const expectedCheckout = shiftInfo.expectedOut;
           const expectedCheckin = shiftInfo.expectedIn;
@@ -790,9 +812,10 @@ export default function Timesheets() {
             rec.notes.includes('امتداد شفت ليلة الأمس') ||
             rec.notes.includes('خفارة ممتدة')
           ));
-          const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout);
+          const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
+          const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
           const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout);
+          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
           
           // Verification logic
           let verifyMethod = 'يدوي';
@@ -1208,7 +1231,7 @@ export default function Timesheets() {
         
         const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
         const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-        const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in;
+        const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
         
         const expectedCheckout = shiftInfo.expectedOut;
         const expectedCheckin = shiftInfo.expectedIn;
@@ -1230,9 +1253,10 @@ export default function Timesheets() {
           rec.notes.includes('امتداد شفت ليلة الأمس') ||
           rec.notes.includes('خفارة ممتدة')
         ));
-        const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout);
+        const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
+        const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
         const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-        const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout);
+        const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
         
         let verifyMethod = 'يدوي';
         if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
@@ -1601,7 +1625,7 @@ export default function Timesheets() {
                           }
                           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
                           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-                          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in;
+                          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
                           const expectedCheckout = shiftInfo.expectedOut;
                           const expectedCheckin = shiftInfo.expectedIn;
                           
@@ -1622,9 +1646,10 @@ export default function Timesheets() {
                             rec.notes.includes('امتداد شفت ليلة الأمس') ||
                             rec.notes.includes('خفارة ممتدة')
                           ));
-                          const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout);
+                          const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
+                          const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
                           const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-                          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout);
+                          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
                           
                           let verifyMethod = 'يدوي';
                           if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
@@ -1642,15 +1667,16 @@ export default function Timesheets() {
                           // ─── تكامل الإجازات: يوم إجازة أدى فيه الموظف دواماً → عرض الأوقات بالبرتقالي ───
                           const isLeaveOvertimeDay = hasLeaveOvertimeNote(rec.notes);
 
-                          // ─── لقطات اليوم كاملة ───
-                          const daySnaps = extractPunchSnapshots(rec);
+                          // ─── لقطات اليوم كاملة (تطابق 1:1 مع البصمات الحقيقية لليوم بلا صور خروج افتراضي) ───
+                          const daySnaps = rec._projection?.snapshots || extractPunchSnapshots(rec);
                           const checkInUrl = rec.check_in_snapshot_url || '';
                           const restSnaps = checkInUrl
-                            ? daySnaps.filter((s) => s.url !== checkInUrl)
+                            ? daySnaps.filter((s: any) => s.url !== checkInUrl)
                             : daySnaps;
+                          const isVirtualSnapshotBlocked = Boolean(rec.check_out_is_virtual || rec._isMidnightVirtual);
                           const lastSnapUrl = restSnaps.length
                             ? restSnaps[restSnaps.length - 1].url
-                            : rec.check_out_snapshot_url;
+                            : (!isVirtualSnapshotBlocked ? rec.check_out_snapshot_url : null);
                           const openCheckoutSeat = () => {
                             if (restSnaps.length > 1) {
                               setPunchGallery({ items: restSnaps, title: `${group.employee.full_name} — ${dateStr}` });
@@ -1761,7 +1787,7 @@ export default function Timesheets() {
                                       <span 
                                         key={nIdx} 
                                         className={`inline-block px-1.5 py-0.5 rounded ${
-                                          notePart.includes('⚠️') || notePart.includes('بصمة افتراضية') || notePart.includes('بدون بصمة')
+                                          notePart.includes('⚠️') || notePart.includes('بصمة افتراضية') || notePart.includes('بصمة منتصف الليل') || notePart.includes('بدون بصمة')
                                             ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-900/40'
                                             : notePart.includes('🚨')
                                             ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-900/40'

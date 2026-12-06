@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T10:52:54.221Z",
+ "created": "2026-12-06T11:58:32.890Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -691,11 +691,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "cb9fa173c7c2"
+   "sha": "1da75c4c758d"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "59feea0c199d"
+   "sha": "2b0213f4fa78"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -727,7 +727,7 @@
   },
   "src/features/attendance/engines/rosterAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1f358cc99339"
+   "sha": "e2ef9bd2694b"
   },
   "src/features/attendance/hooks/useAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -763,7 +763,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "196c0e0e3c46"
+   "sha": "85c180a3dfce"
   },
   "src/features/attendance/services/geofenceService.ts": {
    "brick": "FE-ATT-01",
@@ -791,7 +791,7 @@
   },
   "src/features/attendance/services/timesheetService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "115d64749fd3"
+   "sha": "1397a34f59a8"
   },
   "src/features/attendance/services/webauthnService.ts": {
    "brick": "FE-ATT-01",
@@ -807,7 +807,7 @@
   },
   "src/features/attendance/utils/attendanceCalc.ts": {
    "brick": "FE-ATT-01",
-   "sha": "459e05688592"
+   "sha": "84f1fde0a429"
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
@@ -845,9 +845,13 @@
    "brick": "FE-ATT-01",
    "sha": "7f8d5aea2f61"
   },
+  "src/features/attendance/utils/timesheetPunchProjector.ts": {
+   "brick": "FE-ATT-01",
+   "sha": "b5af4a9ed9fa"
+  },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "f1e005d325d9"
+   "sha": "4d2abc62cc86"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",

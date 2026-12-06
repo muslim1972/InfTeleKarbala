@@ -17,6 +17,12 @@ import {
   formatDurationDot
 } from '../utils/attendanceCalc';
 import { getTimesheetDayStatus, getTimesheetSmartNotes } from '../utils/timesheetStatusHelper';
+import {
+  bucketEmployeeRealPunchesByBaghdadDate,
+  projectDayPunches,
+  buildProjectedRecord,
+  getBaghdadDateParts
+} from '../utils/timesheetPunchProjector';
 import { resolveEffectiveDutyWindows, minutesToHHMM, parseTimeToMinutes } from '../utils/shiftScheduleUtils';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 
@@ -214,17 +220,40 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
         let absenceCount = 0;
         let leaveCount = 0;
 
+        const punchesByDate = bucketEmployeeRealPunchesByBaghdadDate(records);
+        const baseRecordByDate = new Map<string, any>();
+        records.forEach((r: any) => {
+          const parts = getBaghdadDateParts(r.check_in || r.created_at);
+          if (parts && !baseRecordByDate.has(parts.dateStr)) {
+            baseRecordByDate.set(parts.dateStr, r);
+          }
+        });
+
         for (let d = 1; d <= daysInMonth; d++) {
           const dateObj = new Date(year, month - 1, d, 12, 0, 0);
           if (dateObj > today) break;
 
           const dKey = format(dateObj, 'yyyy-MM-dd');
-          const rec = records.find(r => r.check_in && r.check_in.substring(0, 10) === dKey);
+          const prevDateObj = new Date(year, month - 1, d - 1, 12, 0, 0);
+          const prevKey = format(prevDateObj, 'yyyy-MM-dd');
           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
           const shiftInfo = getShiftInfo(dKey + 'T12:00:00');
+          const prevShiftInfo = getShiftInfo(prevKey + 'T12:00:00');
           const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
           const dayLeaveItem = dayLeaves.find(l => coversDate(l, dKey));
           const dayTimeLeaves = timeLeaves.filter(l => coversDate(l, dKey));
+
+          const baseRec = baseRecordByDate.get(dKey);
+          const projection = projectDayPunches({
+            dateStrKey: dKey,
+            currentDateObj: dateObj,
+            dayType,
+            shiftInfo,
+            prevShiftInfo,
+            punchesByDate,
+            baseRecord: baseRec
+          });
+          const rec = projection.totalRealPunchCount > 0 ? buildProjectedRecord(baseRec, projection, dKey) : null;
 
           if (!rec) {
             const isWorking = dayType === 'يوم عمل';
@@ -281,7 +310,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           }
 
           const isPastDay = dateObj.toDateString() !== today.toDateString();
-          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in;
+          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const outTime = rec.check_out ? format(parseISO(rec.check_out), 'HH:mm') : (isForgotCheckout ? shiftInfo.expectedOut : '--:--');
 
@@ -292,9 +321,10 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             rec.notes.includes('خفارة ممتدة')
           ));
 
-          const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut);
+          const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
+          const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut, shiftKind);
           const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut);
+          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
 
           totalWorkMins += netMins;
           totalDeficit += deficitMins;

@@ -4,8 +4,12 @@ import { startOfMonth, endOfMonth } from 'date-fns';
 export const timesheetService = {
   async getMonthlyTimesheets(year: number, month: number, departmentId?: string, employeeId?: string, governorate?: string) {
     // month is 1-indexed (1 = Jan, 12 = Dec)
-    const start = startOfMonth(new Date(year, month - 1)).toISOString();
-    const end = endOfMonth(new Date(year, month - 1)).toISOString();
+    // نوسّع نافذة الاستعلام ±1 يوم بتوقيت بغداد لاستيعاب شفتات الخفر العابرة لمنتصف الليل في أول وآخر الشهر،
+    // ثم يوزّع المحرك timesheetPunchProjector كل بصمة على يومها التقويمي الفعلي (00:00..23:59) حصراً.
+    const monthStart = startOfMonth(new Date(year, month - 1));
+    const monthEnd = endOfMonth(new Date(year, month - 1));
+    const start = new Date(monthStart.getTime() - 24 * 3600 * 1000).toISOString();
+    const end = new Date(monthEnd.getTime() + 24 * 3600 * 1000).toISOString();
 
     let query = supabase
       .from('attendance_records')

@@ -364,8 +364,23 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  // ب) لديه بصمة دخول فقط بدون بصمة خروج
+  // ب) لديه بصمة دخول فقط بدون بصمة خروج حقيقية
   if (rec.check_in && !rec.check_out) {
+    // يوم الخفر الأول المتصل ببصمة منتصف الليل في اليوم التالي (00:00–00:30): دوام متصل أصولياً
+    if (rec._midnightVerifiedOnNextDay) {
+      if (rec.status === 'late' || dynamicLateMins > 0) {
+        return {
+          text: 'متأخر',
+          badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
+          style: 'color: #b45309; font-weight: bold;'
+        };
+      }
+      return {
+        text: 'دوام متصل (خفر)',
+        badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold',
+        style: 'color: #047857; font-weight: bold;'
+      };
+    }
     if (isToday) {
       return {
         text: 'قيد الدوام',
@@ -373,14 +388,24 @@ export function getTimesheetDayStatus(params: {
         style: 'color: #0284c7; font-weight: bold;'
       };
     }
+    // توحيد معاملة غياب بصمة الخروج في يوم ماضٍ — نفس الحالة بغض النظر عن حالة الدخول
     return {
-      text: 'بدون خروج',
-      badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
+      text: 'بصمة افتراضية',
+      badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-400 font-bold',
       style: 'color: #e11d48; font-weight: bold;'
     };
   }
 
-  // ج) بصمة خروج افتراضية من النظام
+  // ج) بصمة منتصف الليل الافتراضية (لمناوب الخفر الذي لم يبصم في نافذة 23:30–00:30)
+  if (rec._isMidnightVirtual) {
+    return {
+      text: 'بصمة منتصف الليل',
+      badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-400 font-bold',
+      style: 'color: #e11d48; font-weight: bold;'
+    };
+  }
+
+  // د) بصمة خروج افتراضية من النظام
   if (isVirtualCheckoutRecord(rec)) {
     return {
       text: 'بصمة افتراضية',
@@ -575,12 +600,14 @@ export function getTimesheetSmartNotes(params: {
     }
   }
 
-  // 8. بصمة الخروج الافتراضية أو غياب بصمة الخروج (صياغة مهنية مختصرة ومرة واحدة فقط)
-  if (isVirtualCheckoutRecord(rec)) {
+  // 8. بصمة الخروج الافتراضية أو غياب بصمة الخروج أو بصمة منتصف الليل (معزولة تماماً عن الدخول وبصياغة واحدة حتمية)
+  if (rec._isMidnightVirtual) {
+    notes.push('بصمة منتصف الليل افتراضية');
+  } else if (isVirtualCheckoutRecord(rec)) {
     notes.push('بصمة افتراضية لعدم وجود بصمة خروج');
-  } else if (!isRestOrHoliday && rec.check_in && !rec.check_out && !rec._isEmpty) {
+  } else if (!isRestOrHoliday && rec.check_in && !rec.check_out && !rec._isEmpty && !rec._midnightVerifiedOnNextDay) {
     if (isPastDay) {
-      notes.push('⚠️ بدون بصمة خروج');
+      notes.push('بصمة افتراضية لعدم وجود بصمة خروج');
     } else if (isToday && !isMandatoryLeave) {
       notes.push('قيد الدوام');
     }

@@ -671,29 +671,8 @@ export const attendanceRecordService = {
     if (error) throw error;
     
     const record = data?.[0] as AttendanceRecord | undefined;
-    if (record && Array.isArray(record.raw_punches) && record.raw_punches.length > 0) {
-      const { categorizePunches } = await import('../utils/punchCategorizer');
-      const recat = categorizePunches(record.raw_punches);
-      
-      // Auto-heal only if a missing slot was discovered, without erasing existing fields
-      const needsHeal = 
-        (!record.check_in && recat.check_in) ||
-        (!record.time_leave_out && recat.time_leave_out) ||
-        (!record.time_leave_return && recat.time_leave_return) ||
-        (!record.check_out && recat.check_out);
-
-      if (needsHeal) {
-        const healUpdates: Partial<AttendanceRecord> = { ...recat };
-        if (record.check_in) healUpdates.check_in = record.check_in;
-        if (record.check_out) healUpdates.check_out = record.check_out;
-        if (record.time_leave_out) healUpdates.time_leave_out = record.time_leave_out;
-        if (record.time_leave_return) healUpdates.time_leave_return = record.time_leave_return;
-        healUpdates.raw_punches = record.raw_punches;
-
-        const updatedData = await this.saveSecure(employeeId, record.id, healUpdates);
-        if (updatedData) return updatedData as AttendanceRecord;
-      }
-    }
+    // دالة قراءة صرفة (Read-Only): يُحظر استدعاء categorizePunches/saveSecure هنا لأنها كانت
+    // تُبدّل أوقات الخانات الوسطى بتوقيت السيرفر الحالي وتُفسد بصمات المناوبين والصباحيين.
     return record;
   },
 

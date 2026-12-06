@@ -4124,3 +4124,23 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - ضبط أبعاد أعمدة جدول PDF (`التاريخ واليوم: 94px`، `الدوام: 48px`، `الحالة: 82px`، `الملاحظات: ~416px`) لمنع قص التواريخ والحالات مع الحفاظ على صفحة A4 أفقية واحدة لكل موظف.
    - إصلاح شرط تلوين الخروج بالأحمر (`isEarlyOut`) حتى لا يتلوّن الانصراف النظامي (`14:30`) بالأحمر لمجرد وجود تأخير صباحي.
 4. **التحقق:** محاكاة جميع سجلات نوفمبر وديسمبر الحقيقية ناجحة 100% | `tsc`: `0` أخطاء | `OPS-03`: `357/357` (`487` بصمة) | `OPS-04`: `15/15` | `vite build`: ناجح.
+
+
+---
+
+### 2026-12-06 15:00 — انعقاد اللجنة الخماسية (جلسة 171): إسقاط البصمات اليومي بحد 00:00 الصارم، توحيد الخروج الافتراضي، تطهير صور الخروج الافتراضي، وإصلاح بصمة منتصف الليل للخفر (D171)
+
+1. **إنشاء محرك الإسقاط اليومي النقي ([timesheetPunchProjector.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetPunchProjector.ts) — `FE-ATT-01`):**
+   - فرض الحد التقويمي القاطع **00:00 بتوقيت بغداد (`00:00`–`23:59`)**: ترحيل أي بصمة بعد 00:00 (مثل `00:01`، `00:40`، `08:00`) حتمياً إلى صف اليوم التالي كأول بصمة حتى للسجلات التاريخية التي كانت عالقة في صف الأمس.
+   - إسقاط جميع البصمات الحقيقية لليوم بترتيب زمني تصاعدي صارم على الخانات الـ 6 (`دخول` | `إثبات 1..4` | `خروج`) لتحقيق تطابق **1:1** بين عدد الصور وعدد التوقيتات (علاج اختفاء `09:21` يوم `2026-11-09` و`13:30` يوم `2026-11-12` و`18:07` يوم `2026-12-05`).
+   - تطبيق قاعدة نافذة منتصف الليل الموحّدة (**ساعة كاملة: `23:30`–`00:30` ببصمة واحدة**) لشفتات الخفر: إن وُجدت قبل `00:00` تُلحق باليوم الأول، وإن وُجدت بعد `00:00` تُلحق باليوم الثاني ويتصل الدوام دون بصمة افتراضية، وإن فُقدت طوال الساعة تُحقن **`23:59`** حمراء بملاحظة **`بصمة منتصف الليل افتراضية`**.
+2. **توحيد الخروج الافتراضي وإيقاف فساد auto-heal:**
+   - [timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts): فصل معاملة الخروج عن الدخول وتوحيد أي يوم عمل ماضٍ بلا بصمة خروج حقيقية على `بصمة افتراضية` / `بصمة افتراضية لعدم وجود بصمة خروج`، مع دعم `بصمة منتصف الليل افتراضية` و`دوام متصل (خفر)`.
+   - [attendanceCalc.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/attendanceCalc.ts): عدم خصم `إثبات 1..4` من ساعات المناوبين (`shiftType === 'shift'`) وتجاهل بصمة منتصف الليل الافتراضية في احتساب نقص الخروج.
+   - [attendanceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/attendanceService.ts): إزالة `auto-heal` التخريبي من `getTodayByEmployeeId` (التي كانت تستدعي `categorizePunches` القديم وتكتب توقيت اللحظة فوق `time_leave_out`).
+   - [rosterAttendanceEngine.ts](file:///D:/InfTeleKarbala/src/features/attendance/engines/rosterAttendanceEngine.ts): ضبط تسكين خانات `connected_night_evening` بترتيب زمني تصاعدي صارم (`00:00` → `23:59`) مع قياس تأخير الشفت المسائي من أول بصمة مسائية.
+   - [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)، [SupervisedEmployeeReportModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedEmployeeReportModal.tsx)، و[timesheetService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/timesheetService.ts): ربط التقارير والشاشة والـ PDF بمحرك الإسقاط النقي وتوسيع نطاق الاستعلام ±1 يوم لاستيعاب شفتات الخفر العابرة لحدود الشهر، وحظر عرض `check_out_snapshot_url` على البصمات الافتراضية.
+3. **إصلاحات PostgreSQL على خادم الإنتاج ([d171_roster_midnight_and_snapshot_fix.sql](file:///D:/InfTeleKarbala/_archive/sql/d171_roster_midnight_and_snapshot_fix.sql)):**
+   - تحصين `link_recovered_snapshot` بشرط `COALESCE(check_out_is_virtual, false) = false` لمنع إلصاق صور التعافي بخروج افتراضي، وتطهير **`280`** سجلاً تاريخياً ملوثاً بـ `check_out_snapshot_url` على خروج افتراضي.
+   - إصلاح `closeout_prev_day_attendance` لحظر كتابة أي وقت من اليوم التالي (`08:00` أو `now()`) في صف الأمس لشفتات الخفر، والاعتماد على فحص نافذة `23:30–00:30` وحقن `23:59` (`بصمة منتصف الليل افتراضية`) فقط عند غيابها.
+4. **التحقق:** محاكاة جميع السجلات الحقيقية ناجحة 100% | `tsc`: `0` أخطاء | `OPS-03`: `358/358` (`488` بصمة) | `OPS-04`: `15/15` | `vite build`: ناجح.

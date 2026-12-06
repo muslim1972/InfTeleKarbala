@@ -53,35 +53,38 @@ export function computeWorkedMinutes(
 
   let totalMins = Math.max(0, differenceInMinutes(outTime, inTime));
 
-  // خصم فترات الإجازة الزمنية الأولى
-  if (record.time_leave_out && record.time_leave_return) {
-    const leaveOut = parseISO(record.time_leave_out);
-    const leaveReturn = parseISO(record.time_leave_return);
-    if (isValid(leaveOut) && isValid(leaveReturn)) {
-      const leaveMins = Math.max(0, differenceInMinutes(leaveReturn, leaveOut));
-      totalMins = Math.max(0, totalMins - leaveMins);
+  // خصم فترات المغادرة المؤقتة (للموظف الصباحي فقط — للمناوب تُعد بصمات إثبات تواجد داخل الشفت ولا تُخصم)
+  if (shiftType !== 'shift') {
+    // خصم فترات الإجازة الزمنية الأولى
+    if (record.time_leave_out && record.time_leave_return) {
+      const leaveOut = parseISO(record.time_leave_out);
+      const leaveReturn = parseISO(record.time_leave_return);
+      if (isValid(leaveOut) && isValid(leaveReturn)) {
+        const leaveMins = Math.max(0, differenceInMinutes(leaveReturn, leaveOut));
+        totalMins = Math.max(0, totalMins - leaveMins);
+      }
+    } else if (record.time_leave_out && !record.time_leave_return && !record.check_out) {
+      const leaveOut = parseISO(record.time_leave_out);
+      if (isValid(leaveOut)) {
+        const leaveMins = Math.max(0, differenceInMinutes(toTime || new Date(), leaveOut));
+        totalMins = Math.max(0, totalMins - leaveMins);
+      }
     }
-  } else if (record.time_leave_out && !record.time_leave_return && !record.check_out) {
-    const leaveOut = parseISO(record.time_leave_out);
-    if (isValid(leaveOut)) {
-      const leaveMins = Math.max(0, differenceInMinutes(toTime || new Date(), leaveOut));
-      totalMins = Math.max(0, totalMins - leaveMins);
-    }
-  }
 
-  // خصم فترات الإجازة الزمنية الثانية
-  if (record.time_leave_out_2 && record.time_leave_return_2) {
-    const leaveOut2 = parseISO(record.time_leave_out_2);
-    const leaveReturn2 = parseISO(record.time_leave_return_2);
-    if (isValid(leaveOut2) && isValid(leaveReturn2)) {
-      const leaveMins2 = Math.max(0, differenceInMinutes(leaveReturn2, leaveOut2));
-      totalMins = Math.max(0, totalMins - leaveMins2);
-    }
-  } else if (record.time_leave_out_2 && !record.time_leave_return_2 && !record.check_out) {
-    const leaveOut2 = parseISO(record.time_leave_out_2);
-    if (isValid(leaveOut2)) {
-      const leaveMins2 = Math.max(0, differenceInMinutes(toTime || new Date(), leaveOut2));
-      totalMins = Math.max(0, totalMins - leaveMins2);
+    // خصم فترات الإجازة الزمنية الثانية
+    if (record.time_leave_out_2 && record.time_leave_return_2) {
+      const leaveOut2 = parseISO(record.time_leave_out_2);
+      const leaveReturn2 = parseISO(record.time_leave_return_2);
+      if (isValid(leaveOut2) && isValid(leaveReturn2)) {
+        const leaveMins2 = Math.max(0, differenceInMinutes(leaveReturn2, leaveOut2));
+        totalMins = Math.max(0, totalMins - leaveMins2);
+      }
+    } else if (record.time_leave_out_2 && !record.time_leave_return_2 && !record.check_out) {
+      const leaveOut2 = parseISO(record.time_leave_out_2);
+      if (isValid(leaveOut2)) {
+        const leaveMins2 = Math.max(0, differenceInMinutes(toTime || new Date(), leaveOut2));
+        totalMins = Math.max(0, totalMins - leaveMins2);
+      }
     }
   }
 
@@ -158,7 +161,7 @@ export function computeDeficitMinutes(
     if (lateMins > effectiveGrace) deficit += lateMins;
   }
 
-  if (record.check_out && !record.check_out_is_virtual) {
+  if (record.check_out && !record.check_out_is_virtual && !(record as any)._isMidnightVirtual) {
     const checkOutDate = parseISO(record.check_out);
     if (isValid(checkOutDate)) {
       let effectiveEnd = earlyLeaveEndOverride || scheduleEnd;
