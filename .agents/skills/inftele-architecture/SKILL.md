@@ -4105,3 +4105,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - `Supavisor Pooler`: `POOLER_MAX_CLIENT_CONN = 1000` (كان `100`)، `POOLER_DEFAULT_POOL_SIZE = 60` (كان `20`)، `POOLER_DB_POOL_SIZE = 20` (كان `5`).
    - `PostgREST`: `PGRST_DB_POOL = 60` (كان `10`) | `GoTrue Auth`: `GOTRUE_DB_MAX_POOL_SIZE = 40` (كان `10`) | `Kong`: `worker_connections = 8192`، `nofile = 65535`، `upstream_keepalive_pool_size = 128`.
 4. **التحقق:** جميع الحاويات `healthy` | `OPS-04`: **15/15** | فحص HTTPS الحي لـ `face-api shard1` و`/` ناجح مع Brotli + Immutable Cache.
+
+
+---
+
+### 2026-12-06 13:55 — انعقاد اللجنة الخماسية (جلسة 170): إعادة هندسة محرك ملاحظات وحالات التقارير ديناميكياً وإصلاح بتر الدقيقة الواحدة وعنوان الصور وتوازن PDF (D170)
+
+1. **إعادة الاحتساب الديناميكي وتطهير النصوص التاريخية ([timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts)):**
+   - تحويل `getTimesheetSmartNotes` و`getTimesheetDayStatus` إلى مصدر حقيقة ديناميكي خالص يُعيد احتساب الملاحظات والحالات عند كل طلب تقرير (للأشهر السابقة كشهر نوفمبر والحالي واللاحق) اعتماداً على أوقات البصمة الخام (`check_in` / `check_out`) وضوابط الشفت الأحدث، دون الاعتماد على نصوص `rec.notes` أو `check_out_virtual_reason` القديمة المترسبة في قاعدة البيانات.
+   - توحيد ملاحظة البصمة الافتراضية بعبارة مهنية موجزة واحدة فقط: **`بصمة افتراضية لعدم وجود بصمة خروج`** (إزالة التكرار الثلاثي وحذف مصطلحات الكود الداخلي مثل `عدد البصمات فردي` و`وُضعت آلياً`).
+   - إزالة عبارة `بانتظار مراجعة وقرار المشرف` من تقارير البصمة (حصرها بالإشعارات) وتوحيد ملاحظة تجاوز الساعتين بـ `⚠️ تأخير تجاوز الساعتين (X ساعات و Y دقيقة)` دون ازدواج مع `إجازة اعتيادية إجبارية`.
+   - بناء مُنقٍّ صارم (`extractManualNotesOnly`) يستبعد جميع قوالب النظام القديمة المولدة آلياً ويبقي فقط الملاحظات اليدوية/الاستثنائية الصرفة.
+2. **علاج بتر الثواني ورصد الدقيقة الواحدة ([attendanceCalc.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/attendanceCalc.ts) و[timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts)):**
+   - استبدال `differenceInMinutes` (المتأثر ببتر الثواني؛ مثلاً `14:29:59` مقابل `14:30:00` = `0`) بمقارنة دقائق الساعة المعروضة (`HH:MM`) في `computeDeficitMinutes` و`computeLateMinutes` و`computeWallClockNetEarlyMins` و`computeWallClockNetLateMins`.
+   - ضمان رصد الخروج المبكر حتى لدقيقة واحدة (`14:29` → `النقص = 0.01`، `الحالة = نقص ساعات`، `الملاحظات = ⚠️ خروج مبكر (1 دقيقة)`، ولا يُوسم أبداً بـ `دوام مكتمل`)، مع احترام صفر سماحية للمناوبين.
+3. **تصحيح عنوان نافذة الصور وتوازن PDF ([Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx) و[SupervisedEmployeeReportModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedEmployeeReportModal.tsx)):**
+   - تعديل حالة `selectedImage` لتحمل العنوان السياقي: المصغّرة اليمنى تفتح بعنوان **`بصمة حضور`**، والمصغّرة اليسرى (سواء صورة واحدة أو معرض متعدد) تفتح بعنوان **`بصمات أخرى`**.
+   - ضبط أبعاد أعمدة جدول PDF (`التاريخ واليوم: 94px`، `الدوام: 48px`، `الحالة: 82px`، `الملاحظات: ~416px`) لمنع قص التواريخ والحالات مع الحفاظ على صفحة A4 أفقية واحدة لكل موظف.
+   - إصلاح شرط تلوين الخروج بالأحمر (`isEarlyOut`) حتى لا يتلوّن الانصراف النظامي (`14:30`) بالأحمر لمجرد وجود تأخير صباحي.
+4. **التحقق:** محاكاة جميع سجلات نوفمبر وديسمبر الحقيقية ناجحة 100% | `tsc`: `0` أخطاء | `OPS-03`: `357/357` (`487` بصمة) | `OPS-04`: `15/15` | `vite build`: ناجح.

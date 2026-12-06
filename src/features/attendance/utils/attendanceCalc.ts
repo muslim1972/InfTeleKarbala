@@ -1,6 +1,7 @@
 import { differenceInMinutes, parseISO, isValid, format } from 'date-fns';
 import type { AttendanceRecord } from '../types';
 import type { ShiftType } from './shiftRules';
+import { parseTimeToMinutes } from './shiftScheduleUtils';
 
 export type LiveStatus = 'working' | 'on_break' | 'late' | 'checked_out' | 'absent' | 'not_checked_in';
 
@@ -106,29 +107,28 @@ export function formatDurationDot(minutes: number): string {
   return formatDurationArabic(minutes);
 }
 
-// Compute if late based on schedule and shift type
+// Compute if late based on schedule and shift type (wall-clock HH:MM to prevent second-truncation mismatch)
 export function computeLateMinutes(
   checkIn: string | undefined, 
   scheduleStart: string | undefined, 
-  gracePeriod: number = 0
+  gracePeriod?: number
 ): number {
   if (!checkIn || !scheduleStart) return 0;
   
   const checkInDate = parseISO(checkIn);
   if (!isValid(checkInDate)) return 0;
-  
-  const expectedStartStr = `${format(checkInDate, 'yyyy-MM-dd')}T${scheduleStart}`;
-  const expectedStartDate = parseISO(expectedStartStr);
-  if (!isValid(expectedStartDate)) return 0;
 
-  let effectiveGrace = gracePeriod;
-  if (scheduleStart === '08:00') {
-    effectiveGrace = Math.max(gracePeriod, 30);
+  const expectedStartMins = parseTimeToMinutes(scheduleStart, 8 * 60);
+  const inClockMins = checkInDate.getHours() * 60 + checkInDate.getMinutes();
+
+  let effectiveGrace = typeof gracePeriod === 'number' ? gracePeriod : 0;
+  if (typeof gracePeriod !== 'number' && scheduleStart === '08:00') {
+    effectiveGrace = 30;
   } else if (scheduleStart === '14:30' || scheduleStart === '20:00') {
     effectiveGrace = 0; // Strict handover time
   }
 
-  const diff = differenceInMinutes(checkInDate, expectedStartDate);
+  const diff = inClockMins - expectedStartMins;
   if (diff > effectiveGrace) {
     return diff;
   }
@@ -139,7 +139,7 @@ export function computeDeficitMinutes(
   record: AttendanceRecord,
   scheduleStart: string | undefined,
   scheduleEnd: string | undefined,
-  gracePeriod: number = 0,
+  gracePeriod?: number,
   earlyLeaveEndOverride?: string
 ): number {
   if (!scheduleStart || !scheduleEnd || !record.check_in) return 0;
@@ -148,20 +148,17 @@ export function computeDeficitMinutes(
   
   const checkInDate = parseISO(record.check_in);
   if (isValid(checkInDate)) {
-    const expectedStartStr = `${format(checkInDate, 'yyyy-MM-dd')}T${scheduleStart}`;
-    const expectedStartDate = parseISO(expectedStartStr);
-    if (isValid(expectedStartDate)) {
-      let effectiveGrace = gracePeriod;
-      if (scheduleStart === '08:00' && gracePeriod === 0) {
-        effectiveGrace = 30;
-      }
-      
-      const lateMins = differenceInMinutes(checkInDate, expectedStartDate);
-      if (lateMins > effectiveGrace) deficit += lateMins;
-    }
+    const expectedStartMins = parseTimeToMinutes(scheduleStart, 8 * 60);
+    const inClockMins = checkInDate.getHours() * 60 + checkInDate.getMinutes();
+    const effectiveGrace = typeof gracePeriod === 'number'
+      ? gracePeriod
+      : (scheduleStart === '08:00' ? 30 : 0);
+
+    const lateMins = inClockMins - expectedStartMins;
+    if (lateMins > effectiveGrace) deficit += lateMins;
   }
 
-  if (record.check_out) {
+  if (record.check_out && !record.check_out_is_virtual) {
     const checkOutDate = parseISO(record.check_out);
     if (isValid(checkOutDate)) {
       let effectiveEnd = earlyLeaveEndOverride || scheduleEnd;
@@ -169,10 +166,14 @@ export function computeDeficitMinutes(
         effectiveEnd = '14:30';
       }
 
-      const expectedEndStr = `${format(checkOutDate, 'yyyy-MM-dd')}T${effectiveEnd}`;
-      const expectedEndDate = parseISO(expectedEndStr);
-      if (isValid(expectedEndDate)) {
-        const earlyMins = differenceInMinutes(expectedEndDate, checkOutDate);
+      const startMins = parseTimeToMinutes(scheduleStart, 8 * 60);
+      const endMins = parseTimeToMinutes(effectiveEnd, 14 * 60 + 30);
+      const isOvernightShift = endMins < startMins;
+      const sameDayCheckout = isValid(checkInDate) && format(checkOutDate, 'yyyy-MM-dd') === format(checkInDate, 'yyyy-MM-dd');
+
+      if (!(isOvernightShift && sameDayCheckout)) {
+        const outClockMins = checkOutDate.getHours() * 60 + checkOutDate.getMinutes();
+        const earlyMins = endMins - outClockMins;
         if (earlyMins > 0) deficit += earlyMins;
       }
     }
@@ -203,7 +204,7 @@ export function computeOvertimeMinutes(
   }
 
   // إذا كان خروج افتراضي مغلق عند 15:00، لا يوجد إضافي
-  if (record.notes?.includes('خروج نهائي افتراضي')) {
+  if (record.check_out_is_virtual || record.notes?.includes('خروج نهائي افتراضي')) {
     return 0;
   }
 

@@ -306,13 +306,11 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           else if (rec.check_in_location) verifyMethod = 'موقع';
           else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
 
-          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.check_out_is_virtual;
-          const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي');
+          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+          const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
           const isEarlyOut = Boolean(
-            rec.check_out && !isRestOrHoliday && (
-              (parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)) ||
-              (deficitMins > 0 && rec.check_out) ||
-              rec.notes?.includes('خروج مبكر')
+            rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+              parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
             )
           );
 

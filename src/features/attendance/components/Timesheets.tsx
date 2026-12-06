@@ -163,7 +163,7 @@ export default function Timesheets() {
       });
     }
   }, [expandedEmp]);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedImage, setSelectedImage] = useState<{ url: string; title: string } | null>(null);
   // معرض اللقطات المطوية: يفتح من مقعد الخروج عند تعدد لقطات اليوم (بدون أي حذف)
   const [punchGallery, setPunchGallery] = useState<{ items: PunchGalleryItem[]; title: string } | null>(null);
 
@@ -666,21 +666,21 @@ export default function Timesheets() {
             <table style="width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; margin-bottom: 3px;">
               <thead>
                 <tr style="background-color: #f3f4f6; color: #111827;">
-                  <th style="border: 1px solid #d1d5db; width: 72px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">التاريخ واليوم</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 48px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">نوع اليوم</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">التحقق</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 42px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الدوام</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 94px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">التاريخ واليوم</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 46px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">نوع اليوم</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 32px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">التحقق</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 48px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الدوام</span></th>
 
-                  <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">دخول</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 1</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 2</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 3</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 40px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 4</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">خروج</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 38px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الصافي</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 36px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">النقص</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 36px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الإضافي</span></th>
-                  <th style="border: 1px solid #d1d5db; width: 42px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الحالة</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">دخول</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 1</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 2</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 3</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">إثبات 4</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">خروج</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الصافي</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">النقص</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 34px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الإضافي</span></th>
+                  <th style="border: 1px solid #d1d5db; width: 82px; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الحالة</span></th>
                   <th style="border: 1px solid #d1d5db; height: 18px; line-height: 18px; font-size: 8px; font-weight: bold; padding: 0;"><span style="position: relative; top: -1px;">الملاحظات</span></th>
                 </tr>
               </thead>
@@ -804,13 +804,11 @@ export default function Timesheets() {
           // ─── تكامل الإجازات: يوم إجازة أدى فيه الموظف دواماً → عرض الأوقات بالبرتقالي ───
           const isLeaveOvertimeDay = hasLeaveOvertimeNote(rec.notes);
           const leaveOvertimeColor = 'color: #ea580c; font-weight: bold;';
-          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.check_out_is_virtual;
-          const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي');
+          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+          const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
           const isEarlyOut = Boolean(
-            rec.check_out && !isRestOrHoliday && (
-              (parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)) ||
-              (deficitMins > 0 && rec.check_out) ||
-              rec.notes?.includes('خروج مبكر')
+            rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+              parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
             )
           );
           const isOvertimePending = Boolean(
@@ -849,10 +847,10 @@ export default function Timesheets() {
           });
 
           const isOutsideLocation = smartNotes.includes('خارج موقع') || (rec.notes && rec.notes.includes('خارج موقع'));
-          const notesStyle = (isVirtualIn || isVirtualOut || isOutsideLocation) 
-            ? 'font-size: 7.5px; color: #e11d48; font-weight: bold;' 
-            : smartNotes.includes('⚠️') 
-            ? 'font-size: 7.5px; color: #ea580c; font-weight: bold;' 
+          const notesStyle = (isVirtualIn || isVirtualOut || isOutsideLocation || smartNotes.includes('بصمة افتراضية'))
+            ? 'font-size: 7.5px; color: #e11d48; font-weight: bold;'
+            : smartNotes.includes('⚠️')
+            ? 'font-size: 7.5px; color: #ea580c; font-weight: bold;'
             : 'font-size: 7.5px;';
 
           html += `
@@ -1241,13 +1239,11 @@ export default function Timesheets() {
         else if (rec.check_in_location) verifyMethod = 'موقع';
         else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
 
-        const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.check_out_is_virtual;
-        const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي');
+        const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+        const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
         const isEarlyOut = Boolean(
-          rec.check_out && !isRestOrHoliday && (
-            (parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)) ||
-            (deficitMins > 0 && rec.check_out) ||
-            rec.notes?.includes('خروج مبكر')
+          rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+            parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
           )
         );
         const isOvertimePending = Boolean(
@@ -1659,7 +1655,7 @@ export default function Timesheets() {
                             if (restSnaps.length > 1) {
                               setPunchGallery({ items: restSnaps, title: `${group.employee.full_name} — ${dateStr}` });
                             } else if (lastSnapUrl) {
-                              setSelectedImage(lastSnapUrl);
+                              setSelectedImage({ url: lastSnapUrl, title: 'بصمات أخرى' });
                             }
                           };
 
@@ -1689,13 +1685,11 @@ export default function Timesheets() {
                             timeLeaves: dayTimeLeaves
                           });
 
-                          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.check_out_is_virtual;
-                          const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي');
+                          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+                          const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
                           const isEarlyOut = Boolean(
-                            rec.check_out && !isRestOrHoliday && (
-                              (expectedCheckin === '08:00' && parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < 14 * 60 + 30) ||
-                              (deficitMins > 0 && rec.check_out) ||
-                              rec.notes?.includes('خروج مبكر')
+                            rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+                              parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
                             )
                           );
                           const isOvertimePending = Boolean(
@@ -1723,8 +1717,8 @@ export default function Timesheets() {
                               <td className="px-2 py-2 min-w-[100px]">
                                 <div className="flex items-center justify-center gap-1">
                                   {rec.check_in_snapshot_url ? (
-                                    <div role="button" tabIndex={0} onClick={() => setSelectedImage(rec.check_in_snapshot_url!)} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير صورة الدخول">
-                                      <img src={rec.check_in_snapshot_url} alt="دخول" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
+                                    <div role="button" tabIndex={0} onClick={() => setSelectedImage({ url: rec.check_in_snapshot_url!, title: 'بصمة حضور' })} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير بصمة الحضور">
+                                      <img src={rec.check_in_snapshot_url} alt="بصمة حضور" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
                                     </div>
                                   ) : (
                                     <div className="w-10 h-10 shrink-0 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700" />
@@ -1732,8 +1726,8 @@ export default function Timesheets() {
                                   
                                   {lastSnapUrl ? (
                                     <div className="relative shrink-0">
-                                      <div role="button" tabIndex={0} onClick={openCheckoutSeat} className="relative group overflow-hidden rounded-md border-2 border-teal-100 dark:border-teal-900/30 hover:border-teal-500 dark:hover:border-teal-500 transition-all w-10 h-10 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title={restSnaps.length > 1 ? `لقطات ما بعد الدخول (${restSnaps.length}) — انقر لعرض القائمة` : 'تكبير صورة الخروج'}>
-                                        <img src={lastSnapUrl} alt="خروج" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
+                                      <div role="button" tabIndex={0} onClick={openCheckoutSeat} className="relative group overflow-hidden rounded-md border-2 border-teal-100 dark:border-teal-900/30 hover:border-teal-500 dark:hover:border-teal-500 transition-all w-10 h-10 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title={restSnaps.length > 1 ? `بصمات أخرى (${restSnaps.length}) — انقر لعرض القائمة` : 'تكبير بصمات أخرى'}>
+                                        <img src={lastSnapUrl} alt="بصمات أخرى" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
                                       </div>
                                       {restSnaps.length > 1 && (
                                         <span className="absolute -top-1.5 -left-1.5 z-10 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold shadow ring-2 ring-white dark:ring-slate-900" title={`${restSnaps.length} لقطات ما بعد الدخول لهذا اليوم`}>
@@ -1767,7 +1761,7 @@ export default function Timesheets() {
                                       <span 
                                         key={nIdx} 
                                         className={`inline-block px-1.5 py-0.5 rounded ${
-                                          notePart.includes('⚠️') || notePart.includes('نقص')
+                                          notePart.includes('⚠️') || notePart.includes('بصمة افتراضية') || notePart.includes('بدون بصمة')
                                             ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-900/40'
                                             : notePart.includes('🚨')
                                             ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-900/40'
@@ -1805,25 +1799,25 @@ export default function Timesheets() {
         <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 pb-28 md:pb-32 overflow-y-auto" onClick={() => setSelectedImage(null)}>
           <div className="relative max-w-lg w-full bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="p-4 flex justify-between items-center border-b dark:border-slate-700">
-              <h3 className="font-bold text-slate-800 dark:text-white">صورة الحضور</h3>
+              <h3 className="font-bold text-slate-800 dark:text-white">{selectedImage.title}</h3>
               <button onClick={() => setSelectedImage(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
                 <X className="w-6 h-6 text-slate-500" />
               </button>
             </div>
             <div className="p-4 flex justify-center bg-slate-50 dark:bg-slate-900">
-              <img src={selectedImage} alt="لقطة الحضور" className="max-w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700" />
+              <img src={selectedImage.url} alt={selectedImage.title} className="max-w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700" />
             </div>
           </div>
         </div>
       )}
 
-      {/* معرض لقطات اليوم المطوية — يفتح من مقعد الخروج عند تعدد اللقطات (بلا أي حذف) */}
+      {/* معرض لقطات اليوم المطوية — يفتح من مقعد البصمات الأخرى عند تعدد اللقطات (بلا أي حذف) */}
       {punchGallery && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 pb-28 md:pb-32 overflow-y-auto" onClick={() => setPunchGallery(null)}>
           <div className="relative max-w-lg w-full bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="p-4 flex justify-between items-center border-b dark:border-slate-700">
               <div className="min-w-0">
-                <h3 className="font-bold text-slate-800 dark:text-white">لقطات البصمات ({punchGallery.items.length})</h3>
+                <h3 className="font-bold text-slate-800 dark:text-white">بصمات أخرى ({punchGallery.items.length})</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{punchGallery.title}</p>
               </div>
               <button onClick={() => setPunchGallery(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors shrink-0">
@@ -1837,7 +1831,7 @@ export default function Timesheets() {
                     key={`${snap.url}-${idx}`}
                     role="button"
                     tabIndex={0}
-                    onClick={() => { setSelectedImage(snap.url); setPunchGallery(null); }}
+                    onClick={() => { setSelectedImage({ url: snap.url, title: 'بصمات أخرى' }); setPunchGallery(null); }}
                     className="group cursor-pointer text-center"
                     title={`تكبير لقطة ${snap.time}`}
                   >

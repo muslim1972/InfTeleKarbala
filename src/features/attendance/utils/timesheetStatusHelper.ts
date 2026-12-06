@@ -13,8 +13,216 @@ export interface SmartNoteItem {
 }
 
 /**
+ * تنسيق المدة باللغة العربية بأسلوب إداري موجز ودقيق
+ */
+function formatMinsAr(totalMins: number): string {
+  const mins = Math.max(0, Math.round(totalMins));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+
+  const formatHours = (hours: number) => {
+    if (hours === 1) return 'ساعة';
+    if (hours === 2) return 'ساعتان';
+    if (hours >= 3 && hours <= 10) return `${hours} ساعات`;
+    return `${hours} ساعة`;
+  };
+
+  const formatMinutes = (minutes: number) => {
+    if (minutes >= 3 && minutes <= 10) return `${minutes} دقائق`;
+    return `${minutes} دقيقة`;
+  };
+
+  if (h > 0 && m > 0) return `${formatHours(h)} و ${formatMinutes(m)}`;
+  if (h > 0) return formatHours(h);
+  return formatMinutes(m);
+}
+
+/**
+ * هل السجل يمثل امتداد خفارة ليلة الأمس؟
+ */
+function isShiftExtensionRecord(rec: any): boolean {
+  return Boolean(
+    rec?.notes && (
+      rec.notes.includes('انصراف خفارة ممتدة') ||
+      rec.notes.includes('امتداد شفت ليلة الأمس') ||
+      rec.notes.includes('خفارة ممتدة')
+    )
+  );
+}
+
+/**
+ * هل السجل يحمل بصمة خروج افتراضية من النظام؟
+ */
+function isVirtualCheckoutRecord(rec: any): boolean {
+  return Boolean(
+    rec?.check_out_is_virtual ||
+    rec?.notes?.includes('خروج نهائي افتراضي') ||
+    rec?.notes?.includes('بصمة خروج افتراضية')
+  );
+}
+
+/**
+ * حساب صافي دقائق التأخير ديناميكياً بالساعة/الدقيقة المعروضة (HH:MM) دون بتر الثواني
+ */
+function computeWallClockNetLateMins(params: {
+  rec: any;
+  shiftInfo?: any;
+  hasApprovedDayLeave: boolean;
+  isMandatoryLeave: boolean;
+  isRestOrHoliday: boolean;
+}): number {
+  const { rec, shiftInfo, hasApprovedDayLeave, isMandatoryLeave, isRestOrHoliday } = params;
+  if (!rec?.check_in || rec._isEmpty || !shiftInfo?.expectedIn || isRestOrHoliday) return 0;
+  if (isShiftExtensionRecord(rec)) return 0;
+
+  // إجازة معتمدة عادية (غير إجبارية) لغير المناوب المتعدد الشفتات لا يُحتسب معها تأخير صباحي
+  if (hasApprovedDayLeave && !isMandatoryLeave && !shiftInfo.isRoster) {
+    return 0;
+  }
+
+  try {
+    const inDate = parseISO(rec.check_in);
+    if (!isValid(inDate)) return 0;
+
+    let expectedTimeStr: string = shiftInfo.expectedIn;
+    // إذا كان الموظف مناوباً ولديه إجازة معتمدة، تسقط النوبة الأولى ونقارن بوقت النوبة التالية
+    if (hasApprovedDayLeave && !isMandatoryLeave && shiftInfo.isRoster) {
+      if (shiftInfo.isEvening && shiftInfo.isNight) {
+        expectedTimeStr = '20:00';
+      } else if (shiftInfo.isMorning && shiftInfo.isEvening) {
+        expectedTimeStr = '14:30';
+      } else {
+        return 0;
+      }
+    }
+
+    const expectedInMins = parseTimeToMinutes(expectedTimeStr, 8 * 60);
+    const inClockMins = inDate.getHours() * 60 + inDate.getMinutes();
+    const grace = typeof shiftInfo.graceMinutes === 'number'
+      ? shiftInfo.graceMinutes
+      : (!shiftInfo.isRoster && expectedTimeStr === '08:00' ? 30 : 0);
+
+    const netLate = (inClockMins - expectedInMins) - grace;
+    return netLate > 0 ? netLate : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * حساب صافي دقائق الخروج المبكر ديناميكياً بالساعة/الدقيقة المعروضة (HH:MM)
+ * يعالج بتر الثواني بحيث يُرصد حتى الخروج المبكر بدقيقة واحدة (مثلاً 14:29 مقابل 14:30)
+ */
+function computeWallClockNetEarlyMins(params: {
+  rec: any;
+  currentDateObj: Date;
+  shiftInfo?: any;
+  isRestOrHoliday: boolean;
+}): number {
+  const { rec, currentDateObj, shiftInfo, isRestOrHoliday } = params;
+  if (!rec?.check_out || rec._isEmpty || isRestOrHoliday || !shiftInfo) return 0;
+  if (isVirtualCheckoutRecord(rec)) return 0;
+
+  try {
+    const outDate = parseISO(rec.check_out);
+    if (!isValid(outDate)) return 0;
+
+    if (shiftInfo.isRoster && shiftInfo.isNight) {
+      // في اليوم الأول للخفر لا يُحسب الخروج المبكر لأن الشفت مستمر لليوم التالي بعد 00:00
+      if (format(outDate, 'yyyy-MM-dd') === format(currentDateObj, 'yyyy-MM-dd')) {
+        return 0;
+      }
+      const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
+      const outClockMins = outDate.getHours() * 60 + outDate.getMinutes();
+      const early = nightOutMins - outClockMins;
+      return early > 0 ? early : 0;
+    }
+
+    const effectiveEndStr: string | undefined =
+      shiftInfo.earlyLeaveEnd ||
+      (!shiftInfo.isRoster && shiftInfo.expectedOut?.startsWith('15:00') ? '14:30' : shiftInfo.expectedOut);
+
+    if (!effectiveEndStr) return 0;
+
+    const startMins = parseTimeToMinutes(shiftInfo.expectedIn, 8 * 60);
+    const endMins = parseTimeToMinutes(effectiveEndStr, 14 * 60 + 30);
+    const isOvernight = endMins < startMins;
+    if (isOvernight && format(outDate, 'yyyy-MM-dd') === format(currentDateObj, 'yyyy-MM-dd')) {
+      return 0;
+    }
+
+    const outClockMins = outDate.getHours() * 60 + outDate.getMinutes();
+    const early = endMins - outClockMins;
+    return early > 0 ? early : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * تنقية الملاحظات المخزنة تاريخياً في قاعدة البيانات (rec.notes):
+ * تزيل كافة النصوص التلقائية القديمة ومصطلحات الكود الداخلي وتُبقي فقط الملاحظات اليدوية/الاستثنائية الصالحة.
+ */
+function extractManualNotesOnly(rawNotes: string | undefined | null): string[] {
+  if (!rawNotes || !rawNotes.trim()) return [];
+
+  const LEGACY_AUTO_PATTERNS: RegExp[] = [
+    /خروج نهائي افتراضي/i,
+    /بصمة خروج افتراضية/i,
+    /دخول اولي افتراضي/i,
+    /دخول أولي افتراضي/i,
+    /عدد البصمات فردي/i,
+    /لم يثبت الموظف بصمة الخروج/i,
+    /اعتُمدت آخر بصمة/i,
+    /اعتمدت آخر بصمة/i,
+    /تأخير صباحي/i,
+    /تأخير في الحضور/i,
+    /تأخر في الحضور/i,
+    /تأخر عن استلام الشفت/i,
+    /تأخير عن استلام الشفت/i,
+    /مغادرة مبكرة/i,
+    /خروج مبكر/i,
+    /إجازة اعتيادية إجبارية/i,
+    /إجازة إجبارية/i,
+    /إجازة زمنية/i,
+    /تجاهل إجازة زمنية/i,
+    /تثبيت بطلب الموظف/i,
+    /طلب الموظف/i,
+    /جهاز غير معتمد/i,
+    /حضور مثبت للشفت/i,
+    /استراحة مجدولة/i,
+    /انصراف خفارة ممتدة/i,
+    /امتداد شفت ليلة الأمس/i,
+    /استكمال خفارة/i,
+    /دوام إضافي في يوم إجازة/i,
+    /توجد بصمات إضافية/i,
+    /هناك ساعات إضافية/i,
+    /بانتظار مراجعة وقرار المشرف/i,
+  ];
+
+  const segments = rawNotes
+    .split('|')
+    .map((seg) => seg.trim())
+    .filter(Boolean);
+
+  const kept: string[] = [];
+  for (const seg of segments) {
+    // إذا كان الجزء كله من النصوص التلقائية أو القديمة المُعاد حسابها ديناميكياً -> يُهمل بالكامل
+    if (LEGACY_AUTO_PATTERNS.some((rx) => rx.test(seg))) {
+      continue;
+    }
+    const cleaned = seg.replace(/^\(|\)$/g, '').trim();
+    if (cleaned.length > 2 && !kept.includes(cleaned)) {
+      kept.push(cleaned);
+    }
+  }
+  return kept;
+}
+
+/**
  * تحديد الحالة الدقيقة لليوم في تقرير البصمة (Timesheets)
  * مع الحذف النهائي والتام لكلمة "حاضر" من القاموس
+ * وإعادة الاحتساب الديناميكي لكل شهر (الحالي والشهور السابقة) وفق أحدث الضوابط
  */
 export function getTimesheetDayStatus(params: {
   rec: any;
@@ -52,12 +260,28 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  // 2. إجازة رسمية معتمدة (يوم كامل)
-  if (dayLeave || rec.leaveLabel || rec.notes?.includes('إجازة اعتيادية إجبارية')) {
-    const isMandatory = Boolean(dayLeave?.is_mandatory || dayLeave?.reason?.includes('إجازة اعتيادية إجبارية') || rec.notes?.includes('إجازة اعتيادية إجبارية'));
+  const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
+
+  // حساب التأخير الديناميكي لاكتشاف التأخر المتجاوز للساعتين حتى لو كانت الملاحظة القديمة غير مكتملة
+  const isMandatoryFlag = Boolean(
+    dayLeave?.is_mandatory ||
+    dayLeave?.reason?.includes('إجازة اعتيادية إجبارية') ||
+    rec.notes?.includes('إجازة اعتيادية إجبارية')
+  );
+  const hasApprovedDayLeave = Boolean(dayLeave || rec.leaveLabel);
+  const dynamicLateMins = computeWallClockNetLateMins({
+    rec,
+    shiftInfo,
+    hasApprovedDayLeave,
+    isMandatoryLeave: isMandatoryFlag,
+    isRestOrHoliday
+  });
+
+  // 2. إجازة رسمية معتمدة (يوم كامل) أو تأخر تجاوز الساعتين
+  if (hasApprovedDayLeave || isMandatoryFlag) {
     const label = rec.leaveLabel || (dayLeave?.leave_type === 'sick' ? 'مرضية' : 'اعتيادية');
 
-    if (isMandatory) {
+    if (isMandatoryFlag) {
       return {
         text: 'تأخر يتطلب المراجعة',
         badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
@@ -87,19 +311,10 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
-
   // 3. يوم استراحة أو عطلة
   if (isRestOrHoliday) {
     if (rec.check_in && !rec._isEmpty) {
-      // فحص هل البصمة تمثل استكمال خفارة ليلة الأمس للمناوبين
-      const isShiftExtension = Boolean(rec.notes && (
-        rec.notes.includes('انصراف خفارة ممتدة') || 
-        rec.notes.includes('امتداد شفت ليلة الأمس') ||
-        rec.notes.includes('خفارة ممتدة')
-      ));
-
-      if (isShiftExtension) {
+      if (isShiftExtensionRecord(rec)) {
         return {
           text: 'خفارة ممتدة',
           badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border border-teal-300 font-bold',
@@ -152,14 +367,12 @@ export function getTimesheetDayStatus(params: {
   // ب) لديه بصمة دخول فقط بدون بصمة خروج
   if (rec.check_in && !rec.check_out) {
     if (isToday) {
-      // اليوم جاري والموظف مسجل دخول وفي موقع عمله
       return {
         text: 'قيد الدوام',
         badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 border border-sky-300 font-bold',
         style: 'color: #0284c7; font-weight: bold;'
       };
     }
-    // اليوم انتهى دون بصمة خروج
     return {
       text: 'بدون خروج',
       badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
@@ -167,63 +380,49 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  // ج) لديه دخول وخروج مكتملين
-  // بصمة خروج افتراضية حمراء (وُضعت آلياً بنهاية الدوام لأن عدد البصمات فردي ولم يثبت خروج نهائي)
-  if (rec.check_out_is_virtual) {
+  // ج) بصمة خروج افتراضية من النظام
+  if (isVirtualCheckoutRecord(rec)) {
     return {
-      text: 'بصمة خروج افتراضية',
+      text: 'بصمة افتراضية',
       badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-400 font-bold',
       style: 'color: #e11d48; font-weight: bold;'
     };
   }
-  if (rec.notes?.includes('خروج نهائي افتراضي')) {
+
+  // د) تأخير تجاوز الساعتين (ديناميكياً)
+  if (dynamicLateMins > 120) {
     return {
-      text: 'خروج افتراضي',
+      text: 'تأخر يتطلب المراجعة',
       badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
-      style: 'color: #d97706; font-weight: bold;'
+      style: 'color: #b45309; font-weight: bold;'
     };
   }
 
-  // فحص الخروج المبكر الصريح (خصوصاً في الخفر والمناوبات)
-  if (rec.check_out && shiftInfo) {
-    try {
-      const outDate = parseISO(rec.check_out);
-      if (isValid(outDate)) {
-        if (shiftInfo.isRoster && shiftInfo.isNight) {
-          // في اليوم الأول للخفر لا يُحسب الخروج المبكر لأن الشفت مستمر لليوم التالي بعد 00:00
-          if (format(outDate, 'yyyy-MM-dd') !== format(currentDateObj, 'yyyy-MM-dd')) {
-            const expectedOutDate = new Date(currentDateObj);
-            expectedOutDate.setDate(expectedOutDate.getDate() + 1);
-            const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
-            expectedOutDate.setHours(Math.floor(nightOutMins / 60), nightOutMins % 60, 0, 0);
-            const earlyMins = differenceInMinutes(expectedOutDate, outDate);
-            if (earlyMins > 120) {
-              return {
-                text: 'مغادرة الخفر مبكراً',
-                badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
-                style: 'color: #e11d48; font-weight: bold;'
-              };
-            }
-          }
-        } else if (shiftInfo.expectedOut) {
-          const expectedOutStr = `${format(outDate, 'yyyy-MM-dd')}T${shiftInfo.expectedOut}`;
-          const expDate = parseISO(expectedOutStr);
-          if (isValid(expDate)) {
-            const earlyMins = differenceInMinutes(expDate, outDate);
-            if (earlyMins > 60) {
-              return {
-                text: 'انصراف مبكر',
-                badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
-                style: 'color: #e11d48; font-weight: bold;'
-              };
-            }
-          }
-        }
-      }
-    } catch { }
+  // هـ) فحص الخروج المبكر الديناميكي (بدقة الدقيقة الواحدة)
+  const dynamicEarlyMins = computeWallClockNetEarlyMins({
+    rec,
+    currentDateObj,
+    shiftInfo,
+    isRestOrHoliday
+  });
+
+  if (shiftInfo?.isRoster && shiftInfo.isNight && dynamicEarlyMins > 120) {
+    return {
+      text: 'مغادرة الخفر مبكراً',
+      badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
+      style: 'color: #e11d48; font-weight: bold;'
+    };
   }
 
-  if (rec.status === 'late') {
+  if (dynamicEarlyMins > 60) {
+    return {
+      text: 'انصراف مبكر',
+      badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
+      style: 'color: #e11d48; font-weight: bold;'
+    };
+  }
+
+  if (rec.status === 'late' || dynamicLateMins > 0) {
     return {
       text: 'متأخر',
       badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
@@ -231,7 +430,7 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  if (deficitMins > 0) {
+  if (dynamicEarlyMins > 0 || deficitMins > 0) {
     return {
       text: 'نقص ساعات',
       badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold',
@@ -248,7 +447,8 @@ export function getTimesheetDayStatus(params: {
 }
 
 /**
- * توليد الملاحظات الذكية والمتفاعلة تفصيلياً مع منطق التطبيق
+ * توليد الملاحظات الذكية ديناميكياً من أوقات البصمة الفعلية وأحدث الضوابط
+ * (تُعرض النتيجة الإدارية المختصرة فقط — بلا تكرار وبلا مصطلحات كود داخلي وبلا نصوص قديمة عالقة)
  */
 export function getTimesheetSmartNotes(params: {
   rec: any;
@@ -270,186 +470,134 @@ export function getTimesheetSmartNotes(params: {
 
   // 1. الدوام في يوم استراحة أو عطلة
   if (isRestOrHoliday && rec.check_in && !rec._isEmpty) {
-    const isShiftExtension = Boolean(rec.notes && (
-      rec.notes.includes('انصراف خفارة ممتدة') || 
-      rec.notes.includes('امتداد شفت ليلة الأمس') ||
-      rec.notes.includes('خفارة ممتدة')
-    ));
-
-    if (isShiftExtension) {
-      notes.push('انصراف خفارة ممتدة (استكمال شفت ليلة الأمس)');
+    if (isShiftExtensionRecord(rec)) {
+      notes.push('انصراف خفارة ممتدة');
+    } else if (dayType === 'استراحة') {
+      notes.push('دوام في يوم استراحة');
     } else {
-      if (dayType === 'استراحة') {
-        notes.push('دوام في يوم استراحة (يُحتسب كإضافي)');
-      } else {
-        notes.push(`دوام في عطلة (${dayType}) - يُحتسب كإضافي`);
-      }
+      notes.push(`دوام في ${dayType}`);
     }
   }
 
-  // 1.5. تفرغ رسمي أسبوعي معتمد
+  // 2. تفرغ رسمي أسبوعي معتمد
   if (shiftInfo?.hasExemption || rec.leaveLabel === 'تفرغ رسمي' || shiftInfo?.label === 'تفرغ') {
     if (rec.check_in && !rec._isEmpty) {
-      notes.push('دوام إضافي/تطوعي في يوم تفرغ رسمي معتمد');
+      notes.push('دوام في يوم تفرغ رسمي');
     } else {
-      notes.push('معفى أصولياً بموجب أمر التفرغ الأسبوعي المعتمد');
+      notes.push('تفرغ رسمي معتمد');
     }
   }
 
-  // 2. إجازة اليوم الكامل
-  const isMandatoryLeave = Boolean(dayLeave?.is_mandatory || dayLeave?.reason?.includes('إجازة اعتيادية إجبارية') || rec.notes?.includes('إجازة اعتيادية إجبارية'));
-  const daysCount = dayLeave?.days_count || (shiftInfo?.isNight ? 2 : 1);
+  // 3. إجازة اليوم الكامل المعتمدة (غير الإجبارية؛ التأخر > ساعتين يُعالج موحداً في البند 6 منعاً للتكرار)
+  const isMandatoryLeave = Boolean(
+    dayLeave?.is_mandatory ||
+    dayLeave?.reason?.includes('إجازة اعتيادية إجبارية') ||
+    rec.notes?.includes('إجازة اعتيادية إجبارية')
+  );
+  const hasApprovedDayLeave = Boolean(dayLeave || rec.leaveLabel);
 
-  if (dayLeave || rec.leaveLabel || isMandatoryLeave) {
+  if (hasApprovedDayLeave && !isMandatoryLeave) {
     const label = rec.leaveLabel || (dayLeave?.leave_type === 'sick' ? 'مرضية' : 'اعتيادية');
-    if (isMandatoryLeave) {
-      notes.push(`⚠️ تأخر تجاوز الساعتين (${daysCount === 2 ? 'شفت الخفر' : 'شفت اعتيادي'}) — بانتظار مراجعة وقرار المشرف`);
-    } else if (rec.check_in && !rec._isEmpty) {
+    if (rec.check_in && !rec._isEmpty) {
       if (shiftInfo?.isRoster && (shiftInfo.isEvening || shiftInfo.isNight)) {
-        notes.push(`إجازة معتمدة (${label}) أسقطت الشفت الأول + حضور الشفت التالي`);
+        notes.push(`إجازة (${label}) للشفت الأول وحضور للشفت التالي`);
       } else {
-        notes.push(`⚠️ دوام متعارض مع إجازة معتمدة (${label})`);
+        notes.push(`⚠️ دوام أثناء إجازة (${label})`);
       }
     } else {
-      notes.push(`متمتع بـ (${label}) معتمدة أصولياً`);
+      notes.push(`إجازة معتمدة (${label})`);
     }
   }
 
-  // 3. الإجازات الزمنية المعتمدة
+  // 4. الإجازات الزمنية المعتمدة
   if (timeLeaves.length > 0) {
     timeLeaves.forEach(tl => {
       const dur = tl.time_duration_minutes || 0;
-      // استبعاد الملغاة أو ذات المدة 0
       if (dur <= 0 || tl.status === 'canceled') return;
       let timeRange = '';
       if (tl.leave_start_time && tl.leave_end_time) {
         timeRange = ` من ${tl.leave_start_time.substring(0, 5)} إلى ${tl.leave_end_time.substring(0, 5)}`;
       }
-      notes.push(`إجازة زمنية معتمدة (${dur} دقيقة${timeRange})`);
+      notes.push(`إجازة زمنية (${dur} دقيقة${timeRange})`);
     });
   }
 
-  // 4. بصمات بطلب الموظف (حالات الطوارئ)
+  // 5. بصمات بطلب الموظف (حالات الطوارئ) + جهاز غير معتمد
   if (rec.notes?.includes('تثبيت بطلب الموظف') || rec.notes?.includes('طلب الموظف')) {
-    const match = rec.notes?.match(/تثبيت بطلب الموظف:\s*([^)]+)/);
+    const match = rec.notes?.match(/تثبيت بطلب الموظف:\s*([^)|]+)/);
     const reason = match ? match[1].trim() : 'وضع طارئ';
-    notes.push(`⚠️ ثبتت بطلب الموظف: ${reason} (رُفعت للمسؤول)`);
+    notes.push(`⚠️ تثبيت بطلب الموظف: ${reason}`);
   }
-
-  // 5. جهاز غير معتمد
   if (rec.is_device_pending) {
-    notes.push('⚠️ تسجيل من جهاز غير معتمد بانتظار الاعتماد');
+    notes.push('⚠️ جهاز غير معتمد');
   }
 
-  // 6. بصمات افتراضية محقونة (جملة واحدة فقط — منع التكرار بين check_out_is_virtual و rec.notes)
-  if (rec.check_out_is_virtual) {
-    notes.push(`🔴 خروج نهائي افتراضي من النظام: ${rec.check_out_virtual_reason || 'لم يثبت الموظف بصمة الخروج ووُضعت بصمة بنهاية الدوام آلياً'}`);
-  } else if (rec.notes?.includes('خروج نهائي افتراضي')) {
-    notes.push('🔴 خروج نهائي افتراضي من النظام');
-  }
-  if (rec.notes?.includes('دخول اولي افتراضي')) {
-    notes.push('🚨 دخول أولي افتراضي (خفر ممتد)');
-  }
+  // 6. التأخير في بداية الدوام (حساب ديناميكي موحد بالساعة/الدقيقة — النتيجة فقط دون نصوص الإشعارات)
+  const netLateMins = computeWallClockNetLateMins({
+    rec,
+    shiftInfo,
+    hasApprovedDayLeave,
+    isMandatoryLeave,
+    isRestOrHoliday
+  });
 
-  // 7. غياب تام في يوم عمل
-  if (!isRestOrHoliday && (!rec.check_in || rec._isEmpty)) {
-    if (isPastDay && !dayLeave && !rec.leaveLabel && !isMandatoryLeave) {
-      notes.push('غياب عن الدوام بدون إجازة معتمدة');
+  if (!isRestOrHoliday && rec.check_in && !rec._isEmpty) {
+    if (isMandatoryLeave || netLateMins > 120) {
+      notes.push(
+        netLateMins > 0
+          ? `⚠️ تأخير تجاوز الساعتين (${formatMinsAr(netLateMins)})`
+          : '⚠️ تأخير تجاوز الساعتين'
+      );
+    } else if (netLateMins > 0) {
+      if (shiftInfo?.isRoster) {
+        notes.push(`تأخير في بداية الدوام (${formatMinsAr(netLateMins)})`);
+      } else {
+        notes.push(`تأخير صباحي (${formatMinsAr(netLateMins)})`);
+      }
     }
   }
 
-  // 8. بصمة خروج ناقصة في يوم ماضٍ
-  if (!isRestOrHoliday && rec.check_in && !rec.check_out && !rec._isEmpty) {
+  // 7. الخروج المبكر (حساب ديناميكي بالساعة/الدقيقة — يرصد حتى دقيقة واحدة)
+  const netEarlyMins = computeWallClockNetEarlyMins({
+    rec,
+    currentDateObj,
+    shiftInfo,
+    isRestOrHoliday
+  });
+
+  if (netEarlyMins > 0) {
+    if (shiftInfo?.isRoster && shiftInfo.isNight) {
+      if (netEarlyMins > 30) {
+        notes.push(`⚠️ خروج مبكر من الخفر (${formatMinsAr(netEarlyMins)})`);
+      }
+    } else {
+      notes.push(`⚠️ خروج مبكر (${formatMinsAr(netEarlyMins)})`);
+    }
+  }
+
+  // 8. بصمة الخروج الافتراضية أو غياب بصمة الخروج (صياغة مهنية مختصرة ومرة واحدة فقط)
+  if (isVirtualCheckoutRecord(rec)) {
+    notes.push('بصمة افتراضية لعدم وجود بصمة خروج');
+  } else if (!isRestOrHoliday && rec.check_in && !rec.check_out && !rec._isEmpty) {
     if (isPastDay) {
-      notes.push('⚠️ لم يتم تثبيت بصمة الخروج (نقص بصمة)');
+      notes.push('⚠️ بدون بصمة خروج');
     } else if (isToday && !isMandatoryLeave) {
-      notes.push('دوام مستمر (بانتظار بصمة الانصراف)');
+      notes.push('قيد الدوام');
     }
   }
 
-  // 9. تفاصيل التأخير في الحضور (بعد طرح السماحية الفعلية — بدون تكرار أو تضارب)
-  const formatMinsAr = (totalMins: number) => {
-    const h = Math.floor(totalMins / 60);
-    const m = totalMins % 60;
-    if (h > 0 && m > 0) return `${h} ساعة و ${m} دقيقة`;
-    if (h > 0) return `${h} ساعة`;
-    return `${m} دقيقة`;
-  };
-
-  const hasApprovedDayLeave = Boolean(dayLeave || rec.leaveLabel || isMandatoryLeave || rec.notes?.includes('إجازة'));
-  if (rec.check_in && !rec._isEmpty && shiftInfo?.expectedIn && !isRestOrHoliday) {
-    try {
-      const inDate = parseISO(rec.check_in);
-      if (isValid(inDate)) {
-        let expectedTimeStr = shiftInfo.expectedIn;
-        // إذا كان الموظف مناوباً ولديه إجازة معتمدة، تسقط النوبة الأولى ونقارن بوقت النوبة التالية
-        if (hasApprovedDayLeave && shiftInfo.isRoster) {
-          if (shiftInfo.isEvening && shiftInfo.isNight) {
-            expectedTimeStr = '20:00';
-          } else if (shiftInfo.isMorning && shiftInfo.isEvening) {
-            expectedTimeStr = '14:00';
-          }
-        }
-
-        // لا يُحسب تأخير إذا كان السجل غير موسوم بالتأخير في حال وجود إجازة معتمدة
-        if (rec.status === 'late' || (!hasApprovedDayLeave && !shiftInfo.isRoster)) {
-          const expectedInStr = `${format(inDate, 'yyyy-MM-dd')}T${expectedTimeStr}`;
-          const expectedInDate = parseISO(expectedInStr);
-          if (isValid(expectedInDate)) {
-            const diff = differenceInMinutes(inDate, expectedInDate);
-            const grace = typeof shiftInfo.graceMinutes === 'number'
-              ? shiftInfo.graceMinutes
-              : (!shiftInfo.isRoster && expectedTimeStr === '08:00' ? 30 : 0);
-            const netLateMins = diff - grace;
-            if (netLateMins > 0) {
-              if (isMandatoryLeave || netLateMins > 120) {
-                notes.push(`⚠️ تأخير تجاوز الساعتين (${formatMinsAr(netLateMins)}) — بانتظار مراجعة وقرار المشرف`);
-              } else {
-                notes.push(`تأخير صباحي (${formatMinsAr(netLateMins)})`);
-              }
-            }
-          }
-        }
-      }
-    } catch { }
+  if (rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي')) {
+    notes.push('بصمة دخول افتراضية (خفر ممتد)');
   }
 
-  // 10. تفاصيل الخروج المبكر (مع احترام سماحية الانصراف الصباحي 30 دقيقة — لا يُحسب 14:30 خروجاً مبكراً)
-  if (rec.check_out && !rec.check_out_is_virtual && !rec._isEmpty && shiftInfo && !isRestOrHoliday) {
-    try {
-      const outDate = parseISO(rec.check_out);
-      if (isValid(outDate)) {
-        if (shiftInfo.isRoster && shiftInfo.isNight) {
-          if (format(outDate, 'yyyy-MM-dd') !== format(currentDateObj, 'yyyy-MM-dd')) {
-            const expectedOutDate = new Date(currentDateObj);
-            expectedOutDate.setDate(expectedOutDate.getDate() + 1);
-            const nightOutMins = parseTimeToMinutes(shiftInfo.expectedOut, 8 * 60);
-            expectedOutDate.setHours(Math.floor(nightOutMins / 60), nightOutMins % 60, 0, 0);
-            const earlyMins = differenceInMinutes(expectedOutDate, outDate);
-            if (earlyMins > 30) {
-              const h = Math.floor(earlyMins / 60);
-              const m = earlyMins % 60;
-              notes.push(`⚠️ انصراف قبل نهاية شفت الخفر (${h > 0 ? `${h}س و ` : ''}${m}د)`);
-            }
-          }
-        } else if (shiftInfo.expectedOut) {
-          const expectedOutStr = `${format(outDate, 'yyyy-MM-dd')}T${shiftInfo.expectedOut}`;
-          const expDate = parseISO(expectedOutStr);
-          if (isValid(expDate)) {
-            const outGrace = typeof shiftInfo.earlyLeaveGraceMinutes === 'number'
-              ? shiftInfo.earlyLeaveGraceMinutes
-              : (!shiftInfo.isRoster && shiftInfo.expectedOut.startsWith('15:00') ? 30 : 0);
-            const netEarlyMins = differenceInMinutes(expDate, outDate) - outGrace;
-            if (netEarlyMins > 0) {
-              notes.push(`⚠️ مغادرة مبكرة (${formatMinsAr(netEarlyMins)})`);
-            }
-          }
-        }
-      }
-    } catch { }
+  // 9. غياب تام في يوم عمل ماضٍ
+  if (!isRestOrHoliday && (!rec.check_in || rec._isEmpty)) {
+    if (isPastDay && !hasApprovedDayLeave && !isMandatoryLeave && !shiftInfo?.hasExemption) {
+      notes.push('غياب بدون إجازة معتمدة');
+    }
   }
 
-  // 11. مغادرة مؤقتة (فترات الراحة بين الدخول والخروج — للموظف الصباحي فقط؛ المناوب يعتبرها بصمات إثبات حضور)
+  // 10. مغادرة مؤقتة خلال الدوام (للصباحي فقط)
   if (!shiftInfo?.isRoster && rec.time_leave_out && rec.time_leave_return) {
     try {
       const outD = parseISO(rec.time_leave_out);
@@ -457,81 +605,44 @@ export function getTimesheetSmartNotes(params: {
       if (isValid(outD) && isValid(retD)) {
         const breakMins = differenceInMinutes(retD, outD);
         if (breakMins > 0) {
-          notes.push(`مغادرة مؤقتة (${breakMins} دقيقة)`);
+          notes.push(`مغادرة مؤقتة (${formatMinsAr(breakMins)})`);
         }
       }
     } catch { }
   } else if (!shiftInfo?.isRoster && rec.time_leave_out && !rec.time_leave_return && !rec.check_out) {
-    notes.push('⚠️ مغادرة مؤقتة (خروج دون تسجيل عودة)');
+    notes.push('⚠️ مغادرة مؤقتة بدون عودة');
   }
 
-  // فحص غياب الشفت المسائي للمناوب (مسائي + خفر) عند الحضور في شفت الخفر
+  // 11. غياب الشفت المسائي للمناوب (مسائي + خفر) عند الحضور في شفت الخفر
   if (shiftInfo?.isRoster && shiftInfo.isEvening && shiftInfo.isNight && rec.check_in && !rec._isEmpty) {
     try {
       const inDate = parseISO(rec.check_in);
       if (isValid(inDate)) {
         const inMins = inDate.getHours() * 60 + inDate.getMinutes();
-        // إذا حضر بعد انتهاء المسائي (20:00) دون بصمة سابقة للمسائي
         if (inMins >= 19 * 60 + 30 && !notes.some(n => n.includes('غياب الشفت المسائي'))) {
-          notes.unshift('🚨 غياب الشفت المسائي (لم يُبصم)');
+          notes.unshift('🚨 غياب الشفت المسائي');
         }
       }
     } catch { }
   }
 
-  // 11. دمج أي ملاحظات يدوية إضافية كانت موجودة أصلاً ولم تكن جزءاً من النصوص التلقائية
-  if (rec.notes) {
-    let rawClean = rec.notes
-      .replace(/\(?تثبيت بطلب الموظف:[^)]*\)?/g, '')
-      .replace(/\(?تجاهل إجازة زمنية\)?/g, '')
-      .replace(/🚨\s*خروج نهائي افتراضي[^|]*/g, '')
-      .replace(/🚨\s*دخول اولي افتراضي[^|]*/g, '')
-      .replace(/\(?خروج نهائي افتراضي[^)]*\)?/g, '')
-      .replace(/\(?دخول اولي افتراضي[^)]*\)?/g, '')
-      .replace(/⚠️\s*جهاز غير معتمد/g, '')
-      .replace(/\(إجازة زمنية:[^)]*\)/g, '')
-      // منع تكرار عبارات التأخير والمغادرة المبكرة المحسوبة تلقائياً أعلاه (تمنع الازدواجية وتضارب الأوقات)
-      .replace(/⚠️?\s*تأخير صباحي\s*\([^)]*\)/g, '')
-      .replace(/⚠️?\s*تأخير في الحضور\s*\([^)]*\)/g, '')
-      .replace(/⚠️?\s*مغادرة مبكرة\s*\([^)]*\)/g, '')
-      .replace(/⚠️?\s*خروج مبكر\s*\([^)]*\)/g, '')
-      .replace(/\|/g, ' ')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
+  // 12. تنبيه البصمات الإضافية بعد السادسة
+  if (
+    (rec.admin_notes && rec.admin_notes.includes('بصمات إضافية')) ||
+    (Array.isArray(rec.raw_punches) && rec.raw_punches.length > 6)
+  ) {
+    const count = Array.isArray(rec.raw_punches) ? rec.raw_punches.length : 7;
+    notes.push(`توجد بصمات إضافية (${count} بصمات)`);
+  }
 
-    // في أيام العطل والاستراحة والإجازات المعتمدة: حذف أي تأخير عن استلام الشفت أيضاً لمنع التناقض
-    if (isRestOrHoliday || Boolean(dayLeave) || Boolean(rec.leaveLabel)) {
-      rawClean = rawClean
-        .replace(/تأخير عن استلام الشفت\s*\([^)]*\)/g, '')
-        .trim();
-    }
-
-    // منع تكرار عبارات الإجازة الإجبارية أو التأخير المتشابهة
-    const hasAlreadyMandatoryNote = notes.some(n => n.includes('إجازة اعتيادية إجبارية') || n.includes('إجازة إجبارية'));
-    const isRawMandatory = rawClean.includes('إجازة اعتيادية إجبارية') || rawClean.includes('إجازة إجبارية');
-
-    if (rawClean && rawClean.length > 2) {
-      if (isRawMandatory && hasAlreadyMandatoryNote) {
-        // لا تكرر
-      } else if (!notes.some(n => n.includes(rawClean) || rawClean.includes(n))) {
-        notes.push(rawClean);
-      }
+  // 13. إلحاق الملاحظات اليدوية/الاستثنائية الصرفة فقط بعد استبعاد كامل النصوص التلقائية والتاريخية
+  const manualNotes = extractManualNotesOnly(rec.notes);
+  for (const mNote of manualNotes) {
+    if (!notes.some(n => n.includes(mNote) || mNote.includes(n))) {
+      notes.push(mNote);
     }
   }
 
-  // 12. تنبيه البصمات الإضافية بعد البصمة السادسة (لتقرير الـ PDF والشاشة)
-  if (rec.admin_notes && rec.admin_notes.includes('تنبيه: توجد بصمات إضافية مسجلة بعد البصمة السادسة')) {
-    notes.push(rec.admin_notes);
-  } else if (Array.isArray(rec.raw_punches) && rec.raw_punches.length > 6) {
-    notes.push(`تنبيه: توجد بصمات إضافية مسجلة بعد البصمة السادسة (العدد الإجمالي: ${rec.raw_punches.length})، يرجى مراجعة تفاصيل الحركات في النظام`);
-  }
-
-  // إزالة أي تكرار نهائي
   const uniqueNotes = Array.from(new Set(notes));
-
-  if (uniqueNotes.length === 0) {
-    return '--';
-  }
-
-  return uniqueNotes.join(' | ');
+  return uniqueNotes.length === 0 ? '--' : uniqueNotes.join(' | ');
 }
