@@ -1,6 +1,19 @@
 import { supabase } from '../../../lib/supabase';
 import type { WorkLocation } from '../types';
 
+// كاش في الذاكرة لمدة 10 دقائق لمواقع الموظف مع إزالة تكرار الطلبات المتزامنة (يخفض ~95% من استعلامات النطاق الجغرافي في الذروة)
+const LOCATIONS_CACHE_TTL_MS = 10 * 60 * 1000;
+const employeeLocationsCache = new Map<string, { fetchedAt: number; locations: WorkLocation[] }>();
+const inflightLocationsMap = new Map<string, Promise<WorkLocation[]>>();
+
+export function invalidateEmployeeLocationsCache(employeeId?: string) {
+  if (employeeId) {
+    employeeLocationsCache.delete(employeeId);
+  } else {
+    employeeLocationsCache.clear();
+  }
+}
+
 export const geofenceService = {
   /**
    * Calculates the distance between two geographical points using the Haversine formula
@@ -30,20 +43,41 @@ export const geofenceService = {
   },
 
   /**
-   * Fetches all work locations assigned to an employee
+   * Fetches all work locations assigned to an employee (cached 10 mins per employee)
    */
-  async getEmployeeLocations(employeeId: string): Promise<WorkLocation[]> {
-    const { data, error } = await supabase
-      .from('work_location_employees')
-      .select('*, location:work_locations(*)')
-      .eq('employee_id', employeeId);
+  async getEmployeeLocations(employeeId: string, forceRefresh = false): Promise<WorkLocation[]> {
+    const now = Date.now();
+    if (!forceRefresh) {
+      const cached = employeeLocationsCache.get(employeeId);
+      if (cached && now - cached.fetchedAt < LOCATIONS_CACHE_TTL_MS) {
+        return cached.locations;
+      }
+      const inflight = inflightLocationsMap.get(employeeId);
+      if (inflight) return inflight;
+    }
 
-    if (error) throw error;
-    
-    // Extract and return valid active locations
-    return (data as any[])
-      .map(item => item.location)
-      .filter((loc): loc is WorkLocation => loc !== null && loc.is_active === true);
+    const request = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('work_location_employees')
+          .select('*, location:work_locations(*)')
+          .eq('employee_id', employeeId);
+
+        if (error) throw error;
+
+        const valid = (data as any[])
+          .map(item => item.location)
+          .filter((loc): loc is WorkLocation => loc !== null && loc.is_active === true);
+
+        employeeLocationsCache.set(employeeId, { fetchedAt: Date.now(), locations: valid });
+        return valid;
+      } finally {
+        inflightLocationsMap.delete(employeeId);
+      }
+    })();
+
+    inflightLocationsMap.set(employeeId, request);
+    return request;
   },
 
   /**

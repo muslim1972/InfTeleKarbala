@@ -341,12 +341,11 @@ export function getTimesheetSmartNotes(params: {
     notes.push('⚠️ تسجيل من جهاز غير معتمد بانتظار الاعتماد');
   }
 
-  // 6. بصمات افتراضية محقونة
+  // 6. بصمات افتراضية محقونة (جملة واحدة فقط — منع التكرار بين check_out_is_virtual و rec.notes)
   if (rec.check_out_is_virtual) {
-    notes.push(`🔴 بصمة خروج افتراضية حمراء: ${rec.check_out_virtual_reason || 'لم يثبت الموظف بصمة الخروج ووُضعت بصمة بنهاية الدوام آلياً'}`);
-  }
-  if (rec.notes?.includes('خروج نهائي افتراضي')) {
-    notes.push('🚨 خروج نهائي افتراضي من النظام');
+    notes.push(`🔴 خروج نهائي افتراضي من النظام: ${rec.check_out_virtual_reason || 'لم يثبت الموظف بصمة الخروج ووُضعت بصمة بنهاية الدوام آلياً'}`);
+  } else if (rec.notes?.includes('خروج نهائي افتراضي')) {
+    notes.push('🔴 خروج نهائي افتراضي من النظام');
   }
   if (rec.notes?.includes('دخول اولي افتراضي')) {
     notes.push('🚨 دخول أولي افتراضي (خفر ممتد)');
@@ -368,7 +367,15 @@ export function getTimesheetSmartNotes(params: {
     }
   }
 
-  // 9. تفاصيل التأخير في الحضور
+  // 9. تفاصيل التأخير في الحضور (بعد طرح السماحية الفعلية — بدون تكرار أو تضارب)
+  const formatMinsAr = (totalMins: number) => {
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    if (h > 0 && m > 0) return `${h} ساعة و ${m} دقيقة`;
+    if (h > 0) return `${h} ساعة`;
+    return `${m} دقيقة`;
+  };
+
   const hasApprovedDayLeave = Boolean(dayLeave || rec.leaveLabel || isMandatoryLeave || rec.notes?.includes('إجازة'));
   if (rec.check_in && !rec._isEmpty && shiftInfo?.expectedIn && !isRestOrHoliday) {
     try {
@@ -392,12 +399,13 @@ export function getTimesheetSmartNotes(params: {
             const diff = differenceInMinutes(inDate, expectedInDate);
             const grace = typeof shiftInfo.graceMinutes === 'number'
               ? shiftInfo.graceMinutes
-              : (expectedTimeStr === '08:00' ? 30 : 0);
-            if (diff > grace) {
-              if (isMandatoryLeave || diff > 120) {
-                notes.push(`⚠️ تأخير تجاوز الساعتين (${diff} دقيقة) — بانتظار مراجعة وقرار المشرف`);
+              : (!shiftInfo.isRoster && expectedTimeStr === '08:00' ? 30 : 0);
+            const netLateMins = diff - grace;
+            if (netLateMins > 0) {
+              if (isMandatoryLeave || netLateMins > 120) {
+                notes.push(`⚠️ تأخير تجاوز الساعتين (${formatMinsAr(netLateMins)}) — بانتظار مراجعة وقرار المشرف`);
               } else {
-                notes.push(`تأخير في الحضور (${diff} دقيقة)`);
+                notes.push(`تأخير صباحي (${formatMinsAr(netLateMins)})`);
               }
             }
           }
@@ -406,8 +414,8 @@ export function getTimesheetSmartNotes(params: {
     } catch { }
   }
 
-  // 10. تفاصيل الخروج المبكر
-  if (rec.check_out && !rec._isEmpty && shiftInfo && !isRestOrHoliday) {
+  // 10. تفاصيل الخروج المبكر (مع احترام سماحية الانصراف الصباحي 30 دقيقة — لا يُحسب 14:30 خروجاً مبكراً)
+  if (rec.check_out && !rec.check_out_is_virtual && !rec._isEmpty && shiftInfo && !isRestOrHoliday) {
     try {
       const outDate = parseISO(rec.check_out);
       if (isValid(outDate)) {
@@ -428,9 +436,12 @@ export function getTimesheetSmartNotes(params: {
           const expectedOutStr = `${format(outDate, 'yyyy-MM-dd')}T${shiftInfo.expectedOut}`;
           const expDate = parseISO(expectedOutStr);
           if (isValid(expDate)) {
-            const earlyMins = differenceInMinutes(expDate, outDate);
-            if (earlyMins > 0 && !rec.notes?.includes('خروج مبكر')) {
-              notes.push(`⚠️ خروج مبكر (${earlyMins} دقيقة)`);
+            const outGrace = typeof shiftInfo.earlyLeaveGraceMinutes === 'number'
+              ? shiftInfo.earlyLeaveGraceMinutes
+              : (!shiftInfo.isRoster && shiftInfo.expectedOut.startsWith('15:00') ? 30 : 0);
+            const netEarlyMins = differenceInMinutes(expDate, outDate) - outGrace;
+            if (netEarlyMins > 0) {
+              notes.push(`⚠️ مغادرة مبكرة (${formatMinsAr(netEarlyMins)})`);
             }
           }
         }
@@ -473,21 +484,24 @@ export function getTimesheetSmartNotes(params: {
     let rawClean = rec.notes
       .replace(/\(?تثبيت بطلب الموظف:[^)]*\)?/g, '')
       .replace(/\(?تجاهل إجازة زمنية\)?/g, '')
-      .replace(/🚨\s*خروج نهائي افتراضي/g, '')
-      .replace(/🚨\s*دخول اولي افتراضي/g, '')
-      .replace(/\(?خروج نهائي افتراضي\)?/g, '')
-      .replace(/\(?دخول اولي افتراضي\)?/g, '')
+      .replace(/🚨\s*خروج نهائي افتراضي[^|]*/g, '')
+      .replace(/🚨\s*دخول اولي افتراضي[^|]*/g, '')
+      .replace(/\(?خروج نهائي افتراضي[^)]*\)?/g, '')
+      .replace(/\(?دخول اولي افتراضي[^)]*\)?/g, '')
       .replace(/⚠️\s*جهاز غير معتمد/g, '')
       .replace(/\(إجازة زمنية:[^)]*\)/g, '')
-      .replace(/\|/g, '')
+      // منع تكرار عبارات التأخير والمغادرة المبكرة المحسوبة تلقائياً أعلاه (تمنع الازدواجية وتضارب الأوقات)
+      .replace(/⚠️?\s*تأخير صباحي\s*\([^)]*\)/g, '')
+      .replace(/⚠️?\s*تأخير في الحضور\s*\([^)]*\)/g, '')
+      .replace(/⚠️?\s*مغادرة مبكرة\s*\([^)]*\)/g, '')
+      .replace(/⚠️?\s*خروج مبكر\s*\([^)]*\)/g, '')
+      .replace(/\|/g, ' ')
+      .replace(/\s{2,}/g, ' ')
       .trim();
 
-    // في أيام العطل والاستراحة والإجازات المعتمدة: حذف أي تأخير صباحي أو مغادرة مبكرة فوراً لمنع التناقض
+    // في أيام العطل والاستراحة والإجازات المعتمدة: حذف أي تأخير عن استلام الشفت أيضاً لمنع التناقض
     if (isRestOrHoliday || Boolean(dayLeave) || Boolean(rec.leaveLabel)) {
       rawClean = rawClean
-        .replace(/تأخير صباحي\s*\([^)]*\)/g, '')
-        .replace(/مغادرة مبكرة\s*\([^)]*\)/g, '')
-        .replace(/تأخير في الحضور\s*\([^)]*\)/g, '')
         .replace(/تأخير عن استلام الشفت\s*\([^)]*\)/g, '')
         .trim();
     }

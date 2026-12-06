@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, X, CheckCircle, Clock, Printer, Edit2, CheckCheck, Eye } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -266,36 +266,80 @@ export const AppNotifications = () => {
         }
     }, [user]);
 
-    // Initial Fetch & Realtime Subscription
+    // Initial Fetch & Filtered Realtime Subscription (محصن ضد عاصفة الـ 2000 مستخدم المتزامن)
+    const userId = user?.id;
+    const userAdminRole = user?.admin_role;
+    const lastHrFetchAtRef = useRef<number>(0);
+
     useEffect(() => {
-        if (!user || user.id === 'visitor-id') return;
+        if (!userId || userId === 'visitor-id') return;
 
-        Promise.all([
-            fetchEmployeeNotifications(),
-            fetchSupervisorNotifications(),
-            fetchHRNotifications(),
-            fetchSystemNotifications()
-        ]);
+        // تشغيل الجلب الأولي في وقت الخمول حتى لا يزاحم بصمة الوجه في ذروة 08:00 صباحاً
+        let cancelled = false;
+        const runInitialFetch = () => {
+            if (cancelled) return;
+            Promise.all([
+                fetchEmployeeNotifications(),
+                fetchSupervisorNotifications(),
+                fetchHRNotifications(),
+                fetchSystemNotifications()
+            ]);
+        };
 
-        const leaveChannel = supabase.channel('unified_leave_changes')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, () => {
-                fetchEmployeeNotifications();
-                fetchSupervisorNotifications();
-                fetchHRNotifications();
-            })
-            .subscribe();
+        const win = window as any;
+        const idleHandle = typeof win.requestIdleCallback === 'function'
+            ? win.requestIdleCallback(runInitialFetch, { timeout: 2500 })
+            : requestAnimationFrame(runInitialFetch);
 
-        const systemChannel = supabase.channel('system_notifications_changes')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'system_notifications', filter: `recipient_id=eq.${user.id}` }, () => {
-                fetchSystemNotifications();
-            })
+        const isHrRole = userAdminRole === 'hr' || userAdminRole === 'hr_supervisor';
+
+        // قناة مفلترة حصراً بسجلات هذا الموظف ومسؤولياته (بدلاً من الاستماع لكل جدول leave_requests!)
+        let leaveChannel = supabase.channel(`leave_changes_${userId}`)
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'leave_requests', filter: `user_id=eq.${userId}` },
+                () => { fetchEmployeeNotifications(); }
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'leave_requests', filter: `supervisor_id=eq.${userId}` },
+                () => { fetchSupervisorNotifications(); }
+            );
+
+        if (isHrRole) {
+            leaveChannel = leaveChannel.on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'leave_requests' },
+                () => {
+                    const now = Date.now();
+                    if (now - lastHrFetchAtRef.current < 3000) return;
+                    lastHrFetchAtRef.current = now;
+                    fetchHRNotifications();
+                }
+            );
+        }
+
+        leaveChannel.subscribe();
+
+        const systemChannel = supabase.channel(`system_notifications_${userId}`)
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'system_notifications', filter: `recipient_id=eq.${userId}` },
+                () => { fetchSystemNotifications(); }
+            )
             .subscribe();
 
         return () => {
+            cancelled = true;
+            if (typeof win.cancelIdleCallback === 'function') {
+                win.cancelIdleCallback(idleHandle);
+            } else {
+                cancelAnimationFrame(idleHandle);
+            }
             supabase.removeChannel(leaveChannel).catch(() => {});
             supabase.removeChannel(systemChannel).catch(() => {});
         };
-    }, [user, activeGovernorate, fetchEmployeeNotifications, fetchSupervisorNotifications, fetchHRNotifications, fetchSystemNotifications]);
+    }, [userId, userAdminRole, activeGovernorate, fetchEmployeeNotifications, fetchSupervisorNotifications, fetchHRNotifications, fetchSystemNotifications]);
 
     const totalNotifications = 
         supervisorPendingCount + 

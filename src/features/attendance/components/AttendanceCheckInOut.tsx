@@ -134,25 +134,36 @@ export default function AttendanceCheckInOut({
     isUploading: false,
   });
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   const lastPunchTime = useMemo(() => {
     if (!todayAttendance?.raw_punches || !Array.isArray(todayAttendance.raw_punches) || todayAttendance.raw_punches.length === 0) {
       return 0;
     }
+    const nowRef = Date.now();
     // تصفية البصمات: استبعاد البصمات الافتراضية واستبعاد أية بصمات مستقبلية
     const realPastPunches = todayAttendance.raw_punches.filter((p: any) => {
       if (p.is_virtual || p.notes?.includes('افتراضي')) return false;
       const punchMs = new Date(p.time).getTime();
-      return !isNaN(punchMs) && punchMs <= nowTick;
+      return !isNaN(punchMs) && punchMs <= nowRef + 60_000;
     });
     if (realPastPunches.length === 0) return 0;
     const last = realPastPunches[realPastPunches.length - 1];
     return last?.time ? new Date(last.time).getTime() : 0;
-  }, [todayAttendance?.raw_punches, nowTick]);
+  }, [todayAttendance?.raw_punches]);
+
+  // تشغيل عدّاد الثانية فقط أثناء نشاط مهلة الأمان (3 دقائق) لتفادي إعادة رسم الشجرة الكاملة كل ثانية أثناء تشغيل الكاميرا والذكاء الاصطناعي
+  useEffect(() => {
+    const needsTick = lastPunchTime > 0 && (Date.now() - lastPunchTime < 185_000);
+    if (!needsTick) return;
+    setNowTick(Date.now());
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      if (now - lastPunchTime >= 185_000) {
+        window.clearInterval(timer);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lastPunchTime]);
 
   const cooldownRemaining = useMemo(() => {
     if (!lastPunchTime) return 0;
@@ -250,10 +261,16 @@ export default function AttendanceCheckInOut({
     }
   };
 
+  const lastDeviceCheckRef = useRef<number>(0);
+
   useEffect(() => {
+    lastDeviceCheckRef.current = Date.now();
     checkCurrentDevice();
 
     const handleFocus = () => {
+      // تهدئة الفحص عند العودة للتبويبة (مرة كل دقيقتين) حتى لا يضرب قاعدة البيانات مع كل نافذة إذن كاميرا/GPS
+      if (Date.now() - lastDeviceCheckRef.current < 120_000) return;
+      lastDeviceCheckRef.current = Date.now();
       checkCurrentDevice();
     };
     window.addEventListener('focus', handleFocus);

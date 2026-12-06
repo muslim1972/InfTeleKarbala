@@ -43,6 +43,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   // Refs
   const ringbackRef = useRef<RingbackToneGenerator | null>(null);
   const callIdRef = useRef<string | null>(null);
+  const statusRef = useRef<CallStatus>(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   const cleanupCall = useCallback(() => {
     globalAudioManager.stopAllAudio();
@@ -77,17 +81,18 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const userId = user?.id;
   useEffect(() => {
-    if (!user) return;
+    if (!userId || userId === 'visitor-id') return;
 
     const channel = supabase
-      .channel('hr-calls-inbound')
+      .channel(`hr-calls-inbound-${userId}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'hr_audio_calls', filter: `recipient_id=eq.${user.id}` },
+        { event: 'INSERT', schema: 'public', table: 'hr_audio_calls', filter: `recipient_id=eq.${userId}` },
         async (payload) => {
           const newCall = payload.new;
-          if (newCall.status === 'calling' && newCall.id !== callIdRef.current && status === 'idle') {
+          if (newCall.status === 'calling' && newCall.id !== callIdRef.current && statusRef.current === 'idle') {
             setCallId(newCall.id);
             callIdRef.current = newCall.id;
             setIsIncoming(true);
@@ -109,7 +114,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [user, status]);
+  }, [userId]);
 
   useEffect(() => {
     if (!callId || !user) return;

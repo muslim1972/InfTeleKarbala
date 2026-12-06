@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import type { ConversationDetails } from '../hooks/useConversationDetails';
@@ -16,17 +17,30 @@ const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { user } = useAuth();
+    const location = useLocation();
+    const isChatPage = location.pathname.startsWith('/chat');
+    const isKioskPage = location.pathname.startsWith('/kiosk');
     const [conversations, setConversations] = useState<ConversationDetails[]>([]);
     const [loading, setLoading] = useState(true);
     const optimisticallyClearedChats = useRef<Set<string>>(new Set());
+    const inFlightFetchRef = useRef<Promise<void> | null>(null);
+    const lastFetchAtRef = useRef<number>(0);
 
     const fetchConversations = useCallback(async (isInitial = false) => {
-        if (!user || user.id === 'visitor-id') {
+        if (!user || user.id === 'visitor-id' || isKioskPage) {
             setLoading(false);
             return;
         }
+        // إزالة التكرار ومنع العواصف المتتالية (تهدئة 1.5 ثانية)
+        const now = Date.now();
+        if (!isInitial && now - lastFetchAtRef.current < 1500 && inFlightFetchRef.current) {
+            return inFlightFetchRef.current;
+        }
+        if (inFlightFetchRef.current) return inFlightFetchRef.current;
+        lastFetchAtRef.current = now;
         if (isInitial) setLoading(true);
 
+        const task = (async () => {
         try {
             // 1. Fetch conversations
             const { data: convs, error: convError } = await supabase
@@ -104,15 +118,32 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (error) {
             console.error('ChatContext: Error fetching conversations:', error);
         } finally {
+            inFlightFetchRef.current = null;
             if (isInitial) setLoading(false);
         }
-    }, [user?.id]); // Only depend on user.id to avoid unnecessary re-renders if the whole user object changes
+        })();
+        inFlightFetchRef.current = task;
+        return task;
+    }, [user?.id, isKioskPage]); // Only depend on user.id to avoid unnecessary re-renders if the whole user object changes
 
-    // Subscriptions
+    // Subscriptions (فتح قناة Realtime الشاملة فقط عند دخول صفحة المحادثات لمنع عاصفة الـ 2000 مستخدم في ذروة البصمة)
     useEffect(() => {
-        if (!user || user.id === 'visitor-id') return;
+        if (!user || user.id === 'visitor-id' || isKioskPage) return;
 
-        fetchConversations(true);
+        let cancelled = false;
+        const runInitial = () => {
+            if (!cancelled) fetchConversations(true);
+        };
+
+        const win = window as any;
+        let idleHandle: number | null = null;
+        if (isChatPage) {
+            runInitial();
+        } else if (typeof win.requestIdleCallback === 'function') {
+            idleHandle = win.requestIdleCallback(runInitial, { timeout: 4000 });
+        } else {
+            idleHandle = requestAnimationFrame(runInitial);
+        }
 
         const handleRefresh = () => fetchConversations();
         
@@ -140,7 +171,19 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         window.addEventListener('chat_read', handleChatRead);
 
-        // Supabase Realtime - ONE SINGLE CHANNEL for the entire app
+        if (!isChatPage) {
+            return () => {
+                cancelled = true;
+                if (idleHandle !== null) {
+                    if (typeof win.cancelIdleCallback === 'function') win.cancelIdleCallback(idleHandle);
+                    else cancelAnimationFrame(idleHandle);
+                }
+                window.removeEventListener('chat_deleted', handleRefresh);
+                window.removeEventListener('chat_read', handleChatRead);
+            };
+        }
+
+        // Supabase Realtime - ACTIVE ONLY inside /chat to prevent O(N²) broadcast amplification during 2000-user attendance peak
         const channelId = `global_chat_sync_${user.id.substring(0, 8)}_${Math.random().toString(36).substring(7)}`;
         
 
@@ -150,8 +193,12 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 event: '*', 
                 schema: 'public', 
                 table: 'conversations' 
-            }, () => {
-                fetchConversations();
+            }, (payload) => {
+                const rec = (payload.new || payload.old) as any;
+                const parts: any[] = Array.isArray(rec?.participants) ? rec.participants : [];
+                if (parts.length === 0 || parts.some((p: any) => p === user.id || p?.user_id === user.id)) {
+                    fetchConversations();
+                }
             })
             // Buzz Sound: Listen for both INSERT (first buzz) and UPDATE (stacked buzz)
             .on('postgres_changes', {
@@ -206,11 +253,12 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 
         return () => {
+            cancelled = true;
             window.removeEventListener('chat_deleted', handleRefresh);
             window.removeEventListener('chat_read', handleChatRead);
             supabase.removeChannel(chatChannel).catch(() => { });
         };
-    }, [user?.id, fetchConversations]);
+    }, [user?.id, isChatPage, isKioskPage, fetchConversations]);
 
     const createConversation = async (partnerId: string) => {
         if (!user) return null;

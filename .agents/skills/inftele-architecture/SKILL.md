@@ -4067,3 +4067,23 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - إظهار شارة التنسيب/الإجازة أمام الموظف في نتائج [EmployeeSearch.tsx](file:///D:/InfTeleKarbala/src/components/shared/EmployeeSearch.tsx) وتنبيه [LiveAttendanceBoard.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/LiveAttendanceBoard.tsx).
    - حجب المنفكين من تقارير البصمة والموقف المباشر ([attendanceHelpers.ts](file:///D:/InfTeleKarbala/src/lib/attendanceHelpers.ts)، [useLiveAttendance.ts](file:///D:/InfTeleKarbala/src/features/attendance/hooks/useLiveAttendance.ts)، [timesheetService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/timesheetService.ts)، [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx))، ومنع البصمة ([AttendanceCheckInOut.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceCheckInOut.tsx)، [attendanceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/attendanceService.ts))، ومنع كافة الطلبات ([RequestsTabContent.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/RequestsTabContent.tsx)).
 3. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `357/357` (`487` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-06 12:20 — انعقاد اللجنة الخماسية (جلسة 168): إصلاح خلط وتكرار ملاحظات التقارير وتفكيك شلالات الطلبات لذروة 2,000 مستخدم متزامن (D168)
+
+1. **إصلاح ملاحظات التقارير ([timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts)):**
+   - احتساب سماحية الانصراف الصباحي (`30 دقيقة`) قبل احتساب الخروج المبكر حتى لا يظهر `14:30` كخروج مبكر `29 دقيقة`، ومنع ازدواج `خروج مبكر (30 دقيقة) | مغادرة مبكرة (1 دقيقة)`.
+   - طرح سماحية الدخول (`30 دقيقة`) قبل طباعة دقائق التأخير الصباحي وتوحيد الصيغة (`تأخير صباحي (ساعة و دقيقة)`) مع تنظيف التكرار من `rawClean`.
+   - توحيد ملاحظة البصمة الافتراضية (`if / else if`) ومنع تكرارها وحذف `(خروج نهائي افتراضي 15:00)` بالكامل لمنع بقاء `(15:00)` مبتورة.
+2. **تفكيك شلالات الريكويستات وعاصفة Realtime لـ 2,000 مستخدم متزامن:**
+   - [AppNotifications.tsx](file:///D:/InfTeleKarbala/src/components/features/AppNotifications.tsx): استبدال اشتراك `leave_requests` غير المفلتر باشتراكات مفلترة حصراً بـ `user_id` و`supervisor_id` (وHR مع تهدئة 3 ثوانٍ) وتأجيل الجلب الأولي لوقت الخمول (`requestIdleCallback`).
+   - [ChatContext.tsx](file:///D:/InfTeleKarbala/src/context/ChatContext.tsx): حصر قناة Realtime الشاملة بصفحة `/chat` فقط وتأجيل الجلب الأولي خارجها وإضافة إزالة تكرار للطلبات المتزامنة.
+   - [CallContext.tsx](file:///D:/InfTeleKarbala/src/context/CallContext.tsx): تثبيت اشتراك `hr-calls-inbound` على `user?.id` باستخدام `statusRef`.
+   - [geofenceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/geofenceService.ts): كاش 10 دقائق مع deduplication لـ `getEmployeeLocations`.
+   - [useDashboardData.ts](file:///D:/InfTeleKarbala/src/hooks/useDashboardData.ts): قصر `leaves_details` على تبويب `'administrative'` وكاش 15 دقيقة لـ `get_departments_bypass_rls`.
+   - [AttendanceCheckInOut.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceCheckInOut.tsx): حصر مؤقت الثانية الواحدة بفترة مهلة الأمان فقط وتهدئة `checkCurrentDevice` على `window.focus` (120 ثانية).
+3. **حزمة قاعدة البيانات والسيرفر (`10.56.3.3`):**
+   - تجهيز [d168_peak_performance_indexes.sql](file:///D:/InfTeleKarbala/_archive/sql/d168_peak_performance_indexes.sql) (8 فهارس مركّبة لجداول الذروة) و[d168_server_audit_and_tuning.sh](file:///D:/InfTeleKarbala/_archive/ops/d168_server_audit_and_tuning.sh) لضبط Nginx/TLS/Kernel لـ Safari iOS وذروة 2,000 مستخدم.
+4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `357/357` (`487` بصمة) | `OPS-04`: `15/15`.
