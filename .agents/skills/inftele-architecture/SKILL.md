@@ -4087,3 +4087,21 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **حزمة قاعدة البيانات والسيرفر (`10.56.3.3`):**
    - تجهيز [d168_peak_performance_indexes.sql](file:///D:/InfTeleKarbala/_archive/sql/d168_peak_performance_indexes.sql) (8 فهارس مركّبة لجداول الذروة) و[d168_server_audit_and_tuning.sh](file:///D:/InfTeleKarbala/_archive/ops/d168_server_audit_and_tuning.sh) لضبط Nginx/TLS/Kernel لـ Safari iOS وذروة 2,000 مستخدم.
 4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `357/357` (`487` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-06 12:55 — الترقية الصناعية الشاملة للخادم `10.56.3.3` لذروة 2,000 مستخدم متزامن (D169)
+
+1. **استبدال خادم Python `spa_server.py` (`backlog=5`) بحاوية `inftele-frontend-nginx` (`OpenResty Nginx 1.25.3.2`) — [d169_deploy_openresty_frontend.sh](file:///D:/InfTeleKarbala/_archive/ops/d169_deploy_openresty_frontend.sh):**
+   - `4 workers × worker_connections 8192` + `backlog=8192 reuseport` + `LimitNOFILE=65535` + `open_file_cache` + `sendfile`.
+   - تفعيل ضغط **Brotli (`br`) + Gzip** لتقليص الحزم بنسبة 70–80%.
+   - تفعيل `Cache-Control: public, max-age=31536000, immutable` على `/models/` (بما فيها ملفات `-shard1` لنماذج `face-api` التي كانت تُرسل سابقاً بـ `no-cache` وتستهلك 14GB كل صباح!) وعلى `/assets/`.
+   - الحفاظ الكامل على كافة ترويسات الأمن السيبراني الـ 6 (HSTS, CSP, XFO, XCTO, Referrer-Policy, Permissions-Policy) ومسارات `/kiosk` و`/band`.
+2. **ضبط نواة Linux (`sysctl`) — `/etc/sysctl.d/99-inftele-peak.conf`:**
+   - `net.core.somaxconn = 16384`، `net.ipv4.tcp_max_syn_backlog = 16384` (بدلاً من `512`)، `ip_local_port_range = 10240 65535`، `tcp_tw_reuse = 1`، `fs.file-max = 2097152`.
+3. **ترقية حزمة Supabase وPostgreSQL 17 — [d169_tune_supabase_stack.sh](file:///D:/InfTeleKarbala/_archive/ops/d169_tune_supabase_stack.sh):**
+   - `PostgreSQL 17`: `max_connections = 300` (كان `100`)، `shared_buffers = 2GB` (كان `128MB`)، `effective_cache_size = 5GB` (كان `128MB`)، `work_mem = 8MB`، `shm_size = 3gb`.
+   - `Supavisor Pooler`: `POOLER_MAX_CLIENT_CONN = 1000` (كان `100`)، `POOLER_DEFAULT_POOL_SIZE = 60` (كان `20`)، `POOLER_DB_POOL_SIZE = 20` (كان `5`).
+   - `PostgREST`: `PGRST_DB_POOL = 60` (كان `10`) | `GoTrue Auth`: `GOTRUE_DB_MAX_POOL_SIZE = 40` (كان `10`) | `Kong`: `worker_connections = 8192`، `nofile = 65535`، `upstream_keepalive_pool_size = 128`.
+4. **التحقق:** جميع الحاويات `healthy` | `OPS-04`: **15/15** | فحص HTTPS الحي لـ `face-api shard1` و`/` ناجح مع Brotli + Immutable Cache.
