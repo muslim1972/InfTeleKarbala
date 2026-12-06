@@ -4210,3 +4210,16 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - **كشف ومعالجة السماحيات:** كانت دالة `save_employee_special_schedule` تُدخل `grace_period_minutes = 15` (فحملت الجداول الخاصة الـ 12 الحالية 15 دقيقة سماحية)، وكان `Timesheets.tsx` يقرأ `?? 15`، وكان `attendanceService.ts` يقيّم الدوام الخاص بنافذة الصباحي الاعتيادي (`08:30` / `14:30`). تم تصفير الجداول الـ 12 في DB وتحديث الدالة لتفرض `0` سماحية وتحديث التقرير ومحرك البصمة لاحتساب الأوقات المحددة بدقة (`0` سماحية بداية و`0` تقليص نهاية).
    - إضافة عبارة **`علماً أن الأوقات لا تخضع للسماحيات`** في الموقع 5، وإضافة زر **`إنشاء قالب جديد`** في الموقع 4 (حقول: اسم القالب + من + إلى) مع حفظ مركزي مشترك عبر دالتي `get_special_work_presets` و`save_special_work_presets` مع بقاء `صباحي كامل` مقفلاً غير قابل للتعديل.
 4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15` | تصفير `12/12` جدول خاص في DB إلى `0`.
+
+
+---
+
+### 2026-12-07 02:10 — توحيد عدّاد الموظفين (376) وعزل المحافظات وتوقيت بغداد في لوحة الإحصائيات (D176)
+
+1. **حل فرق الواحد (`377` مقابل `376`) في الإحصائيات ([d176_fix_admin_stats_isolation_and_kiosk.sql](file:///D:/InfTeleKarbala/_archive/sql/d176_fix_admin_stats_isolation_and_kiosk.sql)):**
+   - التشخيص: دالة `get_admin_stats_v1` (و`get_active_visitors_by_range` و`get_unspecified_gender_profiles`) كانت تعدّ حساب خدمة الكيوسك الوهمي (`كيوسك بصمة الموقع (حساب خدمة) — role='kiosk'`) ضمن موظفي كربلاء فصار الإجمالي `377` بدلاً من `376` الحقيقي (`274 ذكور + 102 إناث`).
+   - الإصلاح: استبعاد `role = 'kiosk'` في الدوال الثلاث فتطابقت جميع الشاشات على **`376`**.
+2. **حل تسرب المحافظات وتوقيت UTC في «نشاط اليوم» (`930 دخول` ← `22 دخول` لكربلاء اليوم) ([d176_fix_admin_stats_isolation_and_kiosk.sql](file:///D:/InfTeleKarbala/_archive/sql/d176_fix_admin_stats_isolation_and_kiosk.sql)، [TabAdminStats.tsx](file:///D:/InfTeleKarbala/src/components/admin/dashboard/TabAdminStats.tsx)):**
+   - التشخيص: استعلام `login_activity` في `get_admin_stats_v1` لم يكن مربوطاً بـ `profiles.governorate = p_governorate` فجمع دخوليات كافة المحافظات (بابل + كربلاء + ...)، كما استعمل تاريخ UTC بدلاً من `Asia/Baghdad` فعرض نشاط أمس (`6/12`) بعد منتصف الليل.
+   - الإصلاح: ربط `login_logs` بـ `INNER JOIN profiles` بشرط `p.governorate = p_governorate AND role <> 'kiosk'`، واعتماد توقيت بغداد وحقل `today_logins` الصريح لليوم الحالي بتوقيت بغداد.
+3. **التحقق:** `get_admin_stats_v1('karbala')` ← `376` (`274 + 102`)، `today_logins = 22` (`15` موظفاً فريداً)، `retired_count = 12` | `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15`.

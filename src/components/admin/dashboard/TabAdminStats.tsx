@@ -14,23 +14,30 @@ import { supabase } from '../../../lib/supabase';
 import { cn } from '../../../lib/utils';
 import { GlassCard } from '../../ui/GlassCard';
 import { ActiveVisitorsModal } from './ActiveVisitorsModal';
+import { useGovernorate } from '../../../context/GovernorateContext';
+import { baghdadDateStr } from '../../../lib/attendanceHelpers';
 
 interface StatsData {
     gender_dist: Record<string, number>;
     birth_year_dist: Record<string, number>;
     appointment_year_dist: Record<string, number>;
-    login_activity: { date: string; count: number }[];
+    login_activity: { date: string; count: number; unique_users?: number }[];
+    today_logins?: number;
+    today_unique_visitors?: number;
     retired_count?: number;
 }
 
 export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
+    const { activeGovernorate } = useGovernorate();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [stats, setStats] = useState<StatsData | null>(null);
     const [showVisitorsModal, setShowVisitorsModal] = useState(false);
     const [printingUnspecified, setPrintingUnspecified] = useState(false);
 
-    const currentGov = sessionStorage.getItem('selectedGovernorate') || 'karbala';
+    const currentGov = (activeGovernorate && activeGovernorate !== 'all')
+        ? activeGovernorate
+        : (sessionStorage.getItem('selectedGovernorate') || 'karbala');
     const govNameAr = currentGov === 'babil' ? 'بابل' : currentGov === 'najaf' ? 'النجف الأشرف' : 'كربلاء المقدسة';
 
     const fetchStats = async () => {
@@ -220,7 +227,10 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
     const maleCount = stats?.gender_dist?.['male'] || 0;
     const femaleCount = stats?.gender_dist?.['female'] || 0;
     const unspecifiedCount = stats?.gender_dist?.['unspecified'] || 0;
-    const todayLogins = stats?.login_activity?.slice(-1)[0]?.count || 0;
+    const todayKey = baghdadDateStr();
+    const todayLogins = typeof stats?.today_logins === 'number'
+        ? stats.today_logins
+        : (stats?.login_activity?.find(d => d.date === todayKey)?.count || 0);
 
     const malePct = totalEmployees > 0 ? (maleCount / totalEmployees) * 100 : 0;
     const femalePct = totalEmployees > 0 ? (femaleCount / totalEmployees) * 100 : 0;
