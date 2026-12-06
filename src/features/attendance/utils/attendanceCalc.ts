@@ -26,6 +26,11 @@ export function computeWorkedMinutes(
 ): number {
   if (!record.check_in) return 0;
 
+  // يوم وثائقي فقط (استراحة متكاملة / عطلة / تعويضية ببصمة وحيدة) أو غياب تام عن الشفتات المجدولة -> لا تُحسب ساعات وهمية
+  const audit = (record as any)._audit;
+  if (audit?.allScheduledShiftsAbsent) return 0;
+  if (audit?.isDocumentaryOnly && !record.check_out) return 0;
+
   // بصمة اعتمدها المشرف كـ«متعارضة مع طلب»: ساعات اليوم غير محتسبة ضمن ساعات العمل
   if (hasLeaveConflictNote(record.notes)) return 0;
   
@@ -146,6 +151,18 @@ export function computeDeficitMinutes(
   earlyLeaveEndOverride?: string
 ): number {
   if (!scheduleStart || !scheduleEnd || !record.check_in) return 0;
+
+  const audit = (record as any)._audit;
+  if (audit?.isDocumentaryOnly || audit?.isCompensatoryDay || audit?.allScheduledShiftsAbsent) return 0;
+  if (audit?.isRosterAudit) {
+    // للمناوبين يُحسب النقص بدقة من نتائج تدقيق نوافذ الشفتات (±2 ساعة) والخروج المبكر من الخفر
+    return (
+      (audit.morningLateMins || 0) +
+      (audit.eveningLateMins || 0) +
+      (audit.nightLateMins || 0) +
+      (audit.handoverEarlyMins || 0)
+    );
+  }
   
   let deficit = 0;
   

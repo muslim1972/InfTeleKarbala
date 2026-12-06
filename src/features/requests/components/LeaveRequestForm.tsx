@@ -14,6 +14,7 @@ import { LeaveBalanceCard } from './LeaveBalanceCard';
 import { LeavePayToggle } from './LeavePayToggle';
 import { LeaveTypeInfoAlert } from './LeaveTypeInfoAlert';
 import { SubstituteSelector, type SubstituteEmployee } from './SubstituteSelector';
+import { CompensatoryRequestCard } from './CompensatoryRequestCard';
 
 const getLeaveTypeName = (type: string) => {
   switch (type) {
@@ -1376,6 +1377,11 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
             </button>
           </div>
         </div>
+      )}
+
+      {/* نموذج طلب تعويضية — داخل قسم الإجازات الاعتيادية أقل من 9 أيام */}
+      {formData.leaveType === 'regular' && (
+        <CompensatoryRequestCard userId={user?.id} />
       )}
 
       {/* Personal Archive Section (Collapsible) */}

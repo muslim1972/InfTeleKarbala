@@ -10,6 +10,7 @@ import { printContinuityLetterDirect } from '../../features/hr/utils/printContin
 import { printAdministrativeOrderDirect, printLongLeaveOrderDirect } from '../../features/hr/utils/printAdministrativeOrderDirect';
 import { approveLeaveConflict } from '../../features/attendance/services/attendanceRequestEngine';
 import { temporaryWorkHoursService } from '../../features/attendance/services/temporaryWorkHoursService';
+import { compensatoryService } from '../../features/attendance/services/compensatoryService';
 import { toast } from 'react-hot-toast';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
@@ -494,6 +495,42 @@ export const AppNotifications = () => {
     };
 
     // ─── المحرك الذكي: أزرار إجراءات إشعارات البصمة ───
+
+    /** زر «موافق» / «رفض» لطلب يوم تعويضية مقدم من الموظف */
+    const handleRespondCompensatory = async (notification: any, decision: 'approved' | 'rejected') => {
+        const meta = notification.metadata || {};
+        const compId = meta.comp_id as string | undefined;
+        if (!compId) {
+            toast.error('بيانات طلب التعويضية غير مكتملة');
+            return;
+        }
+        setSmartActionLoading(`comp-${decision}-${notification.id}`);
+        try {
+            await compensatoryService.respondCompensatoryRequest(compId, decision);
+            handleMarkSystemNotificationRead(notification.id);
+            if (decision === 'approved') {
+                toast.success('تمت الموافقة وإشعار الموظف — جاري فتح إدارة دوام الكادر');
+                setShowModal(false);
+                window.dispatchEvent(new CustomEvent('navigate_to_duty_roster', {
+                    detail: {
+                        employeeId: meta.employee_id,
+                        employeeName: meta.employee_name,
+                        compensatoryDate: meta.compensatory_date,
+                        compensatedWorkDate: meta.compensated_work_date,
+                        reason: meta.reason,
+                        requestId: compId
+                    }
+                }));
+            } else {
+                toast.success('تم رفض طلب التعويضية وإشعار الموظف');
+            }
+        } catch (err: any) {
+            console.error('handleRespondCompensatory:', err);
+            toast.error(err?.message || 'تعذر تنفيذ الإجراء، حاول مجدداً');
+        } finally {
+            setSmartActionLoading(null);
+        }
+    };
 
     /** زر «موافق»: ساعات المخالفة غير محتسبة + وسم السجل + إشعار الموظف بمراجعة الإدارة */
     const handleApproveLeaveConflict = async (notification: any) => {
@@ -1209,6 +1246,29 @@ export const AppNotifications = () => {
                                                         إخفاء
                                                     </button>
                                                 );
+                                                // طلب تعويضية من موظف: زر «موافق» (يوافق ويشعر الموظف ويفتح إدارة دوام الكادر) + زر «رفض» (يرفض ويشعر الموظف ويخفي الإشعار)
+                                                if (notification.type === 'compensatory_request' || metaType === 'compensatory_request') {
+                                                    return (
+                                                        <div className="flex gap-2 mt-1">
+                                                            <button
+                                                                disabled={Boolean(smartActionLoading)}
+                                                                onClick={() => handleRespondCompensatory(notification, 'approved')}
+                                                                className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                                                            >
+                                                                <CheckCircle size={14} />
+                                                                {smartActionLoading === `comp-approved-${notification.id}` ? 'جارٍ الاعتماد...' : 'موافق'}
+                                                            </button>
+                                                            <button
+                                                                disabled={Boolean(smartActionLoading)}
+                                                                onClick={() => handleRespondCompensatory(notification, 'rejected')}
+                                                                className="flex-1 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                                                            >
+                                                                <X size={14} />
+                                                                {smartActionLoading === `comp-rejected-${notification.id}` ? 'جارٍ الرفض...' : 'رفض'}
+                                                            </button>
+                                                        </div>
+                                                    );
+                                                }
                                                 // بصمة متعارضة مع إجازة: زر «موافق» → ساعات غير محتسبة + وسم + إشعار الموظف
                                                 if (metaType === 'leave_punch_alert') {
                                                     return (

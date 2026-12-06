@@ -4144,3 +4144,25 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - تحصين `link_recovered_snapshot` بشرط `COALESCE(check_out_is_virtual, false) = false` لمنع إلصاق صور التعافي بخروج افتراضي، وتطهير **`280`** سجلاً تاريخياً ملوثاً بـ `check_out_snapshot_url` على خروج افتراضي.
    - إصلاح `closeout_prev_day_attendance` لحظر كتابة أي وقت من اليوم التالي (`08:00` أو `now()`) في صف الأمس لشفتات الخفر، والاعتماد على فحص نافذة `23:30–00:30` وحقن `23:59` (`بصمة منتصف الليل افتراضية`) فقط عند غيابها.
 4. **التحقق:** محاكاة جميع السجلات الحقيقية ناجحة 100% | `tsc`: `0` أخطاء | `OPS-03`: `358/358` (`488` بصمة) | `OPS-04`: `15/15` | `vite build`: ناجح.
+
+
+---
+
+### 2026-12-06 22:45 — انعقاد اللجنة الخماسية (جلسة 172): محرك تدقيق نوافذ الشفتات (±2 ساعة) والنظام المتكامل للتعويضيات للصباحي والمناوب (D172)
+
+1. **جدول التعويضيات وسياسات RLS والدوال المحصّنة ([d172_compensatory_days.sql](file:///D:/InfTeleKarbala/_archive/sql/d172_compensatory_days.sql)):**
+   - إنشاء جدول `public.compensatory_days` بقيد حتمي `CHECK (abs(compensatory_date - compensated_work_date) <= 30)` مع تفعيل RLS صارم (حظر تام للزوار المجهولين والكيوسك والموظفين الآخرين).
+   - إنشاء 3 دوال `SECURITY DEFINER` محصّنة: `request_compensatory_day` (طلب الموظف + إشعار المسؤول المباشر وبديله)، `grant_compensatory_day` (منح/اعتماد مباشر من المسؤول أو المشرف بطلب أو دون طلب + إشعار الموظف)، و`respond_compensatory_request` (قرار `موافق` أو `رفض` من الإشعار + إشعار الموظف).
+2. **محرك تدقيق نوافذ الشفتات (±2 ساعة) والاستراحة المتكاملة وإغلاق الخفر ([timesheetPunchProjector.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetPunchProjector.ts)، [timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts)، [attendanceCalc.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/attendanceCalc.ts)):**
+   - **قاعدة ±2 ساعة لكل شفت:** قبل الموعد بساعتين (حضور مبكر/نظامي)، بعده بساعتين (تأخير)، وعداها تُعرض البصمة توثيقياً بلا تأثير ولا بصمات افتراضية (`حضور شفت صباحي/مسائي بلا تكليف`). الاستثناء الوحيد: خفر وحيد بدون مسائي قبله (`20:00`) — أي بصمة بعد `22:00` حتى `00:30` تُوسم بـ `⚠️ نقص بصمة حضور للخفر`.
+   - **إغلاق خفر الأمس (`08:00`):** يُطالب به فقط إذا ثبت حضوره خفر الأمس (بصمة خفر أو حضور مسائي متصل بالخفر)؛ قبل `08:00` ولو بدقيقة = `خروج مبكر من شفت الخفر`، من `08:00–10:00` = إغلاق نظامي سليم (في يوم الاستراحة تبقى الملاحظات `--` فارغة تماماً)، وعند غيابه مع ثبوت حضور خفر الأمس تُحقن `08:00` افتراضية (`بصمة افتراضية الساعة 8:00 لإغلاق شفت الخفر`).
+   - **الاستراحة المتكاملة والعطل والإجازات والتعويضيات:** إسقاط البصمة توثيقياً فقط دون خروج افتراضي أو نقص ساعات أو تلوين أحمر، مع دعم إشعار المسؤول المباشر الفوري في [attendanceService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/attendanceService.ts).
+   - إزالة تسريب `انصراف خفارة الأمس: تسليم الشفت صباحاً` في `extractManualNotesOnly`.
+3. **واجهات التعويضيات الأربعة المتكاملة:**
+   - [compensatoryService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/compensatoryService.ts) و[CompensatoryDayModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/CompensatoryDayModal.tsx) (نافذة عائمة موحدة بالـ 3 حقول والتحقق الفوري من شرط الـ 30 يوماً).
+   - [AttendanceAdminSettings.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/AttendanceAdminSettings.tsx) و[SupervisedDutyRoster.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedDutyRoster.tsx): إضافة خيار **`تعويضية`** في القائمة المنسدلة (`صباحي / مناوب / تعويضية`).
+   - [EmployeeRosterModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/EmployeeRosterModal.tsx): استبدال مسمى `تعويضية` لأيام الراحة بـ **`استراحة`**، وإضافة خيار **`تعويضية`** مستقل بتاريخ محدد لا يُخفي شفتات الجدول الأسبوعي.
+   - [CompensatoryRequestCard.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/CompensatoryRequestCard.tsx) و[LeaveRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/LeaveRequestForm.tsx): إضافة **`نموذج طلب تعويضية`** داخل قسم الإجازات الاعتيادية أقل من 9 أيام.
+   - [AppNotifications.tsx](file:///D:/InfTeleKarbala/src/components/features/AppNotifications.tsx) و[Dashboard.tsx](file:///D:/InfTeleKarbala/src/pages/Dashboard.tsx): أزرار **`موافق`** (تعتمد وتُشعر الموظف وتفتح `إدارة دوام الكادر`) و**`رفض`** (ترفض وتُشعر الموظف وتُخفي الإشعار).
+   - ربط [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx) و[SupervisedEmployeeReportModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedEmployeeReportModal.tsx) بجلب وعرض التعويضيات المعتمدة (`تعويضية عن يوم <تاريخ>`).
+4. **التحقق:** محاكاة جميع الحالات الحقيقية (محمد العكيلي 2/12–5/12 + إغلاق الخفر + استثناء الخفر + التعويضية + شرط 30 يوماً) ناجحة 100% | `tsc`: `0` أخطاء | `OPS-03`: `361/361` (`491` بصمة) | `OPS-04`: `15/15`.

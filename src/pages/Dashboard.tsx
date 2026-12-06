@@ -102,9 +102,17 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         };
         window.addEventListener('navigate_to_user_requests', handleNavigateToRequests);
 
+        const handleNavigateToDutyRoster = () => {
+            setActiveTab('administrative');
+            setActiveAdminSubTab('duty_roster');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        window.addEventListener('navigate_to_duty_roster', handleNavigateToDutyRoster);
+
         return () => {
             window.removeEventListener('switch_dashboard_tab', handleSwitchTab);
             window.removeEventListener('navigate_to_user_requests', handleNavigateToRequests);
+            window.removeEventListener('navigate_to_duty_roster', handleNavigateToDutyRoster);
         };
     }, []);
 

@@ -769,7 +769,33 @@ export const attendanceRecordService = {
     let isOfficialHoliday = false;
     let isCompensatory = false;
 
-    if (!isRestDay && shiftType !== 'shift') {
+    // فحص وجود يوم تعويضية معتمدة (للصباحي والمناوب — يعفي من البصمة لهذا التاريخ فقط دون تعديل الجدول)
+    try {
+      const { data: compRow } = await supabase
+        .from('compensatory_days')
+        .select('id, compensated_work_date, reason')
+        .eq('employee_id', employeeId)
+        .eq('compensatory_date', today)
+        .eq('status', 'approved')
+        .maybeSingle();
+
+      if (compRow) {
+        isCompensatory = true;
+        dayTypeLabel = 'يوم تعويضية معتمدة';
+        if (!record && !bypassLeaveWarning) {
+          throw new LeaveDayPunchWarning({
+            id: 'compensatory_day',
+            leaveType: 'rest',
+            label: 'تعويضية معتمدة',
+            warningMessage: `اليوم هو يوم تعويضية معتمدة (عن يوم ${compRow.compensated_work_date})، فهل تريد تثبيت البصمة على أية حال؟`
+          });
+        }
+      }
+    } catch (compErr) {
+      if (compErr instanceof LeaveDayPunchWarning) throw compErr;
+    }
+
+    if (!isCompensatory && !isRestDay && shiftType !== 'shift') {
         const { isHolidayOrWeekend, dayTypeLabel: resolvedLabel } = await import('../../../lib/attendanceHelpers').then(m => m.fetchDayType(today));
         if (isHolidayOrWeekend) {
             isRestDay = true;
@@ -790,16 +816,19 @@ export const attendanceRecordService = {
     const nowServerCurrent = getServerNow();
     const baghdadNow = getBaghdadDate(nowServerCurrent);
     const currentMinutes = baghdadNow.getHours() * 60 + baghdadNow.getMinutes();
-    // استثناء ساعات الصباح حتى 09:30 ص إذا كان يوم أمس شفت خفر ليلي (امتداد دوام الأمس وليس استراحة)
-    const isYesterdayNightFollowup = Boolean(prevScheduleDay?.is_night) && currentMinutes <= (9 * 60 + 30);
+    // استثناء ساعات الصباح حتى 10:00 ص (ساعتان بعد 08:00) إذا كان يوم أمس شفت خفر ليلي (إغلاق الخفر)
+    const isYesterdayNightFollowup = Boolean(prevScheduleDay?.is_night) && currentMinutes <= (10 * 60);
 
-    if (isRestDay && shiftType === 'shift' && !isYesterdayNightFollowup && !record && !bypassLeaveWarning) {
-      throw new LeaveDayPunchWarning({
-        id: 'rest_day',
-        leaveType: 'rest',
-        label: 'استراحة',
-        warningMessage: 'اليوم هو يوم استراحة في جدول مناوبتك المعتمد، فهل تريد تثبيت البصمة على أية حال؟'
-      });
+    if (!isCompensatory && isRestDay && shiftType === 'shift' && !isYesterdayNightFollowup) {
+      dayTypeLabel = 'يوم استراحة حسب جدول المناوبة';
+      if (!record && !bypassLeaveWarning) {
+        throw new LeaveDayPunchWarning({
+          id: 'rest_day',
+          leaveType: 'rest',
+          label: 'استراحة',
+          warningMessage: 'اليوم هو يوم استراحة في جدول مناوبتك المعتمد، فهل تريد تثبيت البصمة على أية حال؟'
+        });
+      }
     }
 
     // 3. Load yesterday's record for night-shift logic (حدود يوم أمس المحلي بتوقيت بغداد المعتمد على السيرفر)

@@ -23,6 +23,7 @@ import HolidaysTab from './HolidaysTab';
 import WorkLocationCard from './WorkLocationCard';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import EmployeeRosterModal from './EmployeeRosterModal';
+import { CompensatoryDayModal } from './CompensatoryDayModal';
 import { rosterReminderService } from '../services/rosterReminderService';
 import { KioskAdminPanel } from '../../kiosk/KioskAdminPanel';
 
@@ -59,6 +60,7 @@ export default function AttendanceAdminSettings() {
   const [, setSearchResults] = useState<any[]>([]);
   const [selectedScheduleId] = useState<string>('');
   const [rosterEmployee, setRosterEmployee] = useState<any | null>(null);
+  const [compModalEmployee, setCompModalEmployee] = useState<{ id: string; full_name: string } | null>(null);
   const [highlightedEmpId, setHighlightedEmpId] = useState<string | null>(null);
   const [isLocationsCollapsed, setIsLocationsCollapsed] = useState<boolean>(false);
   const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
@@ -66,9 +68,13 @@ export default function AttendanceAdminSettings() {
 
   const getTripartiteName = (name?: string) => (name || '').trim().split(/\s+/).slice(0, 3).join(' ');
 
-  const handleQuickDutyChange = async (emp: any, targetMode: 'morning' | 'roster') => {
+  const handleQuickDutyChange = async (emp: any, targetMode: 'morning' | 'roster' | 'compensatory') => {
     setOpenDutyMenuId(null);
     if (!emp?.id) return;
+    if (targetMode === 'compensatory') {
+      setCompModalEmployee({ id: emp.id, full_name: emp.full_name || 'موظف' });
+      return;
+    }
     if (targetMode === 'roster') {
       const empSchedule = emp.work_schedule || workSchedules.find(s => s.id === emp.work_schedule_id);
       if (empSchedule?.type === 'roster') {
@@ -1329,6 +1335,13 @@ export default function AttendanceAdminSettings() {
                                         >
                                           مناوب
                                         </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleQuickDutyChange(emp || { id: ae.employee_id }, 'compensatory')}
+                                          className="w-full text-right px-3 py-1.5 text-xs font-bold transition-colors border-t border-slate-100 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                        >
+                                          تعويضية
+                                        </button>
                                       </div>
                                     )}
                                   </div>
@@ -1773,6 +1786,14 @@ export default function AttendanceAdminSettings() {
             await loadWorkSchedules();
             if (selectedLocId) await loadAssignments(selectedLocId);
           }}
+        />
+      )}
+
+      {/* Floating Compensatory Day Modal */}
+      {compModalEmployee && (
+        <CompensatoryDayModal
+          employee={compModalEmployee}
+          onClose={() => setCompModalEmployee(null)}
         />
       )}
 

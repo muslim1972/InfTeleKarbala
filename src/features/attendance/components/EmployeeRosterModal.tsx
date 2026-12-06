@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
+import { CompensatoryDayModal } from './CompensatoryDayModal';
+import { compensatoryService, type CompensatoryDayRecord } from '../services/compensatoryService';
 
 interface EmployeeRosterModalProps {
   employee: any;
@@ -84,6 +86,26 @@ export default function EmployeeRosterModal({
 
   const [days, setDays] = useState<any[]>(defaultDays);
   const [scheduleId, setScheduleId] = useState<string | null>(null);
+  const [compModalDate, setCompModalDate] = useState<string | null>(null);
+  const [empCompDays, setEmpCompDays] = useState<CompensatoryDayRecord[]>([]);
+
+  const loadEmpCompDays = async () => {
+    if (!employee?.id) return;
+    const list = await compensatoryService.getEmployeeCompensatoryDays(employee.id);
+    setEmpCompDays(list.filter((c) => c.status === 'approved'));
+  };
+
+  useEffect(() => {
+    loadEmpCompDays();
+  }, [employee?.id]);
+
+  // إيجاد أقرب تاريخ قادم (أو اليوم) يوافق يوم الأسبوع المطلوب
+  const getNextDateForWeekday = (targetDow: number): string => {
+    const today = new Date();
+    const diff = (targetDow - today.getDay() + 7) % 7;
+    const target = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diff, 12, 0, 0);
+    return formatDateToLocalYMD(target);
+  };
 
   const getDayName = (dayIndex: number) => {
     const daysArr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -240,7 +262,7 @@ export default function EmployeeRosterModal({
   };
 
   const getShiftDescription = (d: any) => {
-    if (d.is_rest_day) return 'تعويضية';
+    if (d.is_rest_day) return 'استراحة';
     if (d.is_morning && d.is_evening && d.is_night) return 'نوبة كاملة 24 ساعة (08:00 إلى 08:00 ص)';
     if (d.is_morning && d.is_evening) return 'صباحي + مسائي (08:00 إلى 20:00)';
     if (d.is_evening && d.is_night) return 'مسائي + خفر (14:00 إلى 08:00 ص)';
@@ -248,7 +270,7 @@ export default function EmployeeRosterModal({
     if (d.is_morning) return 'صباحي (08:00 إلى 14:30)';
     if (d.is_evening) return 'مسائي (14:00 إلى 20:00)';
     if (d.is_night) return 'خفر (20:00 إلى 08:00 ص)';
-    return 'تعويضية';
+    return 'استراحة';
   };
 
   const handleApplyPresetWeeks = (weeks: number) => {
@@ -681,7 +703,7 @@ export default function EmployeeRosterModal({
                 <span>جدول شفتات أيام الأسبوع (يقبل أي مزيج للشفتات بما فيها الـ 24 ساعة):</span>
               </h4>
               <span className="text-[11px] text-slate-500">
-                أي يوم غير مؤشر فيه شفت يُعتبر <strong>تعويضية</strong>
+                أي يوم غير مؤشر فيه شفت يُعتبر <strong>استراحة</strong>
               </span>
             </div>
 
@@ -694,6 +716,10 @@ export default function EmployeeRosterModal({
               <div className="space-y-2.5">
                 {days.map((day, index) => {
                   const isRest = day.is_rest_day;
+                  const todayYmd = formatDateToLocalYMD(new Date());
+                  const activeCompForDow = empCompDays.find(
+                    (c) => c.compensatory_date >= todayYmd && parseLocalYMD(c.compensatory_date).getDay() === day.day_of_week
+                  );
 
                   return (
                     <div
@@ -705,8 +731,8 @@ export default function EmployeeRosterModal({
                       }`}
                     >
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        {/* Day Name and Rest Checkbox */}
-                        <div className="flex items-center gap-2.5 w-48 shrink-0">
+                        {/* Day Name + Rest Checkbox + Compensatory Checkbox */}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <span className="font-bold text-xs text-slate-800 dark:text-slate-200 w-16">
                             {getDayName(day.day_of_week)}
                           </span>
@@ -719,9 +745,39 @@ export default function EmployeeRosterModal({
                               className="w-3.5 h-3.5 text-emerald-600 rounded focus:ring-emerald-500 border-slate-300 cursor-pointer"
                             />
                             <span className={`text-[11px] font-bold ${isRest ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}>
+                              استراحة
+                            </span>
+                          </label>
+
+                          {/* خيار تعويضية — لا يُخفي الشفتات ولا يغيّر الجدول الأسبوعي، بل يمنح إعفاءً بتاريخ محدد */}
+                          <label
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setCompModalDate(activeCompForDow?.compensatory_date || getNextDateForWeekday(day.day_of_week));
+                            }}
+                            title="منح يوم تعويضية بتاريخ محدد دون تغيير جدول الشفتات الأسبوعي"
+                            className={`flex items-center gap-1.5 cursor-pointer px-2 py-1 rounded-lg border transition-colors ${
+                              activeCompForDow
+                                ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-400 dark:border-teal-600'
+                                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-teal-400'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              readOnly
+                              checked={Boolean(activeCompForDow)}
+                              className="w-3.5 h-3.5 text-teal-600 rounded focus:ring-teal-500 border-slate-300 cursor-pointer"
+                            />
+                            <span className={`text-[11px] font-bold ${activeCompForDow ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500'}`}>
                               تعويضية
                             </span>
                           </label>
+
+                          {activeCompForDow && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300">
+                              {activeCompForDow.compensatory_date}
+                            </span>
+                          )}
 
                           {!isRest && (
                             <span className="text-[10px] text-purple-700 dark:text-purple-300 font-mono hidden sm:inline-block">
@@ -734,7 +790,7 @@ export default function EmployeeRosterModal({
                         <div className="flex flex-wrap items-center gap-2 flex-1 md:justify-end">
                           {isRest ? (
                             <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-900/30 px-3 py-1 rounded-xl">
-                              تعويضية (راحة تامة بدون دوام)
+                              استراحة (راحة تامة بدون دوام)
                             </div>
                           ) : (
                             <>
@@ -832,6 +888,15 @@ export default function EmployeeRosterModal({
 
         </div>
       </div>
+
+      {compModalDate && employee?.id && (
+        <CompensatoryDayModal
+          employee={{ id: employee.id, full_name: employee.full_name || 'موظف' }}
+          initialCompensatoryDate={compModalDate}
+          onClose={() => setCompModalDate(null)}
+          onSaved={loadEmpCompDays}
+        />
+      )}
     </div>
   );
 }

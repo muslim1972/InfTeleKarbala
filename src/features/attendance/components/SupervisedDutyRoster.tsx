@@ -22,6 +22,7 @@ import { supabase } from '../../../lib/supabase';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 import EmployeeRosterModal from './EmployeeRosterModal';
 import { SupervisedEmployeeReportModal } from './SupervisedEmployeeReportModal';
+import { CompensatoryDayModal } from './CompensatoryDayModal';
 
 interface SupervisedDutyRosterProps {
   user: any;
@@ -65,8 +66,15 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   // قائمة منسدلة مفتوحة لصف موظف معين (لضمان سهم واحد فقط)
   const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
 
-  // حالة مودال تخصيص شفتات المناوبة
+  // حالة مودال تخصيص شفتات المناوبة ومودال منح التعويضية
   const [rosterEmployee, setRosterEmployee] = useState<any | null>(null);
+  const [compModalTarget, setCompModalTarget] = useState<{
+    employee: { id: string; full_name: string };
+    initialCompensatoryDate?: string;
+    initialCompensatedWorkDate?: string;
+    initialReason?: string;
+    requestId?: string | null;
+  } | null>(null);
 
   // حالات قسم تقرير البصمة الشهري أسفل الحاوية
   const [selectedReportMonth, setSelectedReportMonth] = useState<MonthOption | null>(null);
@@ -242,9 +250,13 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
     );
   }, [employees, reportEmployeeQuery, selectedReportEmployee]);
 
-  // تبديل نوع الدوام مباشرة من القائمة المنسدلة (صباحي / مناوب)
-  const handleDutyChange = async (emp: ManagedEmployee, nextType: 'morning' | 'roster') => {
+  // تبديل نوع الدوام مباشرة من القائمة المنسدلة (صباحي / مناوب / تعويضية)
+  const handleDutyChange = async (emp: ManagedEmployee, nextType: 'morning' | 'roster' | 'compensatory') => {
     setOpenDutyMenuId(null);
+    if (nextType === 'compensatory') {
+      setCompModalTarget({ employee: { id: emp.id, full_name: emp.full_name } });
+      return;
+    }
     const empSchedule = emp.work_schedule || workSchedules.find(s => s.id === emp.work_schedule_id);
     const currentIsRoster = empSchedule?.type === 'roster';
 
@@ -431,6 +443,13 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
                           >
                             مناوب
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDutyChange(emp, 'compensatory')}
+                            className="w-full text-right px-3 py-1.5 text-xs font-bold transition-colors border-t border-slate-100 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          >
+                            تعويضية
+                          </button>
                         </div>
                       )}
                     </div>
@@ -613,6 +632,18 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
               await loadDepartmentEmployees(selectedDeptId, freshSchedules);
             }
           }}
+        />
+      )}
+
+      {/* مودال منح وتثبيت يوم تعويضية */}
+      {compModalTarget && (
+        <CompensatoryDayModal
+          employee={compModalTarget.employee}
+          initialCompensatoryDate={compModalTarget.initialCompensatoryDate}
+          initialCompensatedWorkDate={compModalTarget.initialCompensatedWorkDate}
+          initialReason={compModalTarget.initialReason}
+          requestId={compModalTarget.requestId}
+          onClose={() => setCompModalTarget(null)}
         />
       )}
 

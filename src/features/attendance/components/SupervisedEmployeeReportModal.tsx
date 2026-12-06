@@ -23,6 +23,7 @@ import {
   buildProjectedRecord,
   getBaghdadDateParts
 } from '../utils/timesheetPunchProjector';
+import { compensatoryService, type CompensatoryDayRecord } from '../services/compensatoryService';
 import { resolveEffectiveDutyWindows, minutesToHHMM, parseTimeToMinutes } from '../utils/shiftScheduleUtils';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 
@@ -93,15 +94,22 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
         setLoading(true);
         setError(null);
 
-        const [rpcRes, schedulesRes, holidaysRes] = await Promise.all([
+        const lastDayOfMonth = new Date(year, month, 0).getDate();
+        const startDateStr = `${year}-${String(month).padStart(2, '0')}-01`;
+        const endDateStr = `${year}-${String(month).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+
+        const [rpcRes, schedulesRes, holidaysRes, compDaysList] = await Promise.all([
           supabase.rpc('get_supervised_employee_monthly_report', {
             p_employee_id: employeeId,
             p_year: year,
             p_month: month
           }),
           supabase.from('work_schedules').select('*, days:work_schedule_days(*)'),
-          supabase.from('holidays').select('*')
+          supabase.from('holidays').select('*'),
+          compensatoryService.getApprovedCompensatoryInRange(startDateStr, endDateStr, employeeId)
         ]);
+        const compByDate = new Map<string, CompensatoryDayRecord>();
+        for (const c of compDaysList || []) compByDate.set(c.compensatory_date, c);
 
         if (rpcRes.error) throw rpcRes.error;
         if (!isMounted) return;
@@ -244,6 +252,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           const dayTimeLeaves = timeLeaves.filter(l => coversDate(l, dKey));
 
           const baseRec = baseRecordByDate.get(dKey);
+          const compDay = compByDate.get(dKey);
           const projection = projectDayPunches({
             dateStrKey: dKey,
             currentDateObj: dateObj,
@@ -251,17 +260,21 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             shiftInfo,
             prevShiftInfo,
             punchesByDate,
-            baseRecord: baseRec
+            baseRecord: baseRec,
+            compensatoryDay: compDay,
+            hasApprovedFullDayLeave: Boolean(dayLeaveItem && !dayLeaveItem.is_mandatory)
           });
-          const rec = projection.totalRealPunchCount > 0 ? buildProjectedRecord(baseRec, projection, dKey) : null;
+          const rec = (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut)
+            ? buildProjectedRecord(baseRec, projection, dKey)
+            : null;
 
           if (!rec) {
             const isWorking = dayType === 'يوم عمل';
             const isLeaveDay = Boolean(dayLeaveItem);
             if (isLeaveDay) leaveCount++;
-            else if (isWorking && !shiftInfo.hasExemption) absenceCount++;
+            else if (isWorking && !shiftInfo.hasExemption && !compDay) absenceCount++;
 
-            const emptyRec = { _isEmpty: true, status: isLeaveDay ? 'leave' : 'absent', leave_type: dayLeaveItem?.leave_type };
+            const emptyRec = { _isEmpty: true, _audit: projection.audit, status: compDay ? 'compensatory' : (isLeaveDay ? 'leave' : 'absent'), leave_type: dayLeaveItem?.leave_type };
             const statusResult = getTimesheetDayStatus({
               rec: emptyRec,
               dayType,
@@ -309,12 +322,13 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             continue;
           }
 
+          const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
           const isPastDay = dateObj.toDateString() !== today.toDateString();
-          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
+          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const outTime = rec.check_out ? format(parseISO(rec.check_out), 'HH:mm') : (isForgotCheckout ? shiftInfo.expectedOut : '--:--');
 
-          const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
           const isShiftExtension = Boolean(rec.notes && (
             rec.notes.includes('انصراف خفارة ممتدة') ||
             rec.notes.includes('امتداد شفت ليلة الأمس') ||
@@ -324,7 +338,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
           const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut, shiftKind);
           const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
+          const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
 
           totalWorkMins += netMins;
           totalDeficit += deficitMins;

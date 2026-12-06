@@ -30,6 +30,7 @@ import {
   buildProjectedRecord,
   getBaghdadDateParts
 } from '../utils/timesheetPunchProjector';
+import { compensatoryService, type CompensatoryDayRecord } from '../services/compensatoryService';
 
 // ─── جدولة آمنة لاستمرار التصدير في التبويبات الخلفية ───
 // requestAnimationFrame لا يُطلق إطلاقاً عند إخفاء التبويبة (تجمّد كامل للحلقة)،
@@ -180,6 +181,7 @@ export default function Timesheets() {
   const [monthLeaves, setMonthLeaves] = useState<LeaveRequestLite[]>([]);
   const [monthExemptions, setMonthExemptions] = useState<any[]>([]);
   const [monthOverrides, setMonthOverrides] = useState<EffectiveWorkHours[]>([]);
+  const [monthCompensatory, setMonthCompensatory] = useState<CompensatoryDayRecord[]>([]);
 
   const loadFilters = useCallback(async () => {
     try {
@@ -262,17 +264,19 @@ export default function Timesheets() {
         ? [employeeId]
         : (allEmployees.length > 0 ? allEmployees.map(e => e.id) : undefined);
 
-      const [leaves, exemptionsRes, overridesData] = await Promise.all([
+      const [leaves, exemptionsRes, overridesData, compData] = await Promise.all([
         getApprovedLeavesInRange(startStr, endStr, targetUserIds),
         supabase
           .from('employee_weekly_exemptions')
           .select('*')
           .gte('valid_until', startStr),
-        temporaryWorkHoursService.listApprovedOverridesForRange(startStr, endStr, activeGovernorate || 'karbala')
+        temporaryWorkHoursService.listApprovedOverridesForRange(startStr, endStr, activeGovernorate || 'karbala'),
+        compensatoryService.getApprovedCompensatoryInRange(startStr, endStr, employeeId)
       ]);
       setMonthLeaves(leaves);
       setMonthExemptions(exemptionsRes.data || []);
       setMonthOverrides(overridesData || []);
+      setMonthCompensatory(compData || []);
     } catch (err: any) {
       toast.error('فشل تحميل التقارير: ' + err.message);
     } finally {
@@ -561,6 +565,10 @@ export default function Timesheets() {
        });
 
        const empScheduleId = group.employee?.work_schedule_id;
+       const empCompByDate = new Map<string, CompensatoryDayRecord>();
+       for (const c of monthCompensatory) {
+         if (c.employee_id === group.employee.id) empCompByDate.set(c.compensatory_date, c);
+       }
        
        for (let day = 1; day <= 31; day++) {
            if (day <= daysInMonth) {
@@ -572,6 +580,8 @@ export default function Timesheets() {
                const isExemption = shiftInfo.hasExemption;
                const dayType = isExemption ? 'تفرغ' : getDayTypeStr(currentDateObj, shiftInfo.schedule);
                const isRestOrHoliday = isExemption || dayType === 'استراحة' || dayType.startsWith('عطلة') || dayType === 'تفرغ';
+               const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+               const compDay = empCompByDate.get(dateStrKey);
 
                const baseRec = baseRecordByDate.get(dateStrKey);
                const projection = projectDayPunches({
@@ -581,19 +591,20 @@ export default function Timesheets() {
                  shiftInfo,
                  prevShiftInfo,
                  punchesByDate,
-                 baseRecord: baseRec
+                 baseRecord: baseRec,
+                 compensatoryDay: compDay,
+                 hasApprovedFullDayLeave: Boolean(dayLeave && !dayLeave.is_mandatory)
                });
 
-               if (projection.totalRealPunchCount > 0) {
+               if (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut) {
                    const rec = buildProjectedRecord(baseRec, projection, dateStrKey);
                    newRecords.push(rec);
 
                    const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
                    const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut, shiftKind);
                    let defMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-                   const ovtMins = isRestOrHoliday ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
+                   const ovtMins = (isRestOrHoliday && !projection.audit.isDocumentaryOnly && !projection.audit.handoverValid) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
 
-                   const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
                    if (dayLeave) {
                      rec.dayLeave = dayLeave;
                      rec.leaveLabel = LEAVE_TYPE_LABELS[dayLeave.leave_type] || 'إجازة';
@@ -617,26 +628,28 @@ export default function Timesheets() {
                    group.totalWorkMins += netMins;
                    group.totalDeficit += defMins;
                    group.totalOvertime += ovtMins;
-                   if (rec.status === 'late' && !isRestOrHoliday && !dayLeave?.is_mandatory) group.lateCount++;
+                   if (projection.audit.allScheduledShiftsAbsent) {
+                     group.absenceCount++;
+                   } else if ((rec.status === 'late' || projection.audit.morningLateMins > 0 || projection.audit.eveningLateMins > 0 || projection.audit.nightLateMins > 0) && !isRestOrHoliday && !dayLeave?.is_mandatory && !projection.audit.isDocumentaryOnly) {
+                     group.lateCount++;
+                   }
                } else {
                    const fakeDate = new Date(year, month - 1, day, 12, 0, 0).toISOString();
-                   const isWorkingDay = !isExemption && dayType === 'يوم عمل';
-
-                   // ─── تكامل الإجازات: هل اليوم مغطى بإجازة معتمدة (يوم كامل)؟ ───
-                   const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+                   const isWorkingDay = !isExemption && !compDay && dayType === 'يوم عمل';
 
                    if (dayLeave) {
                      group.leaveCount++;
-                   } else if (isExemption) {
-                     // يوم تفرغ رسمي - معفى أصولياً ولا يُحتسب غياباً إطلاقاً
+                   } else if (compDay || isExemption) {
+                     // يوم تعويضية معتمدة أو تفرغ رسمي — معفى أصولياً ولا يُحتسب غياباً إطلاقاً
                    } else if (isWorkingDay) {
                      group.absenceCount++;
                    }
 
                    newRecords.push({
                        _isEmpty: true,
+                       _audit: projection.audit,
                        check_in: fakeDate,
-                       status: dayLeave ? 'leave' : (isExemption ? 'rest' : (isWorkingDay ? 'absent' : (dayType === 'استراحة' ? 'rest' : 'holiday'))),
+                       status: compDay ? 'compensatory' : (dayLeave ? 'leave' : (isExemption ? 'rest' : (isWorkingDay ? 'absent' : (dayType === 'استراحة' ? 'rest' : 'holiday')))),
                        leaveLabel: dayLeave ? (LEAVE_TYPE_LABELS[dayLeave.leave_type] || 'إجازة') : (isExemption ? 'تفرغ رسمي' : undefined)
                    });
                }
@@ -650,7 +663,7 @@ export default function Timesheets() {
     });
 
     return result;
-  }, [records, allEmployees, departmentId, employeeId, getShiftInfo, getDayTypeStr, year, month, dayLeavesByEmp, timeLeavesByEmp]);
+  }, [records, allEmployees, departmentId, employeeId, getShiftInfo, getDayTypeStr, year, month, dayLeavesByEmp, timeLeavesByEmp, monthCompensatory]);
 
   const exportToPDF = async () => {
     if (groupedData.length === 0) return toast.error('لا يوجد بيانات للتصدير');
@@ -788,9 +801,11 @@ export default function Timesheets() {
              html += `</tr>`;
              continue;
           }
+          const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
+          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
           
           const expectedCheckout = shiftInfo.expectedOut;
           const expectedCheckin = shiftInfo.expectedIn;
@@ -806,7 +821,6 @@ export default function Timesheets() {
           const leaveOut2Str = rec.time_leave_out_2 ? format(parseISO(rec.time_leave_out_2), 'HH:mm') : '--:--';
           const leaveReturn2Str = rec.time_leave_return_2 ? format(parseISO(rec.time_leave_return_2), 'HH:mm') : '--:--';
           
-          const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
           const isShiftExtension = Boolean(rec.notes && (
             rec.notes.includes('انصراف خفارة ممتدة') || 
             rec.notes.includes('امتداد شفت ليلة الأمس') ||
@@ -815,7 +829,7 @@ export default function Timesheets() {
           const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
           const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
           const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
+          const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
           
           // Verification logic
           let verifyMethod = 'يدوي';
@@ -827,19 +841,25 @@ export default function Timesheets() {
           // ─── تكامل الإجازات: يوم إجازة أدى فيه الموظف دواماً → عرض الأوقات بالبرتقالي ───
           const isLeaveOvertimeDay = hasLeaveOvertimeNote(rec.notes);
           const leaveOvertimeColor = 'color: #ea580c; font-weight: bold;';
-          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+          const isVirtualOut = rec.check_out_is_virtual || rec._isMidnightVirtual || rec._audit?.isVirtualHandoverOut;
           const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
           const isEarlyOut = Boolean(
-            rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+            rec._audit?.handoverEarlyMins > 0 ||
+            (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
               parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
-            )
+            ))
           );
           const isOvertimePending = Boolean(
             rec.notes?.includes('ساعات إضافية غير معتمدة')
           );
 
-          const outTimeColor = (isForgotCheckout || rec.is_auto_check_out || isVirtualOut || isEarlyOut || isOvertimePending) ? 'color: #e11d48; font-weight: bold;' : '';
-          const inTimeColor = (rec.status === 'late' || isVirtualIn) ? 'color: #e11d48; font-weight: bold;' : '';
+          const outTimeColor = (isForgotCheckout || isVirtualOut || isEarlyOut || isOvertimePending) ? 'color: #e11d48; font-weight: bold;' : '';
+          const isActualLateIn = !isDocOrAbsent && !isRestOrHoliday && (
+            shiftInfo.isRoster
+              ? Boolean(rec._audit?.morningLateMins > 0 || rec._audit?.eveningLateMins > 0 || rec._audit?.nightLateMins > 0)
+              : (rec.status === 'late' || isVirtualIn)
+          );
+          const inTimeColor = isActualLateIn ? 'color: #e11d48; font-weight: bold;' : '';
           const deficitColor = deficitMins > 0 ? 'color: #e11d48; font-weight: bold;' : '';
           const overtimeColor = overtimeMins > 0 ? 'color: #059669; font-weight: bold;' : '';
           
@@ -1229,9 +1249,11 @@ export default function Timesheets() {
             continue;
         }
         
+        const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
         const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
         const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-        const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
+        const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+        const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
         
         const expectedCheckout = shiftInfo.expectedOut;
         const expectedCheckin = shiftInfo.expectedIn;
@@ -1247,7 +1269,6 @@ export default function Timesheets() {
         const leaveOut2Str = rec.time_leave_out_2 ? format(parseISO(rec.time_leave_out_2), 'HH:mm') : '--:--';
         const leaveReturn2Str = rec.time_leave_return_2 ? format(parseISO(rec.time_leave_return_2), 'HH:mm') : '--:--';
         
-        const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
         const isShiftExtension = Boolean(rec.notes && (
           rec.notes.includes('انصراف خفارة ممتدة') || 
           rec.notes.includes('امتداد شفت ليلة الأمس') ||
@@ -1256,26 +1277,32 @@ export default function Timesheets() {
         const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
         const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
         const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-        const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
+        const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
         
         let verifyMethod = 'يدوي';
         if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
         else if (rec.check_in_location) verifyMethod = 'موقع';
         else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
 
-        const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+        const isVirtualOut = rec.check_out_is_virtual || rec._isMidnightVirtual || rec._audit?.isVirtualHandoverOut;
         const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
         const isEarlyOut = Boolean(
-          rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+          rec._audit?.handoverEarlyMins > 0 ||
+          (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
             parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
-          )
+          ))
         );
         const isOvertimePending = Boolean(
           rec.notes?.includes('ساعات إضافية غير معتمدة')
         );
 
-        const outTimeColor = (isForgotCheckout || rec.is_auto_check_out || isVirtualOut || isEarlyOut || isOvertimePending) ? 'color: #e11d48; font-weight: bold;' : '';
-        const inTimeColor = (rec.status === 'late' || isVirtualIn) ? 'color: #e11d48; font-weight: bold;' : '';
+        const outTimeColor = (isForgotCheckout || isVirtualOut || isEarlyOut || isOvertimePending) ? 'color: #e11d48; font-weight: bold;' : '';
+        const isActualLateIn = !isDocOrAbsent && !isRestOrHoliday && (
+          shiftInfo.isRoster
+            ? Boolean(rec._audit?.morningLateMins > 0 || rec._audit?.eveningLateMins > 0 || rec._audit?.nightLateMins > 0)
+            : (rec.status === 'late' || isVirtualIn)
+        );
+        const inTimeColor = isActualLateIn ? 'color: #e11d48; font-weight: bold;' : '';
         const deficitColor = deficitMins > 0 ? 'color: #e11d48; font-weight: bold;' : '';
         const overtimeColor = overtimeMins > 0 ? 'color: #059669; font-weight: bold;' : '';
         
@@ -1577,7 +1604,11 @@ export default function Timesheets() {
                               const isToday = rowDateKey === todayKey;
                               const isPast = rowDateKey < todayKey;
 
-                              if (isLeaveDay) {
+                              if (rec.status === 'compensatory' || rec._audit?.isCompensatoryDay) {
+                                  const compRef = rec._audit?.compensatoryWorkDate;
+                                  emptyStatusText = compRef ? `تعويضية عن يوم ${compRef}` : 'تعويضية معتمدة';
+                                  emptyStatusColor = 'text-emerald-600 font-bold dark:text-emerald-400';
+                              } else if (isLeaveDay) {
                                   emptyStatusText = `${leaveLabel} (يوم إجازة معتمدة)`;
                                   emptyStatusColor = 'text-orange-600 font-bold';
                               } else if (dayType === 'استراحة') {
@@ -1623,9 +1654,11 @@ export default function Timesheets() {
                                   </tr>
                               );
                           }
+                          const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
                           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
                           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-                          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !rec._midnightVerifiedOnNextDay;
+                          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+                          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
                           const expectedCheckout = shiftInfo.expectedOut;
                           const expectedCheckin = shiftInfo.expectedIn;
                           
@@ -1640,7 +1673,6 @@ export default function Timesheets() {
                           const leaveOut2Str = rec.time_leave_out_2 ? format(parseISO(rec.time_leave_out_2), 'HH:mm') : '--:--';
                           const leaveReturn2Str = rec.time_leave_return_2 ? format(parseISO(rec.time_leave_return_2), 'HH:mm') : '--:--';
                           
-                          const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
                           const isShiftExtension = Boolean(rec.notes && (
                             rec.notes.includes('انصراف خفارة ممتدة') || 
                             rec.notes.includes('امتداد شفت ليلة الأمس') ||
@@ -1649,7 +1681,7 @@ export default function Timesheets() {
                           const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
                           const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
                           const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-                          const overtimeMins = (isRestOrHoliday && !isShiftExtension) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
+                          const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
                           
                           let verifyMethod = 'يدوي';
                           if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
@@ -1711,18 +1743,23 @@ export default function Timesheets() {
                             timeLeaves: dayTimeLeaves
                           });
 
-                          const isVirtualOut = rec.notes?.includes('خروج نهائي افتراضي') || rec.notes?.includes('بصمة خروج افتراضية') || rec.check_out_is_virtual;
+                          const isVirtualOut = rec.check_out_is_virtual || rec._isMidnightVirtual || rec._audit?.isVirtualHandoverOut;
                           const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
                           const isEarlyOut = Boolean(
-                            rec.check_out && !isVirtualOut && !isRestOrHoliday && !(shiftInfo.isRoster && shiftInfo.isNight && format(parseISO(rec.check_out), 'yyyy-MM-dd') === format(dateObj, 'yyyy-MM-dd')) && (
+                            rec._audit?.handoverEarlyMins > 0 ||
+                            (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
                               parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
-                            )
+                            ))
                           );
                           const isOvertimePending = Boolean(
                             rec.notes?.includes('ساعات إضافية غير معتمدة')
                           );
-                          const isLateIn = rec.status === 'late' || isVirtualIn || unverified;
-                          const isOutRed = isForgotCheckout || rec.is_auto_check_out || isVirtualOut || isEarlyOut || isOvertimePending || unverified;
+                          const isLateIn = !isDocOrAbsent && !isRestOrHoliday && (
+                            shiftInfo.isRoster
+                              ? Boolean(rec._audit?.morningLateMins > 0 || rec._audit?.eveningLateMins > 0 || rec._audit?.nightLateMins > 0)
+                              : (rec.status === 'late' || isVirtualIn || unverified)
+                          );
+                          const isOutRed = isForgotCheckout || isVirtualOut || isEarlyOut || isOvertimePending || (!isDocOrAbsent && unverified);
 
                           return (
                             <tr key={rec.id || i} className={rec.is_device_pending ? "bg-red-50/70 dark:bg-red-950/20 hover:bg-red-100/70 dark:hover:bg-red-950/30" : "border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-white dark:hover:bg-slate-800 transition-colors"}>
@@ -1772,7 +1809,7 @@ export default function Timesheets() {
                               <td className="px-3 py-3 text-amber-600 font-mono">{leaveOut2Str}</td>
                               <td className="px-3 py-3 text-amber-600 font-mono">{leaveReturn2Str}</td>
                               <td className={`px-3 py-3 font-mono ${isLeaveOvertimeDay ? 'text-orange-600 font-bold' : isOutRed ? 'text-rose-600 font-bold' : 'text-slate-700 dark:text-slate-300'}`}>{outTime}</td>
-                              <td className={`px-3 py-3 font-bold ${isLeaveOvertimeDay ? 'text-orange-600' : 'text-blue-600'}`}>{formatDurationDot(netMins)}</td>
+                              <td className={`px-3 py-3 font-bold ${isLeaveOvertimeDay ? 'text-orange-600' : 'text-blue-600'}`}>{netMins > 0 ? formatDurationDot(netMins) : '--'}</td>
                               <td className="px-3 py-3 font-bold text-rose-600">{deficitMins > 0 ? formatDurationDot(deficitMins) : '--'}</td>
                               <td className={`px-3 py-3 font-bold ${isLeaveOvertimeDay ? 'text-orange-600' : 'text-emerald-600'}`}>{overtimeMins > 0 ? formatDurationDot(overtimeMins) : '--'}</td>
                               <td className="px-3 py-3">

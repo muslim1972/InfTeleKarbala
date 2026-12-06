@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T11:58:32.890Z",
+ "created": "2026-12-06T19:42:12.858Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -359,7 +359,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "e63dd7cea912"
+   "sha": "ceaccf6ee9fb"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -623,7 +623,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "fa35355748ae"
+   "sha": "1e5a457b70f4"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -653,9 +653,13 @@
    "brick": "FE-ATT-01",
    "sha": "0c5732cc5ec8"
   },
+  "src/features/attendance/components/CompensatoryDayModal.tsx": {
+   "brick": "FE-ATT-01",
+   "sha": "828759c30b31"
+  },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "71d8d0f13fcc"
+   "sha": "1d9dd13e6b7d"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -687,15 +691,15 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "0acc1a5adfbc"
+   "sha": "65ac55095b99"
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "1da75c4c758d"
+   "sha": "32bb730189b2"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "2b0213f4fa78"
+   "sha": "72bff769b9a4"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -763,7 +767,11 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "85c180a3dfce"
+   "sha": "e5b03e4fdbf0"
+  },
+  "src/features/attendance/services/compensatoryService.ts": {
+   "brick": "FE-ATT-01",
+   "sha": "5eb5f7a537a5"
   },
   "src/features/attendance/services/geofenceService.ts": {
    "brick": "FE-ATT-01",
@@ -807,7 +815,7 @@
   },
   "src/features/attendance/utils/attendanceCalc.ts": {
    "brick": "FE-ATT-01",
-   "sha": "84f1fde0a429"
+   "sha": "d4618e18268e"
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
@@ -847,11 +855,11 @@
   },
   "src/features/attendance/utils/timesheetPunchProjector.ts": {
    "brick": "FE-ATT-01",
-   "sha": "b5af4a9ed9fa"
+   "sha": "71539c1bff1e"
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "4d2abc62cc86"
+   "sha": "8f0190f41f4e"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1105,6 +1113,10 @@
    "brick": "FE-LEV-01",
    "sha": "1d09a3824c52"
   },
+  "src/features/requests/components/CompensatoryRequestCard.tsx": {
+   "brick": "FE-LEV-01",
+   "sha": "94afc5d3cb02"
+  },
   "src/features/requests/components/DutyRequestForm.tsx": {
    "brick": "FE-LEV-01",
    "sha": "0ed95db8d57c"
@@ -1131,7 +1143,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "773cd44d383b"
+   "sha": "f0c5ae66f725"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",
@@ -1339,7 +1351,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "50c44d0f9db0"
+   "sha": "a9f0bfbc0de5"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",
