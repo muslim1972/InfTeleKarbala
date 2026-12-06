@@ -4166,3 +4166,17 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - [AppNotifications.tsx](file:///D:/InfTeleKarbala/src/components/features/AppNotifications.tsx) و[Dashboard.tsx](file:///D:/InfTeleKarbala/src/pages/Dashboard.tsx): أزرار **`موافق`** (تعتمد وتُشعر الموظف وتفتح `إدارة دوام الكادر`) و**`رفض`** (ترفض وتُشعر الموظف وتُخفي الإشعار).
    - ربط [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx) و[SupervisedEmployeeReportModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedEmployeeReportModal.tsx) بجلب وعرض التعويضيات المعتمدة (`تعويضية عن يوم <تاريخ>`).
 4. **التحقق:** محاكاة جميع الحالات الحقيقية (محمد العكيلي 2/12–5/12 + إغلاق الخفر + استثناء الخفر + التعويضية + شرط 30 يوماً) ناجحة 100% | `tsc`: `0` أخطاء | `OPS-03`: `361/361` (`491` بصمة) | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-06 23:35 — إصلاح 3 ملاحظات تشغيلية في التعويضيات وتقارير البصمة (D173)
+
+1. **ظهور علامة الصح (`✓`) في خيار «تعويضية» بجدول المناوبة ([d173_compensatory_rls_and_notif_fix.sql](file:///D:/InfTeleKarbala/_archive/sql/d173_compensatory_rls_and_notif_fix.sql)، [EmployeeRosterModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/EmployeeRosterModal.tsx)، [CompensatoryDayModal.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/CompensatoryDayModal.tsx)):**
+   - التشخيص: كانت سياسة `SELECT` على `compensatory_days` تستعلم مباشرة عن `profiles` ضمن سياق المستخدم العادي، مما حجب القراءة عن المسؤول المباشر غير الإداري (مثل `تجريبي 2`) فاختفت علامة الصح بعد الإغلاق.
+   - الحل: إنشاء دالة `SECURITY DEFINER` محصّنة `can_access_employee_compensatory(uuid, boolean)` وربط سياستي `SELECT` و`DELETE` بها (مع التحقق الحي بصلاحية `authenticated` لـ `تجريبي 2` ← استرجاع `2026-12-09 | approved` بنجاح)، مع انتظار `await onSaved()` قبل إغلاق النافذة العائمة وتحويل مربع التأشير إلى زر تفاعلي واضح بعلامة صح خضراء ثابتة.
+2. **إلغاء الإشعار المكرر للموظف عند موافقة المسؤول ([AppNotifications.tsx](file:///D:/InfTeleKarbala/src/components/features/AppNotifications.tsx) و`respond_compensatory_request`):**
+   - عند النقر على **`موافق`** في إشعار طلب التعويضية ينتقل المسؤول مباشرة إلى واجهة **`إدارة دوام الكادر`** لإتمام المنح دون إرسال إشعار أولي سابق لأوانه، فيصل للموظف إشعار رسمي واحد فقط (**`✅ تم منحك يوم تعويضية`**) بعد إتمام الاعتماد الفعلي.
+3. **تصحيح تاريخ صف يوم السبت `5/12` في التقرير ([Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)):**
+   - اعتماد `rec._projectedDateKey` في جميع مسارات العرض (الشاشة، PDF الفردي، وPDF الدفعة) بدلاً من الاعتماد على `rec.check_in` وحده الذي كان يعود إلى `1/12` عندما يكون اليوم مقتصراً على بصمة `check_out` (تسليم خفر الصباح `08:27`).
+4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15` | فحص RLS الحي ناجح.

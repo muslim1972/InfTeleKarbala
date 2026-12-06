@@ -506,10 +506,10 @@ export const AppNotifications = () => {
         }
         setSmartActionLoading(`comp-${decision}-${notification.id}`);
         try {
-            await compensatoryService.respondCompensatoryRequest(compId, decision);
-            handleMarkSystemNotificationRead(notification.id);
             if (decision === 'approved') {
-                toast.success('تمت الموافقة وإشعار الموظف — جاري فتح إدارة دوام الكادر');
+                // لا نُطلق إشعاراً أولياً للموظف هنا؛ يُطلق الإشعار الرسمي الوحيد بعد إتمام منح التعويضية من واجهة إدارة دوام الكادر
+                handleMarkSystemNotificationRead(notification.id);
+                toast.success('جاري فتح واجهة إدارة دوام الكادر لإتمام منح التعويضية');
                 setShowModal(false);
                 window.dispatchEvent(new CustomEvent('navigate_to_duty_roster', {
                     detail: {
@@ -522,6 +522,8 @@ export const AppNotifications = () => {
                     }
                 }));
             } else {
+                await compensatoryService.respondCompensatoryRequest(compId, 'rejected');
+                handleMarkSystemNotificationRead(notification.id);
                 toast.success('تم رفض طلب التعويضية وإشعار الموظف');
             }
         } catch (err: any) {

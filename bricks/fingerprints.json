@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T19:42:12.858Z",
+ "created": "2026-12-06T20:32:54.208Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -359,7 +359,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "ceaccf6ee9fb"
+   "sha": "4dbb6c29ecc7"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -655,11 +655,11 @@
   },
   "src/features/attendance/components/CompensatoryDayModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "828759c30b31"
+   "sha": "208fa35395e6"
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "1d9dd13e6b7d"
+   "sha": "5c34e3927dd7"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -699,7 +699,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "72bff769b9a4"
+   "sha": "d9789b218f9c"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",

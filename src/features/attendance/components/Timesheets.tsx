@@ -747,7 +747,9 @@ export default function Timesheets() {
              html += `</tr>`;
              continue;
           }
-          const dateStrRaw = rec.check_in ? rec.check_in : new Date(year, month - 1, 1).toISOString();
+          const dateStrRaw = rec._projectedDateKey
+            ? `${rec._projectedDateKey}T12:00:00`
+            : (rec.check_in || rec.check_out || new Date(year, month - 1, 1).toISOString());
           const dateObj = parseISO(dateStrRaw);
           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
           const scheduleId = rec.work_schedule_id || group.employee?.work_schedule_id;
@@ -1193,7 +1195,9 @@ export default function Timesheets() {
         const tdStyle = `padding: 1px 2px; border: 1px solid #d1d5db; height: 16px; vertical-align: middle; ${textStyle}`;
         const tdNumStyle = `padding: 1px 2px; border: 1px solid #d1d5db; height: 16px; vertical-align: middle; ${numStyle}`;
         
-        const dateStrRaw = rec.check_in ? rec.check_in : new Date(year, month - 1, j + 1).toISOString();
+        const dateStrRaw = rec._projectedDateKey
+          ? `${rec._projectedDateKey}T12:00:00`
+          : (rec.check_in || rec.check_out || new Date(year, month - 1, j + 1).toISOString());
         const dateObj = parseISO(dateStrRaw);
         const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
         const scheduleId = rec.work_schedule_id || group.employee?.work_schedule_id;
@@ -1585,7 +1589,9 @@ export default function Timesheets() {
                                   </tr>
                               );
                           }
-                          const dateStrRaw = rec.check_in ? rec.check_in : new Date(year, month - 1, 1).toISOString();
+                          const dateStrRaw = rec._projectedDateKey
+            ? `${rec._projectedDateKey}T12:00:00`
+            : (rec.check_in || rec.check_out || new Date(year, month - 1, 1).toISOString());
                           const dateObj = parseISO(dateStrRaw);
                           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
                           const scheduleId = rec.work_schedule_id || group.employee?.work_schedule_id;

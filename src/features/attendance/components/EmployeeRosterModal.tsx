@@ -750,28 +750,35 @@ export default function EmployeeRosterModal({
                           </label>
 
                           {/* خيار تعويضية — لا يُخفي الشفتات ولا يغيّر الجدول الأسبوعي، بل يمنح إعفاءً بتاريخ محدد */}
-                          <label
-                            onClick={(e) => {
-                              e.preventDefault();
+                          <button
+                            type="button"
+                            onClick={() => {
                               setCompModalDate(activeCompForDow?.compensatory_date || getNextDateForWeekday(day.day_of_week));
                             }}
                             title="منح يوم تعويضية بتاريخ محدد دون تغيير جدول الشفتات الأسبوعي"
                             className={`flex items-center gap-1.5 cursor-pointer px-2 py-1 rounded-lg border transition-colors ${
                               activeCompForDow
-                                ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-400 dark:border-teal-600'
+                                ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 dark:border-teal-500 shadow-xs'
                                 : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-teal-400'
                             }`}
                           >
-                            <input
-                              type="checkbox"
-                              readOnly
-                              checked={Boolean(activeCompForDow)}
-                              className="w-3.5 h-3.5 text-teal-600 rounded focus:ring-teal-500 border-slate-300 cursor-pointer"
-                            />
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                                activeCompForDow
+                                  ? 'bg-teal-600 border-teal-600 text-white'
+                                  : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600'
+                              }`}
+                            >
+                              {activeCompForDow && (
+                                <svg className="w-3 h-3" viewBox="0 0 20 20" fill="currentColor">
+                                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                </svg>
+                              )}
+                            </span>
                             <span className={`text-[11px] font-bold ${activeCompForDow ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500'}`}>
                               تعويضية
                             </span>
-                          </label>
+                          </button>
 
                           {activeCompForDow && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300">

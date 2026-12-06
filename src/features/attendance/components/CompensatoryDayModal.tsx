@@ -23,7 +23,7 @@ interface CompensatoryDayModalProps {
   initialReason?: string;
   requestId?: string | null;
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved?: () => void | Promise<void>;
 }
 
 function getLocalTodayYMD(): string {
@@ -82,7 +82,7 @@ export const CompensatoryDayModal: React.FC<CompensatoryDayModalProps> = ({
       });
       toast.success(`تم تثبيت يوم التعويضية (${compDate}) لـ ${getTripartiteName(employee.full_name)} وإشعاره بنجاح`);
       await loadList();
-      onSaved?.();
+      if (onSaved) await onSaved();
       onClose();
     } catch (err: any) {
       toast.error(err?.message || 'تعذر حفظ التعويضية');
