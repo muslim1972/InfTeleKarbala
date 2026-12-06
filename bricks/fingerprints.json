@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T20:32:54.208Z",
+ "created": "2026-12-06T21:01:02.105Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -699,7 +699,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "d9789b218f9c"
+   "sha": "2fabab7f1572"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -815,7 +815,7 @@
   },
   "src/features/attendance/utils/attendanceCalc.ts": {
    "brick": "FE-ATT-01",
-   "sha": "d4618e18268e"
+   "sha": "ef69ddcc7e97"
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
@@ -855,11 +855,11 @@
   },
   "src/features/attendance/utils/timesheetPunchProjector.ts": {
    "brick": "FE-ATT-01",
-   "sha": "71539c1bff1e"
+   "sha": "e9313df14cf5"
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "8f0190f41f4e"
+   "sha": "eb0fdc2df0a0"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",

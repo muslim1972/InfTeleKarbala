@@ -4180,3 +4180,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **تصحيح تاريخ صف يوم السبت `5/12` في التقرير ([Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)):**
    - اعتماد `rec._projectedDateKey` في جميع مسارات العرض (الشاشة، PDF الفردي، وPDF الدفعة) بدلاً من الاعتماد على `rec.check_in` وحده الذي كان يعود إلى `1/12` عندما يكون اليوم مقتصراً على بصمة `check_out` (تسليم خفر الصباح `08:27`).
 4. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15` | فحص RLS الحي ناجح.
+
+
+---
+
+### 2026-12-07 00:05 — انعقاد اللجنة الخماسية (جلسة 174): إعادة هندسة تصنيف أدوار بصمات المناوبين والتحقق الشامل على كافة سجلات الإنتاج (D174)
+
+1. **إصلاح 6 علل جذرية في محرك تدقيق المناوبين ([timesheetPunchProjector.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetPunchProjector.ts)، [timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts)، [attendanceCalc.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/attendanceCalc.ts)، [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)):**
+   - **اشتراط `prevNightAttendanceProven === true` لإغلاق خفر الأمس:** منع احتساب بصمة الصباح كـ«خروج مبكر من شفت الخفر» عندما يكون الموظف غائباً أصلاً عن خفر الأمس (كما في حالة `تجريبي 1` يوم الجمعة `4/12` بعد غيابه يوم الخميس `3/12`)، سواء في يوم العمل أو يوم الاستراحة.
+   - **فصل `صباحي + خفر` عن الـ 24 ساعة المتصلة:** حضور الصباحي فقط في `صباحي + خفر` (بفجوة 5.5 ساعات) لم يعد يثبت حضور الخفر، بل يقتصر الامتداد على `مسائي + خفر` أو `صباحي + مسائي + خفر` فقط.
+   - **فصل بصمة دخول الشفت عن بصمة خروجه وعن البصمات الشاردة:** في حالة وجود بصمة شاردة (`06:08`) + بصمة دخول المسائي (`13:30`) بلا بصمة خروج، لم تعد `13:30` تُسقط كخروج مبكر (`6 ساعات و30 دقيقة`) بل تُوضع البصمات الحقيقية تصاعدياً (`06:08` ثم `13:30`) وتُحقن البصمة الافتراضية الصحيحة (`20:00` للمسائي أو `14:30` للصباحي) في خانة الخروج مع `effectiveWorkedMins` حتمي يستبعد البصمة الشاردة.
+   - **مصدر حقيقة واحد (Single Source of Truth):** إضافة `shiftEarlyOutMins` و`effectiveWorkedMins` و`unscheduledNightPunch` في `RosterAuditFlags` وربط `computeWorkedMinutes` و`computeDeficitMinutes` و`getTimesheetSmartNotes` و`getTimesheetDayStatus` بها، مع إنهاء الانفصام بين النقص والملاحظات وتصحيح استمرارية `صباحي + مسائي` (`أركان سعد ناجي` 5/12) وحساب نقص الخروج المبكر من الخفر في أيام الاستراحة.
+   - **دقة صفوف الغياب التام للمناوبين:** عرض أسماء الشفتات الغائب عنها بدقة (`غياب عن شفتي الصباحي والخفر`) في جدول الشاشة والـ PDF.
+2. **التحقق الحتمي على البيانات الحية ([verify-roster-audit-d174.ts](file:///D:/InfTeleKarbala/_archive/tests/verify-roster-audit-d174.ts)):**
+   - اجتياز `31/31` اختباراً حتمياً (Unit Assertions) + تدقيق `75/75` يوم عمل/استراحة حياً لجميع موظفي المناوبة في ديسمبر 2026 بصفر مخالفات (`0 invariant violations`).
+   - `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15`.

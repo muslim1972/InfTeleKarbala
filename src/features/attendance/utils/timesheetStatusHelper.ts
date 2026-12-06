@@ -372,10 +372,24 @@ export function getTimesheetDayStatus(params: {
         style: 'color: #e11d48; font-weight: bold;'
       };
     }
+    if (audit.shiftEarlyOutMins > 60) {
+      return {
+        text: 'انصراف مبكر',
+        badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
+        style: 'color: #e11d48; font-weight: bold;'
+      };
+    }
     if (audit.morningLateMins > 0 || audit.eveningLateMins > 0 || audit.nightLateMins > 0) {
       return {
         text: 'متأخر',
         badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
+        style: 'color: #b45309; font-weight: bold;'
+      };
+    }
+    if (audit.shiftEarlyOutMins > 0) {
+      return {
+        text: 'نقص ساعات',
+        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold',
         style: 'color: #b45309; font-weight: bold;'
       };
     }
@@ -633,16 +647,21 @@ export function getTimesheetSmartNotes(params: {
     if (audit.unscheduledEveningPunch) {
       notes.push('حضور شفت مسائي بلا تكليف');
     }
+    if (audit.unscheduledNightPunch) {
+      notes.push('حضور شفت خفر بلا تكليف');
+    }
 
-    // الغياب عن الشفتات المكلّف بها (مجمّع بأناقة)
+    // الغياب عن الشفتات المكلّف بها (مجمّع بأناقة: شفت / شفتي / شفتات)
     const missingShifts: string[] = [];
     if (audit.morningAbsent) missingShifts.push('الصباحي');
     if (audit.eveningAbsent) missingShifts.push('المسائي');
     if (audit.nightAbsent) missingShifts.push('الخفر');
     if (missingShifts.length === 1) {
       notes.push(`⚠️ غياب عن شفت ${missingShifts[0]}`);
-    } else if (missingShifts.length >= 2) {
-      notes.push(`⚠️ غياب عن شفت ${missingShifts.join(' و')}`);
+    } else if (missingShifts.length === 2) {
+      notes.push(`⚠️ غياب عن شفتي ${missingShifts[0]} و${missingShifts[1]}`);
+    } else if (missingShifts.length >= 3) {
+      notes.push(`⚠️ غياب عن شفتات ${missingShifts.join(' و')}`);
     }
 
     // التأخيرات داخل نافذة الساعتين لكل شفت
@@ -661,18 +680,14 @@ export function getTimesheetSmartNotes(params: {
       notes.push('⚠️ نقص بصمة حضور للخفر');
     }
 
-    // بصمة منتصف الليل الافتراضية أو خروج افتراضي (فقط إذا لم يكن غائباً عن كافة الشفتات!)
+    // بصمة منتصف الليل الافتراضية أو خروج افتراضي أو خروج مبكر حقيقي (فقط إذا لم يكن غائباً عن كافة الشفتات!)
     if (!audit.allScheduledShiftsAbsent) {
       if (rec._isMidnightVirtual) {
         notes.push('بصمة منتصف الليل افتراضية');
       } else if (isVirtualCheckoutRecord(rec) && !audit.isVirtualHandoverOut) {
         notes.push('بصمة افتراضية لعدم وجود بصمة خروج');
-      } else {
-        // الخروج المبكر للشفتات النهارية/المسائية للمناوب (بدون خفر)
-        const netEarlyMins = computeWallClockNetEarlyMins({ rec, currentDateObj, shiftInfo, isRestOrHoliday });
-        if (netEarlyMins > 0 && !shiftInfo.isNight) {
-          notes.push(`⚠️ خروج مبكر (${formatMinsAr(netEarlyMins)})`);
-        }
+      } else if (audit.shiftEarlyOutMins > 0) {
+        notes.push(`⚠️ خروج مبكر (${formatMinsAr(audit.shiftEarlyOutMins)})`);
       }
     }
 

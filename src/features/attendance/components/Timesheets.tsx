@@ -602,7 +602,9 @@ export default function Timesheets() {
 
                    const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
                    const netMins = computeWorkedMinutes(rec, undefined, shiftInfo.expectedOut, shiftKind);
-                   let defMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
+                   let defMins = isRestOrHoliday
+                     ? (projection.audit.handoverEarlyMins || 0)
+                     : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
                    const ovtMins = (isRestOrHoliday && !projection.audit.isDocumentaryOnly && !projection.audit.handoverValid) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
 
                    if (dayLeave) {
@@ -830,7 +832,7 @@ export default function Timesheets() {
           ));
           const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
           const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
-          const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
+          const deficitMins = isRestOrHoliday ? (rec._audit?.handoverEarlyMins || 0) : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
           const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
           
           // Verification logic
@@ -847,6 +849,7 @@ export default function Timesheets() {
           const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
           const isEarlyOut = Boolean(
             rec._audit?.handoverEarlyMins > 0 ||
+            rec._audit?.shiftEarlyOutMins > 0 ||
             (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
               parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
             ))
@@ -1280,7 +1283,7 @@ export default function Timesheets() {
         ));
         const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
         const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
-        const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
+        const deficitMins = isRestOrHoliday ? (rec._audit?.handoverEarlyMins || 0) : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
         const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
         
         let verifyMethod = 'يدوي';
@@ -1292,6 +1295,7 @@ export default function Timesheets() {
         const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
         const isEarlyOut = Boolean(
           rec._audit?.handoverEarlyMins > 0 ||
+          rec._audit?.shiftEarlyOutMins > 0 ||
           (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
             parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
           ))
@@ -1624,7 +1628,23 @@ export default function Timesheets() {
                                   emptyStatusText = dayType;
                                   emptyStatusColor = 'text-amber-600 font-bold';
                               } else if (isPast) {
-                                  emptyStatusText = 'غياب (لم يتم تسجيل أي بصمة)';
+                                  if (shiftInfo.isRoster) {
+                                      const mShifts: string[] = [];
+                                      if (shiftInfo.isMorning) mShifts.push('الصباحي');
+                                      if (shiftInfo.isEvening) mShifts.push('المسائي');
+                                      if (shiftInfo.isNight) mShifts.push('الخفر');
+                                      if (mShifts.length === 1) {
+                                          emptyStatusText = `غياب عن شفت ${mShifts[0]} (لم يتم تسجيل أي بصمة)`;
+                                      } else if (mShifts.length === 2) {
+                                          emptyStatusText = `غياب عن شفتي ${mShifts[0]} و${mShifts[1]} (لم يتم تسجيل أي بصمة)`;
+                                      } else if (mShifts.length >= 3) {
+                                          emptyStatusText = `غياب عن شفتات ${mShifts.join(' و')} (لم يتم تسجيل أي بصمة)`;
+                                      } else {
+                                          emptyStatusText = 'غياب (لم يتم تسجيل أي بصمة)';
+                                      }
+                                  } else {
+                                      emptyStatusText = 'غياب (لم يتم تسجيل أي بصمة)';
+                                  }
                                   emptyStatusColor = 'text-rose-600 font-bold dark:text-rose-400';
                               } else if (isToday) {
                                   const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
@@ -1686,7 +1706,7 @@ export default function Timesheets() {
                           ));
                           const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
                           const netMins = computeWorkedMinutes(rec, undefined, expectedCheckout, shiftKind);
-                          const deficitMins = isRestOrHoliday ? 0 : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
+                          const deficitMins = isRestOrHoliday ? (rec._audit?.handoverEarlyMins || 0) : computeDeficitMinutes(rec, expectedCheckin, expectedCheckout, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
                           const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
                           
                           let verifyMethod = 'يدوي';
@@ -1753,6 +1773,7 @@ export default function Timesheets() {
                           const isVirtualIn = rec.notes?.includes('دخول اولي افتراضي') || rec.notes?.includes('دخول أولي افتراضي');
                           const isEarlyOut = Boolean(
                             rec._audit?.handoverEarlyMins > 0 ||
+                            rec._audit?.shiftEarlyOutMins > 0 ||
                             (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
                               parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
                             ))
