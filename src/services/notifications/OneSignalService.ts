@@ -137,6 +137,40 @@ export const requestNotificationPermission = async (userId?: string): Promise<bo
 
 let listenersAttached = false;
 
+/**
+ * نغمة تنبيه قصيرة جداً (0.35 ثانية) عبر WebAudio عند وصول إشعار والتطبيق مفتوح
+ * لا تستخدم عنصر Audio لملف طويل حتى لا يفتح مشغل الوسائط في ستارة الهاتف
+ */
+const playShortChime = () => {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const playTone = (freq: number, start: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration);
+    };
+
+    playTone(880, now, 0.14);
+    playTone(1174.66, now + 0.12, 0.2);
+
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 500);
+  } catch { /* ignore audio block */ }
+};
+
 export const initOneSignal = async (userId: string) => {
   if (typeof window === 'undefined' || !userId) return;
   currentLoggedInUserId = userId;
@@ -160,11 +194,7 @@ export const initOneSignal = async (userId: string) => {
         listenersAttached = true;
 
         OS.Notifications.addEventListener('foregroundWillDisplay', () => {
-          try {
-            const audio = new Audio('/sounds/chat_invite.mp3');
-            audio.volume = 0.85;
-            audio.play().catch(() => {});
-          } catch { /* ignore autoplay block */ }
+          playShortChime();
         });
 
         OS.Notifications.addEventListener('click', (event: any) => {
