@@ -4223,3 +4223,14 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - التشخيص: استعلام `login_activity` في `get_admin_stats_v1` لم يكن مربوطاً بـ `profiles.governorate = p_governorate` فجمع دخوليات كافة المحافظات (بابل + كربلاء + ...)، كما استعمل تاريخ UTC بدلاً من `Asia/Baghdad` فعرض نشاط أمس (`6/12`) بعد منتصف الليل.
    - الإصلاح: ربط `login_logs` بـ `INNER JOIN profiles` بشرط `p.governorate = p_governorate AND role <> 'kiosk'`، واعتماد توقيت بغداد وحقل `today_logins` الصريح لليوم الحالي بتوقيت بغداد.
 3. **التحقق:** `get_admin_stats_v1('karbala')` ← `376` (`274 + 102`)، `today_logins = 22` (`15` موظفاً فريداً)، `retired_count = 12` | `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-07 10:47 — تجديد بصمة الوجه فقط دون المساس بـ primary_device_id عند وجود جهاز موثق مسبقاً (D177)
+
+1. **التعديل ([FaceEnrollment.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/FaceEnrollment.tsx)):**
+   - قبل حفظ `face_descriptor` يتم فحص `profiles.primary_device_id` للموظف:
+     - إن كان فارغاً (تسجيل أول مرة): يُحفظ `face_descriptor` ويُربط `primary_device_id` كالمعتاد.
+     - إن كان موثّقاً مسبقاً (تجديد بصمة وجه): يُحدَّث **`face_descriptor` فقط** دون لمس `primary_device_id`، ما يمكّن كادر البصمة من تجديد بصمة الوجه من أي جهاز سريع دون فقدان توثيق جهاز الموظف الشخصي ودون الاصطدام بقيد الحماية الأمنية (`SEC-02 / SEC-06`).
+2. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15`.

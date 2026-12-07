@@ -1,5 +1,5 @@
 {
- "created": "2026-12-06T23:10:09.472Z",
+ "created": "2026-12-07T07:47:21.519Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -663,7 +663,7 @@
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "244f2fcf91b0"
+   "sha": "fc1cbee1aa8e"
   },
   "src/features/attendance/components/HolidaysTab.tsx": {
    "brick": "FE-ATT-01",

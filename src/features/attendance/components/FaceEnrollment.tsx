@@ -154,17 +154,29 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
                 toast.success("تم التقاط الزاوية بنجاح! يرجى الاستعداد للزاوية التالية.");
                 setStep('camera');
             } else {
-                // Save to database (Array of Arrays because column is jsonb) + Bind device fingerprint
-                let deviceId: string | null = null;
-                try {
-                    deviceId = await getDeviceFingerprint();
-                } catch (dErr) {
-                    console.warn("Could not compute device fingerprint during face enroll:", dErr);
-                }
+                // فحص هل لدى الموظف جهاز موثّق مسبقاً:
+                // - التسجيل لأول مرة (primary_device_id فارغ): حفظ بصمة الوجه + اقتران الجهاز الحالي.
+                // - تجديد بصمة الوجه فقط (يوجد جهاز موثّق مسبقاً): تحديث face_descriptor فقط دون المساس بـ primary_device_id
+                //   ليتمكن كادر البصمة من تجديد الوجه من جهاز آخر دون كسر توثيق جهاز الموظف أو الاصطدام بالحارس الأمني.
+                const { data: existingProf } = await supabase
+                    .from('profiles')
+                    .select('primary_device_id')
+                    .eq('id', employeeId)
+                    .maybeSingle();
 
+                const hasExistingPrimaryDevice = Boolean(existingProf?.primary_device_id);
                 const updatePayload: any = { face_descriptor: newDescriptors };
-                if (deviceId) {
-                    updatePayload.primary_device_id = deviceId;
+
+                if (!hasExistingPrimaryDevice) {
+                    let deviceId: string | null = null;
+                    try {
+                        deviceId = await getDeviceFingerprint();
+                    } catch (dErr) {
+                        console.warn("Could not compute device fingerprint during face enroll:", dErr);
+                    }
+                    if (deviceId) {
+                        updatePayload.primary_device_id = deviceId;
+                    }
                 }
 
                 const { error } = await supabase
@@ -174,16 +186,22 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
 
                 if (error) throw error;
 
-                // Also clear pending device flag for today's record
-                const todayStr = new Date().toISOString().split('T')[0];
-                await supabase
-                    .from('attendance_records')
-                    .update({ is_device_pending: false })
-                    .eq('employee_id', employeeId)
-                    .gte('created_at', `${todayStr}T00:00:00`)
-                    .lte('created_at', `${todayStr}T23:59:59`);
+                if (!hasExistingPrimaryDevice) {
+                    // Also clear pending device flag for today's record on first-time device bind
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    await supabase
+                        .from('attendance_records')
+                        .update({ is_device_pending: false })
+                        .eq('employee_id', employeeId)
+                        .gte('created_at', `${todayStr}T00:00:00`)
+                        .lte('created_at', `${todayStr}T23:59:59`);
+                }
 
-                toast.success("تم تسجيل بصمة الوجه واقتران الجهاز المعتمد بنجاح!");
+                toast.success(
+                    hasExistingPrimaryDevice
+                        ? "تم تجديد بصمة الوجه بنجاح (مع الإبقاء على جهاز الموظف الموثّق كما هو)!"
+                        : "تم تسجيل بصمة الوجه واقتران الجهاز المعتمد بنجاح!"
+                );
                 onSuccess();
                 onClose();
             }
