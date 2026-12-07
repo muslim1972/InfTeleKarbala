@@ -77,28 +77,37 @@ export const initializeOneSignal = (): Promise<void> => {
 export const requestNotificationPermission = async (): Promise<boolean> => {
   if (typeof window === 'undefined') return false;
   try {
+    // 1. طلب الإذن الأصلي فوراً للحفاظ على إيماءة النقر (User Gesture) في Android/iOS PWA
+    let nativeGranted = 'Notification' in window && Notification.permission === 'granted';
+    if ('Notification' in window && Notification.permission === 'default') {
+      const res = await Notification.requestPermission();
+      nativeGranted = res === 'granted';
+    }
+
+    // 2. إكمال تهيئة OneSignal وتسجيل الاشتراك وربط المستخدم
     await initializeOneSignal();
     const OS = getOS();
-    if (isInitialized && OS?.Notifications) {
-      const accepted = await OS.Notifications.requestPermission();
-      if (accepted || Notification.permission === 'granted') {
+    if (isInitialized && OS) {
+      if (!nativeGranted && OS.Notifications?.requestPermission) {
+        const accepted = await OS.Notifications.requestPermission();
+        nativeGranted = Boolean(accepted) || ('Notification' in window && Notification.permission === 'granted');
+      }
+      if (nativeGranted) {
         try {
           await OS.User?.PushSubscription?.optIn?.();
           if (currentLoggedInUserId && OS.login) {
             await OS.login(currentLoggedInUserId);
           }
         } catch { /* ignore optIn/login error */ }
-        return true;
       }
-      return Boolean(accepted);
     }
-    if ('Notification' in window) {
-      const res = await Notification.requestPermission();
-      return res === 'granted';
-    }
+
+    return nativeGranted || checkNotificationStatus() === 'granted';
   } catch { /* silent fail */ }
   return checkNotificationStatus() === 'granted';
 };
+
+let listenersAttached = false;
 
 export const initOneSignal = async (userId: string) => {
   if (typeof window === 'undefined' || !userId) return;
@@ -113,23 +122,35 @@ export const initOneSignal = async (userId: string) => {
     }
 
     if (OS.Notifications) {
-      if (Notification.permission === 'granted') {
+      if ('Notification' in window && Notification.permission === 'granted') {
         try {
           await OS.User?.PushSubscription?.optIn?.();
         } catch { /* ignore optIn error */ }
       }
 
-      OS.Notifications.addEventListener('click', (event: any) => {
-        const data = event?.notification?.additionalData;
-        const targetPath = data?.path;
-        if (targetPath) {
-          if ((window as any).navigateApp) {
-            (window as any).navigateApp(targetPath);
-          } else {
-            window.location.href = targetPath;
+      if (!listenersAttached) {
+        listenersAttached = true;
+
+        OS.Notifications.addEventListener('foregroundWillDisplay', () => {
+          try {
+            const audio = new Audio('/sounds/chat_invite.mp3');
+            audio.volume = 0.85;
+            audio.play().catch(() => {});
+          } catch { /* ignore autoplay block */ }
+        });
+
+        OS.Notifications.addEventListener('click', (event: any) => {
+          const data = event?.notification?.additionalData;
+          const targetPath = data?.path;
+          if (targetPath) {
+            if ((window as any).navigateApp) {
+              (window as any).navigateApp(targetPath);
+            } else {
+              window.location.href = targetPath;
+            }
           }
-        }
-      });
+        });
+      }
     }
   } catch { /* ignore init error */ }
 };
