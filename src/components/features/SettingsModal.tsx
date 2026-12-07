@@ -3,7 +3,7 @@ import { X, Camera, Lock, User, UserPen, Eye, EyeOff, Save, KeyRound, CheckCircl
 import { useAuth } from '../../context/AuthContext';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
-import { requestNotificationPermission, sendPushNotification } from '../../services/notifications';
+import { requestNotificationPermission, sendPushNotification, ensurePushSubscribed } from '../../services/notifications';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -82,7 +82,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                 return;
             }
             
-            const granted = await requestNotificationPermission();
+            const granted = await requestNotificationPermission(user?.id);
             
             const currentStatus = Notification.permission;
             setNotifStatus(currentStatus);
@@ -103,6 +103,11 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
         if (!user?.id || testingNotif) return;
         setTestingNotif(true);
         try {
+            const subCheck = await ensurePushSubscribed(user.id);
+            if (!subCheck.ok) {
+                toast.error(subCheck.reason || 'لم يكتمل الاشتراك في OneSignal');
+                return;
+            }
             const ok = await sendPushNotification(user.id, 'اختبار وصول الإشعار الفوري بنغمة النظام', {
                 title: 'تجربة إشعار مديرية اتصالات كربلاء',
                 url: window.location.origin,

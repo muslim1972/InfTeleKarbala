@@ -56,9 +56,15 @@ export const sendPushNotification = async (
       return false;
     }
 
-    if (data?.error || (Array.isArray(data?.errors) && data.errors.length > 0)) {
-      console.warn('OneSignal delivery warning:', data.error || data.errors);
-      return false;
+    const hasErrors = Boolean(
+      data?.error ||
+      (Array.isArray(data?.errors) && data.errors.length > 0) ||
+      (data?.errors && typeof data.errors === 'object' && Object.keys(data.errors).length > 0)
+    );
+
+    if (!data?.id || hasErrors) {
+      console.warn('OneSignal delivery warning:', data?.error || data?.errors || data);
+      if (!data?.id) return false;
     }
 
     return true;

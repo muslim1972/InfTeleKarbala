@@ -21,8 +21,11 @@ export const initializeOneSignal = (): Promise<void> => {
 
   initPromise = new Promise((resolve) => {
     const timer = window.setTimeout(() => {
+      if (!isInitialized) {
+        initPromise = null;
+      }
       resolve();
-    }, 6000);
+    }, 8000);
 
     const finish = () => {
       window.clearTimeout(timer);
@@ -74,8 +77,38 @@ export const initializeOneSignal = (): Promise<void> => {
   return initPromise;
 };
 
-export const requestNotificationPermission = async (): Promise<boolean> => {
+export const ensurePushSubscribed = async (userId?: string): Promise<{ ok: boolean; subscriptionId?: string | null; reason?: string }> => {
+  if (typeof window === 'undefined') return { ok: false, reason: 'no-window' };
+  const targetUserId = userId || currentLoggedInUserId;
+  if (targetUserId) currentLoggedInUserId = targetUserId;
+
+  await initializeOneSignal();
+  const OS = getOS();
+  if (!OS || !isInitialized) {
+    return { ok: false, reason: 'OneSignal SDK لم يكتمل تحميله بعد — تأكد من الإنترنت أو حدّث الصفحة' };
+  }
+
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      await OS.User?.PushSubscription?.optIn?.();
+    }
+    if (targetUserId && OS.login) {
+      await OS.login(targetUserId);
+    }
+    const subId = OS.User?.PushSubscription?.id || null;
+    const optedIn = Boolean(OS.User?.PushSubscription?.optedIn);
+    if (!subId || !optedIn) {
+      return { ok: false, subscriptionId: subId, reason: 'لم يكتمل تسجيل اشتراك المتصفح في خدمة الإشعارات' };
+    }
+    return { ok: true, subscriptionId: subId };
+  } catch (e: any) {
+    return { ok: false, reason: e?.message || 'خطأ أثناء تفعيل الاشتراك' };
+  }
+};
+
+export const requestNotificationPermission = async (userId?: string): Promise<boolean> => {
   if (typeof window === 'undefined') return false;
+  if (userId) currentLoggedInUserId = userId;
   try {
     // 1. طلب الإذن الأصلي فوراً للحفاظ على إيماءة النقر (User Gesture) في Android/iOS PWA
     let nativeGranted = 'Notification' in window && Notification.permission === 'granted';
@@ -93,12 +126,7 @@ export const requestNotificationPermission = async (): Promise<boolean> => {
         nativeGranted = Boolean(accepted) || ('Notification' in window && Notification.permission === 'granted');
       }
       if (nativeGranted) {
-        try {
-          await OS.User?.PushSubscription?.optIn?.();
-          if (currentLoggedInUserId && OS.login) {
-            await OS.login(currentLoggedInUserId);
-          }
-        } catch { /* ignore optIn/login error */ }
+        await ensurePushSubscribed(userId);
       }
     }
 
