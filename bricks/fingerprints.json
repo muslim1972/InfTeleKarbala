@@ -1,5 +1,5 @@
 {
- "created": "2026-12-07T07:47:21.519Z",
+ "created": "2026-12-07T09:04:15.256Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -359,7 +359,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "4dbb6c29ecc7"
+   "sha": "15e962c55509"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -699,7 +699,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "6e745b7761c5"
+   "sha": "e745a2402c15"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -779,7 +779,7 @@
   },
   "src/features/attendance/services/leaveIntegrationService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "c285c4cb1c4f"
+   "sha": "1ea1aab371df"
   },
   "src/features/attendance/services/morningNotificationDispatcher.ts": {
    "brick": "FE-ATT-01",
@@ -815,7 +815,7 @@
   },
   "src/features/attendance/utils/attendanceCalc.ts": {
    "brick": "FE-ATT-01",
-   "sha": "ef69ddcc7e97"
+   "sha": "4db325224589"
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
@@ -855,11 +855,11 @@
   },
   "src/features/attendance/utils/timesheetPunchProjector.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e9313df14cf5"
+   "sha": "bd4e8f1f1d11"
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "eb0fdc2df0a0"
+   "sha": "4cead59678dc"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1111,7 +1111,7 @@
   },
   "src/features/requests/components/ApprovalModal.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "1d09a3824c52"
+   "sha": "bae3b69ce076"
   },
   "src/features/requests/components/CompensatoryRequestCard.tsx": {
    "brick": "FE-LEV-01",
@@ -1119,7 +1119,7 @@
   },
   "src/features/requests/components/DutyRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "0ed95db8d57c"
+   "sha": "23d3faa5b3ac"
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",

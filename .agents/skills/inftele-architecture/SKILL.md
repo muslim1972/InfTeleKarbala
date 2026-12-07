@@ -4234,3 +4234,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
      - إن كان فارغاً (تسجيل أول مرة): يُحفظ `face_descriptor` ويُربط `primary_device_id` كالمعتاد.
      - إن كان موثّقاً مسبقاً (تجديد بصمة وجه): يُحدَّث **`face_descriptor` فقط** دون لمس `primary_device_id`، ما يمكّن كادر البصمة من تجديد بصمة الوجه من أي جهاز سريع دون فقدان توثيق جهاز الموظف الشخصي ودون الاصطدام بقيد الحماية الأمنية (`SEC-02 / SEC-06`).
 2. **التحقق:** `tsc`: `0` أخطاء | `OPS-03`: `361/361` | `OPS-04`: `15/15`.
+
+
+---
+
+### 2026-12-07 12:05 — الترقية الشاملة لنظام الواجب الرسمي (وسط الدوام / نهاية الدوام، إشعار المسؤول والمعاون، سبب الرفض، وقواعد الحضور والتقارير) (D178)
+
+1. **قاعدة البيانات والأمان ([d178_duty_system_upgrade.sql](file:///D:/InfTeleKarbala/_archive/sql/d178_duty_system_upgrade.sql)):**
+   - دالة `get_duty_destination_suggestions()` (`SECURITY DEFINER` معزولة بالمحافظة) لاقتراح مواقع الواجبات السابقة دون تسريب أسماء الموظفين.
+   - تطوير `process_leave_approval` و`core_settle_request_approval`: قبول اعتماد/رفض المسؤول المباشر أو معاونه (`deputy_manager_id`)، منع المعالجة المزدوجة، إخفاء وأرشفة إشعار الطرف الآخر (`is_read = TRUE`, `type = 'leave_fyi'`) فور بتّ أحدهما، وتمرير سبب الرفض الاختياري (`p_notes`) مع إشعار الموظف باسم صاحب القرار ونوع الواجب.
+   - تثبيت الزناد `trg_fanout_duty_notif_to_deputy` لإرسال إشعار فوري متزامن لمعاون المسؤول المباشر عند تقديم طلب واجب رسمي، مع سياسة RLS ضيقة (`Deputies can view duty requests of their supervisor`) لتمكين المعاون من معاينة تفاصيل الطلب.
+2. **نموذج الطلب والاعتماد والإشعارات ([DutyRequestForm.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/DutyRequestForm.tsx)، [ApprovalModal.tsx](file:///D:/InfTeleKarbala/src/features/requests/components/ApprovalModal.tsx)، [AppNotifications.tsx](file:///D:/InfTeleKarbala/src/components/features/AppNotifications.tsx)):**
+   - إخفاء الواجب المنقضي تاريخه (`start_date < today`) تلقائياً من الشريط العلوي مع إبقائه في الأرشيف السفلي.
+   - جعل بطاقة النموذج وبطاقة الأرشيف قابلتين للطي والنشر ومطويتين افتراضياً، مع تقليص العبارة التوضيحية وألوان هادئة خالية من التلوث البصري.
+   - فصل الواجب إلى نوعين: **`وسط الدوام` (`mid_shift`)** (ساعة المغادرة + ساعة العودة) و**`نهاية الدوام` (`shift_end`)** (ساعة المغادرة + نهاية الدوام ثابتة وفق جدول الموظف)، مع فتح التاريخ من اليوم فصاعداً، السماح بساعة أسبق من الوقت الحالي في نفس اليوم، شرط مرور ساعة كاملة من بداية الشفت الرسمي قبل المغادرة في `نهاية الدوام` (تجاهل السماحية)، إكمال تلقائي لـ`موقع الواجب`، حذف حقل `وقت المغادرة` المكرر، وجعل `الموظف البديل` اختيارياً.
+   - إضافة حقل `سبب الرفض (اختياري)` المنسدل أسفل زر `رفض الطلب` في نافذة الاعتماد.
+3. **قواعد البصمة والتقارير ([leaveIntegrationService.ts](file:///D:/InfTeleKarbala/src/features/attendance/services/leaveIntegrationService.ts)، [timesheetPunchProjector.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetPunchProjector.ts)، [attendanceCalc.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/attendanceCalc.ts)، [timesheetStatusHelper.ts](file:///D:/InfTeleKarbala/src/features/attendance/utils/timesheetStatusHelper.ts)، [Timesheets.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/Timesheets.tsx)):**
+   - إخراج `'duty'` من `DAY_LEAVE_TYPES` لإزالة عبارة `(يوم إجازة معتمدة)` الخاطئة وإظهار **`واجب رسمي (منتصف الدوام)`** أو **`واجب رسمي (نهاية الدوام)`**.
+   - **`وسط الدوام`:** يتطلب بصمة بداية ونهاية الدوام كالمعتاد، وبصمات وسط الدوام تُعد إثباتية لا تُخصم من ساعات العمل ولا تُسبب عقوبة.
+   - **`نهاية الدوام`:** يتطلب بصمة بداية الدوام كالمعتاد (ويُحاسب على التأخير الصباحي)، ويعفي من بصمة نهاية الدوام بلا خروج مبكر ولا بصمة افتراضية حمراء مهما كانت المدة المتبقية.

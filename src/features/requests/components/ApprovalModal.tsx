@@ -18,7 +18,11 @@ const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean
             
             return label;
         }
-        case 'duty': return 'واجب رسمي';
+        case 'duty': {
+            if (subtype === 'mid_shift') return 'واجب رسمي (منتصف الدوام)';
+            if (subtype === 'shift_end') return 'واجب رسمي (نهاية الدوام)';
+            return 'واجب رسمي';
+        }
         case 'dispatch': return 'إيفاد';
         case 'long_regular': return 'إجازة اعتيادية طويلة';
         case 'long_sick': return 'إجازة مرضية طويلة';
@@ -65,6 +69,8 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
     const [error, setError] = useState<string | null>(null);
     const [isOrphanedError, setIsOrphanedError] = useState(false);
     const [isDeletingOrphan, setIsDeletingOrphan] = useState(false);
+    const [showRejectBox, setShowRejectBox] = useState(false);
+    const [rejectionReason, setRejectionReason] = useState('');
 
     const handleAction = async (status: 'approved' | 'rejected') => {
         setIsProcessing(true);
@@ -112,7 +118,8 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 // Normally (new, or edited) - Use the new Multi-Level Approval RPC
                 const { data: rpcData, error: rpcErr } = await supabase.rpc('process_leave_approval', {
                     p_request_id: request.id,
-                    p_action: status
+                    p_action: status,
+                    p_notes: status === 'rejected' ? (rejectionReason.trim() || null) : null
                 });
                 if (rpcErr) throw rpcErr;
                 if (rpcData && !rpcData.success) throw new Error(rpcData.message);
@@ -400,32 +407,75 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                     )}
                 </div>
 
-                {/* Action Buttons */}
-                <div className="flex gap-3 shrink-0 pt-3 border-t border-gray-100 dark:border-slate-700">
-                    <button
-                        onClick={() => handleAction('rejected')}
-                        disabled={isProcessing}
-                        className="flex-1 py-3 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 font-bold rounded-xl transition flex items-center justify-center gap-2"
-                    >
-                        {isProcessing ? 'جاري المعالجة...' : (
-                            <>
-                                <X size={18} />
-                                رفض الطلب
-                            </>
-                        )}
-                    </button>
-                    <button
-                        onClick={() => handleAction('approved')}
-                        disabled={isProcessing}
-                        className="flex-[2] py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl transition shadow-lg shadow-green-500/20 flex items-center justify-center gap-2"
-                    >
-                        {isProcessing ? 'جاري المعالجة...' : (
-                            <>
-                                <Check size={18} />
-                                {request.modification_type === 'cut' ? 'نؤيد ذلك' : 'موافق'}
-                            </>
-                        )}
-                    </button>
+                {/* Action Buttons + Optional Rejection Reason Input */}
+                <div className="shrink-0 pt-3 border-t border-gray-100 dark:border-slate-700 space-y-2.5">
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (!showRejectBox) {
+                                    setShowRejectBox(true);
+                                } else {
+                                    handleAction('rejected');
+                                }
+                            }}
+                            disabled={isProcessing}
+                            className="flex-1 py-3 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            {isProcessing ? 'جاري المعالجة...' : (
+                                <>
+                                    <X size={18} />
+                                    {showRejectBox ? 'تأكيد الرفض' : 'رفض الطلب'}
+                                </>
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleAction('approved')}
+                            disabled={isProcessing}
+                            className="flex-[2] py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl transition shadow-lg shadow-green-500/20 flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            {isProcessing ? 'جاري المعالجة...' : (
+                                <>
+                                    <Check size={18} />
+                                    {request.modification_type === 'cut' ? 'نؤيد ذلك' : 'موافق'}
+                                </>
+                            )}
+                        </button>
+                    </div>
+
+                    {showRejectBox && (
+                        <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 space-y-2">
+                            <label className="block text-xs font-bold text-rose-800 dark:text-rose-300">
+                                سبب الرفض (اختياري):
+                            </label>
+                            <textarea
+                                rows={2}
+                                value={rejectionReason}
+                                onChange={(e) => setRejectionReason(e.target.value)}
+                                placeholder="اكتب سبب الرفض إن رغبت، أو اضغط إرسال مباشرةً بدون سبب..."
+                                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/30 resize-none"
+                            />
+                            <div className="flex gap-2 justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowRejectBox(false); setRejectionReason(''); }}
+                                    disabled={isProcessing}
+                                    className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 cursor-pointer"
+                                >
+                                    إلغاء
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleAction('rejected')}
+                                    disabled={isProcessing}
+                                    className="px-4 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer disabled:opacity-50"
+                                >
+                                    {isProcessing ? 'جارٍ الإرسال...' : 'إرسال الرفض'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
             </div>

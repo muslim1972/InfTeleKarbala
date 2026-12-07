@@ -1,6 +1,7 @@
 import { parseISO, isValid, differenceInMinutes, format } from 'date-fns';
 import { parseTimeToMinutes } from './shiftScheduleUtils';
 import type { RosterAuditFlags } from './timesheetPunchProjector';
+import { getDutyLabel } from '../services/leaveIntegrationService';
 
 export interface DayStatusResult {
   text: string;
@@ -200,9 +201,12 @@ export function getTimesheetDayStatus(params: {
   shiftInfo?: any;
   deficitMins: number;
   dayLeave?: any;
+  dayDuty?: any;
   timeLeaves?: any[];
 }): DayStatusResult {
   const { rec, dayType, currentDateObj, shiftInfo, deficitMins, dayLeave } = params;
+  const dayDuty = params.dayDuty || rec?._dayDuty || null;
+  const isShiftEndDuty = Boolean(dayDuty && dayDuty.time_off_subtype !== 'mid_shift');
   const audit: RosterAuditFlags | undefined = rec?._audit;
 
   // 1. جهاز غير معتمد
@@ -321,6 +325,13 @@ export function getTimesheetDayStatus(params: {
         style: 'color: #047857; font-weight: bold;'
       };
     }
+    if (dayDuty && rec._isEmpty) {
+      return {
+        text: getDutyLabel(dayDuty),
+        badgeClass: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 font-bold',
+        style: 'color: #4338ca; font-weight: bold;'
+      };
+    }
     return {
       text: dayType === 'استراحة' ? 'استراحة' : 'عطلة رسمية',
       badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-medium',
@@ -436,6 +447,34 @@ export function getTimesheetDayStatus(params: {
         style: 'color: #047857; font-weight: bold;'
       };
     }
+    if (isShiftEndDuty) {
+      const startLateMins = computeWallClockNetLateMins({
+        rec,
+        shiftInfo,
+        hasApprovedDayLeave,
+        isMandatoryLeave: isMandatoryFlag,
+        isRestOrHoliday
+      });
+      if (startLateMins > 120) {
+        return {
+          text: 'تأخر يتطلب المراجعة',
+          badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
+          style: 'color: #b45309; font-weight: bold;'
+        };
+      }
+      if (rec.status === 'late' || startLateMins > 0) {
+        return {
+          text: 'متأخر',
+          badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
+          style: 'color: #b45309; font-weight: bold;'
+        };
+      }
+      return {
+        text: getDutyLabel(dayDuty),
+        badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-300 font-bold',
+        style: 'color: #4338ca; font-weight: bold;'
+      };
+    }
     if (isToday) {
       return {
         text: 'قيد الدوام',
@@ -482,12 +521,14 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  const dynamicEarlyMins = computeWallClockNetEarlyMins({
-    rec,
-    currentDateObj,
-    shiftInfo,
-    isRestOrHoliday
-  });
+  const dynamicEarlyMins = isShiftEndDuty
+    ? 0
+    : computeWallClockNetEarlyMins({
+        rec,
+        currentDateObj,
+        shiftInfo,
+        isRestOrHoliday
+      });
 
   if (dynamicEarlyMins > 60) {
     return {
@@ -513,6 +554,14 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
+  if (dayDuty) {
+    return {
+      text: getDutyLabel(dayDuty),
+      badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-300 font-bold',
+      style: 'color: #4338ca; font-weight: bold;'
+    };
+  }
+
   return {
     text: 'دوام مكتمل',
     badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold',
@@ -532,9 +581,16 @@ export function getTimesheetSmartNotes(params: {
   deficitMins: number;
   overtimeMins: number;
   dayLeave?: any;
+  dayDuty?: any;
   timeLeaves?: any[];
 }): string {
   const { rec, dayType, currentDateObj, shiftInfo, dayLeave, timeLeaves = [] } = params;
+  const dayDuty = params.dayDuty || rec?._dayDuty || null;
+  const isShiftEndDuty = Boolean(dayDuty && dayDuty.time_off_subtype !== 'mid_shift');
+  const isMidShiftDuty = Boolean(dayDuty && dayDuty.time_off_subtype === 'mid_shift');
+  const dutyNoteText = dayDuty
+    ? `${getDutyLabel(dayDuty)}${dayDuty.destination ? ` — ${dayDuty.destination}` : ''}`
+    : null;
   const notes: string[] = [];
   const audit: RosterAuditFlags | undefined = rec?._audit;
 
@@ -555,10 +611,11 @@ export function getTimesheetSmartNotes(params: {
 
   // 2. استراحة متكاملة أو عطلة للموظف الصباحي/المناوب (توثيق فقط بلا بصمة افتراضية!)
   if (audit?.isCompleteRestDay) {
+    if (dutyNoteText) notes.push(dutyNoteText);
     if ((rec.check_in || rec.check_out) && !rec._isEmpty) {
       notes.push('دوام في يوم استراحة');
     }
-    return notes.length ? notes.join(' | ') : '--';
+    return notes.length ? Array.from(new Set(notes)).join(' | ') : '--';
   }
 
   // 3. يوم استراحة مسبوق بخفر (مثل السبت 5/12): تسليم الخفر 08:00..10:00 -> ملاحظات فارغة (--)!
@@ -608,7 +665,10 @@ export function getTimesheetSmartNotes(params: {
     }
   }
 
-  // 5. الإجازات الزمنية المعتمدة
+  // 5. الإجازات الزمنية المعتمدة والواجب الرسمي المعتمد
+  if (dutyNoteText) {
+    notes.push(dutyNoteText);
+  }
   if (timeLeaves.length > 0) {
     timeLeaves.forEach(tl => {
       const dur = tl.time_duration_minutes || 0;
@@ -724,32 +784,34 @@ export function getTimesheetSmartNotes(params: {
     }
   }
 
-  const netEarlyMins = computeWallClockNetEarlyMins({
-    rec,
-    currentDateObj,
-    shiftInfo,
-    isRestOrHoliday
-  });
+  const netEarlyMins = isShiftEndDuty
+    ? 0
+    : computeWallClockNetEarlyMins({
+        rec,
+        currentDateObj,
+        shiftInfo,
+        isRestOrHoliday
+      });
   if (netEarlyMins > 0) {
     notes.push(`⚠️ خروج مبكر (${formatMinsAr(netEarlyMins)})`);
   }
 
   if (rec._isMidnightVirtual) {
     notes.push('بصمة منتصف الليل افتراضية');
-  } else if (isVirtualCheckoutRecord(rec)) {
+  } else if (!isShiftEndDuty && isVirtualCheckoutRecord(rec)) {
     notes.push('بصمة افتراضية لعدم وجود بصمة خروج');
-  } else if (!isRestOrHoliday && rec.check_in && !rec.check_out && !rec._isEmpty && !rec._midnightVerifiedOnNextDay) {
+  } else if (!isShiftEndDuty && !isRestOrHoliday && rec.check_in && !rec.check_out && !rec._isEmpty && !rec._midnightVerifiedOnNextDay) {
     if (isPastDay) notes.push('بصمة افتراضية لعدم وجود بصمة خروج');
     else if (isToday && !isMandatoryLeave) notes.push('قيد الدوام');
   }
 
   if (!isRestOrHoliday && (!rec.check_in || rec._isEmpty)) {
     if (isPastDay && !hasApprovedDayLeave && !isMandatoryLeave && !shiftInfo?.hasExemption) {
-      notes.push('غياب بدون إجازة معتمدة');
+      notes.push(dayDuty ? 'غياب (لم يتم تسجيل بصمة بداية الدوام)' : 'غياب بدون إجازة معتمدة');
     }
   }
 
-  if (!shiftInfo?.isRoster && rec.time_leave_out && rec.time_leave_return) {
+  if (!shiftInfo?.isRoster && !isMidShiftDuty && rec.time_leave_out && rec.time_leave_return) {
     try {
       const outD = parseISO(rec.time_leave_out);
       const retD = parseISO(rec.time_leave_return);
@@ -758,7 +820,7 @@ export function getTimesheetSmartNotes(params: {
         if (breakMins > 0) notes.push(`مغادرة مؤقتة (${formatMinsAr(breakMins)})`);
       }
     } catch { }
-  } else if (!shiftInfo?.isRoster && rec.time_leave_out && !rec.time_leave_return && !rec.check_out) {
+  } else if (!shiftInfo?.isRoster && !isMidShiftDuty && rec.time_leave_out && !rec.time_leave_return && !rec.check_out) {
     notes.push('⚠️ مغادرة مؤقتة بدون عودة');
   }
 

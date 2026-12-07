@@ -31,8 +31,22 @@ export const LEAVE_TYPE_LABELS: Record<string, string> = {
   time_off: 'إجازة زمنية',
 };
 
-/** أنواع الإجازات التي تغطي يوماً كاملاً (غير الزمنية) */
-export const DAY_LEAVE_TYPES = ['regular', 'long_regular', 'sick', 'duty', 'dispatch'];
+/** أنواع الإجازات التي تغطي يوماً كاملاً (غير الزمنية وغير الواجب الرسمي الذي لا يعفي من بداية الدوام) */
+export const DAY_LEAVE_TYPES = ['regular', 'long_regular', 'sick', 'dispatch'];
+
+/** هل الواجب الرسمي من نوع «نهاية الدوام» (أو واجب تاريخي قبل الترقية)؟ */
+export function isShiftEndDuty(duty?: { leave_type?: string; time_off_subtype?: string | null } | null): boolean {
+  if (!duty) return false;
+  if (duty.leave_type && duty.leave_type !== 'duty') return false;
+  return duty.time_off_subtype !== 'mid_shift';
+}
+
+/** التسمية الرسمية للواجب في التقارير والواجهات (منتصف الدوام / نهاية الدوام) */
+export function getDutyLabel(duty?: { time_off_subtype?: string | null } | null): string {
+  return duty?.time_off_subtype === 'mid_shift'
+    ? 'واجب رسمي (منتصف الدوام)'
+    : 'واجب رسمي (نهاية الدوام)';
+}
 
 /** بادئة ملاحظة الدوام الإضافي في يوم الإجازة — تُستخدم للكشف في التقارير */
 export const LEAVE_OVERTIME_NOTE_PREFIX = 'دوام إضافي في يوم إجازة';
@@ -47,6 +61,9 @@ export interface LeaveRequestLite {
   end_date: string | null;
   time_duration_minutes?: number | null;
   time_off_subtype?: string | null;
+  leave_start_time?: string | null;
+  leave_end_time?: string | null;
+  destination?: string | null;
   with_request?: boolean | null;
   is_mandatory?: boolean | null;
   status: string;
@@ -185,7 +202,7 @@ function toTimeLeaveInfo(req: LeaveRequestLite): TimeLeaveInfo {
 }
 
 const LEAVE_SELECT_FIELDS =
-  'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, with_request, is_mandatory, status, reason';
+  'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, leave_start_time, leave_end_time, destination, with_request, is_mandatory, status, reason';
 
 // ─── فحوصات وقت البصمة ──────────────────────────────────────────────────────
 

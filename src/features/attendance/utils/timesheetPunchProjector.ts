@@ -301,6 +301,12 @@ export function projectDayPunches(params: {
   baseRecord?: any;
   compensatoryDay?: CompensatoryDayRecord;
   hasApprovedFullDayLeave?: boolean;
+  approvedDuty?: {
+    time_off_subtype?: string | null;
+    destination?: string | null;
+    leave_start_time?: string | null;
+    leave_end_time?: string | null;
+  } | null;
 }): DayPunchProjection {
   const {
     dateStrKey,
@@ -312,7 +318,10 @@ export function projectDayPunches(params: {
     baseRecord,
     compensatoryDay,
     hasApprovedFullDayLeave = false,
+    approvedDuty = null,
   } = params;
+
+  const isShiftEndDuty = Boolean(approvedDuty && approvedDuty.time_off_subtype !== 'mid_shift');
 
   const realPunches = punchesByDate.get(dateStrKey) || [];
   const prevDateKey = shiftDateStr(dateStrKey, -1);
@@ -774,15 +783,21 @@ export function projectDayPunches(params: {
         // يوجد بصمة خروج حقيقية لهذا الشفت
         placeRealPunchesOnly(realPunches);
         audit.effectiveWorkedMins = Math.max(0, realShiftExit.baghdadMinutes - activeShiftStartMins);
-        if (realShiftExit.baghdadMinutes < activeShiftExpectedOutMins) {
+        if (!isShiftEndDuty && realShiftExit.baghdadMinutes < activeShiftExpectedOutMins) {
           audit.shiftEarlyOutMins = activeShiftExpectedOutMins - realShiftExit.baghdadMinutes;
         }
       } else if (isPastDay) {
-        // حضر الشفت (مثلاً تجريبي 1 حضر المسائي 13:30) ولم يبصم خروجاً بعده إطلاقاً ->
-        // توضع كل البصمات الحقيقية تصاعدياً (06:08 ثم 13:30) وتُحقن البصمة الافتراضية (20:00) في خانة «خروج»!
-        placeAllRealBeforeVirtualOut(realPunches, buildBaghdadIso(dateStrKey, activeShiftExpectedOutStr));
-        isVirtualCheckout = true;
-        audit.effectiveWorkedMins = Math.max(0, activeShiftExpectedOutMins - activeShiftStartMins);
+        if (isShiftEndDuty) {
+          // واجب رسمي (نهاية الدوام): معفى من بصمة نهاية الدوام بلا بصمة افتراضية حمراء ولا خروج مبكر
+          placeRealPunchesOnly(realPunches);
+          audit.effectiveWorkedMins = Math.max(0, activeShiftExpectedOutMins - activeShiftStartMins);
+        } else {
+          // حضر الشفت (مثلاً تجريبي 1 حضر المسائي 13:30) ولم يبصم خروجاً بعده إطلاقاً ->
+          // توضع كل البصمات الحقيقية تصاعدياً (06:08 ثم 13:30) وتُحقن البصمة الافتراضية (20:00) في خانة «خروج»!
+          placeAllRealBeforeVirtualOut(realPunches, buildBaghdadIso(dateStrKey, activeShiftExpectedOutStr));
+          isVirtualCheckout = true;
+          audit.effectiveWorkedMins = Math.max(0, activeShiftExpectedOutMins - activeShiftStartMins);
+        }
       } else {
         // اليوم الحالي (لا يزال قيد الدوام ولم يخرج بعد)
         checkInIso = realPunches[0].time;
@@ -837,7 +852,7 @@ export function projectDayPunches(params: {
   }
 
   placeRealPunchesOnly(realPunches);
-  if (n === 1 && isPastDay) {
+  if (n === 1 && isPastDay && !isShiftEndDuty) {
     const fallbackOut = shiftInfo?.expectedOut || '15:00';
     checkOutIso = buildBaghdadIso(dateStrKey, fallbackOut);
     isVirtualCheckout = true;

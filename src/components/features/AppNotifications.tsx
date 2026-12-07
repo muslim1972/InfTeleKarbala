@@ -28,7 +28,11 @@ const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean
             
             return label;
         }
-        case 'duty': return 'واجب رسمي';
+        case 'duty': {
+            if (subtype === 'mid_shift') return 'واجب رسمي (منتصف الدوام)';
+            if (subtype === 'shift_end') return 'واجب رسمي (نهاية الدوام)';
+            return 'واجب رسمي';
+        }
         case 'dispatch': return 'إيفاد';
         case 'long_regular': return 'إجازة اعتيادية طويلة';
         case 'long_sick': return 'إجازة مرضية طويلة';

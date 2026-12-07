@@ -59,8 +59,10 @@ export function computeWorkedMinutes(
 
   let totalMins = Math.max(0, differenceInMinutes(outTime, inTime));
 
-  // خصم فترات المغادرة المؤقتة (للموظف الصباحي فقط — للمناوب تُعد بصمات إثبات تواجد داخل الشفت ولا تُخصم)
-  if (shiftType !== 'shift') {
+  // خصم فترات المغادرة المؤقتة (للموظف الصباحي فقط — للمناوب ولواجب وسط الدوام تُعد بصمات إثبات تواجد ولا تُخصم)
+  const dayDuty = (record as any)._dayDuty;
+  const isMidShiftDuty = Boolean(dayDuty && dayDuty.time_off_subtype === 'mid_shift');
+  if (shiftType !== 'shift' && !isMidShiftDuty) {
     // خصم فترات الإجازة الزمنية الأولى
     if (record.time_leave_out && record.time_leave_return) {
       const leaveOut = parseISO(record.time_leave_out);
@@ -180,7 +182,10 @@ export function computeDeficitMinutes(
     if (lateMins > effectiveGrace) deficit += lateMins;
   }
 
-  if (record.check_out && !record.check_out_is_virtual && !(record as any)._isMidnightVirtual) {
+  const dayDuty = (record as any)._dayDuty;
+  const isShiftEndDuty = Boolean(dayDuty && dayDuty.time_off_subtype !== 'mid_shift');
+
+  if (!isShiftEndDuty && record.check_out && !record.check_out_is_virtual && !(record as any)._isMidnightVirtual) {
     const checkOutDate = parseISO(record.check_out);
     if (isValid(checkOutDate)) {
       let effectiveEnd = earlyLeaveEndOverride || scheduleEnd;

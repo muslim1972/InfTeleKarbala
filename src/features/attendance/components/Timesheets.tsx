@@ -21,6 +21,8 @@ import {
   LEAVE_TYPE_LABELS,
   coversDate,
   DAY_LEAVE_TYPES,
+  getDutyLabel,
+  isShiftEndDuty,
   type LeaveRequestLite
 } from '../services/leaveIntegrationService';
 import { getTimesheetDayStatus, getTimesheetSmartNotes } from '../utils/timesheetStatusHelper';
@@ -469,12 +471,16 @@ export default function Timesheets() {
     return 'يوم عمل';
   }, [globalHolidays, globalSettings]);
 
-  // ─── تكامل الإجازات (تقارير): خريطة إجازات اليوم الكامل والزمنيات المعتمدة لكل موظف ───
-  const { dayLeavesByEmp, timeLeavesByEmp } = useMemo(() => {
+  // ─── تكامل الإجازات والواجبات الرسمية (تقارير): فصل إجازات اليوم الكامل عن الواجبات والزمنيات ───
+  const { dayLeavesByEmp, timeLeavesByEmp, dutiesByEmp } = useMemo(() => {
     const dayLeaves: Record<string, LeaveRequestLite[]> = {};
     const timeLeaves: Record<string, LeaveRequestLite[]> = {};
+    const duties: Record<string, LeaveRequestLite[]> = {};
     monthLeaves.forEach(l => {
-      if (DAY_LEAVE_TYPES.includes(l.leave_type)) {
+      if (l.leave_type === 'duty') {
+        if (!duties[l.user_id]) duties[l.user_id] = [];
+        duties[l.user_id].push(l);
+      } else if (DAY_LEAVE_TYPES.includes(l.leave_type)) {
         if (!dayLeaves[l.user_id]) dayLeaves[l.user_id] = [];
         dayLeaves[l.user_id].push(l);
       } else if (l.leave_type === 'time_off') {
@@ -482,7 +488,7 @@ export default function Timesheets() {
         timeLeaves[l.user_id].push(l);
       }
     });
-    return { dayLeavesByEmp: dayLeaves, timeLeavesByEmp: timeLeaves };
+    return { dayLeavesByEmp: dayLeaves, timeLeavesByEmp: timeLeaves, dutiesByEmp: duties };
   }, [monthLeaves]);
 
   const groupedData = useMemo(() => {
@@ -583,6 +589,7 @@ export default function Timesheets() {
                const dayType = isExemption ? 'تفرغ' : getDayTypeStr(currentDateObj, shiftInfo.schedule);
                const isRestOrHoliday = isExemption || dayType === 'استراحة' || dayType.startsWith('عطلة') || dayType === 'تفرغ';
                const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+               const dayDuty = (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey)) || null;
                const compDay = empCompByDate.get(dateStrKey);
 
                const baseRec = baseRecordByDate.get(dateStrKey);
@@ -595,11 +602,13 @@ export default function Timesheets() {
                  punchesByDate,
                  baseRecord: baseRec,
                  compensatoryDay: compDay,
-                 hasApprovedFullDayLeave: Boolean(dayLeave && !dayLeave.is_mandatory)
+                 hasApprovedFullDayLeave: Boolean(dayLeave && !dayLeave.is_mandatory),
+                 approvedDuty: dayDuty
                });
 
                if (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut) {
                    const rec = buildProjectedRecord(baseRec, projection, dateStrKey);
+                   rec._dayDuty = dayDuty;
                    newRecords.push(rec);
 
                    const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
@@ -652,6 +661,7 @@ export default function Timesheets() {
                    newRecords.push({
                        _isEmpty: true,
                        _audit: projection.audit,
+                       _dayDuty: dayDuty,
                        check_in: fakeDate,
                        status: compDay ? 'compensatory' : (dayLeave ? 'leave' : (isExemption ? 'rest' : (isWorkingDay ? 'absent' : (dayType === 'استراحة' ? 'rest' : 'holiday')))),
                        leaveLabel: dayLeave ? (LEAVE_TYPE_LABELS[dayLeave.leave_type] || 'إجازة') : (isExemption ? 'تفرغ رسمي' : undefined)
@@ -667,7 +677,7 @@ export default function Timesheets() {
     });
 
     return result;
-  }, [records, allEmployees, departmentId, employeeId, getShiftInfo, getDayTypeStr, year, month, dayLeavesByEmp, timeLeavesByEmp, monthCompensatory]);
+  }, [records, allEmployees, departmentId, employeeId, getShiftInfo, getDayTypeStr, year, month, dayLeavesByEmp, timeLeavesByEmp, dutiesByEmp, monthCompensatory]);
 
   const exportToPDF = async () => {
     if (groupedData.length === 0) return toast.error('لا يوجد بيانات للتصدير');
@@ -764,6 +774,7 @@ export default function Timesheets() {
              const isLeaveDay = rec.status === 'leave';
              const dateStrKey = format(dateObj, 'yyyy-MM-dd');
              const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+             const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
              const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
              const statusResult = getTimesheetDayStatus({
@@ -773,6 +784,7 @@ export default function Timesheets() {
                shiftInfo,
                deficitMins: 0,
                dayLeave: isLeaveDay ? (dayLeaveItem || { leave_type: rec.leave_type || 'regular' }) : undefined,
+               dayDuty: dayDutyItem,
                timeLeaves: dayTimeLeaves
              });
 
@@ -785,6 +797,7 @@ export default function Timesheets() {
                deficitMins: 0,
                overtimeMins: 0,
                dayLeave: isLeaveDay ? (dayLeaveItem || { leave_type: rec.leave_type || 'regular' }) : undefined,
+               dayDuty: dayDutyItem,
                timeLeaves: dayTimeLeaves
              });
 
@@ -811,7 +824,8 @@ export default function Timesheets() {
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
           const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
-          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
+          const isShiftEndDutyRec = isShiftEndDuty(rec._dayDuty);
+          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent && !isShiftEndDutyRec;
           
           const expectedCheckout = shiftInfo.expectedOut;
           const expectedCheckin = shiftInfo.expectedIn;
@@ -852,7 +866,7 @@ export default function Timesheets() {
           const isEarlyOut = Boolean(
             rec._audit?.handoverEarlyMins > 0 ||
             rec._audit?.shiftEarlyOutMins > 0 ||
-            (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
+            (!isShiftEndDutyRec && !isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
               parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
             ))
           );
@@ -872,6 +886,7 @@ export default function Timesheets() {
           
           const dateStrKey = format(dateObj, 'yyyy-MM-dd');
           const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+          const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
           const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
           const statusResult = getTimesheetDayStatus({
@@ -881,6 +896,7 @@ export default function Timesheets() {
             shiftInfo,
             deficitMins,
             dayLeave: dayLeaveItem,
+            dayDuty: dayDutyItem,
             timeLeaves: dayTimeLeaves
           });
 
@@ -893,6 +909,7 @@ export default function Timesheets() {
             deficitMins,
             overtimeMins,
             dayLeave: dayLeaveItem,
+            dayDuty: dayDutyItem,
             timeLeaves: dayTimeLeaves
           });
 
@@ -1214,6 +1231,7 @@ export default function Timesheets() {
             const isLeaveDay = rec.status === 'leave';
             const dateStrKey = format(dateObj, 'yyyy-MM-dd');
             const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+            const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
             const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
             const statusResult = getTimesheetDayStatus({
@@ -1223,6 +1241,7 @@ export default function Timesheets() {
               shiftInfo,
               deficitMins: 0,
               dayLeave: isLeaveDay ? (dayLeaveItem || { leave_type: rec.leave_type || 'regular' }) : undefined,
+              dayDuty: dayDutyItem,
               timeLeaves: dayTimeLeaves
             });
 
@@ -1235,6 +1254,7 @@ export default function Timesheets() {
               deficitMins: 0,
               overtimeMins: 0,
               dayLeave: isLeaveDay ? (dayLeaveItem || { leave_type: rec.leave_type || 'regular' }) : undefined,
+              dayDuty: dayDutyItem,
               timeLeaves: dayTimeLeaves
             });
 
@@ -1262,7 +1282,8 @@ export default function Timesheets() {
         const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
         const isPastDay = dateObj.toDateString() !== new Date().toDateString();
         const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
-        const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
+        const isShiftEndDutyBatch = isShiftEndDuty(rec._dayDuty);
+        const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent && !isShiftEndDutyBatch;
         
         const expectedCheckout = shiftInfo.expectedOut;
         const expectedCheckin = shiftInfo.expectedIn;
@@ -1298,7 +1319,7 @@ export default function Timesheets() {
         const isEarlyOut = Boolean(
           rec._audit?.handoverEarlyMins > 0 ||
           rec._audit?.shiftEarlyOutMins > 0 ||
-          (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
+          (!isShiftEndDutyBatch && !isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
             parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
           ))
         );
@@ -1318,6 +1339,7 @@ export default function Timesheets() {
         
         const dateStrKey = format(dateObj, 'yyyy-MM-dd');
         const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+        const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
         const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
         const statusResult = getTimesheetDayStatus({
@@ -1327,6 +1349,7 @@ export default function Timesheets() {
           shiftInfo,
           deficitMins,
           dayLeave: dayLeaveItem,
+          dayDuty: dayDutyItem,
           timeLeaves: dayTimeLeaves
         });
 
@@ -1339,6 +1362,7 @@ export default function Timesheets() {
           deficitMins,
           overtimeMins,
           dayLeave: dayLeaveItem,
+          dayDuty: dayDutyItem,
           timeLeaves: dayTimeLeaves
         });
 
@@ -1616,6 +1640,8 @@ export default function Timesheets() {
                               const isToday = rowDateKey === todayKey;
                               const isPast = rowDateKey < todayKey;
 
+                              const dayDutyEmpty = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, rowDateKey));
+
                               if (rec.status === 'compensatory' || rec._audit?.isCompensatoryDay) {
                                   const compRef = rec._audit?.compensatoryWorkDate;
                                   emptyStatusText = compRef ? `تعويضية عن يوم ${compRef}` : 'تعويضية معتمدة';
@@ -1623,6 +1649,9 @@ export default function Timesheets() {
                               } else if (isLeaveDay) {
                                   emptyStatusText = `${leaveLabel} (يوم إجازة معتمدة)`;
                                   emptyStatusColor = 'text-orange-600 font-bold';
+                              } else if (dayDutyEmpty && (dayType === 'استراحة' || dayType.startsWith('عطلة'))) {
+                                  emptyStatusText = `${getDutyLabel(dayDutyEmpty)}${dayDutyEmpty.destination ? ` — ${dayDutyEmpty.destination}` : ''}`;
+                                  emptyStatusColor = 'text-indigo-700 font-bold dark:text-indigo-400';
                               } else if (dayType === 'استراحة') {
                                   emptyStatusText = 'يوم استراحة';
                                   emptyStatusColor = 'text-slate-400';
@@ -1630,7 +1659,9 @@ export default function Timesheets() {
                                   emptyStatusText = dayType;
                                   emptyStatusColor = 'text-amber-600 font-bold';
                               } else if (isPast) {
-                                  if (shiftInfo.isRoster) {
+                                  if (dayDutyEmpty) {
+                                      emptyStatusText = `غياب (لم يتم تسجيل بصمة بداية الدوام) — ${getDutyLabel(dayDutyEmpty)}`;
+                                  } else if (shiftInfo.isRoster) {
                                       const mShifts: string[] = [];
                                       if (shiftInfo.isMorning) mShifts.push('الصباحي');
                                       if (shiftInfo.isEvening) mShifts.push('المسائي');
@@ -1686,7 +1717,8 @@ export default function Timesheets() {
                           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
                           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
                           const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
-                          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
+                          const isShiftEndDutyUI = isShiftEndDuty(rec._dayDuty);
+                          const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent && !isShiftEndDutyUI;
                           const expectedCheckout = shiftInfo.expectedOut;
                           const expectedCheckin = shiftInfo.expectedIn;
                           
@@ -1747,6 +1779,7 @@ export default function Timesheets() {
 
                           const dateStrKey = format(dateObj, 'yyyy-MM-dd');
                           const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+                          const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
                           const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
                           const statusResult = getTimesheetDayStatus({
@@ -1756,6 +1789,7 @@ export default function Timesheets() {
                             shiftInfo,
                             deficitMins,
                             dayLeave: dayLeaveItem,
+                            dayDuty: dayDutyItem,
                             timeLeaves: dayTimeLeaves
                           });
 
@@ -1768,6 +1802,7 @@ export default function Timesheets() {
                             deficitMins,
                             overtimeMins,
                             dayLeave: dayLeaveItem,
+                            dayDuty: dayDutyItem,
                             timeLeaves: dayTimeLeaves
                           });
 
@@ -1776,7 +1811,7 @@ export default function Timesheets() {
                           const isEarlyOut = Boolean(
                             rec._audit?.handoverEarlyMins > 0 ||
                             rec._audit?.shiftEarlyOutMins > 0 ||
-                            (!isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
+                            (!isShiftEndDutyUI && !isDocOrAbsent && !shiftInfo.isRoster && rec.check_out && !isVirtualOut && !isRestOrHoliday && (
                               parseISO(rec.check_out).getHours() * 60 + parseISO(rec.check_out).getMinutes() < parseTimeToMinutes(shiftInfo.earlyLeaveEnd, 14 * 60 + 30)
                             ))
                           );
