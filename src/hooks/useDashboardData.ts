@@ -3,29 +3,16 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useSnapshots } from "../context/SnapshotContext";
 import { smoothScrollToId } from "./useSmoothScroll";
+import { getOrFetchStaticCache } from "../utils/staticDataCache";
 
-// كاش مشترك في الذاكرة لشجرة الأقسام (15 دقيقة) لمنع ضرب get_departments_bypass_rls في كل دخول
-const DEPTS_CACHE_TTL_MS = 15 * 60 * 1000;
-let cachedDepts: { fetchedAt: number; data: any[] } | null = null;
-let inflightDepts: Promise<any[]> | null = null;
+// كاش محلي مشترك لشجرة الأقسام (60 دقيقة في localStorage + الذاكرة) لمنع ضرب get_departments_bypass_rls في كل دخول (OPS-05)
+const DEPTS_CACHE_TTL_MS = 60 * 60 * 1000;
 
-async function fetchDepartmentsCached(): Promise<any[]> {
-    const now = Date.now();
-    if (cachedDepts && now - cachedDepts.fetchedAt < DEPTS_CACHE_TTL_MS) {
-        return cachedDepts.data;
-    }
-    if (inflightDepts) return inflightDepts;
-    inflightDepts = (async () => {
-        try {
-            const { data } = await supabase.rpc('get_departments_bypass_rls').select('*');
-            const list = data || [];
-            cachedDepts = { fetchedAt: Date.now(), data: list };
-            return list;
-        } finally {
-            inflightDepts = null;
-        }
-    })();
-    return inflightDepts;
+export async function fetchDepartmentsCached(): Promise<any[]> {
+    return getOrFetchStaticCache<any[]>('departments_tree_v1', DEPTS_CACHE_TTL_MS, async () => {
+        const { data } = await supabase.rpc('get_departments_bypass_rls').select('*');
+        return data || [];
+    });
 }
 
 export const useDashboardData = (activeTab: string) => {
@@ -310,6 +297,8 @@ export const useDashboardData = (activeTab: string) => {
     }, [user?.id, user?.department_id, isHistorical, historicalSnapshot?.id, getHistoricalData]);
 
     useEffect(() => {
+        // BRICK_SKIP_DASHBOARD_ON_ATTENDANCE (OPS-05): لا نجلب البيانات المالية/الإدارية إذا كان الموظف على تبويب البصمة
+        if (activeTab === 'attendance_checkin') return;
         if (user?.id && (activeTab === 'financial' || activeTab === 'administrative')) {
             fetchData();
         }

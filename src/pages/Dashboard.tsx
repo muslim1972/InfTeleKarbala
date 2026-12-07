@@ -8,11 +8,10 @@ import { AudioHub } from "../components/features/AudioHub";
 import { FinancialTabContent } from "../components/features/FinancialTabContent";
 import { AdministrativeTabContent } from "../components/features/AdministrativeTabContent";
 import { KnowledgeTabContent } from "../components/features/knowledge/KnowledgeTabContent";
-import { useDashboardData } from "../hooks/useDashboardData";
+import { useDashboardData, fetchDepartmentsCached } from "../hooks/useDashboardData";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { isDeveloperLevel } from "../utils/permissions";
-import { supabase } from "../lib/supabase";
 import { Loader2, User, Activity, Scissors, Clock } from "lucide-react";
 import { cn } from "../lib/utils";
 
@@ -133,12 +132,13 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
         let isMounted = true;
         const checkSupervisorRole = async () => {
             try {
-                const { count } = await supabase
-                    .from('departments')
-                    .select('id', { count: 'exact', head: true })
-                    .or(`manager_id.eq.${user.id},deputy_manager_id.eq.${user.id}`);
+                // استثمار كاش شجرة الأقسام المحلي (OPS-05) بدلاً من ضرب جدول departments في كل فتح للتطبيق
+                const depts = await fetchDepartmentsCached();
+                const isSup = Array.isArray(depts) && depts.some(
+                    (d: any) => d?.manager_id === user.id || d?.deputy_manager_id === user.id
+                );
 
-                if (isMounted && count && count > 0) {
+                if (isMounted && isSup) {
                     setCanAccessDutyRoster(true);
                 }
             } catch (err) {

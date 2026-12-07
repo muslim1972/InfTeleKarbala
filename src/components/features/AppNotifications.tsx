@@ -279,9 +279,14 @@ export const AppNotifications = () => {
     useEffect(() => {
         if (!userId || userId === 'visitor-id') return;
 
-        // تشغيل الجلب الأولي في وقت الخمول حتى لا يزاحم بصمة الوجه في ذروة 08:00 صباحاً
+        // BRICK_DEFERRED_WS (OPS-05): توزيع عشوائي (Jitter 2.5–8 ثوانٍ) للجلب الأولي وقنوات Realtime
+        // لمنع عاصفة Thundering Herd (656+ طلب leave_requests و 100+ WebSocket في نفس الثانية عند 08:00 و 14:30)
         let cancelled = false;
-        const runInitialFetch = () => {
+        let leaveChannel: ReturnType<typeof supabase.channel> | null = null;
+        let systemChannel: ReturnType<typeof supabase.channel> | null = null;
+        const jitterMs = 2500 + Math.floor(Math.random() * 5500);
+
+        const initTimer = window.setTimeout(() => {
             if (cancelled) return;
             Promise.all([
                 fetchEmployeeNotifications(),
@@ -289,60 +294,51 @@ export const AppNotifications = () => {
                 fetchHRNotifications(),
                 fetchSystemNotifications()
             ]);
-        };
 
-        const win = window as any;
-        const idleHandle = typeof win.requestIdleCallback === 'function'
-            ? win.requestIdleCallback(runInitialFetch, { timeout: 2500 })
-            : requestAnimationFrame(runInitialFetch);
+            const isHrRole = userAdminRole === 'hr' || userAdminRole === 'hr_supervisor';
 
-        const isHrRole = userAdminRole === 'hr' || userAdminRole === 'hr_supervisor';
+            // قناة مفلترة حصراً بسجلات هذا الموظف ومسؤولياته (بدلاً من الاستماع لكل جدول leave_requests!)
+            leaveChannel = supabase.channel(`leave_changes_${userId}`)
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'leave_requests', filter: `user_id=eq.${userId}` },
+                    () => { fetchEmployeeNotifications(); }
+                )
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'leave_requests', filter: `supervisor_id=eq.${userId}` },
+                    () => { fetchSupervisorNotifications(); }
+                );
 
-        // قناة مفلترة حصراً بسجلات هذا الموظف ومسؤولياته (بدلاً من الاستماع لكل جدول leave_requests!)
-        let leaveChannel = supabase.channel(`leave_changes_${userId}`)
-            .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'leave_requests', filter: `user_id=eq.${userId}` },
-                () => { fetchEmployeeNotifications(); }
-            )
-            .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'leave_requests', filter: `supervisor_id=eq.${userId}` },
-                () => { fetchSupervisorNotifications(); }
-            );
+            if (isHrRole) {
+                leaveChannel = leaveChannel.on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'leave_requests' },
+                    () => {
+                        const now = Date.now();
+                        if (now - lastHrFetchAtRef.current < 3000) return;
+                        lastHrFetchAtRef.current = now;
+                        fetchHRNotifications();
+                    }
+                );
+            }
 
-        if (isHrRole) {
-            leaveChannel = leaveChannel.on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'leave_requests' },
-                () => {
-                    const now = Date.now();
-                    if (now - lastHrFetchAtRef.current < 3000) return;
-                    lastHrFetchAtRef.current = now;
-                    fetchHRNotifications();
-                }
-            );
-        }
+            leaveChannel.subscribe();
 
-        leaveChannel.subscribe();
-
-        const systemChannel = supabase.channel(`system_notifications_${userId}`)
-            .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'system_notifications', filter: `recipient_id=eq.${userId}` },
-                () => { fetchSystemNotifications(); }
-            )
-            .subscribe();
+            systemChannel = supabase.channel(`system_notifications_${userId}`)
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'system_notifications', filter: `recipient_id=eq.${userId}` },
+                    () => { fetchSystemNotifications(); }
+                )
+                .subscribe();
+        }, jitterMs);
 
         return () => {
             cancelled = true;
-            if (typeof win.cancelIdleCallback === 'function') {
-                win.cancelIdleCallback(idleHandle);
-            } else {
-                cancelAnimationFrame(idleHandle);
-            }
-            supabase.removeChannel(leaveChannel).catch(() => {});
-            supabase.removeChannel(systemChannel).catch(() => {});
+            window.clearTimeout(initTimer);
+            if (leaveChannel) supabase.removeChannel(leaveChannel).catch(() => {});
+            if (systemChannel) supabase.removeChannel(systemChannel).catch(() => {});
         };
     }, [userId, userAdminRole, activeGovernorate, fetchEmployeeNotifications, fetchSupervisorNotifications, fetchHRNotifications, fetchSystemNotifications]);
 

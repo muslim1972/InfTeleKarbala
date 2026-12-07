@@ -4253,3 +4253,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - إخراج `'duty'` من `DAY_LEAVE_TYPES` لإزالة عبارة `(يوم إجازة معتمدة)` الخاطئة وإظهار **`واجب رسمي (منتصف الدوام)`** أو **`واجب رسمي (نهاية الدوام)`**.
    - **`وسط الدوام`:** يتطلب بصمة بداية ونهاية الدوام كالمعتاد، وبصمات وسط الدوام تُعد إثباتية لا تُخصم من ساعات العمل ولا تُسبب عقوبة.
    - **`نهاية الدوام`:** يتطلب بصمة بداية الدوام كالمعتاد (ويُحاسب على التأخير الصباحي)، ويعفي من بصمة نهاية الدوام بلا خروج مبكر ولا بصمة افتراضية حمراء مهما كانت المدة المتبقية.
+
+
+---
+
+### 2026-12-07 16:45 — بناء محرك الإنفاذ الحتمي للترافيك وشلالات الطلبات (OPS-05) وتطبيق الإصلاحات الخمسة لمعالجة ذروة 14:30 (D179)
+
+1. **التحليل الجنائي الشبكي لذروة 2026-12-07 14:25–14:35:**
+   - أثبتت سجلات خادم `10.56.3.3` وجود **`0` أخطاء (`5xx/499/429`)** وزمن استجابة **`18–104ms`**، مع هبوط مفاجئ للطلبات عند `14:32` (`1,395 ← 269`) ووصول 100% من الترافيك عبر وسيط بوابة أور `172.27.1.1`، مما يثبت أن `ERR_CONNECTION_CLOSED` صادر من WAF/Reverse Proxy الأمامي، ولكن **شلال ~55–65 طلب HTTP/موظف عند الإقلاع** هو ما استفز الـ WAF.
+2. **إضافة محرك الإنفاذ الحتمي `OPS-05` ([verify-traffic-governance.mjs](file:///d:/InfTeleKarbala/scripts/verify-traffic-governance.mjs)) ودمجه في [AGENTS.md](file:///d:/InfTeleKarbala/AGENTS.md):**
+   - يفحص حتمياً 6 محاور (شلال الإقلاع، قنوات WebSocket، الكاش المحلي للجداول الثابتة، التوزيع الزمني `Jitter` ومنع التكرار، فخ صور Safari iOS، والفحص الحي لخادم `10.56.3.3` بـ `--live`). تم إثباته بـ Red Test (كشف 6/6) قبل أي تعديل.
+3. **تنفيذ الإصلاحات الخمسة على التطبيق:**
+   - إنشاء وحدة الكاش المحلي الموحّدة [staticDataCache.ts](file:///d:/InfTeleKarbala/src/utils/staticDataCache.ts) (TTL + In-Flight Dedup) وتسجيلها في [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).
+   - تطبيق الكاش المحلي (30–60 دقيقة) على [GovernorateContext.tsx](file:///d:/InfTeleKarbala/src/context/GovernorateContext.tsx)، [SnapshotContext.tsx](file:///d:/InfTeleKarbala/src/context/SnapshotContext.tsx)، [KnowledgeContext.tsx](file:///d:/InfTeleKarbala/src/context/KnowledgeContext.tsx)، [TipsMarquee.tsx](file:///d:/InfTeleKarbala/src/components/ui/TipsMarquee.tsx) (مع حذف قناة WebSocket غير الضرورية)، [attendanceHelpers.ts](file:///d:/InfTeleKarbala/src/lib/attendanceHelpers.ts)، [temporaryWorkHoursService.ts](file:///d:/InfTeleKarbala/src/features/attendance/services/temporaryWorkHoursService.ts)، و[useDashboardData.ts](file:///d:/InfTeleKarbala/src/hooks/useDashboardData.ts) + [Dashboard.tsx](file:///d:/InfTeleKarbala/src/pages/Dashboard.tsx).
+   - تفعيل التوزيع الزمني العشوائي (`Jitter`) وتأجيل قنوات WebSocket في [AppNotifications.tsx](file:///d:/InfTeleKarbala/src/components/features/AppNotifications.tsx)، [ChatContext.tsx](file:///d:/InfTeleKarbala/src/context/ChatContext.tsx)، و[CallContext.tsx](file:///d:/InfTeleKarbala/src/context/CallContext.tsx).
+   - إصلاح فخ Safari iOS في [useCamera.ts](file:///d:/InfTeleKarbala/src/features/attendance/hooks/useCamera.ts) بالتحقق من `data:image/webp` والسقوط الآمن إلى `image/jpeg` بجودة `0.65` (~8–12KB بدل 115KB PNG — خفض 90%).

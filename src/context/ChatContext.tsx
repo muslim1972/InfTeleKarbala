@@ -130,20 +130,14 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     useEffect(() => {
         if (!user || user.id === 'visitor-id' || isKioskPage) return;
 
+        // BRICK_DEFERRED_CHAT / BRICK_DEFERRED_WS (OPS-05):
+        // خارج صفحة المحادثات نؤجل جلب المحادثات بتوزيع عشوائي (6–14 ثانية) لمنع عاصفة الطلبات في ذروة البصمة،
+        // ولا تُفتح قناة WebSocket إلا داخل صفحة /chat حصراً.
         let cancelled = false;
-        const runInitial = () => {
+        const jitterMs = isChatPage ? 0 : 6000 + Math.floor(Math.random() * 8000);
+        const deferTimer = window.setTimeout(() => {
             if (!cancelled) fetchConversations(true);
-        };
-
-        const win = window as any;
-        let idleHandle: number | null = null;
-        if (isChatPage) {
-            runInitial();
-        } else if (typeof win.requestIdleCallback === 'function') {
-            idleHandle = win.requestIdleCallback(runInitial, { timeout: 4000 });
-        } else {
-            idleHandle = requestAnimationFrame(runInitial);
-        }
+        }, jitterMs);
 
         const handleRefresh = () => fetchConversations();
         
@@ -174,10 +168,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!isChatPage) {
             return () => {
                 cancelled = true;
-                if (idleHandle !== null) {
-                    if (typeof win.cancelIdleCallback === 'function') win.cancelIdleCallback(idleHandle);
-                    else cancelAnimationFrame(idleHandle);
-                }
+                window.clearTimeout(deferTimer);
                 window.removeEventListener('chat_deleted', handleRefresh);
                 window.removeEventListener('chat_read', handleChatRead);
             };

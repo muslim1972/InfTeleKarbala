@@ -14,6 +14,7 @@ import {
     type MonthlySnapshot,
     type HistoricalUserData
 } from '../utils/snapshots';
+import { getOrFetchStaticCache, invalidateStaticCache } from '../utils/staticDataCache';
 
 interface SnapshotContextValue {
     activeSnapshot: MonthlySnapshot | null;
@@ -48,12 +49,14 @@ export const SnapshotProvider = ({ children }: { children: React.ReactNode }) =>
     // كاش لحظي لبيانات الموظفين في الشهر المستعرض لمنع تكرار طلبات الشبكة
     const cacheRef = useRef<Map<string, HistoricalUserData>>(new Map());
 
-    const refresh = useCallback(async (targetGov?: string) => {
+    const refresh = useCallback(async (targetGov?: string, forceFresh = false) => {
         setLoading(true);
         try {
-            // النسخة المعروضة تخص محافظة المستخدم (من بياناته أو من اختياره بالواجهة)
+            // النسخة المعروضة تخص محافظة المستخدم — كاش محلي 30 دقيقة لمنع شلال monthly_snapshots بالذروة (OPS-05)
             const gov = targetGov || activeGovernorate || 'karbala';
-            const snap = await fetchActiveSnapshot(gov);
+            const cacheKey = `active_snapshot_${gov}`;
+            if (forceFresh) invalidateStaticCache(cacheKey);
+            const snap = await getOrFetchStaticCache(cacheKey, 30 * 60 * 1000, () => fetchActiveSnapshot(gov));
             setActiveSnapshot(snap);
         } catch (err) {
             console.error('فشل جلب النسخة المعروضة:', err);
@@ -77,7 +80,7 @@ export const SnapshotProvider = ({ children }: { children: React.ReactNode }) =>
 
     const activate = useCallback(async (id: string) => {
         const result = await activateMonthlySnapshot(id);
-        await refresh();
+        await refresh(undefined, true);
         return result;
     }, [refresh]);
 

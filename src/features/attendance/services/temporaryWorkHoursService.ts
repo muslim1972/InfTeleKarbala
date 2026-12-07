@@ -6,6 +6,7 @@
 
 import { supabase } from '../../../lib/supabase';
 import { normalizeHHMM, type EffectiveWorkHours } from '../utils/shiftScheduleUtils';
+import { getOrFetchStaticCache, invalidateStaticCache } from '../../../utils/staticDataCache';
 
 export interface TemporaryWorkHourOverride extends EffectiveWorkHours {
   id: string;
@@ -61,6 +62,7 @@ const CACHE_TTL_MS = 60 * 1000;
 
 export function invalidateEffectiveWorkHoursCache() {
   effectiveCache.clear();
+  invalidateStaticCache('eff_work_hours_');
 }
 
 export const temporaryWorkHoursService = {
@@ -174,23 +176,30 @@ export const temporaryWorkHoursService = {
     }
 
     try {
-      const { data, error } = await client
-        .from('temporary_work_hour_overrides')
-        .select('id, governorate, start_date, end_date, morning_start, morning_end, evening_start, evening_end, night_start, night_end, book_number, book_date, issuing_entity')
-        .eq('governorate', gov)
-        .eq('status', 'approved')
-        .lte('start_date', dateStr)
-        .gte('end_date', dateStr)
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      // كاش محلي 30 دقيقة (OPS-05) لتفادي ضرب temporary_work_hour_overrides في كل بصمة
+      const result = await getOrFetchStaticCache<EffectiveWorkHours | null>(
+        `eff_work_hours_${gov}_${dateStr}`,
+        30 * 60 * 1000,
+        async () => {
+          const { data, error } = await client
+            .from('temporary_work_hour_overrides')
+            .select('id, governorate, start_date, end_date, morning_start, morning_end, evening_start, evening_end, night_start, night_end, book_number, book_date, issuing_entity')
+            .eq('governorate', gov)
+            .eq('status', 'approved')
+            .lte('start_date', dateStr)
+            .gte('end_date', dateStr)
+            .order('updated_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
 
-      if (error) {
-        console.warn('getEffectiveWorkHoursForDate error:', error);
-        return null;
-      }
+          if (error) {
+            console.warn('getEffectiveWorkHoursForDate error:', error);
+            return null;
+          }
+          return (data as EffectiveWorkHours) || null;
+        }
+      );
 
-      const result = (data as EffectiveWorkHours) || null;
       effectiveCache.set(key, { fetchedAt: Date.now(), data: result });
       return result;
     } catch (err) {

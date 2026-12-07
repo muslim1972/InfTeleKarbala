@@ -90,7 +90,12 @@ export const useCamera = () => {
     canvasEl.height = targetHeight;
     ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
 
-    const dataUrl = canvasEl.toDataURL('image/webp', 0.8);
+    // منع فخ Safari iOS: المتصفح لا يدعم WebP في Canvas ويسقط صامتاً إلى PNG غير مضغوط (~115KB)
+    // لذا نتحقق صراحةً من الناتج ونسقط إلى JPEG مضغوط (~8-12KB) لتقليص الباندويث بنسبة 90%
+    let dataUrl = canvasEl.toDataURL('image/webp', 0.78);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvasEl.toDataURL('image/jpeg', 0.65);
+    }
     // "data:," (لوحة فارغة) قيمة نصية صحيحة لكنها ليست صورة — نرفضها صراحة
     if (!/^data:image\/[a-z+]+;base64,.{100,}/i.test(dataUrl)) {
       throw new Error('الصورة الملتقطة فارغة أو غير صالحة');

@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils';
 import { useGovernorate } from '../../context/GovernorateContext';
 import { useAuth } from '../../context/AuthContext';
 import { DEFAULT_GOVERNORATE } from '../../constants/governorates';
+import { getOrFetchStaticCache } from '../../utils/staticDataCache';
 
 interface TipsMarqueeProps {
     appName?: string;
@@ -30,59 +31,50 @@ const TipsMarquee = ({ appName = 'InfTeleKarbala', className = '', manualTips }:
 
         const activeGov = activeGovernorate || user?.governorate || DEFAULT_GOVERNORATE;
 
+        let isMounted = true;
         const fetchTips = async () => {
             try {
-                const { data, error } = await supabase
-                    .from('admin_tips')
-                    .select('content')
-                    .eq('app_name', appName)
-                    .eq('governorate', activeGov)
-                    .order('created_at', { ascending: false });
+                // كاش محلي 30 دقيقة لمنع ضرب admin_tips وإزالة WebSocket غير الضروري في الذروة (OPS-05)
+                const tipsArray = await getOrFetchStaticCache<string[]>(
+                    `admin_tips_${appName}_${activeGov}`,
+                    30 * 60 * 1000,
+                    async () => {
+                        const { data, error } = await supabase
+                            .from('admin_tips')
+                            .select('content')
+                            .eq('app_name', appName)
+                            .eq('governorate', activeGov)
+                            .order('created_at', { ascending: false })
+                            .limit(1);
 
-                if (error) {
-                    console.warn('Error fetching tips:', error.message);
-                }
-
-                const tipRecord = data && data.length > 0 ? data[0] : null;
-
-                if (tipRecord?.content) {
-                    const tipsArray = tipRecord.content
-                        .split('\n')
-                        .map((t: string) => t.trim())
-                        .filter(Boolean);
-                    setFetchedTips(tipsArray.length > 0 ? tipsArray : DEFAULT_SYSTEM_TIPS);
-                } else {
-                    setFetchedTips(DEFAULT_SYSTEM_TIPS);
-                }
+                        if (error) {
+                            console.warn('Error fetching tips:', error.message);
+                            return DEFAULT_SYSTEM_TIPS;
+                        }
+                        const tipRecord = data && data.length > 0 ? data[0] : null;
+                        if (tipRecord?.content) {
+                            const parsed = tipRecord.content
+                                .split('\n')
+                                .map((t: string) => t.trim())
+                                .filter(Boolean);
+                            return parsed.length > 0 ? parsed : DEFAULT_SYSTEM_TIPS;
+                        }
+                        return DEFAULT_SYSTEM_TIPS;
+                    }
+                );
+                if (isMounted) setFetchedTips(tipsArray);
             } catch (err) {
                 console.error('Error fetching tips:', err);
-                setFetchedTips(DEFAULT_SYSTEM_TIPS);
+                if (isMounted) setFetchedTips(DEFAULT_SYSTEM_TIPS);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         };
 
         fetchTips();
 
-        // Realtime subscription
-        const channel = supabase
-            .channel(`admin-tips-realtime-${activeGov}`)
-            .on('postgres_changes', { 
-                event: '*', 
-                schema: 'public', 
-                table: 'admin_tips', 
-                filter: `app_name=eq.${appName}` // We will filter by governorate client-side to ensure we don't miss events if realtime filters are limited
-            }, (payload) => {
-                const newRec = payload.new as any;
-                if (newRec && newRec.governorate === activeGov && newRec.content) {
-                    const tipsArray = newRec.content.split('\n').map((t: string) => t.trim()).filter(Boolean);
-                    setFetchedTips(tipsArray);
-                }
-            })
-            .subscribe();
-
         return () => {
-            channel.unsubscribe();
+            isMounted = false;
         };
     }, [appName, !!manualTips, activeGovernorate, user?.governorate]);
 

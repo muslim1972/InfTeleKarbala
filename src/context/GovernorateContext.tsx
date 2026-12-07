@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
 
 import { GOVERNORATES, DEFAULT_GOVERNORATE } from '../constants/governorates';
+import { getOrFetchStaticCache } from '../utils/staticDataCache';
 
 interface GovernorateContextType {
     activeGovernorate: string;
@@ -68,24 +69,26 @@ export const GovernorateProvider = ({ children }: { children: React.ReactNode })
         }
     }, [user, canChangeGovernorate]);
 
-    // Fetch available cards for the switcher UI
+    // Fetch available cards for the switcher UI (كاش محلي 60 دقيقة لمنع ضرب DB في ذروة البصمة — OPS-05)
     useEffect(() => {
         let isMounted = true;
-        supabase.from('governorate_cards').select('id, is_active, name')
-            .then(
-                ({ data }) => {
-                    if (isMounted && data) {
-                        const activeMap = new Map(data.map(d => [d.id, d.is_active]));
-                        setAvailableGovernorates(GOVERNORATES.map(g => ({
-                            id: g.id,
-                            name: g.name,
-                            isActive: activeMap.has(g.id) ? !!activeMap.get(g.id) : (g.id === 'karbala' || g.id === 'babil')
-                        })));
-                    }
-                },
-                (err: unknown) => console.warn('Failed to fetch governorates:', err)
-            );
-            
+        getOrFetchStaticCache('governorate_cards_v1', 60 * 60 * 1000, async () => {
+            const { data, error } = await supabase.from('governorate_cards').select('id, is_active, name');
+            if (error) throw error;
+            return data || [];
+        })
+            .then((data) => {
+                if (isMounted && Array.isArray(data)) {
+                    const activeMap = new Map(data.map((d: any) => [d.id, d.is_active]));
+                    setAvailableGovernorates(GOVERNORATES.map(g => ({
+                        id: g.id,
+                        name: g.name,
+                        isActive: activeMap.has(g.id) ? !!activeMap.get(g.id) : (g.id === 'karbala' || g.id === 'babil')
+                    })));
+                }
+            })
+            .catch((err: unknown) => console.warn('Failed to fetch governorates:', err));
+
         return () => { isMounted = false; };
     }, []);
 

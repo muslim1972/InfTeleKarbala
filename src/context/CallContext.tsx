@@ -85,35 +85,44 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId || userId === 'visitor-id') return;
 
-    const channel = supabase
-      .channel(`hr-calls-inbound-${userId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'hr_audio_calls', filter: `recipient_id=eq.${userId}` },
-        async (payload) => {
-          const newCall = payload.new;
-          if (newCall.status === 'calling' && newCall.id !== callIdRef.current && statusRef.current === 'idle') {
-            setCallId(newCall.id);
-            callIdRef.current = newCall.id;
-            setIsIncoming(true);
-            setIsVideoCall(newCall.metadata?.is_video || false);
-            setStatus('ringing');
+    // BRICK_DEFERRED_WS (OPS-05): تأجيل فتح WebSocket المكالمات بتوزيع زمني عشوائي (4.5–10 ثوانٍ)
+    // حتى لا يتسبب دخول مئات الموظفين لثوانٍ في ذروة البصمة بعاصفة اتصالات 101 WebSocket
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const wsDelayMs = 4500 + Math.floor(Math.random() * 5500);
+    const timer = window.setTimeout(() => {
+      channel = supabase
+        .channel(`hr-calls-inbound-${userId}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'hr_audio_calls', filter: `recipient_id=eq.${userId}` },
+          async (payload) => {
+            const newCall = payload.new;
+            if (newCall.status === 'calling' && newCall.id !== callIdRef.current && statusRef.current === 'idle') {
+              setCallId(newCall.id);
+              callIdRef.current = newCall.id;
+              setIsIncoming(true);
+              setIsVideoCall(newCall.metadata?.is_video || false);
+              setStatus('ringing');
 
-            globalAudioManager.startAlert().catch(() => console.warn('Autoplay blocked'));
+              globalAudioManager.startAlert().catch(() => console.warn('Autoplay blocked'));
 
-            const { data: profiles } = await supabase.rpc('get_available_profiles_by_ids', { profile_ids: [newCall.sender_id] });
-            const profile = profiles?.[0];
-            setRemotePeer({
-              id: newCall.sender_id,
-              name: profile?.username || 'زميل',
-              avatar: profile?.avatar_url
-            });
+              const { data: profiles } = await supabase.rpc('get_available_profiles_by_ids', { profile_ids: [newCall.sender_id] });
+              const profile = profiles?.[0];
+              setRemotePeer({
+                id: newCall.sender_id,
+                name: profile?.username || 'زميل',
+                avatar: profile?.avatar_url
+              });
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
+    }, wsDelayMs);
 
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      window.clearTimeout(timer);
+      if (channel) supabase.removeChannel(channel);
+    };
   }, [userId]);
 
   useEffect(() => {

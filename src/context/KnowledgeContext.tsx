@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import type { KnowledgeLevel, KnowledgeProgress } from "../types/knowledge";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "./AuthContext";
+import { getOrFetchStaticCache, invalidateStaticCache } from "../utils/staticDataCache";
 
 interface KnowledgeContextType {
     progress: KnowledgeProgress;
@@ -35,13 +36,20 @@ export const KnowledgeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         try {
-            const { data, error } = await supabase
-                .from('knowledge_progress')
-                .select('*')
-                .eq('user_id', user.id)
-                .maybeSingle();
-
-            if (error) throw error;
+            // كاش محلي 30 دقيقة لمنع شلال knowledge_progress في ذروة البصمة (OPS-05)
+            const data = await getOrFetchStaticCache<any>(
+                `knowledge_progress_${user.id}`,
+                30 * 60 * 1000,
+                async () => {
+                    const { data: row, error } = await supabase
+                        .from('knowledge_progress')
+                        .select('*')
+                        .eq('user_id', user.id)
+                        .maybeSingle();
+                    if (error) throw error;
+                    return row || null;
+                }
+            );
 
             if (data) {
                 setProgress({
@@ -82,6 +90,7 @@ export const KnowledgeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 .upsert(updates, { onConflict: 'user_id' });
 
             if (error) throw error;
+            invalidateStaticCache(`knowledge_progress_${user.id}`);
 
             setProgress(prev => ({ 
                 ...prev, 
@@ -109,6 +118,7 @@ export const KnowledgeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 .eq('user_id', user.id);
 
             if (error) throw error;
+            invalidateStaticCache(`knowledge_progress_${user.id}`);
 
             setProgress(prev => ({ ...prev, completedLessons: newCompleted }));
         } catch (err) {

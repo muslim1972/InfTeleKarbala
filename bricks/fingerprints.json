@@ -1,9 +1,9 @@
 {
- "created": "2026-12-07T09:04:15.256Z",
+ "created": "2026-12-07T13:47:17.790Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "b2d1d08b0c68"
+   "sha": "40d77d006ff0"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -359,7 +359,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "15e962c55509"
+   "sha": "3cae1c32b3f2"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -543,7 +543,7 @@
   },
   "src/components/ui/TipsMarquee.tsx": {
    "brick": "FE-UI-01",
-   "sha": "02dcc635d331"
+   "sha": "f898d47da500"
   },
   "src/components/ui/ToggleSwitch.tsx": {
    "brick": "FE-UI-01",
@@ -591,11 +591,11 @@
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
-   "sha": "4b2d5c1fdb99"
+   "sha": "1223e563071e"
   },
   "src/context/ChatContext.tsx": {
    "brick": "FE-COM-01",
-   "sha": "947285dbc23b"
+   "sha": "ef25c555d23c"
   },
   "src/context/ChatSettingsContext.tsx": {
    "brick": "FE-COM-01",
@@ -603,15 +603,15 @@
   },
   "src/context/GovernorateContext.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "3c692ba043da"
+   "sha": "d7fd3909856e"
   },
   "src/context/KnowledgeContext.tsx": {
    "brick": "FE-MED-01",
-   "sha": "138d36e3d587"
+   "sha": "45f6f7017c31"
   },
   "src/context/SnapshotContext.tsx": {
    "brick": "FE-FIN-01",
-   "sha": "a4164e423f2b"
+   "sha": "2f2f8fb3d7cf"
   },
   "src/context/ThemeContext.tsx": {
    "brick": "FE-CORE-03",
@@ -739,7 +739,7 @@
   },
   "src/features/attendance/hooks/useCamera.ts": {
    "brick": "FE-ATT-01",
-   "sha": "0f8c461afd74"
+   "sha": "d7f4e7032d36"
   },
   "src/features/attendance/hooks/useFaceDetection.ts": {
    "brick": "FE-ATT-01",
@@ -795,7 +795,7 @@
   },
   "src/features/attendance/services/temporaryWorkHoursService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "b79969102b88"
+   "sha": "b8f440b95927"
   },
   "src/features/attendance/services/timesheetService.ts": {
    "brick": "FE-ATT-01",
@@ -1259,7 +1259,7 @@
   },
   "src/hooks/useDashboardData.ts": {
    "brick": "FE-HR-01",
-   "sha": "5a653aaf72a3"
+   "sha": "b022a8d5b6b5"
   },
   "src/hooks/useDataPatcher.ts": {
    "brick": "FE-HR-02",
@@ -1323,7 +1323,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "7fbe5f8bb42d"
+   "sha": "13da1c3cd1b3"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",
@@ -1351,7 +1351,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "a9f0bfbc0de5"
+   "sha": "8a270637d5ab"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",
@@ -1488,6 +1488,10 @@
   "src/utils/snapshots.ts": {
    "brick": "FE-FIN-01",
    "sha": "e7f7655b0cfc"
+  },
+  "src/utils/staticDataCache.ts": {
+   "brick": "FE-CORE-04",
+   "sha": "0ca7cad562e5"
   },
   "src/utils/universalPatcherConfig.ts": {
    "brick": "FE-HR-02",
