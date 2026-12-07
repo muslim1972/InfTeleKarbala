@@ -3,7 +3,7 @@ import { X, Camera, Lock, User, UserPen, Eye, EyeOff, Save, KeyRound, CheckCircl
 import { useAuth } from '../../context/AuthContext';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
-import { requestNotificationPermission } from '../../services/notifications';
+import { requestNotificationPermission, sendPushNotification } from '../../services/notifications';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -69,18 +69,24 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     const scrollTabsTowardStart = () => tabsScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
     const scrollTabsTowardEnd = () => tabsScrollRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
 
+    const [testingNotif, setTestingNotif] = useState(false);
+
     const handleRequestNotifications = async () => {
         try {
             if (typeof window !== 'undefined' && !window.isSecureContext) {
                 toast.error('عذراً، الإشعارات تتطلب اتصالاً آمناً (HTTPS) أو (localhost)');
                 return;
             }
+            if (typeof window !== 'undefined' && !('Notification' in window)) {
+                toast.error('على أجهزة آيفون: اضغط مشاركة ثم "إضافة إلى الشاشة الرئيسية" لتفعيل الإشعارات');
+                return;
+            }
             
-            await requestNotificationPermission();
+            const granted = await requestNotificationPermission();
             
             const currentStatus = Notification.permission;
             setNotifStatus(currentStatus);
-            if (currentStatus === 'granted') {
+            if (granted || currentStatus === 'granted') {
                 toast.success('تم تفعيل الإشعارات بنجاح!');
             } else if (currentStatus === 'denied') {
                 toast.error('تم رفض الإشعارات من قبل المتصفح أو النظام');
@@ -90,6 +96,25 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
         } catch (err: any) {
             toast.error('تعذر طلب صلاحية الإشعارات: ' + (err.message || 'خطأ غير معروف'));
+        }
+    };
+
+    const handleTestNotification = async () => {
+        if (!user?.id || testingNotif) return;
+        setTestingNotif(true);
+        try {
+            const ok = await sendPushNotification(user.id, 'اختبار وصول الإشعار الفوري بنغمة النظام', {
+                title: 'تجربة إشعار مديرية اتصالات كربلاء',
+                url: window.location.origin,
+                type: 'chat',
+            });
+            if (ok) {
+                toast.success('تم إرسال الإشعار التجريبي؛ راقب وصوله خلال ثوانٍ');
+            } else {
+                toast.error('تعذر إرسال الإشعار — تأكد من تفعيل الاشتراك أولاً');
+            }
+        } finally {
+            setTestingNotif(false);
         }
     };
 
@@ -576,9 +601,18 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                                     <p className="text-xs text-white/50 mt-1">تلقي التنبيهات للرسائل والطلبات</p>
                                                 </div>
                                             </div>
-                                            <div>
+                                            <div className="flex items-center gap-2">
                                                 {notifStatus === 'granted' ? (
-                                                    <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">مفعلة</span>
+                                                    <>
+                                                        <button
+                                                            onClick={handleTestNotification}
+                                                            disabled={testingNotif}
+                                                            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 transition-all disabled:opacity-50"
+                                                        >
+                                                            {testingNotif ? 'جاري الإرسال...' : 'إشعار تجريبي'}
+                                                        </button>
+                                                        <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">مفعلة</span>
+                                                    </>
                                                 ) : notifStatus === 'denied' ? (
                                                     <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30">مرفوضة (من الإعدادات)</span>
                                                 ) : (
