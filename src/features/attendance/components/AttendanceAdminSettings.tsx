@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { workLocationService } from '../services/workLocationService';
+import { invalidateEmployeeLocationsCache } from '../services/geofenceService';
 import type { WorkLocation } from '../types';
 import {
   MapPin, Users, Plus, Search, Calendar,
@@ -241,14 +242,7 @@ export default function AttendanceAdminSettings() {
     try {
       const data = await workLocationService.getAllLocations();
       setLocations(data);
-      if (data.length > 0 && !selectedLocId) {
-        const filtered = data.filter(l => l.is_active && (!activeGovernorate || activeGovernorate === 'all' || l.governorate === activeGovernorate));
-        if (filtered.length > 0) {
-          setSelectedLocId(filtered[0].id);
-        } else {
-          setSelectedLocId(data[0].id);
-        }
-      }
+      // لا نختار أول موقع أبجدياً تلقائياً حتى لا يُنقل الموظفون بالخطأ لموقع غير مقصود (مثل إجازة 5 سنوات)
     } catch (err: any) {
       toast.error('فشل تحميل مواقع العمل: ' + err.message);
     } finally {
@@ -708,7 +702,24 @@ export default function AttendanceAdminSettings() {
   const handleAssignEmployee = async (employeeId: string) => {
     if (!selectedLocId) return;
     try {
+      const currentLocId = await workLocationService.getEmployeeLocation(employeeId);
+      if (currentLocId === selectedLocId) {
+        toast('الموظف مرتبط بهذا الموقع بالفعل.', { icon: 'ℹ️' });
+        setEmployeeSearch('');
+        setSearchResults([]);
+        return;
+      }
+      if (currentLocId) {
+        const currentLocName = locations.find(l => l.id === currentLocId)?.name || 'موقع عمل آخر';
+        const targetLocName = locations.find(l => l.id === selectedLocId)?.name || 'هذا الموقع';
+        const confirmed = window.confirm(
+          `هذا الموظف مرتبط حالياً بموقع "${currentLocName}".\nهل تريد نقله إلى موقع "${targetLocName}"؟ (سيتم إلغاء ارتباطه بالموقع السابق)`
+        );
+        if (!confirmed) return;
+      }
+
       await workLocationService.assignEmployee(selectedLocId, employeeId, selectedScheduleId || null);
+      invalidateEmployeeLocationsCache(employeeId);
       toast.success('تم ربط الموظف بالموقع بنجاح');
       setEmployeeSearch('');
       setSearchResults([]);
