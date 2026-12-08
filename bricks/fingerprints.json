@@ -1,5 +1,5 @@
 {
- "created": "2026-12-08T07:46:12.656Z",
+ "created": "2026-12-08T09:41:23.405Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -91,7 +91,7 @@
   },
   "src/components/admin/DepartmentsManager.tsx": {
    "brick": "FE-HR-01",
-   "sha": "dd46fd2fe541"
+   "sha": "e90abc7f32f7"
   },
   "src/components/admin/FieldPermissionsModal.tsx": {
    "brick": "FE-HR-01",

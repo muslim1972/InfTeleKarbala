@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { toast } from "react-hot-toast";
-import { Loader2, Plus, Edit, Trash2, Save, Network, Check, X, Edit2, Search } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Save, Network, Check, X, Edit2, Search, ChevronUp, ChevronDown } from "lucide-react";
 import { normalizeForComparison } from "../../utils/profileUtils";
 import { smoothScrollToId } from "../../hooks/useSmoothScroll";
 import { useGovernorate } from "../../context/GovernorateContext";
@@ -73,16 +73,82 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         });
     };
 
-    // Global Search State
+    interface SearchMatch {
+        domId: string;
+        deptId: string;
+        deptName: string;
+        role: 'manager' | 'deputy' | 'member';
+        roleLabel: string;
+    }
+
+    // Global Search State (يدعم تعدد المواقع في الشجرة عند التكرار)
     const [globalSearchTerm, setGlobalSearchTerm] = useState("");
     const [highlightedEmpId, setHighlightedEmpId] = useState<string | null>(null);
+    const [searchMatches, setSearchMatches] = useState<SearchMatch[]>([]);
+    const [activeMatchIndex, setActiveMatchIndex] = useState<number>(0);
+    const [searchedUserName, setSearchedUserName] = useState<string | null>(null);
 
-    // تنظيف مؤقت التمييز البصري تلقائياً وبأمان لمنع التسريب
-    useEffect(() => {
-        if (!highlightedEmpId) return;
-        const timer = window.setTimeout(() => setHighlightedEmpId(null), 5000);
-        return () => window.clearTimeout(timer);
-    }, [highlightedEmpId]);
+    const activeMatch = searchMatches[activeMatchIndex] || null;
+
+    const findEmployeeMatchesInTree = (targetUserId: string): SearchMatch[] => {
+        const matches: SearchMatch[] = [];
+        departments.forEach(d => {
+            if (d.manager_id === targetUserId) {
+                matches.push({
+                    domId: `emp-mgr-${d.id}-${targetUserId}`,
+                    deptId: d.id,
+                    deptName: d.name,
+                    role: 'manager',
+                    roleLabel: 'مسؤول'
+                });
+            }
+            if (d.deputy_manager_id === targetUserId) {
+                matches.push({
+                    domId: `emp-dep-${d.id}-${targetUserId}`,
+                    deptId: d.id,
+                    deptName: d.name,
+                    role: 'deputy',
+                    roleLabel: 'بديل مسؤول'
+                });
+            }
+            const deptEmps = employeesByDept[d.id] || [];
+            if (deptEmps.some(e => e.id === targetUserId)) {
+                matches.push({
+                    domId: `emp-mem-${d.id}-${targetUserId}`,
+                    deptId: d.id,
+                    deptName: d.name,
+                    role: 'member',
+                    roleLabel: 'منتسب'
+                });
+            }
+        });
+        return matches;
+    };
+
+    const clearSearchHighlight = () => {
+        setHighlightedEmpId(null);
+        setSearchMatches([]);
+        setActiveMatchIndex(0);
+        setSearchedUserName(null);
+    };
+
+    const jumpToMatch = (index: number, matchesList: SearchMatch[] = searchMatches) => {
+        if (matchesList.length === 0) return;
+        const normalizedIndex = ((index % matchesList.length) + matchesList.length) % matchesList.length;
+        const target = matchesList[normalizedIndex];
+        setActiveMatchIndex(normalizedIndex);
+
+        const path = getDeptPathToRoot(target.deptId);
+        setExpandedNodeIds(prev => {
+            const newSet = new Set(prev);
+            path.forEach(id => newSet.add(id));
+            return newSet;
+        });
+
+        requestAnimationFrame(() => {
+            smoothScrollToId(target.domId, 350);
+        });
+    };
 
     // Helper to get the path of a department node back to the root
     const getDeptPathToRoot = (deptId: string): string[] => {
@@ -100,37 +166,28 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
     };
 
     const handleSearchSelect = (selectedUser: UserProfile) => {
-        setGlobalSearchTerm(""); 
-        let targetDeptId: string | null = null;
+        setGlobalSearchTerm("");
+        const matches = findEmployeeMatchesInTree(selectedUser.id);
 
-        // 1. Check if user is a manager of any department
-        const managedDept = departments.find(d => d.manager_id === selectedUser.id);
-        if (managedDept) {
-            targetDeptId = managedDept.id;
-        } else {
-            // 2. Find which department they are an employee in
-            for (const [deptId, emps] of Object.entries(employeesByDept)) {
-                if (emps.some(e => e.id === selectedUser.id)) {
-                    targetDeptId = deptId;
-                    break;
-                }
-            }
-        }
-
-        if (targetDeptId) {
-            const path = getDeptPathToRoot(targetDeptId);
-            
+        if (matches.length > 0) {
             setExpandedNodeIds(prev => {
                 const newSet = new Set(prev);
-                path.forEach(id => newSet.add(id));
+                matches.forEach(m => {
+                    getDeptPathToRoot(m.deptId).forEach(id => newSet.add(id));
+                });
                 return newSet;
             });
 
             setHighlightedEmpId(selectedUser.id);
+            setSearchMatches(matches);
+            setActiveMatchIndex(0);
+            setSearchedUserName(selectedUser.full_name);
 
-            // 350 offset puts it around the upper-middle of most screens
-            smoothScrollToId(`emp-badge-${selectedUser.id}`, 350);
+            requestAnimationFrame(() => {
+                smoothScrollToId(matches[0].domId, 350);
+            });
         } else {
+            clearSearchHighlight();
             toast.error("لم يتم العثور على الموظف في أي تشكيل إداري");
         }
     };
@@ -502,8 +559,14 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                                     title="انقر لتعيين أو تغيير المسؤول"
                                 >
                                     <span 
-                                        id={`emp-badge-${dept.manager_id}`}
-                                        className={`text-[11px] font-semibold truncate rounded px-1 ${highlightedEmpId === dept.manager_id ? 'ring-2 ring-brand-green bg-brand-green/20 animate-pulse' : ''} ${theme === 'light' ? 'text-gray-800' : 'text-gray-200'} ${!dept.manager_id && 'text-red-500/80 font-normal italic'}`}
+                                        id={`emp-mgr-${dept.id}-${dept.manager_id || 'none'}`}
+                                        className={`text-[11px] font-semibold truncate rounded px-1 ${
+                                            activeMatch?.domId === `emp-mgr-${dept.id}-${dept.manager_id}`
+                                                ? 'ring-2 ring-brand-green bg-brand-green/20 animate-pulse'
+                                                : highlightedEmpId && highlightedEmpId === dept.manager_id
+                                                ? 'ring-1 ring-amber-400 bg-amber-500/15'
+                                                : ''
+                                        } ${theme === 'light' ? 'text-gray-800' : 'text-gray-200'} ${!dept.manager_id && 'text-red-500/80 font-normal italic'}`}
                                     >
                                         {users.find(u => u.id === dept.manager_id)?.full_name || 'لا يوجد مسؤول'}
                                     </span>
@@ -544,8 +607,14 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                                     title="انقر لتعيين أو تغيير البديل"
                                 >
                                     <span 
-                                        id={`emp-badge-${dept.deputy_manager_id}`}
-                                        className={`text-[11px] font-semibold truncate rounded px-1 ${highlightedEmpId === dept.deputy_manager_id ? 'ring-2 ring-blue-500 bg-blue-500/20 animate-pulse' : ''} ${theme === 'light' ? 'text-gray-800' : 'text-gray-200'} ${!dept.deputy_manager_id && 'text-slate-400 font-normal italic'}`}
+                                        id={`emp-dep-${dept.id}-${dept.deputy_manager_id || 'none'}`}
+                                        className={`text-[11px] font-semibold truncate rounded px-1 ${
+                                            activeMatch?.domId === `emp-dep-${dept.id}-${dept.deputy_manager_id}`
+                                                ? 'ring-2 ring-blue-500 bg-blue-500/20 animate-pulse'
+                                                : highlightedEmpId && highlightedEmpId === dept.deputy_manager_id
+                                                ? 'ring-1 ring-amber-400 bg-amber-500/15'
+                                                : ''
+                                        } ${theme === 'light' ? 'text-gray-800' : 'text-gray-200'} ${!dept.deputy_manager_id && 'text-slate-400 font-normal italic'}`}
                                     >
                                         {users.find(u => u.id === dept.deputy_manager_id)?.full_name || 'لا يوجد بديل'}
                                     </span>
@@ -574,8 +643,14 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                             {deptEmployees.map(emp => (
                                 <div 
                                     key={emp.id} 
-                                    id={`emp-badge-${emp.id}`}
-                                    className={`text-xs px-2 py-1 rounded-md transition-all duration-300 ${highlightedEmpId === emp.id ? 'ring-2 ring-brand-green bg-brand-green/20 animate-pulse scale-105' : ''} ${theme === 'light' ? 'bg-white text-gray-700 shadow-sm border border-gray-100' : 'bg-slate-800 text-gray-300 border border-white/10'}`}
+                                    id={`emp-mem-${dept.id}-${emp.id}`}
+                                    className={`text-xs px-2 py-1 rounded-md transition-all duration-300 ${
+                                        activeMatch?.domId === `emp-mem-${dept.id}-${emp.id}`
+                                            ? 'ring-2 ring-brand-green bg-brand-green/20 animate-pulse scale-105'
+                                            : highlightedEmpId === emp.id
+                                            ? 'ring-1 ring-amber-400 bg-amber-500/15'
+                                            : ''
+                                    } ${theme === 'light' ? 'bg-white text-gray-700 shadow-sm border border-gray-100' : 'bg-slate-800 text-gray-300 border border-white/10'}`}
                                 >
                                     {emp.full_name}
                                 </div>
@@ -648,16 +723,26 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                                         return 0;
                                     })
                                     .slice(0, 30)
-                                    .map(u => (
-                                    <div
-                                        key={u.id}
-                                        onClick={() => handleSearchSelect(u)}
-                                        className={`p-3 text-sm cursor-pointer border-b last:border-0 transition-colors ${theme === 'light' ? 'hover:bg-brand-green/10 border-gray-100 text-gray-800' : 'hover:bg-brand-green/20 border-white/5 text-gray-200'}`}
-                                    >
-                                        <div className="font-bold">{u.full_name}</div>
-                                        <div className="text-[10px] opacity-70 mt-0.5">{u.dept_text || u.section_text || u.unit_text || 'غير محدد'}</div>
-                                    </div>
-                                ))}
+                                    .map(u => {
+                                        const matchCount = findEmployeeMatchesInTree(u.id).length;
+                                        return (
+                                            <div
+                                                key={u.id}
+                                                onClick={() => handleSearchSelect(u)}
+                                                className={`p-3 text-sm cursor-pointer border-b last:border-0 transition-colors ${theme === 'light' ? 'hover:bg-brand-green/10 border-gray-100 text-gray-800' : 'hover:bg-brand-green/20 border-white/5 text-gray-200'}`}
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="font-bold">{u.full_name}</span>
+                                                    {matchCount > 1 && (
+                                                        <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                                            {matchCount} مواقع
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-[10px] opacity-70 mt-0.5">{u.dept_text || u.section_text || u.unit_text || 'غير محدد'}</div>
+                                            </div>
+                                        );
+                                    })}
                                 {users.filter(u => u.full_name.includes(globalSearchTerm)).length === 0 && (
                                     <div className="p-3 text-sm text-gray-500 text-center">لا يوجد موظف بهذا الاسم</div>
                                 )}
@@ -665,6 +750,59 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                         )}
                     </div>
                 </div>
+
+                {/* شريط التنقّل المدمج عند ظهور الموظف في أكثر من موقع (أو لتثبيت الموقع الحالي) */}
+                {searchMatches.length > 0 && activeMatch && (
+                    <div className={`px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs ${
+                        searchMatches.length > 1
+                            ? (theme === 'light' ? 'bg-amber-50/90 border-amber-200 text-amber-900' : 'bg-amber-950/40 border-amber-700/40 text-amber-200')
+                            : (theme === 'light' ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900' : 'bg-emerald-950/30 border-emerald-700/40 text-emerald-200')
+                    }`}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold">{searchedUserName}</span>
+                            <span className="px-2 py-0.5 rounded-full font-bold bg-white/80 dark:bg-slate-800/80 border border-current/20">
+                                {searchMatches.length > 1
+                                    ? `الموقع ${activeMatchIndex + 1} من ${searchMatches.length}`
+                                    : 'موقع واحد'}
+                            </span>
+                            <span className="opacity-90">
+                                ({activeMatch.roleLabel} — {activeMatch.deptName})
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            {searchMatches.length > 1 && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => jumpToMatch(activeMatchIndex - 1)}
+                                        className="flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                                        title="الانتقال إلى الموقع السابق"
+                                    >
+                                        <ChevronUp className="w-3.5 h-3.5" />
+                                        <span>السابق</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => jumpToMatch(activeMatchIndex + 1)}
+                                        className="flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                                        title="الانتقال إلى الموقع التالي"
+                                    >
+                                        <ChevronDown className="w-3.5 h-3.5" />
+                                        <span>التالي</span>
+                                    </button>
+                                </>
+                            )}
+                            <button
+                                type="button"
+                                onClick={clearSearchHighlight}
+                                className="p-1 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+                                title="إلغاء التمييز"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 <div className="flex flex-col overflow-x-auto">
                     {loading ? (
