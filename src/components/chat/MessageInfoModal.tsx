@@ -1,11 +1,13 @@
 import { X, CheckCircle2, Check } from 'lucide-react';
 import type { Message } from '../../hooks/useChatState';
 import type { ParticipantProfile } from '../../hooks/useConversationDetails';
+import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 
 // Simple Avatar Inline
 function SimpleAvatar({ src, fallback, size = 10 }: { src?: string, fallback: string, size?: number }) {
-    if (src) {
-        return <img src={src} alt="Avatar" className={`w-${size} h-${size} rounded-full object-cover`} />;
+    const resolvedSrc = useSignedStorageUrl(src);
+    if (resolvedSrc) {
+        return <img src={resolvedSrc} alt="Avatar" className={`w-${size} h-${size} rounded-full object-cover`} />;
     }
     return (
         <div className={`w-${size} h-${size} rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-xs`}>

@@ -1,6 +1,7 @@
 
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useMotionValue } from 'framer-motion';
+import { resolveStorageUrl } from '../utils/storageUrlResolver';
 
 export interface Track {
     id: string;
@@ -160,10 +161,12 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const playTrack = (track: Track) => {
         setCurrentTrack(track);
         setIsPlaying(true);
-        if (audioRef.current) {
-            audioRef.current.src = track.url;
-            audioRef.current.play().catch(() => {});
-        }
+        void resolveStorageUrl(track.url).then((resolvedUrl) => {
+            if (audioRef.current && resolvedUrl) {
+                audioRef.current.src = resolvedUrl;
+                audioRef.current.play().catch(() => {});
+            }
+        });
     };
 
     const togglePlay = () => {

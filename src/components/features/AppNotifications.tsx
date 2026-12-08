@@ -12,6 +12,7 @@ import { approveLeaveConflict } from '../../features/attendance/services/attenda
 import { temporaryWorkHoursService } from '../../features/attendance/services/temporaryWorkHoursService';
 import { compensatoryService } from '../../features/attendance/services/compensatoryService';
 import { toast } from 'react-hot-toast';
+import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
     switch (type) {
@@ -78,6 +79,7 @@ export const AppNotifications = () => {
     const [financeCcMap, setFinanceCcMap] = useState<Record<string, string[]>>({});
     const [financeCcInputMap, setFinanceCcInputMap] = useState<Record<string, string>>({});
     const [previewAttachmentUrl, setPreviewAttachmentUrl] = useState<string | null>(null);
+    const resolvedPreviewAttachmentUrl = useSignedStorageUrl(previewAttachmentUrl);
     const [longLeaveEditDays, setLongLeaveEditDays] = useState<number>(10);
     const [longLeaveEditWithPay, setLongLeaveEditWithPay] = useState<boolean>(true);
     const [longLeaveEditNotes, setLongLeaveEditNotes] = useState<string>('');
@@ -2190,13 +2192,13 @@ export const AppNotifications = () => {
                         <div className="flex-1 overflow-auto p-3 flex items-center justify-center bg-slate-100 dark:bg-slate-950">
                             {previewAttachmentUrl.toLowerCase().endsWith('.pdf') ? (
                                 <iframe
-                                    src={previewAttachmentUrl}
+                                    src={resolvedPreviewAttachmentUrl || undefined}
                                     title="معاينة كتاب الإجازة"
                                     className="w-full h-[75vh] rounded-lg border-0 bg-white"
                                 />
                             ) : (
                                 <img
-                                    src={previewAttachmentUrl}
+                                    src={resolvedPreviewAttachmentUrl || undefined}
                                     alt="صورة كتاب الإجازة"
                                     className="max-w-full max-h-[78vh] object-contain rounded-lg shadow"
                                 />

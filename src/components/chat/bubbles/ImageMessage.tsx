@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useSignedStorageUrl } from '../../../utils/storageUrlResolver';
 import type { Message } from '../../../hooks/useChatState';
 
 interface ImageMessageProps {
@@ -11,6 +12,7 @@ interface ImageMessageProps {
 
 export const ImageMessage: React.FC<ImageMessageProps> = ({ message, onImageLoad }) => {
     const [showLightbox, setShowLightbox] = useState(false);
+    const resolvedImageUrl = useSignedStorageUrl(message.image_url);
 
     if (!message.image_url) return null;
 
@@ -29,7 +31,7 @@ export const ImageMessage: React.FC<ImageMessageProps> = ({ message, onImageLoad
                 }}
             >
                 <img
-                    src={message.image_url}
+                    src={resolvedImageUrl || undefined}
                     alt="صورة مرفقة"
                     loading="lazy"
                     onLoad={onImageLoad}
@@ -68,7 +70,7 @@ export const ImageMessage: React.FC<ImageMessageProps> = ({ message, onImageLoad
                     </button>
 
                     <img
-                        src={message.image_url}
+                        src={resolvedImageUrl || undefined}
                         alt="عرض الصورة"
                         className="max-w-full max-h-full object-contain shadow-[0_0_100px_rgba(0,0,0,0.5)] select-none pointer-events-auto"
                         onClick={(e) => e.stopPropagation()}

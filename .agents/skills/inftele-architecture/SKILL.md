@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.71"
+  version: "0.8.72"
   last_updated: "2026-12-08"
 ---
 
@@ -4272,3 +4272,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - تطبيق الكاش المحلي (30–60 دقيقة) على [GovernorateContext.tsx](file:///d:/InfTeleKarbala/src/context/GovernorateContext.tsx)، [SnapshotContext.tsx](file:///d:/InfTeleKarbala/src/context/SnapshotContext.tsx)، [KnowledgeContext.tsx](file:///d:/InfTeleKarbala/src/context/KnowledgeContext.tsx)، [TipsMarquee.tsx](file:///d:/InfTeleKarbala/src/components/ui/TipsMarquee.tsx) (مع حذف قناة WebSocket غير الضرورية)، [attendanceHelpers.ts](file:///d:/InfTeleKarbala/src/lib/attendanceHelpers.ts)، [temporaryWorkHoursService.ts](file:///d:/InfTeleKarbala/src/features/attendance/services/temporaryWorkHoursService.ts)، و[useDashboardData.ts](file:///d:/InfTeleKarbala/src/hooks/useDashboardData.ts) + [Dashboard.tsx](file:///d:/InfTeleKarbala/src/pages/Dashboard.tsx).
    - تفعيل التوزيع الزمني العشوائي (`Jitter`) وتأجيل قنوات WebSocket في [AppNotifications.tsx](file:///d:/InfTeleKarbala/src/components/features/AppNotifications.tsx)، [ChatContext.tsx](file:///d:/InfTeleKarbala/src/context/ChatContext.tsx)، و[CallContext.tsx](file:///d:/InfTeleKarbala/src/context/CallContext.tsx).
    - إصلاح فخ Safari iOS في [useCamera.ts](file:///d:/InfTeleKarbala/src/features/attendance/hooks/useCamera.ts) بالتحقق من `data:image/webp` والسقوط الآمن إلى `image/jpeg` بجودة `0.65` (~8–12KB بدل 115KB PNG — خفض 90%).
+
+
+---
+
+### 2026-12-08 21:00 — الإغلاق النهائي لنتائج الفحص السيبراني (تقرير اللجنة + SupaRalph + WAF/band) والتحول الكامل إلى الحاويات الخاصة والروابط الموقّعة (D180)
+
+1. **إغلاق مسارات المصادقة غير المستخدمة وترويسة `nosniff` في Kong (المرحلة A):**
+   - تفعيل إضافة `response-transformer` في `docker-compose.yml` وتطبيقها في `kong.yml` لإضافة `X-Content-Type-Options: nosniff` وحذف `X-Storage-Version` على جميع استجابات البوابة.
+   - حجب مسارات المصادقة غير المستخدمة (`/auth/v1/otp`, `/magiclink`, `/recover`, `/signup`, `/verify`, `/resend`, `/sso`) برمز `404` عبر `request-termination` دون المساس بـ `/auth/v1/token` و`/settings` (وتجنب حظر الموظفين في ذروة 08:00 لأن Kong يرى الطلبات عبر `172.27.1.1`).
+2. **تقييد CORS في الدوال الطرفية (المرحلة B):**
+   - استبدال `'*'` بنطاق الوزارة الرسمي `https://khr-itpc.egov.iq` في دوال `bulk-create-users`, `admin-sync-auth`, `gis-overpass`, `send-notification` وإعادة تشغيل `supabase-edge-functions`.
+3. **تحصين مخطط `itpc` الخاص بتطبيق `band` (المرحلة E):**
+   - تطبيق الهجرة [20261208205000_sec_harden_itpc_schema.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261208205000_sec_harden_itpc_schema.sql): سحب جميع صلاحيات `anon` عن المخطط وجداوله ودواله، وتقييد سياسات `contract_demand_letters` و`demand_letter_logs` بـ `itpc.get_my_role() IN ('admin', 'user')`.
+4. **تخصيص كافة حاويات التخزين العشر والتحول للروابط الموقّعة (المرحلة C):**
+   - تطبيق الهجرة [20261208210000_sec_all_storage_buckets_private.sql](file:///D:/InfTeleKarbala/supabase/migrations/20261208210000_sec_all_storage_buckets_private.sql) (`UPDATE storage.buckets SET public = false`)؛ والتحقق من رفض الوصول العام لصور البصمة (`400`).
+   - إنشاء وحدة [storageUrlResolver.ts](file:///D:/InfTeleKarbala/src/utils/storageUrlResolver.ts) (تجميع تلقائي في نفس الـ microtask عبر `createSignedUrls` + كاش 50 دقيقة لمنع شلال الطلبات OPS-05) ومكون [SignedImg.tsx](file:///D:/InfTeleKarbala/src/components/ui/SignedImg.tsx)، وتمريرهما في نقاط العرض (البصمة، الصور الشخصية، المحادثات، المكالمات، القرآن، الإشعارات، المعرفة، الترفيع، وثائق HR).
+5. **التحقق والنشر:**
+   - اجتياز `verify-bricks.mjs --snapshot` (`492` ملفاً، تغطية `100%` `364/364`)، واجتياز `tsc` بلا أخطاء في الملفات المعدلة، وبناء `npm run build`، والنشر عبر `deploy-dist.ps1` (`SAME=379, DIFF=0, MISSING=0`).
+   - اجتياز محرك الهجمات السيبرانية `verify-cyber-attacks.mjs` (`15/15 BLOCKED/PROTECTED/SECURED/REVOKED`) ومحرك حوكمة الترافيك `verify-traffic-governance.mjs --live` (`0` أخطاء حرجة).

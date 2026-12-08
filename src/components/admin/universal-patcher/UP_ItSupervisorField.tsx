@@ -3,6 +3,7 @@ import { Search, User, X, ShieldCheck } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useEmployeeSearch } from '../../../hooks/useEmployeeSearch';
 import { governorateName } from '../../../constants/governorates';
+import { SignedImg } from '../../ui/SignedImg';
 
 interface Profile {
     id: string;
@@ -114,7 +115,7 @@ export const UP_ItSupervisorField = ({ onSelect, selectedSupervisorId, governora
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-800 flex items-center justify-center overflow-hidden">
                             {selectedProfile.avatar_url ? (
-                                <img src={selectedProfile.avatar_url} alt={selectedProfile.full_name} className="w-full h-full object-cover" />
+                                <SignedImg src={selectedProfile.avatar_url} alt={selectedProfile.full_name} className="w-full h-full object-cover" />
                             ) : (
                                 <User className="text-blue-600 dark:text-blue-300" size={20} />
                             )}
@@ -167,7 +168,7 @@ export const UP_ItSupervisorField = ({ onSelect, selectedSupervisorId, governora
                                     >
                                         <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-600 flex items-center justify-center flex-shrink-0">
                                             {profile.avatar_url ? (
-                                                <img src={profile.avatar_url} alt={profile.full_name} className="w-full h-full object-cover rounded-full" />
+                                                <SignedImg src={profile.avatar_url} alt={profile.full_name} className="w-full h-full object-cover rounded-full" />
                                             ) : (
                                                 <User size={14} className="text-gray-500 dark:text-gray-300" />
                                             )}

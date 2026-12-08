@@ -1,9 +1,9 @@
 {
- "created": "2026-12-08T09:41:23.405Z",
+ "created": "2026-12-08T17:53:38.546Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "d9d32413659b"
+   "sha": "972bc3f44ef3"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -119,7 +119,7 @@
   },
   "src/components/admin/HRDocumentProcessingPanel.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "6dcc0218bf9a"
+   "sha": "9f0ba8cdb630"
   },
   "src/components/admin/HistoryViewer.tsx": {
    "brick": "FE-HR-01",
@@ -235,7 +235,7 @@
   },
   "src/components/admin/universal-patcher/UP_ItSupervisorField.tsx": {
    "brick": "FE-HR-02",
-   "sha": "730c4a3ff5db"
+   "sha": "7f84c590e1ec"
   },
   "src/components/admin/universal-patcher/UP_PreviewStep.tsx": {
    "brick": "FE-HR-02",
@@ -251,7 +251,7 @@
   },
   "src/components/call/CallOverlay.tsx": {
    "brick": "FE-COM-01",
-   "sha": "a1c972970381"
+   "sha": "8bb2e0c53871"
   },
   "src/components/call/CallOverlayWrapper.tsx": {
    "brick": "FE-COM-01",
@@ -259,7 +259,7 @@
   },
   "src/components/chat/AudioPlayer.tsx": {
    "brick": "FE-COM-01",
-   "sha": "7af99d50ccfd"
+   "sha": "4d67dc0b9c7f"
   },
   "src/components/chat/ChatLayout.tsx": {
    "brick": "FE-COM-01",
@@ -267,11 +267,11 @@
   },
   "src/components/chat/ChatScreen.tsx": {
    "brick": "FE-COM-01",
-   "sha": "1ade4c4fbdca"
+   "sha": "9a057e61f21b"
   },
   "src/components/chat/ConversationItem.tsx": {
    "brick": "FE-COM-01",
-   "sha": "21f96e44237e"
+   "sha": "5159e9016d10"
   },
   "src/components/chat/ConversationList.tsx": {
    "brick": "FE-COM-01",
@@ -283,7 +283,7 @@
   },
   "src/components/chat/MessageInfoModal.tsx": {
    "brick": "FE-COM-01",
-   "sha": "6fa243df93bd"
+   "sha": "0287e6fb5c9d"
   },
   "src/components/chat/MessageInput.tsx": {
    "brick": "FE-COM-01",
@@ -295,7 +295,7 @@
   },
   "src/components/chat/NewChatModal.tsx": {
    "brick": "FE-COM-01",
-   "sha": "39a33caac70e"
+   "sha": "6a23d4c1f786"
   },
   "src/components/chat/SelectionHeader.tsx": {
    "brick": "FE-COM-01",
@@ -303,11 +303,11 @@
   },
   "src/components/chat/bubbles/FileMessage.tsx": {
    "brick": "FE-COM-01",
-   "sha": "3cf301474d77"
+   "sha": "c32515b62f62"
   },
   "src/components/chat/bubbles/ImageMessage.tsx": {
    "brick": "FE-COM-01",
-   "sha": "74dddd71343b"
+   "sha": "4b9b2ac4b585"
   },
   "src/components/chat/bubbles/TextMessage.tsx": {
    "brick": "FE-COM-01",
@@ -323,7 +323,7 @@
   },
   "src/components/chat/inputs/TextInput.tsx": {
    "brick": "FE-COM-01",
-   "sha": "1b97d6a77244"
+   "sha": "ee9baf74c5e3"
   },
   "src/components/chat/inputs/VoiceRecorderInput.tsx": {
    "brick": "FE-COM-01",
@@ -343,7 +343,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "3cae1c32b3f2"
+   "sha": "6fb08fdb9e58"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -395,7 +395,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "08ad9050a0ef"
+   "sha": "0167e76d4c5c"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -431,7 +431,7 @@
   },
   "src/components/features/knowledge/LessonViewer.tsx": {
    "brick": "FE-MED-01",
-   "sha": "6f4eda139175"
+   "sha": "f6475af9aea4"
   },
   "src/components/features/knowledge/LevelPlacementQuiz.tsx": {
    "brick": "FE-MED-01",
@@ -443,7 +443,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "a725ed6c0090"
+   "sha": "d4de6de7ec0e"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -521,6 +521,10 @@
    "brick": "FE-UI-01",
    "sha": "95e9473cdf3e"
   },
+  "src/components/ui/SignedImg.tsx": {
+   "brick": "FE-UI-01",
+   "sha": "e15f719cc639"
+  },
   "src/components/ui/ThemeToggleFloating.tsx": {
    "brick": "FE-UI-01",
    "sha": "46c0e7cda7a6"
@@ -567,7 +571,7 @@
   },
   "src/context/AudioContext.tsx": {
    "brick": "FE-MED-01",
-   "sha": "0cd1f82deebc"
+   "sha": "3ca2e7c0f5c6"
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
@@ -683,7 +687,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "15c8eb2cdb70"
+   "sha": "c66442fa153e"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -1067,7 +1071,7 @@
   },
   "src/features/promotion/components/CurriculaTab.tsx": {
    "brick": "FE-PRO-01",
-   "sha": "c0cfb46e8875"
+   "sha": "36240e78a665"
   },
   "src/features/promotion/components/ExamSession.tsx": {
    "brick": "FE-PRO-01",
@@ -1476,6 +1480,10 @@
   "src/utils/staticDataCache.ts": {
    "brick": "FE-CORE-04",
    "sha": "0ca7cad562e5"
+  },
+  "src/utils/storageUrlResolver.ts": {
+   "brick": "FE-CORE-04",
+   "sha": "bb247f7d624f"
   },
   "src/utils/universalPatcherConfig.ts": {
    "brick": "FE-HR-02",
@@ -1936,6 +1944,14 @@
   "supabase/migrations/20261129221500_add_link_recovered_snapshot_rpc.sql": {
    "brick": "BE-MIG-01",
    "sha": "df7025b67f85"
+  },
+  "supabase/migrations/20261208205000_sec_harden_itpc_schema.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "673307824cca"
+  },
+  "supabase/migrations/20261208210000_sec_all_storage_buckets_private.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "5449dc3251b3"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

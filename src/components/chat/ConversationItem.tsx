@@ -4,6 +4,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { CheckCircle2 } from 'lucide-react';
 import useLongPress from '../../hooks/useLongPress';
+import { SignedImg } from '../ui/SignedImg';
 
 interface ConversationItemProps {
     conv: any;
@@ -51,7 +52,7 @@ export const ConversationItem = ({ conv, isSelected, hasSelection, onToggle }: C
 
             <div className="w-12 h-12 rounded-full bg-gray-200 flex-shrink-0 overflow-hidden relative">
                 {conv.avatar_url ? (
-                    <img src={conv.avatar_url} alt={conv.name} className="w-full h-full object-cover" />
+                    <SignedImg src={conv.avatar_url} alt={conv.name} className="w-full h-full object-cover" />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center text-gray-500 font-bold text-lg bg-gray-100 text-center">
                         {conv.name?.[0]}

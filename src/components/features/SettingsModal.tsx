@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Camera, Lock, User, UserPen, Eye, EyeOff, Save, KeyRound, CheckCircle2, ShieldCheck, Bell, Mic, Volume2, Type, ZoomIn, RotateCcw, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
 import { requestNotificationPermission, sendPushNotification, ensurePushSubscribed } from '../../services/notifications';
@@ -8,6 +9,12 @@ import { requestNotificationPermission, sendPushNotification, ensurePushSubscrib
 interface SettingsModalProps {
     isOpen: boolean;
     onClose: () => void;
+}
+
+function SignedAvatarImage({ url }: { url: string }) {
+    const resolved = useSignedStorageUrl(url);
+    if (!resolved) return null;
+    return <img src={resolved} alt="Avatar" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />;
 }
 
 export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
@@ -388,7 +395,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
                                         <div className="relative w-32 h-32 rounded-full overflow-hidden border-4 border-white/10 bg-zinc-900 shadow-2xl group-hover:border-brand-green/50 transition-all duration-300 group-hover:scale-[1.02]">
                                             {user?.avatar_url ? (
-                                                <img src={user.avatar_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                                                <SignedAvatarImage url={user.avatar_url} />
                                             ) : (
                                                 <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center">
                                                     <User className="w-12 h-12 text-white/20" />

@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '../../lib/utils';
 import { useEmployeeSearch } from '../../hooks/useEmployeeSearch';
+import { SignedImg } from '../ui/SignedImg';
 
 interface NewChatModalProps {
     onClose: () => void;
@@ -206,7 +207,7 @@ export const NewChatModal = ({ onClose, onStartDirectChat, onStartGroupChat }: N
                                             >
                                                 <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold overflow-hidden border border-gray-200 shrink-0">
                                                     {user.avatar_url ? (
-                                                        <img src={user.avatar_url} alt={user.full_name} className="w-full h-full object-cover" />
+                                                        <SignedImg src={user.avatar_url} alt={user.full_name} className="w-full h-full object-cover" />
                                                     ) : (
                                                         <User className="w-6 h-6" />
                                                     )}

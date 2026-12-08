@@ -11,11 +11,13 @@ import { useChatSettings, type FontSize } from '../../hooks/useChatSettings';
 import { useAuth } from '../../context/AuthContext';
 import { useCall } from '../../context/CallContext'; // ✨ أضفنا سياق المكالمات
 import { cn } from '../../lib/utils';
+import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 
 // Simple Avatar Component if not exists
 function SimpleAvatar({ src, fallback }: { src?: string, fallback: string }) {
-    if (src) {
-        return <img src={src} alt="Avatar" className="w-10 h-10 rounded-full object-cover" />;
+    const resolvedSrc = useSignedStorageUrl(src);
+    if (resolvedSrc) {
+        return <img src={resolvedSrc} alt="Avatar" className="w-10 h-10 rounded-full object-cover" />;
     }
     return (
         <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-semibold">

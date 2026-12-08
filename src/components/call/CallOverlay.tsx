@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, memo } from 'react';
 import { useCall } from '../../context/CallContext';
+import { SignedImg } from '../ui/SignedImg';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Phone, PhoneOff, Mic, MicOff, Volume2, Volume1, VideoOff, Video, User, Clock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -136,7 +137,7 @@ const ActiveCallUI = () => {
         <div className="relative z-10 flex flex-col items-center mt-12">
           <div className="w-40 h-40 rounded-full bg-slate-800 border-4 border-slate-700/50 flex items-center justify-center overflow-hidden shadow-[0_0_50px_rgba(16,185,129,0.1)]">
             {remotePeer?.avatar ? (
-              <img src={remotePeer.avatar} alt={remotePeer.name} className="w-full h-full object-cover" />
+              <SignedImg src={remotePeer.avatar} alt={remotePeer.name} className="w-full h-full object-cover" />
             ) : (
               <User className="w-20 h-20 text-slate-500" />
             )}
@@ -225,7 +226,7 @@ const RingingCallUI = () => {
           />
           <div className="w-40 h-40 rounded-full bg-slate-800 border-4 border-slate-700/50 flex items-center justify-center overflow-hidden shadow-[0_0_50px_rgba(16,185,129,0.1)] relative z-10">
             {remotePeer?.avatar ? (
-              <img src={remotePeer.avatar} alt={remotePeer.name} className="w-full h-full object-cover" />
+              <SignedImg src={remotePeer.avatar} alt={remotePeer.name} className="w-full h-full object-cover" />
             ) : (
               <User className="w-20 h-20 text-slate-500" />
             )}

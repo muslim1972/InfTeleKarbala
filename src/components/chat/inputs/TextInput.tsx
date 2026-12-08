@@ -3,6 +3,7 @@ import { Send, Mic, Paperclip, Image as ImageIcon, FileText, BellRing } from 'lu
 import { cn } from '../../../lib/utils';
 import { useChatSettings } from '../../../hooks/useChatSettings';
 import type { ParticipantProfile } from '../../../hooks/useConversationDetails';
+import { SignedImg } from '../../ui/SignedImg';
 
 interface TextInputProps {
     value: string;
@@ -187,7 +188,7 @@ export const TextInput: React.FC<TextInputProps> = ({
                                 )}
                             >
                                 {member.avatar ? (
-                                    <img src={member.avatar} alt="avatar" className="w-6 h-6 rounded-full object-cover" />
+                                    <SignedImg src={member.avatar} alt="avatar" className="w-6 h-6 rounded-full object-cover" />
                                 ) : (
                                     <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center text-[10px] font-bold text-emerald-700">
                                         {member.full_name.substring(0, 2)}

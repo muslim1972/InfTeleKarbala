@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Play, Pause } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 
 interface AudioPlayerProps {
     src: string;
@@ -8,6 +9,7 @@ interface AudioPlayerProps {
 }
 
 export function AudioPlayer({ src, isMe }: AudioPlayerProps) {
+    const resolvedSrc = useSignedStorageUrl(src);
     const audioRef = useRef<HTMLAudioElement>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -82,7 +84,7 @@ export function AudioPlayer({ src, isMe }: AudioPlayerProps) {
 
     return (
         <div className="flex items-center gap-2 min-w-[200px] max-w-[280px]" dir="ltr">
-            <audio ref={audioRef} src={src} preload="metadata" />
+            <audio ref={audioRef} src={resolvedSrc || undefined} preload="metadata" />
 
             {/* Play/Pause Button */}
             <button

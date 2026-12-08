@@ -4,6 +4,7 @@ import { cn } from '../../../lib/utils';
 import { useTheme } from '../../../context/ThemeContext';
 import { BranchSelector } from './BranchSelector';
 import { usePromotionData } from '../hooks/usePromotionData';
+import { resolveStorageUrl } from '../../../utils/storageUrlResolver';
 import type { CourseType } from '../types';
 
 
@@ -40,13 +41,14 @@ export const CurriculaTab = () => {
         setFiles([]);
     }, []);
 
-    const openPdf = useCallback((filename: string) => {
+    const openPdf = useCallback(async (filename: string) => {
         if (!courseType || !subject) return;
         const formattedDate = subject.includes('-') && subject.split('-')[0].length === 4
             ? subject.split('-').reverse().join('-')
             : subject.trim();
         const url = getCurriculumFileUrl(courseType, formattedDate, filename);
-        setViewingPdfUrl(url);
+        const signed = await resolveStorageUrl(url);
+        setViewingPdfUrl(signed || url);
     }, [courseType, subject, getCurriculumFileUrl]);
 
     if (viewingPdfUrl) {

@@ -14,6 +14,7 @@ import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { smoothScrollToId } from '../../../hooks/useSmoothScroll';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
+import { SignedImg } from '../../../components/ui/SignedImg';
 // ─── تكامل الإجازات (تقارير): عرض أيام الإجازات والدوام الإضافي فيها ───
 import {
   getApprovedLeavesInRange,
@@ -1851,7 +1852,7 @@ export default function Timesheets() {
                                 <div className="flex items-center justify-center gap-1">
                                   {rec.check_in_snapshot_url ? (
                                     <div role="button" tabIndex={0} onClick={() => setSelectedImage({ url: rec.check_in_snapshot_url!, title: 'بصمة حضور' })} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير بصمة الحضور">
-                                      <img src={rec.check_in_snapshot_url} alt="بصمة حضور" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
+                                      <SignedImg src={rec.check_in_snapshot_url} alt="بصمة حضور" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
                                     </div>
                                   ) : (
                                     <div className="w-10 h-10 shrink-0 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700" />
@@ -1860,7 +1861,7 @@ export default function Timesheets() {
                                   {lastSnapUrl ? (
                                     <div className="relative shrink-0">
                                       <div role="button" tabIndex={0} onClick={openCheckoutSeat} className="relative group overflow-hidden rounded-md border-2 border-teal-100 dark:border-teal-900/30 hover:border-teal-500 dark:hover:border-teal-500 transition-all w-10 h-10 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title={restSnaps.length > 1 ? `بصمات أخرى (${restSnaps.length}) — انقر لعرض القائمة` : 'تكبير بصمات أخرى'}>
-                                        <img src={lastSnapUrl} alt="بصمات أخرى" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
+                                        <SignedImg src={lastSnapUrl} alt="بصمات أخرى" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
                                       </div>
                                       {restSnaps.length > 1 && (
                                         <span className="absolute -top-1.5 -left-1.5 z-10 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold shadow ring-2 ring-white dark:ring-slate-900" title={`${restSnaps.length} لقطات ما بعد الدخول لهذا اليوم`}>
@@ -1938,7 +1939,7 @@ export default function Timesheets() {
               </button>
             </div>
             <div className="p-4 flex justify-center bg-slate-50 dark:bg-slate-900">
-              <img src={selectedImage.url} alt={selectedImage.title} className="max-w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700" />
+              <SignedImg src={selectedImage.url} alt={selectedImage.title} className="max-w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700" />
             </div>
           </div>
         </div>
@@ -1969,7 +1970,7 @@ export default function Timesheets() {
                     title={`تكبير لقطة ${snap.time}`}
                   >
                     <div className="w-24 h-24 rounded-lg overflow-hidden border-2 border-teal-100 dark:border-teal-900/30 group-hover:border-teal-500 dark:group-hover:border-teal-500 transition-all shadow-sm bg-slate-100 dark:bg-slate-800">
-                      <img src={snap.url} alt={`لقطة ${snap.time}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300 pointer-events-none" loading="lazy" />
+                      <SignedImg src={snap.url} alt={`لقطة ${snap.time}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300 pointer-events-none" loading="lazy" />
                     </div>
                     <span className="inline-block mt-1 text-[11px] font-mono text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">{snap.time}</span>
                   </div>

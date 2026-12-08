@@ -6,6 +6,7 @@ import { Loader2, AlertCircle, Info, CheckCircle, Quote } from "lucide-react";
 import { motion } from "framer-motion";
 import 'katex/dist/katex.min.css';
 import { BlockMath, InlineMath } from 'react-katex';
+import { SignedImg } from '../../ui/SignedImg';
 
 interface LessonViewerProps {
     fileName: string;
@@ -140,7 +141,7 @@ export const LessonViewer = ({ fileName, onBack }: LessonViewerProps) => {
                 return (
                     <motion.figure key={key} initial={initial} animate={animate} transition={transition} 
                                    className="my-10 relative group rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 p-2">
-                        <img 
+                        <SignedImg 
                             src={block.image_url} 
                             alt={block.caption || "Lesson illustration"} 
                             className="w-full h-auto object-contain max-h-[600px] rounded-2xl hover:scale-[1.02] transition-transform duration-700 ease-out" 

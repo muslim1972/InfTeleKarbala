@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { resolveStorageUrl } from '../../utils/storageUrlResolver';
 import { X, Upload, Loader2, CheckCircle, FileText, Calendar, Hash, Image as ImageIcon } from 'lucide-react';
 import type { LeaveRecord } from './AdminLeaveRequests';
 
@@ -207,9 +208,16 @@ export function HRDocumentProcessingPanel({ record, onClose, onSuccess, currentU
               />
             </label>
             {formData[`${prefix}_image_url`] && (
-              <a href={formData[`${prefix}_image_url`]} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline">
+              <button
+                type="button"
+                onClick={async () => {
+                  const signed = await resolveStorageUrl(formData[`${prefix}_image_url`]);
+                  if (signed) window.open(signed, '_blank', 'noopener,noreferrer');
+                }}
+                className="text-xs text-blue-500 hover:underline"
+              >
                 معاينة الملف المرفوع
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -286,9 +294,16 @@ export function HRDocumentProcessingPanel({ record, onClose, onSuccess, currentU
                     />
                   </label>
                   {formData.duty_paper_image_url && (
-                    <a href={formData.duty_paper_image_url} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const signed = await resolveStorageUrl(formData.duty_paper_image_url);
+                        if (signed) window.open(signed, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="text-xs text-blue-500 hover:underline"
+                    >
                       معاينة الملف المرفوع
-                    </a>
+                    </button>
                   )}
                 </div>
               </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Download } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { resolveStorageUrl } from '../../../utils/storageUrlResolver';
 import type { Message } from '../../../hooks/useChatState';
 
 interface FileMessageProps {
@@ -18,10 +19,13 @@ export const FileMessage: React.FC<FileMessageProps> = ({ message, isMe }) => {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     };
 
-    const handleDownload = (e: React.MouseEvent) => {
+    const handleDownload = async (e: React.MouseEvent) => {
         e.stopPropagation();
         if (message.file_url && !message.is_sending) {
-            window.open(message.file_url, '_blank');
+            const signedUrl = await resolveStorageUrl(message.file_url);
+            if (signedUrl) {
+                window.open(signedUrl, '_blank');
+            }
         }
     };
 

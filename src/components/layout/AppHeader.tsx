@@ -8,6 +8,7 @@ import { SettingsModal } from "../features/SettingsModal";
 import { SnapshotBrowser } from "../snapshots/SnapshotBrowser";
 import { HeaderMenu } from "./HeaderMenu";
 import { useTheme } from "../../context/ThemeContext";
+import { useSignedStorageUrl } from "../../utils/storageUrlResolver";
 import { useAccessibility, type FontScale } from "../../context/AccessibilityContext";
 import { getRoleLabel } from "../../utils/formatRoles";
 import { toast } from "react-hot-toast";
@@ -58,7 +59,8 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
     }, []);
 
     // إعادة محاولة الصورة عند تغيّر رابط الأفاتار
-    useEffect(() => { setAvatarFailed(false); }, [user?.avatar_url]);
+    const resolvedAvatarUrl = useSignedStorageUrl(user?.avatar_url);
+    useEffect(() => { setAvatarFailed(false); }, [resolvedAvatarUrl]);
 
     if (!user) return null;
 
@@ -84,9 +86,9 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
                                 <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-yellow to-brand-green flex items-center justify-center shadow-lg border-2 border-white/20 overflow-hidden relative shrink-0">
                                     {/* أيقونة الاحتياط — تظهر خلف الصورة وفور فشل تحميلها */}
                                     <User className="absolute inset-0 m-auto w-4 h-4 text-white" />
-                                    {user.avatar_url && !avatarFailed && (
+                                    {resolvedAvatarUrl && !avatarFailed && (
                                         <img
-                                            src={user.avatar_url}
+                                            src={resolvedAvatarUrl}
                                             alt="User"
                                             onError={() => setAvatarFailed(true)}
                                             className="absolute inset-0 w-full h-full object-cover"
