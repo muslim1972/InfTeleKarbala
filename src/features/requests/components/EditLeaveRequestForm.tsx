@@ -18,12 +18,6 @@ const getLeaveTypeName = (type: string) => {
     }
 };
 
-const HOLIDAYS = [
-  { m: 1, d: 1 }, { m: 1, d: 6 },
-  { m: 3, d: 16 }, { m: 3, d: 21 },
-  { m: 5, d: 1 }
-];
-
 interface EditLeaveRequestFormProps {
     request: any;
     initialCanceling?: boolean;
@@ -53,29 +47,9 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
 
     useEffect(() => {
         if (formData.startDate && formData.daysCount > 0) {
-            const start = new Date(formData.startDate);
-            const end = new Date(start);
-            end.setDate(start.getDate() + formData.daysCount);
-            
-            // Auto-adjust: skip Fridays and holidays (Saturday remains as-is for rejection)
-            let adjusted = true;
-            while (adjusted) {
-              adjusted = false;
-              const day = end.getDay(); // 0=Sun .. 5=Fri 6=Sat
-              const month = end.getMonth() + 1;
-              const dayOfMonth = end.getDate();
-
-              // If it's Friday (5) or Saturday (6), advance one day and check again
-              if (day === 5 || day === 6) {
-                end.setDate(end.getDate() + 1);
-                adjusted = true;
-              } 
-              else if (HOLIDAYS.some(h => h.m === month && h.d === dayOfMonth)) {
-                end.setDate(end.getDate() + 1);
-                adjusted = true;
-              }
-            }
-
+            // تاريخ النهاية الشامل: يوم البداية + (عدد الأيام - 1)
+            const [y, m, d] = formData.startDate.split('-').map(Number);
+            const end = new Date(Date.UTC(y, m - 1, d + (formData.daysCount - 1)));
             setEndDate(end.toISOString().split('T')[0]);
         } else {
             setEndDate('');

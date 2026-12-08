@@ -3,6 +3,7 @@ import { sendPushNotification } from '../../../services/notifications';
 import {
   evaluateTimeLeavePunches,
   buildLeaveDayOvertimeNote,
+  coversDate,
   mergeNote,
   LEAVE_TYPE_LABELS,
   LeaveDayPunchWarning,
@@ -1004,13 +1005,16 @@ export const attendanceRecordService = {
     rawPunches.push(newPunch);
 
     // 9. Run categorizer with shift rules
-    const { data: approvedLeavesData } = await supabase
+    const { data: rawApprovedLeavesData } = await supabase
       .from('leave_requests')
-      .select('id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, status, reason')
+      .select('id, user_id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, with_request, status, reason')
       .eq('user_id', employeeId)
       .eq('status', 'approved')
       .lte('start_date', today)
       .or(`end_date.gte.${today},end_date.is.null`);
+
+    // تصفية حتمية عبر coversDate لضمان عدم تسلل أي إجازة لا تغطي تاريخ اليوم الفعلي
+    const approvedLeavesData = (rawApprovedLeavesData || []).filter((l: any) => coversDate(l as LeaveRequestLite, today));
 
     let updates: Partial<AttendanceRecord>;
     if (shiftType === 'morning') {

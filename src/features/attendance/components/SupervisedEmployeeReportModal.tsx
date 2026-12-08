@@ -298,7 +298,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
 
             builtRows.push({
               dateStr,
-              dayType,
+              dayType: isLeaveDay ? 'إجازة' : dayType,
               verifyMethod: '--',
               scheduleName: shiftInfo.label,
               inTime: '--:--',

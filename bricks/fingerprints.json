@@ -1,29 +1,13 @@
 {
- "created": "2026-12-07T13:47:17.790Z",
+ "created": "2026-12-08T07:46:12.656Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "40d77d006ff0"
+   "sha": "d9d32413659b"
   },
   "kong.yml": {
    "brick": "OPS-02",
    "sha": "3bc0a1b4aafc"
-  },
-  "public/media/ITPC_Concept_C_IraqNetwork_25s.jpg": {
-   "brick": "FE-SPL-01",
-   "sha": "81c6c20809df"
-  },
-  "public/media/ITPC_Concept_C_IraqNetwork_25s.mp4": {
-   "brick": "FE-SPL-01",
-   "sha": "4a323e4459d8"
-  },
-  "public/media/ITPC_Concept_C_IraqNetwork_portrait_25s.jpg": {
-   "brick": "FE-SPL-01",
-   "sha": "9f059f9297c1"
-  },
-  "public/media/ITPC_Concept_C_IraqNetwork_portrait_25s.mp4": {
-   "brick": "FE-SPL-01",
-   "sha": "9012544f3640"
   },
   "scripts/deploy-dist.ps1": {
    "brick": "OPS-01",
@@ -411,7 +395,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "5429d8aadef4"
+   "sha": "08ad9050a0ef"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -591,7 +575,7 @@
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
-   "sha": "1223e563071e"
+   "sha": "00cd53146bc5"
   },
   "src/context/ChatContext.tsx": {
    "brick": "FE-COM-01",
@@ -623,7 +607,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "1e5a457b70f4"
+   "sha": "323deb5de8fb"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -695,11 +679,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "32bb730189b2"
+   "sha": "62a44aefea67"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "e745a2402c15"
+   "sha": "15c8eb2cdb70"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -767,7 +751,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e16026244051"
+   "sha": "6b84d5f639c9"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -779,7 +763,7 @@
   },
   "src/features/attendance/services/leaveIntegrationService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1ea1aab371df"
+   "sha": "e022418809f2"
   },
   "src/features/attendance/services/morningNotificationDispatcher.ts": {
    "brick": "FE-ATT-01",
@@ -799,7 +783,7 @@
   },
   "src/features/attendance/services/timesheetService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1397a34f59a8"
+   "sha": "26a6b8b832a5"
   },
   "src/features/attendance/services/webauthnService.ts": {
    "brick": "FE-ATT-01",
@@ -1123,7 +1107,7 @@
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "c7a329fd4a61"
+   "sha": "7ecd0ee67689"
   },
   "src/features/requests/components/EmployeeNotifications.tsx": {
    "brick": "FE-LEV-01",
@@ -1143,7 +1127,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "f0c5ae66f725"
+   "sha": "ec2fd2c34fa8"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",
@@ -1395,19 +1379,19 @@
   },
   "src/services/notifications/OneSignalConfig.ts": {
    "brick": "FE-CORE-05",
-   "sha": "79087f11dd4d"
+   "sha": "0c0a40153ebd"
   },
   "src/services/notifications/OneSignalService.ts": {
    "brick": "FE-CORE-05",
-   "sha": "9b59dfdfd97d"
+   "sha": "52dea3530ff2"
   },
   "src/services/notifications/PushService.ts": {
    "brick": "FE-CORE-05",
-   "sha": "3ab9e392749e"
+   "sha": "7a4b46393ef4"
   },
   "src/services/notifications/index.ts": {
    "brick": "FE-CORE-05",
-   "sha": "e083f7af3a53"
+   "sha": "1db4c4d3d3ce"
   },
   "src/types/knowledge.ts": {
    "brick": "FE-MED-01",
@@ -1415,7 +1399,7 @@
   },
   "src/utils/GeolocationManager.ts": {
    "brick": "FE-CORE-04",
-   "sha": "0095751bc2f2"
+   "sha": "128d65857828"
   },
   "src/utils/antiSpoofing.ts": {
    "brick": "FE-CORE-02",

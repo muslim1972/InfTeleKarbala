@@ -150,17 +150,14 @@ export function toDateStr(d: Date): string {
 
 /**
  * هل يغطي الطلب التاريخ المحدد؟
- * دلالة end_date في قاعدة البيانات هي «يوم المباشرة المتوقعة» (خارج الإجازة):
- * نموذج الطلب يحسبها (البداية + عدد الأيام) ثم يدفعها بعد الجمعة/السبت/الأعياد،
- * لذا تكون الحدود حصرية (دون يوم المباشرة) متى تجاوزت يوم البداية.
- * أما إن ساوت يوم البداية أو كانت فارغة فالإجازة يوم واحد (كالزمنية والواجب والإيفاد).
+ * دلالة end_date الموحدة هي «تاريخ نهاية الإجازة الشامل» (من start_date إلى end_date):
+ * إجازة يوم واحد = start_date إلى start_date؛ يومان = start_date إلى start_date + 1.
+ * وعند غياب end_date يُعامل الطلب كيوم واحد في start_date.
  */
 export function coversDate(req: LeaveRequestLite, dateStr: string): boolean {
   if (dateStr < req.start_date) return false;
-  if (req.end_date && req.end_date > req.start_date) {
-    return dateStr < req.end_date;
-  }
-  return dateStr === req.start_date;
+  const end = req.end_date || req.start_date;
+  return dateStr <= end;
 }
 
 /** دمج ملاحظة جديدة مع الملاحظات الحالية دون تكرار */
@@ -259,23 +256,53 @@ export async function getApprovedLeavesInRange(
   userIds?: string[]
 ): Promise<LeaveRequestLite[]> {
   try {
-    let query = supabase
-      .from('leave_requests')
-      .select(LEAVE_SELECT_FIELDS)
-      .eq('status', 'approved')
-      .or('with_request.eq.true,is_mandatory.eq.true')
-      .lte('start_date', endStr)
-      .or(`end_date.gte.${startStr},end_date.is.null`);
+    const fetchBatch = async (batchIds?: string[]): Promise<any[]> => {
+      const pageSize = 1000;
+      const rows: any[] = [];
+      for (let page = 0; page < 20; page++) {
+        const from = page * pageSize;
+        const to = from + pageSize - 1;
 
+        let query = supabase
+          .from('leave_requests')
+          .select(LEAVE_SELECT_FIELDS)
+          .eq('status', 'approved')
+          .or('with_request.eq.true,is_mandatory.eq.true')
+          .lte('start_date', endStr)
+          .or(`end_date.gte.${startStr},end_date.is.null`)
+          .order('id', { ascending: true })
+          .range(from, to);
+
+        if (batchIds && batchIds.length > 0) {
+          query = query.in('user_id', batchIds);
+        }
+
+        const { data, error } = await query;
+        if (error) throw error;
+
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+      return rows;
+    };
+
+    let rawData: any[] = [];
     if (userIds && userIds.length > 0) {
-      query = query.in('user_id', userIds);
+      // تقطيع المعرفات إلى دفعات (80 كحد أقصى) لتجنب خطأ 414 URI Too Long في طلبات GET
+      const CHUNK_SIZE = 80;
+      const chunks: string[][] = [];
+      for (let i = 0; i < userIds.length; i += CHUNK_SIZE) {
+        chunks.push(userIds.slice(i, i + CHUNK_SIZE));
+      }
+      const results = await Promise.all(chunks.map(chunk => fetchBatch(chunk)));
+      rawData = results.flat();
+    } else {
+      rawData = await fetchBatch();
     }
 
-    const { data, error } = await query;
-    if (error) throw error;
-    
     // استبعاد الإجازات الزمنية الملغاة أو التي مدتها صفر (المستبدلة بإجازة اعتيادية إجبارية)
-    const validLeaves = (data || []).filter((l: any) => {
+    const validLeaves = rawData.filter((l: any) => {
       if (l.leave_type === 'time_off' && ((l.time_duration_minutes || 0) <= 0 || l.status === 'canceled')) {
         return false;
       }

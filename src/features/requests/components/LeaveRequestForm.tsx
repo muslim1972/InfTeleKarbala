@@ -39,15 +39,16 @@ const HOLIDAYS = [
 
 const isProhibitedDay = (dateStr: string) => {
   if (!dateStr) return { prohibited: false };
-  const date = new Date(dateStr);
-  const day = date.getDay(); // 0 = Sunday, 1 = Monday, ..., 5 = Friday, 6 = Saturday
-  const month = date.getMonth() + 1; // 1-indexed
-  const dayOfMonth = date.getDate();
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return { prohibited: false };
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const day = date.getUTCDay(); // 0 = Sunday, 1 = Monday, ..., 5 = Friday, 6 = Saturday
 
   // Weekends: Friday (5) and Saturday (6)
-  if (day === 5 || day === 6) return { prohibited: true, reason: 'يصادف يوم جمعة أو سبت' };
+  if (day === 5) return { prohibited: true, reason: 'يوم جمعة' };
+  if (day === 6) return { prohibited: true, reason: 'يوم سبت' };
 
-  const holiday = HOLIDAYS.find(h => h.m === month && h.d === dayOfMonth);
+  const holiday = HOLIDAYS.find(h => h.m === m && h.d === d);
   if (holiday) return { prohibited: true, reason: holiday.name };
 
   return { prohibited: false };
@@ -483,29 +484,9 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       }
 
       if (formData.daysCount > 0) {
-        const start = new Date(formData.startDate);
-        const end = new Date(start);
-        end.setDate(start.getDate() + formData.daysCount);
-
-        // لموظفي المناوبة: الإجازة متصلة وتقويمية ولا تتأثر بالعطل الأسبوعية والرسمية (وفق Flowchart 2)
-        if (userSchedule?.type !== 'roster') {
-          let adjusted = true;
-          while (adjusted) {
-            adjusted = false;
-            const day = end.getDay(); // 0=Sun .. 5=Fri 6=Sat
-            const month = end.getMonth() + 1;
-            const dayOfMonth = end.getDate();
-
-            if (day === 5 || day === 6) {
-              end.setDate(end.getDate() + 1);
-              adjusted = true;
-            } 
-            else if (HOLIDAYS.some(h => h.m === month && h.d === dayOfMonth)) {
-              end.setDate(end.getDate() + 1);
-              adjusted = true;
-            }
-          }
-        }
+        // تاريخ النهاية الشامل: يوم البداية + (عدد الأيام - 1) ليكون من ... إلى شاملاً كافة أيام الإجازة
+        const [y, m, d] = formData.startDate.split('-').map(Number);
+        const end = new Date(Date.UTC(y, m - 1, d + (formData.daysCount - 1)));
         setEndDate(end.toISOString().split('T')[0]);
       } else {
         setEndDate('');
@@ -567,11 +548,12 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
         return;
       }
 
-      // Only reject Saturday for return date (Friday/holidays are auto-adjusted)
-      const endDay = new Date(endDate).getDay();
-      if (endDay === 6) {
-        setError('لا يجوز أن يصادف يوم المباشرة المتوقعة يوم سبت. يرجى تعديل عدد الأيام.');
-        return;
+      if (['regular', 'sick'].includes(formData.leaveType) && endDate) {
+        const endCheck = isProhibitedDay(endDate);
+        if (endCheck.prohibited) {
+          setError(`لا يجوز أن ينتهي آخر يوم في الإجازة بيوم عطلة (${endCheck.reason}). يمكن أن تقع العطلة في منتصف الإجازة، أما نهايتها فيجب أن تكون في يوم دوام رسمي — يرجى تعديل عدد الأيام.`);
+          return;
+        }
       }
     } else if (!isLongRegular && isRosterUser && formData.leaveType === 'regular') {
       // ─── عقل التحقق الذكي لشفتات المناوب ───
@@ -1215,11 +1197,11 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
               )}
             </div>
 
-            {/* End Date / Time Display (يُحذف في الإجازة الطويلة لأن المباشرة تُحدد لاحقاً بطلب مباشرة) */}
-            {formData.leaveType !== 'long_regular' && (
+            {/* ساعة العودة المتوقعة — للإجازة الزمنية بالساعات فقط؛ الإجازات اليومية تعتمد (من - إلى) دون حقل المباشرة المتوقعة */}
+            {formData.leaveType === 'time_off' && (
               <div className="bg-blue-50 dark:bg-slate-700/50 p-4 rounded-xl flex justify-between items-center border border-blue-100 dark:border-slate-600">
                 <span className="text-sm text-gray-600 dark:text-gray-300">
-                  {formData.leaveType === 'time_off' ? 'ساعة العودة المتوقعة:' : 'تاريخ المباشرة المتوقع:'}
+                  ساعة العودة المتوقعة:
                 </span>
                 <span className="font-bold text-lg text-blue-700 dark:text-blue-300 dir-ltr">
                   {endDate || '-'}

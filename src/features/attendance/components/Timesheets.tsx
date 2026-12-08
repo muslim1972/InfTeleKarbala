@@ -264,7 +264,7 @@ export default function Timesheets() {
 
       const targetUserIds = (employeeId && employeeId !== 'all')
         ? [employeeId]
-        : (allEmployees.length > 0 ? allEmployees.map(e => e.id) : undefined);
+        : (departmentId !== 'all' && allEmployees.length > 0 ? allEmployees.map(e => e.id) : undefined);
 
       const [leaves, exemptionsRes, overridesData, compData] = await Promise.all([
         getApprovedLeavesInRange(startStr, endStr, targetUserIds),
@@ -1260,7 +1260,7 @@ export default function Timesheets() {
 
             html += `<tr style="border-bottom: 1px solid #e5e7eb; background-color: ${isWorking && !isLeaveDay ? '#fef2f2' : '#f8fafc'};">`;
             html += `<td style="${tdStyle} white-space: nowrap;">${dateStr}</td>`;
-            html += `<td style="${tdStyle}">${dayType}</td>`;
+            html += `<td style="${tdStyle}">${isLeaveDay ? '<span style="color: #ea580c; font-weight: bold;">إجازة</span>' : dayType}</td>`;
             html += `<td style="${tdStyle}">--</td>`;
             html += `<td style="${tdStyle}">${shiftInfo.label}</td>`;
             html += `<td style="${tdNumStyle} ${isWorking && !isLeaveDay ? 'color: #e11d48;' : isLeaveDay ? 'color: #ea580c; font-weight: bold;' : ''}">--:--</td>`;
@@ -1699,9 +1699,15 @@ export default function Timesheets() {
                                   <tr key={`empty-${i}`} className="border-b border-slate-100 dark:border-slate-800">
                                       <td className="px-3 py-3 font-medium text-slate-700 dark:text-slate-300">{dateStr}</td>
                                       <td className="px-3 py-3 text-sm">
-                                        <span className={dayType === 'استراحة' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 px-2 py-0.5 rounded-md font-bold text-xs' : dayType.startsWith('عطلة') ? 'text-amber-600 font-bold text-xs' : 'text-slate-500'}>
-                                          {dayType}
-                                        </span>
+                                        {isLeaveDay ? (
+                                          <span className="bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 px-2 py-0.5 rounded-md font-bold text-xs">
+                                            إجازة
+                                          </span>
+                                        ) : (
+                                          <span className={dayType === 'استراحة' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 px-2 py-0.5 rounded-md font-bold text-xs' : dayType.startsWith('عطلة') ? 'text-amber-600 font-bold text-xs' : 'text-slate-500'}>
+                                            {dayType}
+                                          </span>
+                                        )}
                                       </td>
                                       <td className="px-3 py-3 text-sm text-slate-400">--</td>
                                       <td className="px-3 py-3 text-sm">

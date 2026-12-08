@@ -11,33 +11,48 @@ export const timesheetService = {
     const start = new Date(monthStart.getTime() - 24 * 3600 * 1000).toISOString();
     const end = new Date(monthEnd.getTime() + 24 * 3600 * 1000).toISOString();
 
-    let query = supabase
-      .from('attendance_records')
-      .select(`
-        *,
-        employee:profiles!inner!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date),
-        department:departments(name, governorate)
-      `)
-      .gte('check_in', start)
-      .lte('check_in', end)
-      .order('check_in', { ascending: true });
+    const pageSize = 1000;
+    const maxPages = 30;
+    const allRows: any[] = [];
 
-    if (departmentId && departmentId !== 'all') {
-      query = query.eq('department_id', departmentId);
-    }
-    
-    if (employeeId && employeeId !== 'all') {
-      query = query.eq('employee_id', employeeId);
+    for (let page = 0; page < maxPages; page++) {
+      const from = page * pageSize;
+      const to = from + pageSize - 1;
+
+      let query = supabase
+        .from('attendance_records')
+        .select(`
+          *,
+          employee:profiles!inner!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date),
+          department:departments(name, governorate)
+        `)
+        .gte('check_in', start)
+        .lte('check_in', end)
+        .order('check_in', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to);
+
+      if (departmentId && departmentId !== 'all') {
+        query = query.eq('department_id', departmentId);
+      }
+
+      if (employeeId && employeeId !== 'all') {
+        query = query.eq('employee_id', employeeId);
+      }
+
+      if (governorate && governorate !== 'all') {
+        query = query.eq('employee.governorate', governorate);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const batch = data || [];
+      allRows.push(...batch);
+      if (batch.length < pageSize) break;
     }
 
-    if (governorate && governorate !== 'all') {
-      query = query.eq('employee.governorate', governorate);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-    
-    return data || [];
+    return allRows;
   },
 
   async getDepartments(governorate?: string) {
