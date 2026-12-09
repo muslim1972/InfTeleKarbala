@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { User, Power, Settings, Sun, Moon, History, MapPin, Lock, WifiOff } from "lucide-react";
+import { User, Power, Settings, Sun, Moon, History, MapPin, Lock, WifiOff, ShieldAlert } from "lucide-react";
 import { GlassCard } from "../ui/GlassCard";
 import { useAuth } from "../../context/AuthContext";
 import { useSnapshots } from "../../context/SnapshotContext";
@@ -31,7 +31,7 @@ const SCALE_CYCLE_LABEL: Record<FontScale, string> = {
 };
 
 export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName = false, onBack }: AppHeaderProps) => {
-    const { user, logout, isOfflineMode, offlineCachedAt } = useAuth();
+    const { user, logout, isOfflineMode, offlineCachedAt, mustChangeWeakPassword } = useAuth();
     const { activeSnapshot, historicalSnapshot, isHistorical } = useSnapshots();
     const { activeGovernorate, setActiveGovernorate, canChangeGovernorate, availableGovernorates } = useGovernorate();
     const { theme, toggleTheme } = useTheme();
@@ -269,6 +269,22 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
                             </div>
                         </div>
                     </div>
+
+                    {mustChangeWeakPassword && !isOfflineMode && (
+                        <div className="mt-1 px-2.5 py-1.5 rounded-xl bg-red-500/15 border border-red-500/35 text-red-700 dark:text-red-200 text-[11px] font-bold flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                                <ShieldAlert className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+                                <span className="truncate">تنبيه أمني: كلمة مرورك الحالية ضعيفة؛ يرجى تغييرها حالاً إلى كلمة قوية (8 مراتب على الأقل، حرف ورمز).</span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowSettings(true)}
+                                className="shrink-0 px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold transition"
+                            >
+                                تغيير الآن
+                            </button>
+                        </div>
+                    )}
 
                     {isOfflineMode && (
                         <div className="mt-1 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1.5 text-center">

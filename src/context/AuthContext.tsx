@@ -7,6 +7,7 @@ import { setGisStorageOwner } from "../features/fiber-simulator/gis/gis-maps.sto
 import { resetFiberSimSession } from "../features/fiber-simulator/session-reset";
 import { saveOfflineProfileSnapshot, getOfflineProfileSnapshot, clearOfflineProfileSnapshot } from "../utils/offlineReadCache";
 import { cacheManager } from "../cache/CacheManager";
+import { validateStrongPassword } from "../utils/passwordPolicy";
 
 export interface AppUser {
   id: string;
@@ -59,6 +60,7 @@ interface AuthContextType {
   loading: boolean;
   isOfflineMode: boolean;
   offlineCachedAt: number | null;
+  mustChangeWeakPassword: boolean;
   enterOfflineReadMode: () => Promise<boolean>;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   loginAsVisitor: () => Promise<{ success: boolean; error?: string }>;
@@ -74,6 +76,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isOfflineMode: false,
   offlineCachedAt: null,
+  mustChangeWeakPassword: false,
   enterOfflineReadMode: async () => false,
   login: async () => ({ success: false }),
   loginAsVisitor: async () => ({ success: false }),
@@ -124,6 +127,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
   const [offlineCachedAt, setOfflineCachedAt] = useState<number | null>(null);
+  const [mustChangeWeakPassword, setMustChangeWeakPassword] = useState<boolean>(false);
 
   // Helper to log visit
   const logVisit = async (userData: AppUser) => {
@@ -533,6 +537,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       };
 
       setUser(appUser);
+      setMustChangeWeakPassword(!validateStrongPassword(trimmedPassword).valid);
       /* عزل خرائط GIS المحلية فوراً عند تسجيل الدخول — دون الاعتماد على
          logVisit الذي قد يعود مبكراً إذا كانت الجلسة مسجلة مسبقاً */
       setGisStorageOwner(appUser.id);
@@ -598,6 +603,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       void cacheManager.clear();
       setIsOfflineMode(false);
       setOfflineCachedAt(null);
+      setMustChangeWeakPassword(false);
       const userGov = user?.governorate;
       setUser(null);
 
@@ -681,6 +687,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const changePassword = async (newPassword: string) => {
     if (!user) return { success: false, error: "No user logged in" };
     if (user.role === 'visitor') return { success: true };
+    const pwCheck = validateStrongPassword(newPassword);
+    if (!pwCheck.valid) return { success: false, error: pwCheck.reason || "كلمة المرور ضعيفة" };
 
     try {
       // 1. Update Supabase Auth Password (Critical for Login)
@@ -700,6 +708,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       sessionStorage.removeItem("cached_app_user");
       localStorage.removeItem("cached_app_user");
       await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      setMustChangeWeakPassword(false);
       setUser(null);
 
       return { success: true };
@@ -779,7 +788,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, enterOfflineReadMode, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
+    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, mustChangeWeakPassword, enterOfflineReadMode, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
       {!loading && children}
     </AuthContext.Provider>
   );

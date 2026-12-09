@@ -64,6 +64,7 @@
         "src/utils/staticDataCache.ts",
         "src/utils/storageUrlResolver.ts",
         "src/utils/offlineReadCache.ts",
+        "src/utils/passwordPolicy.ts",
         "src/sw.ts",
         "src/utils/arabicShaper.ts"
       ],

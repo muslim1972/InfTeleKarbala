@@ -1,9 +1,9 @@
 {
- "created": "2026-12-09T18:29:09.022Z",
+ "created": "2026-12-09T21:36:59.444Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "ab6171a06d80"
+   "sha": "47b3e784ee6d"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -199,7 +199,7 @@
   },
   "src/components/admin/dashboard/TabAddEmployee.tsx": {
    "brick": "FE-HR-01",
-   "sha": "dca36dd8ca9a"
+   "sha": "786cdf248433"
   },
   "src/components/admin/dashboard/TabAdminRecords.tsx": {
    "brick": "FE-HR-01",
@@ -395,7 +395,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "0167e76d4c5c"
+   "sha": "931281823f0b"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -443,7 +443,7 @@
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "2ed4ee79d9d6"
+   "sha": "63247a0fea06"
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
@@ -575,7 +575,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "75484a4cf691"
+   "sha": "f9c87243434e"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1259,7 +1259,7 @@
   },
   "src/hooks/useEmployeeManager.ts": {
    "brick": "FE-HR-01",
-   "sha": "3649abf6e70f"
+   "sha": "50e26f436ca9"
   },
   "src/hooks/useEmployeeSearch.ts": {
    "brick": "FE-UI-01",
@@ -1452,6 +1452,10 @@
   "src/utils/offlineReadCache.ts": {
    "brick": "FE-CORE-04",
    "sha": "dcd652129547"
+  },
+  "src/utils/passwordPolicy.ts": {
+   "brick": "FE-CORE-04",
+   "sha": "d616f2829525"
   },
   "src/utils/payrollValidation.ts": {
    "brick": "FE-FIN-01",

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Camera, Lock, User, UserPen, Eye, EyeOff, Save, KeyRound, CheckCircle2, ShieldCheck, Bell, Mic, Volume2, Type, ZoomIn, RotateCcw, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { validateStrongPassword } from '../../utils/passwordPolicy';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
@@ -18,10 +19,18 @@ function SignedAvatarImage({ url }: { url: string }) {
 }
 
 export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
-    const { user, updateProfile, changePassword, uploadAvatar } = useAuth();
+    const { user, updateProfile, changePassword, uploadAvatar, mustChangeWeakPassword } = useAuth();
     const { fontScale, setFontScale, increaseFontScale, decreaseFontScale, resetFontScale, currentOption } = useAccessibility();
     const [loading, setLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'permissions' | 'accessibility'>('profile');
+    const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'permissions' | 'accessibility'>(
+        mustChangeWeakPassword ? 'security' : 'profile'
+    );
+
+    useEffect(() => {
+        if (isOpen && mustChangeWeakPassword) {
+            setActiveTab('security');
+        }
+    }, [isOpen, mustChangeWeakPassword]);
 
     // Permissions State
     const [notifStatus, setNotifStatus] = useState<string>('default');
@@ -239,7 +248,8 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
     const handleChangePassword = async () => {
         if (newPassword !== confirmPassword) return toast.error('كلمة المرور وتأكيدها غير متطابقين');
-        if (newPassword.length < 6) return toast.error('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+        const pwCheck = validateStrongPassword(newPassword);
+        if (!pwCheck.valid) return toast.error(pwCheck.reason || 'كلمة المرور ضعيفة');
         if (newPassword === currentPassword) return toast.error('كلمة المرور الجديدة يجب أن تكون مختلفة عن الحالية');
 
         setLoading(true);
@@ -512,7 +522,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                             <div className="relative">
                                                 <input
                                                     type={showCurrentPassword ? "text" : "password"}
-                                                    maxLength={6}
+                                                    maxLength={64}
                                                     value={currentPassword}
                                                     onChange={(e) => setCurrentPassword(e.target.value)}
                                                     className="w-full bg-black/40 border border-white/10 rounded-xl pr-4 pl-12 py-3 text-white font-mono tracking-widest text-center focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-all shadow-inner placeholder:tracking-normal"
@@ -531,16 +541,16 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
                                         {/* New Password */}
                                         <div className="space-y-2">
-                                            <label className="text-white/60 text-xs font-bold px-1">كلمة المرور الجديدة</label>
+                                            <label className="text-white/60 text-xs font-bold px-1">كلمة المرور الجديدة (8 مراتب على الأقل، حرف ورمز)</label>
                                             <div className="relative">
                                                 <input
                                                     type={showNewPassword ? "text" : "password"}
-                                                    maxLength={6}
+                                                    maxLength={64}
                                                     value={newPassword}
                                                     onChange={(e) => setNewPassword(e.target.value)}
-                                                    className="w-full bg-black/40 border border-white/10 rounded-xl pr-4 pl-12 py-3 text-white font-mono tracking-widest text-center focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-all shadow-inner placeholder:tracking-normal"
+                                                    className="w-full bg-black/40 border border-white/10 rounded-xl pr-4 pl-12 py-3 text-white font-mono tracking-wider text-center focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-all shadow-inner placeholder:tracking-normal"
                                                     dir="ltr"
-                                                    placeholder="أدخل الرمز الجديد"
+                                                    placeholder="مثال: Karbala@2026"
                                                 />
                                                 <button
                                                     type="button"
@@ -558,7 +568,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                             <div className="relative">
                                                 <input
                                                     type={showConfirmPassword ? "text" : "password"}
-                                                    maxLength={6}
+                                                    maxLength={64}
                                                     value={confirmPassword}
                                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                                     className="w-full bg-black/40 border border-white/10 rounded-xl pr-4 pl-12 py-3 text-white font-mono tracking-widest text-center focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-all shadow-inner placeholder:tracking-normal"

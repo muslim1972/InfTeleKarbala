@@ -1,11 +1,14 @@
 
+import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/Card";
 import { Label } from "../../ui/Label";
 import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
 import { DepartmentSelector } from "../DepartmentSelector";
 import { cn } from "../../../lib/utils";
-import { Loader2, UserPlus, AlertCircle, Info } from "lucide-react";
+import { Loader2, UserPlus, AlertCircle, Info, Copy } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { generateStrongTempPassword, validateStrongPassword } from "../../../utils/passwordPolicy";
 
 interface TabAddEmployeeProps {
     formData: any;
@@ -24,6 +27,22 @@ export const TabAddEmployee = ({
     handleSaveEmployee,
     loading = false
 }: TabAddEmployeeProps) => {
+    useEffect(() => {
+        if (!formData.password || !validateStrongPassword(formData.password).valid) {
+            setFormData((prev: any) => ({ ...prev, password: generateStrongTempPassword() }));
+        }
+    }, []);
+
+    const handleCopyPassword = async () => {
+        if (!formData.password) return;
+        try {
+            await navigator.clipboard.writeText(formData.password);
+            toast.success("تم نسخ كلمة المرور المؤقتة");
+        } catch {
+            toast.error("تعذر النسخ التلقائي — يرجى نسخها يدوياً");
+        }
+    };
+
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full px-2 md:container md:mx-auto max-w-2xl">
             <Card className="w-full border shadow-sm">
@@ -368,22 +387,36 @@ export const TabAddEmployee = ({
                         />
                     </div>
 
-                    {/* Row 6: Password */}
+                    {/* Row 6: Password (مولدة عشوائياً للقراءة فقط) */}
                     <div className="grid gap-2">
                         <Label htmlFor="password" className="flex items-center gap-1 font-semibold">
-                            كلمة المرور المؤقتة (6 خانات كحد أدنى)
+                            كلمة المرور المؤقتة (مولّدة آلياً — 8+ مراتب، حرف ورمز)
                             <span className="text-red-500 font-bold">*</span>
                         </Label>
-                        <Input
-                            id="password"
-                            type="text"
-                            value={formData.password}
-                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                            placeholder="مثال: 103523 أو كلمة سر مخصصة"
-                            className={cn("font-mono text-left", (!formData.password || formData.password.length < 6) && "border-amber-300 dark:border-amber-700/50")}
-                            dir="ltr"
-                            autoComplete="off"
-                        />
+                        <div className="flex items-center gap-2">
+                            <Input
+                                id="password"
+                                type="text"
+                                readOnly
+                                value={formData.password || ""}
+                                className="font-mono text-left bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 cursor-not-allowed select-all"
+                                dir="ltr"
+                                autoComplete="off"
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleCopyPassword}
+                                className="shrink-0 flex items-center gap-1.5 px-3"
+                                title="نسخ كلمة المرور المؤقتة"
+                            >
+                                <Copy className="w-4 h-4" />
+                                <span>نسخ</span>
+                            </Button>
+                        </div>
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                            انسخ كلمة المرور وأرسلها للموظف الجديد بشكل آمن، وانصحه بتبديلها فوراً بعد الدخول إلى حسابه.
+                        </p>
                     </div>
 
                     {/* Bottom Save Action Button */}

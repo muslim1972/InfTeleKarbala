@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { useEmployeeSearch } from "./useEmployeeSearch";
 import { cleanText, cleanCertificate } from "../utils/profileUtils";
 import { isDeveloperLevel } from "../utils/permissions";
+import { validateStrongPassword } from "../utils/passwordPolicy";
 import { useSnapshots } from "../context/SnapshotContext";
 
 export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string) => void, detailsRef?: React.RefObject<HTMLDivElement>) => {
@@ -524,8 +525,9 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             return;
         }
 
-        if (!password || password.length < 6) {
-            toast.error("يرجى إدخال كلمة مرور مؤقتة لا تقل عن 6 خانات");
+        const pwCheck = validateStrongPassword(password || '');
+        if (!pwCheck.valid) {
+            toast.error(pwCheck.reason || "كلمة المرور المؤقتة غير مطابقة للضوابط الأمنية");
             return;
         }
 

@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.73"
-  last_updated: "2026-12-09"
+  version: "0.8.74"
+  last_updated: "2026-12-10"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4312,3 +4312,20 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   - كاش الحوافز [DisbursedIncentivesCard.tsx](file:///D:/InfTeleKarbala/src/components/features/DisbursedIncentivesCard.tsx) وكاش الإجازات [useLeavesData.ts](file:///D:/InfTeleKarbala/src/hooks/useLeavesData.ts) حتى لا تختفي البيانات عند التنقل بين التبويبات بلا إنترنت.
   - إغلاق تبويبة إدارة دوام الكادر الإشرافية [SupervisedDutyRoster.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedDutyRoster.tsx) في وضع عدم الاتصال برسالة هادئة دون إظهار أخطاء.
   - إضافة `enterOfflineReadMode()` في [AuthContext.tsx](file:///D:/InfTeleKarbala/src/context/AuthContext.tsx) وزر الدخول لوضع القراءة في [Login.tsx](file:///D:/InfTeleKarbala/src/pages/Login.tsx) عند تعذر الاتصال بالخادم (مع بقاء حماية `SEC-06` الكاملة عند توفر الاتصال).
+
+
+---
+
+### 2026-12-10 00:45 — الدفعة الأمنية الأولى (C1 / C8): تعطيل S3، تدوير كلمات 123456، حذف الحسابات التجريبية، وفرض سياسة كلمة المرور القوية (D182)
+
+1. **إغلاق ثغرة `C1` (S3 Protocol):**
+   - تعطيل `S3_PROTOCOL_ENABLED=false` في `supabase/docker/.env` و`docker-compose.yml`، وتدوير `S3_PROTOCOL_ACCESS_KEY_ID` و`S3_PROTOCOL_ACCESS_KEY_SECRET` بمفاتيح عشوائية جديدة وإعادة تشغيل `supabase-storage` (`/storage/v1/s3 -> 502`).
+2. **معالجة `C8` في قاعدة البيانات:**
+   - حذف الـ `16` حساباً تجريبياً (`تجريبي ...`) مع فك المراجع الأجنبية المرتبطة بها بأمان.
+   - تدوير كلمات مرور جميع الحسابات الحقيقية ذات كلمة `123456` (`52` حساباً) بكلمات عشوائية قوية وإسقاط جلساتها القديمة (`auth.sessions`, `auth.refresh_tokens`, `auth_revoked_at`).
+3. **سياسة كلمة المرور القوية في الواجهة:**
+   - إنشاء [passwordPolicy.ts](file:///D:/InfTeleKarbala/src/utils/passwordPolicy.ts) (8 مراتب على الأقل + حرف + رمز خاص) وتطبيقها في [SettingsModal.tsx](file:///D:/InfTeleKarbala/src/components/features/SettingsModal.tsx) (مع رفع `maxLength` من `6` إلى `64`) وفي [useEmployeeManager.ts](file:///D:/InfTeleKarbala/src/hooks/useEmployeeManager.ts).
+   - إبقاء الدخول متاحاً للكلمات الحالية مع تنبيه فوري في [AuthContext.tsx](file:///D:/InfTeleKarbala/src/context/AuthContext.tsx) و[AppHeader.tsx](file:///D:/InfTeleKarbala/src/components/layout/AppHeader.tsx) لتغيير الكلمة الضعيفة فوراً.
+   - تحديث [TabAddEmployee.tsx](file:///D:/InfTeleKarbala/src/components/admin/dashboard/TabAddEmployee.tsx) لتوليد كلمة مرور عشوائية للقراءة فقط بلون رمادي مع زر نسخ.
+4. **التحقق والنشر:**
+   - اجتياز `tsc` (`0` أخطاء)، و`verify-bricks.mjs --snapshot` (`495` ملفاً، تغطية `100%` `367/367`)، والنشر عبر `deploy-dist.ps1` (`SAME=380, DIFF=0, MISSING=0`).
