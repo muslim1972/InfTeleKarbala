@@ -1,9 +1,9 @@
 {
- "created": "2026-12-09T22:11:10.303Z",
+ "created": "2026-12-09T23:27:31.478Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "47b3e784ee6d"
+   "sha": "9c9e304a27ae"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -1195,7 +1195,7 @@
   },
   "src/features/training/components/TraineeExamSession.tsx": {
    "brick": "FE-TRN-01",
-   "sha": "17170b76fcf6"
+   "sha": "df87b92d6d4a"
   },
   "src/features/training/components/TraineeExamTab.tsx": {
    "brick": "FE-TRN-01",
@@ -1223,11 +1223,11 @@
   },
   "src/features/training/hooks/useTrainingData.ts": {
    "brick": "FE-TRN-01",
-   "sha": "2ae35ca74db9"
+   "sha": "d5ae42451ddf"
   },
   "src/features/training/types.ts": {
    "brick": "FE-TRN-01",
-   "sha": "888d41370af9"
+   "sha": "0cdf5ec0c6be"
   },
   "src/hooks/useChatSettings.ts": {
    "brick": "FE-COM-01",
@@ -1968,6 +1968,10 @@
   "supabase/migrations/20261210010000_sec_c5_to_c26_hardening.sql": {
    "brick": "BE-MIG-01",
    "sha": "54efedb51174"
+  },
+  "supabase/migrations/20261210023000_sec_c15_c20_c25_hardening.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "45ca724f619b"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

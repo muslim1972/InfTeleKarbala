@@ -23,12 +23,13 @@ export const TraineeExamSession = ({
 }: TraineeExamSessionProps) => {
     const { theme } = useTheme();
     const isDark = theme === 'dark';
-    const { saveTrainingResult } = useTrainingData();
+    const { submitTrainingExam } = useTrainingData();
 
     const [answers, setAnswers] = useState<(number | null)[]>(() => new Array(questions.length).fill(null));
     const [submitted, setSubmitted] = useState(false);
     const [score, setScore] = useState(0);
     const [saving, setSaving] = useState(false);
+    const [correctAnswersMap, setCorrectAnswersMap] = useState<Record<number, number>>({});
 
     // Timer
     const totalSeconds = durationMinutes * 60;
@@ -75,31 +76,37 @@ export const TraineeExamSession = ({
         if (submitted) return;
         if (timerRef.current) clearInterval(timerRef.current);
 
-        let correct = 0;
-        questions.forEach((q, i) => {
-            if (answers[i] === q.correctIndex) correct++;
-        });
-        
-        // احتساب النتيجة: نقطتان لكل إجابة صحيحة
-        const finalScore = correct * 2;
-        setScore(finalScore);
-
         setSaving(true);
         const elapsedExactSeconds = (performance.now() - startTimestampRef.current) / 1000;
         setExactDuration(elapsedExactSeconds);
 
-        const success = await saveTrainingResult({
+        const payloadAnswers = questions.map((q, i) => ({
+            question_id: q.id || '',
+            selected_answer: answers[i] !== null ? q.options[answers[i] as number] ?? null : null,
+        }));
+
+        const res = await submitTrainingExam({
             student_id: student.id,
-            score: finalScore,
-            total_questions: questions.length, // سيبقى 50 للاحتفاظ بعدد الأسئلة
             attempt_number: currentAttempt,
             started_at: startedAtRef.current,
             duration_seconds: Number(elapsedExactSeconds.toFixed(2)),
-            exam_details: { questions, answers }
+            answers: payloadAnswers,
         });
         setSaving(false);
 
-        if (!success) return;
+        if (!res.success) return;
+        setScore(res.score ?? 0);
+        if (res.review) {
+            const nextMap: Record<number, number> = {};
+            questions.forEach((q, idx) => {
+                const item = res.review?.[idx];
+                if (item?.correct_answer) {
+                    const correctIdx = q.options.indexOf(item.correct_answer);
+                    if (correctIdx >= 0) nextMap[idx] = correctIdx;
+                }
+            });
+            setCorrectAnswersMap(nextMap);
+        }
         setSubmitted(true);
         scrollToTop();
     }
@@ -198,7 +205,8 @@ export const TraineeExamSession = ({
                     </h4>
                     {questions.map((q, i) => {
                         const userAnswer = answers[i];
-                        const isCorrect = userAnswer === q.correctIndex;
+                        const resolvedCorrectIndex = correctAnswersMap[i] ?? q.correctIndex;
+                        const isCorrect = resolvedCorrectIndex !== undefined && userAnswer === resolvedCorrectIndex;
                         return (
                             <div key={i} className={cn(
                                 "rounded-xl border p-4",
@@ -219,9 +227,9 @@ export const TraineeExamSession = ({
                                     {q.options.map((opt, j) => (
                                         <div key={j} className={cn(
                                             "text-xs px-2 py-1 rounded-lg",
-                                            j === q.correctIndex
+                                            j === resolvedCorrectIndex
                                                 ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold"
-                                                : j === userAnswer && j !== q.correctIndex
+                                                : j === userAnswer && j !== resolvedCorrectIndex
                                                     ? "bg-red-500/20 text-red-700 dark:text-red-300 line-through"
                                                     : isDark ? "text-white/50" : "text-slate-500"
                                         )}>

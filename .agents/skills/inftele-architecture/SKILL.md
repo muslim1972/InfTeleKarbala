@@ -4356,3 +4356,22 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 5. **التحقق والنشر:**
    - اجتياز `tsc` (بلا أخطاء في الملفات المعدلة)، وبناء `npm run build`، وتحديث `verify-bricks.mjs --snapshot` (`496` ملفاً، تغطية `100%` `367/367`)، والنشر عبر `deploy-dist.ps1` (`SAME=380, DIFF=0, MISSING=0`).
    - اجتياز `verify-cyber-attacks.mjs` (`21/21`) و`verify-traffic-governance.mjs --live` (`5` فحوصات ناجحة، `0` أخطاء حرجة).
+
+
+---
+
+### 2026-12-10 02:35 — الدفعة الأمنية الختامية للبرمجيات وقاعدة البيانات (`C15`, `C20`, `C25` + إصلاح `admin_role` لحساب الكيوسك) (D184)
+
+1. **إغلاق ثغرة `C15` (`gen_salt` و`search_path`):**
+   - تحديث `admin_set_kiosk_password` بـ `SET search_path TO 'public', 'extensions', 'pg_temp'` واستخدام `extensions.crypt` و`extensions.gen_salt`.
+2. **إغلاق ثغرة `C20` (البصمة وتغيير كلمة المرور):**
+   - تصفير `admin_role` من حساب `kiosk` (`UPDATE public.profiles SET admin_role = NULL WHERE role IN ('kiosk', 'visitor')`)، ومنع عدّ حسابات الخدمة كمشرفين في `submit_attendance_record_secure`.
+   - حظر الموظف العادي من استدعاء `submit_attendance_record_secure` مباشرةً، ومنع `mass-assign` للحقول الحساسة (`department_id`, `work_schedule_id`, `admin_notes`, `overtime_minutes`, `check_out_is_virtual`) واشتقاق التشكيل من `profiles`.
+   - تفعيل GUC داخلي آمن `app.trusted_password_rpc` داخل `secure_change_password` والسماح بتحديث حقول كلمة المرور لنفس المستخدم في `protect_profile_privileged_columns` لإصلاح خطأ `403` للموظف العادي.
+3. **إغلاق ثغرة `C25` (التدريب الصيفي والتقييم الخادمي):**
+   - إسقاط السياسات التراثية المفتوحة على `summer_training_students` وتفعيل RLS على `summer_training_questions` وحصر `create_training_student` بالمشرفين المخوّلين فقط مع عزل المحافظة.
+   - خلط الخيارات خادمياً في `get_random_training_questions()` لإخفاء الإجابة الصحيحة عن المتصفح، وإنشاء دالة `submit_training_exam` للتقييم والحفظ على الخادم، وتحديث [types.ts](file:///d:/InfTeleKarbala/src/features/training/types.ts)، [useTrainingData.ts](file:///d:/InfTeleKarbala/src/features/training/hooks/useTrainingData.ts)، و[TraineeExamSession.tsx](file:///d:/InfTeleKarbala/src/features/training/components/TraineeExamSession.tsx).
+4. **ترقية `OPS-04` (`verify-cyber-attacks.mjs`) إلى `22` فحصاً حياً:**
+   - إضافة الفحص `22` للتحقق الحتمي من `C15`, `C20`, `C25`، وإلزام كشف أي `ERROR:` في ناتج SQL، وتسجيل `submit_training_exam` في `BE-TRN-01` ضمن [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).
+5. **ما تبقى في طبقة البنية التحتية للـ VPS/الحافة (خارج الكود):**
+   - ترقية حاويات `Kong 3.9.1` و`Storage 1.60.4` (`C2/C3/C9/C14` — علماً أن منفذ `S3` معطل حالياً)، تعطيل `TLS 1.0/1.1` وتغطية `band` في شهادة البروكسي الأمامي، وتفعيل `SMTP` حقيقي لـ `GoTrue` أو إبقاء مسار الاستعادة معطلاً (`C17`).

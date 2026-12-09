@@ -550,7 +550,91 @@ async function runAttackSuite() {
     detail: `rollback=${rbOk} | legacyPolicies=${dbData.legacy_permissive_policies_count} | leaveTrig=${dbData.leave_trigger_exists} | tables=${dbData.missing_tables_recreated}/3 | anonRpcs=${dbData.anon_blocked_on_admin_rpcs}`
   });
 
-  // ترتيب النتائج حسب الرقم التسلسلي 1 - 21
+  // الفحص 22: التحقق الحتمي من إغلاق C15 (gen_salt) وC20 (تغيير كلمة المرور + منع الكود الوهمي) وC25 (التدريب الصيفي)
+  const c15c20c25ProbeSql = `
+    BEGIN;
+    DO $$
+    DECLARE
+      v_emp uuid;
+      v_kiosk uuid;
+      v_admin uuid;
+      v_caught_att boolean := false;
+      v_caught_wrong_kiosk boolean := false;
+      v_caught_trn boolean := false;
+      v_pw_ok boolean := false;
+      v_kiosk_pw_res jsonb;
+      v_q_rls boolean := false;
+      v_stu_legacy int := 0;
+    BEGIN
+      SELECT id INTO v_emp FROM public.profiles WHERE role = 'user' AND admin_role IS NULL AND COALESCE(is_training_supervisor, false) = false LIMIT 1;
+      SELECT id INTO v_kiosk FROM public.profiles WHERE role = 'kiosk' LIMIT 1;
+      SELECT id INTO v_admin FROM public.profiles WHERE admin_role = 'developer' LIMIT 1;
+
+      -- 1) C15: admin_set_kiosk_password works without gen_salt error (rolled back)
+      PERFORM set_config('request.jwt.claim.sub', v_admin::text, true);
+      PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+      v_kiosk_pw_res := public.admin_set_kiosk_password('TempTest#2026!');
+      IF NOT COALESCE((v_kiosk_pw_res->>'success')::boolean, false) THEN
+        RAISE EXCEPTION 'C15_KIOSK_PW_FAILED: %', v_kiosk_pw_res;
+      END IF;
+
+      -- 2) C20a: regular user CAN call secure_change_password without trigger 403 (rolled back)
+      PERFORM set_config('request.jwt.claim.sub', v_emp::text, true);
+      PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+      v_pw_ok := public.secure_change_password('UserStrong#2026!');
+      IF NOT v_pw_ok THEN RAISE EXCEPTION 'C20_SECURE_CHANGE_PW_FAILED'; END IF;
+
+      -- 3) C20b: regular user CANNOT call submit_attendance_record_secure directly
+      BEGIN
+        PERFORM public.submit_attendance_record_secure(v_emp, NULL, '{"status":"present"}'::jsonb, 'WRONG-CODE');
+      EXCEPTION WHEN OTHERS THEN
+        v_caught_att := true;
+      END;
+      IF NOT v_caught_att THEN RAISE EXCEPTION 'C20_ATTENDANCE_USER_NOT_BLOCKED'; END IF;
+
+      -- 4) C20c: kiosk CANNOT submit with WRONG-CODE
+      PERFORM set_config('request.jwt.claim.sub', v_kiosk::text, true);
+      PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+      BEGIN
+        PERFORM public.submit_attendance_record_secure(v_emp, NULL, '{"status":"present"}'::jsonb, 'WRONG-CODE');
+      EXCEPTION WHEN OTHERS THEN
+        v_caught_wrong_kiosk := true;
+      END;
+      IF NOT v_caught_wrong_kiosk THEN RAISE EXCEPTION 'C20_WRONG_KIOSK_CODE_NOT_BLOCKED'; END IF;
+
+      -- 5) C25: regular user CANNOT call create_training_student
+      PERFORM set_config('request.jwt.claim.sub', v_emp::text, true);
+      PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+      BEGIN
+        PERFORM public.create_training_student('Test', 'test_unauth_1', 'Pass#1234', 'Uni', 'Loc', 'Trn', v_emp);
+      EXCEPTION WHEN OTHERS THEN
+        v_caught_trn := true;
+      END;
+      IF NOT v_caught_trn THEN RAISE EXCEPTION 'C25_CREATE_STUDENT_NOT_BLOCKED'; END IF;
+
+      -- 6) C25b: summer_training_questions RLS enabled & no legacy permissive policies on summer_training_students
+      SELECT relrowsecurity INTO v_q_rls FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = 'summer_training_questions';
+      IF NOT COALESCE(v_q_rls, false) THEN RAISE EXCEPTION 'C25_QUESTIONS_RLS_DISABLED'; END IF;
+
+      SELECT count(*) INTO v_stu_legacy FROM pg_policies WHERE schemaname = 'public' AND tablename = 'summer_training_students' AND policyname IN ('Enable all for auth', 'Enable read access for auth and anon', 'Enable read access for authenticated users only', 'isolate_students_by_gov');
+      IF v_stu_legacy > 0 THEN RAISE EXCEPTION 'C25_LEGACY_STUDENT_POLICIES_EXIST'; END IF;
+    END $$;
+    SELECT 'C15_C20_C25_PROBES_OK';
+    ROLLBACK;
+  `;
+  const c22Res = runVpsSql(c15c20c25ProbeSql);
+  const pass22 = c22Res.success && !(c22Res.data || '').includes('ERROR:') && (c22Res.data || '').includes('C15_C20_C25_PROBES_OK');
+  results.push({
+    id: 22,
+    name: 'إغلاق C15 (gen_salt) وC20 (البصمة/كلمة المرور) وC25 (التدريب)',
+    role: 'موظف عادي / كيوسك / مشرف',
+    target: 'admin_set_kiosk_password, secure_change_password, attendance, training',
+    status: pass22 ? 'PROTECTED' : 'FAILED',
+    pass: pass22,
+    detail: pass22 ? 'gen_salt=OK | userPwChange=OK | wrongKiosk=403 | trnBlocked=true' : (c22Res.error || 'FAILED')
+  });
+
+  // ترتيب النتائج حسب الرقم التسلسلي 1 - 22
   results.sort((a, b) => a.id - b.id);
 
   // ─── طباعة جدول النتائج ───

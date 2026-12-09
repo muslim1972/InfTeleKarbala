@@ -114,24 +114,11 @@ export function useTrainingData() {
             if (error) throw error;
             if (!data || data.length === 0) return [];
 
-            return data.map((row: any) => {
-                const question = row.question_text;
-                const correctAnswer = row.option_1; // دائماً الإجابة الصحيحة هي الأولى من قاعدة البيانات
-                const options = [row.option_1, row.option_2, row.option_3, row.option_4];
-
-                // Fisher-Yates shuffle لخلط الخيارات
-                const shuffledOptions = [...options];
-                for (let i = shuffledOptions.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [shuffledOptions[i], shuffledOptions[j]] = [shuffledOptions[j], shuffledOptions[i]];
-                }
-
-                return {
-                    question,
-                    options: shuffledOptions,
-                    correctIndex: shuffledOptions.indexOf(correctAnswer),
-                };
-            });
+            return data.map((row: any) => ({
+                id: row.id,
+                question: row.question_text,
+                options: [row.option_1, row.option_2, row.option_3, row.option_4],
+            }));
         } catch (err) {
             console.error('فشل تحميل الأسئلة من قاعدة البيانات:', err);
             return [];
@@ -193,6 +180,38 @@ export function useTrainingData() {
         } catch (err) {
             console.error('فشل حذف المتدرب:', err);
             return false;
+        }
+    }, []);
+
+    // ── تسليم وتصحيح نتيجة الاختبار على الخادم (C25) ──
+    const submitTrainingExam = useCallback(async (params: {
+        student_id: string;
+        attempt_number: number;
+        started_at: string;
+        duration_seconds: number;
+        answers: { question_id: string; selected_answer: string | null }[];
+    }): Promise<{
+        success: boolean;
+        score?: number;
+        review?: { question_id: string; correct_answer: string | null; is_correct: boolean }[];
+    }> => {
+        try {
+            const { data, error } = await supabase.rpc('submit_training_exam', {
+                p_student_id: params.student_id,
+                p_attempt_number: params.attempt_number,
+                p_started_at: params.started_at,
+                p_duration_seconds: params.duration_seconds,
+                p_answers: params.answers,
+            });
+            if (error) throw error;
+            return {
+                success: true,
+                score: data?.score ?? 0,
+                review: Array.isArray(data?.review) ? data.review : [],
+            };
+        } catch (err: any) {
+            console.error('فشل تصحيح وحفظ النتيجة:', err);
+            return { success: false };
         }
     }, []);
 
@@ -309,6 +328,7 @@ export function useTrainingData() {
         fetchStudents,
         createStudent,
         deleteStudent,
+        submitTrainingExam,
         saveTrainingResult,
         fetchResults,
         fetchAttemptDetails,

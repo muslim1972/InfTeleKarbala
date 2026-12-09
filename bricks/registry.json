@@ -718,7 +718,8 @@
         "get_active_training_poll",
         "get_random_training_questions",
         "get_training_supervisors",
-        "set_training_supervisor"
+        "set_training_supervisor",
+        "submit_training_exam"
       ],
       "tables": [
         "summer_training_questions",

@@ -35,11 +35,12 @@ export function calculateGrade(percentage: number): ExamGrade {
 
 /** سؤال MCQ واحد */
 export interface MCQQuestion {
+    id?: string;
     question: string;
     /** الخيارات الأربعة (مخلوطة الترتيب) */
     options: string[];
     /** فهرس الإجابة الصحيحة بعد الخلط */
-    correctIndex: number;
+    correctIndex?: number;
 }
 
 /** بيانات طالب متدرب */
