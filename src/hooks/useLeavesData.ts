@@ -18,36 +18,47 @@ interface LeavesData {
 async function fetchLeavesData(userId: string, year: number): Promise<LeavesData> {
     const cacheKey = `leaves_${userId}_${year}`;
 
-    // محاولة جلب من الكاش
+    // محاولة جلب من الكاش أولاً أو عند عدم الاتصال
     const cached = await cacheManager.get<LeavesData>(cacheKey);
-    if (cached) {
+    if (cached && (typeof navigator === 'undefined' || !navigator.onLine)) {
         return cached;
     }
 
-    // جلب الإجازات وإجمالي الاستخدام بالتوازي
-    const [leavesResult, lifetimeResult] = await Promise.all([
-        supabase
-            .from('leaves_details')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('year', year)
-            .order('start_date', { ascending: false }),
+    try {
+        // جلب الإجازات وإجمالي الاستخدام بالتوازي
+        const [leavesResult, lifetimeResult] = await Promise.all([
+            supabase
+                .from('leaves_details')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('year', year)
+                .order('start_date', { ascending: false }),
 
-        supabase.rpc('get_lifetime_leaves_usage', { target_user_id: userId })
-    ]);
+            supabase.rpc('get_lifetime_leaves_usage', { target_user_id: userId })
+        ]);
 
-    const data: LeavesData = {
-        leavesList: leavesResult.data || [],
-        lifetimeUsage: {
-            regular: lifetimeResult.data?.total_regular_days || 0,
-            sick: lifetimeResult.data?.total_sick_days || 0
+        if (leavesResult.error || lifetimeResult.error) {
+            if (cached) return cached;
         }
-    };
 
-    // حفظ في الكاش
-    await cacheManager.set(cacheKey, data);
+        const data: LeavesData = {
+            leavesList: leavesResult.data || [],
+            lifetimeUsage: {
+                regular: lifetimeResult.data?.total_regular_days || 0,
+                sick: lifetimeResult.data?.total_sick_days || 0
+            }
+        };
 
-    return data;
+        // لا نستبدل الكاش ببيانات فارغة ناتجة عن خطأ شبكة
+        if (!leavesResult.error && !lifetimeResult.error) {
+            await cacheManager.set(cacheKey, data);
+        }
+
+        return data;
+    } catch {
+        if (cached) return cached;
+        return { leavesList: [], lifetimeUsage: { regular: 0, sick: 0 } };
+    }
 }
 
 /**

@@ -59,6 +59,7 @@ interface AuthContextType {
   loading: boolean;
   isOfflineMode: boolean;
   offlineCachedAt: number | null;
+  enterOfflineReadMode: () => Promise<boolean>;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   loginAsVisitor: () => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -73,6 +74,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isOfflineMode: false,
   offlineCachedAt: null,
+  enterOfflineReadMode: async () => false,
   login: async () => ({ success: false }),
   loginAsVisitor: async () => ({ success: false }),
   logout: async () => { },
@@ -766,8 +768,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const enterOfflineReadMode = async (): Promise<boolean> => {
+    const snap = await getOfflineProfileSnapshot();
+    if (!snap) return false;
+    setUser(snap.user);
+    setGisStorageOwner(snap.user.id);
+    setIsOfflineMode(true);
+    setOfflineCachedAt(snap.cachedAt);
+    return true;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
+    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, enterOfflineReadMode, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
       {!loading && children}
     </AuthContext.Provider>
   );

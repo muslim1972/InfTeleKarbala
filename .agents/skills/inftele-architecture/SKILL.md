@@ -4307,3 +4307,8 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - عرض شريط تنبيه وضع عدم الاتصال في [AppHeader.tsx](file:///D:/InfTeleKarbala/src/components/layout/AppHeader.tsx) يوجّه الموظف للبصمة عبر الجهاز الجداري.
 3. **التحقق والنشر:**
    - اجتياز `tsc` (`0` أخطاء)، و`verify-bricks.mjs --snapshot` (`494` ملفاً، تغطية `100%` `366/366`)، والنشر عبر `deploy-dist.ps1` (`SAME=380, DIFF=0, MISSING=0`)، واجتياز `verify-cyber-attacks.mjs` (`18/18`) و`verify-traffic-governance.mjs --live` (`0` أخطاء حرجة).
+
+- **تحسينات الأوفلاين الميدانية (2026-12-09):**
+  - كاش الحوافز [DisbursedIncentivesCard.tsx](file:///D:/InfTeleKarbala/src/components/features/DisbursedIncentivesCard.tsx) وكاش الإجازات [useLeavesData.ts](file:///D:/InfTeleKarbala/src/hooks/useLeavesData.ts) حتى لا تختفي البيانات عند التنقل بين التبويبات بلا إنترنت.
+  - إغلاق تبويبة إدارة دوام الكادر الإشرافية [SupervisedDutyRoster.tsx](file:///D:/InfTeleKarbala/src/features/attendance/components/SupervisedDutyRoster.tsx) في وضع عدم الاتصال برسالة هادئة دون إظهار أخطاء.
+  - إضافة `enterOfflineReadMode()` في [AuthContext.tsx](file:///D:/InfTeleKarbala/src/context/AuthContext.tsx) وزر الدخول لوضع القراءة في [Login.tsx](file:///D:/InfTeleKarbala/src/pages/Login.tsx) عند تعذر الاتصال بالخادم (مع بقاء حماية `SEC-06` الكاملة عند توفر الاتصال).

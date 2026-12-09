@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { cacheManager } from '../../cache/CacheManager';
 import { useTheme } from '../../context/ThemeContext';
 import { Coins, Loader2, Sparkles } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -31,9 +32,16 @@ export const DisbursedIncentivesCard = ({ userId, jobNumber, employeeName }: Dis
         }
 
         let isMounted = true;
+        const cacheKey = `incentives_payouts_${userId || jobNumber?.trim()}`;
         const fetchPayouts = async () => {
             setLoading(true);
             try {
+                if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                    const cached = await cacheManager.get<PayoutRow[]>(cacheKey);
+                    if (cached && isMounted) setPayouts(cached);
+                    return;
+                }
+
                 let query = supabase
                     .from('official_incentive_payouts')
                     .select('id, year, month, month_label, amount, total_points')
@@ -49,9 +57,14 @@ export const DisbursedIncentivesCard = ({ userId, jobNumber, employeeName }: Dis
                 const { data, error } = await query;
                 if (!error && data && isMounted) {
                     setPayouts(data);
+                    await cacheManager.set(cacheKey, data);
+                } else if (error) {
+                    const cached = await cacheManager.get<PayoutRow[]>(cacheKey);
+                    if (cached && isMounted) setPayouts(cached);
                 }
             } catch {
-                // تجاهل أخطاء الشبكة العابرة بصمت
+                const cached = await cacheManager.get<PayoutRow[]>(cacheKey);
+                if (cached && isMounted) setPayouts(cached);
             } finally {
                 if (isMounted) setLoading(false);
             }

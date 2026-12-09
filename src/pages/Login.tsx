@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useGovernorate } from "../context/GovernorateContext";
-import { Loader2, LogIn, User, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
+import { Loader2, LogIn, User, Eye, EyeOff, CheckCircle, AlertCircle, WifiOff } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { ThemeToggleFloating } from "../components/ui/ThemeToggleFloating";
 import { TraineeLoginPage } from "../features/training/components/TraineeLoginPage";
 import { GraduationCap } from "lucide-react";
 import { governorateName, DEFAULT_GOVERNORATE } from "../constants/governorates";
+import { getOfflineProfileSnapshot } from "../utils/offlineReadCache";
 
 export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
   const { activeGovernorate, setActiveGovernorate } = useGovernorate();
@@ -36,18 +37,42 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     error?: string;
   } | null>(null);
 
-  const { login, loginAsVisitor, forgotPassword } = useAuth();
+  const { login, loginAsVisitor, forgotPassword, isOfflineMode, enterOfflineReadMode } = useAuth();
   const { theme } = useTheme();
+  const [offlineSnapName, setOfflineSnapName] = useState<string | null>(null);
+  const [networkUnavailable, setNetworkUnavailable] = useState(false);
+
+  useEffect(() => {
+    void getOfflineProfileSnapshot().then((snap) => {
+      if (snap?.user?.full_name) {
+        setOfflineSnapName(snap.user.full_name);
+      }
+    });
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setNetworkUnavailable(true);
+      setError("أنت غير متصل بالإنترنت حالياً؛ يتعذر التحقق من كلمة المرور.");
+      setLoading(false);
+      return;
+    }
+
     const result = await login(username, password);
 
     if (!result.success) {
-      setError("اسم المستخدم أو كلمة المرور غير صحيحة");
+      const errText = String(result.error || '');
+      const isNetFail = errText.includes('Failed to fetch') || errText.includes('Network') || errText.includes('انتهت') || errText.includes('الاتصال');
+      if (isNetFail) {
+        setNetworkUnavailable(true);
+        setError("تعذر الاتصال بالخادم حالياً.");
+      } else {
+        setError("اسم المستخدم أو كلمة المرور غير صحيحة");
+      }
     }
     setLoading(false);
   };
@@ -243,6 +268,18 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                 <LogIn className="w-5 h-5" />
               </>}
             </button>
+
+            {/* Offline Read-Only Entry */}
+            {offlineSnapName && (isOfflineMode || networkUnavailable) && (
+              <button
+                type="button"
+                onClick={() => void enterOfflineReadMode()}
+                className="w-full bg-amber-500/90 hover:bg-amber-600 text-white font-bold py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98] border border-amber-300/30"
+              >
+                <WifiOff className="w-5 h-5 shrink-0" />
+                <span className="truncate">عرض بيانات {offlineSnapName} بدون اتصال (للقراءة فقط)</span>
+              </button>
+            )}
 
             {/* Visitor Login Button */}
             <button

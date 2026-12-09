@@ -15,10 +15,12 @@ import {
   Printer,
   RotateCcw,
   Calendar,
-  Search
+  Search,
+  WifiOff
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
+import { useAuth } from '../../../context/AuthContext';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 import EmployeeRosterModal from './EmployeeRosterModal';
 import { SupervisedEmployeeReportModal } from './SupervisedEmployeeReportModal';
@@ -54,6 +56,7 @@ const ARABIC_MONTHS = [
 ];
 
 export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user }) => {
+  const { isOfflineMode } = useAuth();
   const [loading, setLoading] = useState(true);
   const [managedDepts, setManagedDepts] = useState<ManagedDepartment[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>('');
@@ -135,6 +138,10 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   // 1. جلب التشكيلات التي يكون المستخدم مسؤولاً عنها أو بديلاً لها
   const loadManagedDepartments = useCallback(async () => {
     if (!user?.id) return;
+    if (isOfflineMode || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const { data, error } = await supabase
@@ -161,7 +168,7 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, isOfflineMode]);
 
   // 2. جلب جداول الدوام المعتمدة
   const loadWorkSchedules = useCallback(async () => {
@@ -318,6 +325,18 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
     setMonthDropdownOpen(false);
     setEmpDropdownOpen(false);
   };
+
+  if (isOfflineMode) {
+    return (
+      <div className="bg-white dark:bg-slate-800 rounded-2xl p-8 text-center shadow-sm border border-amber-200/70 dark:border-amber-800/40">
+        <WifiOff className="w-10 h-10 text-amber-500 mx-auto mb-2" />
+        <h3 className="text-base font-bold text-slate-800 dark:text-white mb-1">الإدارة الإشرافية تتطلب اتصالاً بالإنترنت</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          إدارة دوام الكادر وتعديل الشفتات متاحة فقط عند الاتصال بالخادم؛ يمكنك الاطلاع على بياناتك الشخصية في وضع عدم الاتصال.
+        </p>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
