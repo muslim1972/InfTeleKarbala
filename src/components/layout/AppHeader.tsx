@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { User, Power, Settings, Sun, Moon, History, MapPin, Lock } from "lucide-react";
+import { User, Power, Settings, Sun, Moon, History, MapPin, Lock, WifiOff } from "lucide-react";
 import { GlassCard } from "../ui/GlassCard";
 import { useAuth } from "../../context/AuthContext";
 import { useSnapshots } from "../../context/SnapshotContext";
@@ -31,7 +31,7 @@ const SCALE_CYCLE_LABEL: Record<FontScale, string> = {
 };
 
 export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName = false, onBack }: AppHeaderProps) => {
-    const { user, logout } = useAuth();
+    const { user, logout, isOfflineMode, offlineCachedAt } = useAuth();
     const { activeSnapshot, historicalSnapshot, isHistorical } = useSnapshots();
     const { activeGovernorate, setActiveGovernorate, canChangeGovernorate, availableGovernorates } = useGovernorate();
     const { theme, toggleTheme } = useTheme();
@@ -269,6 +269,16 @@ export const AppHeader = ({ bottomContent, stickySubHeader, title, showUserName 
                             </div>
                         </div>
                     </div>
+
+                    {isOfflineMode && (
+                        <div className="mt-1 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1.5 text-center">
+                            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                                وضع عدم الاتصال — البيانات للعرض فقط
+                                {offlineCachedAt ? ` (آخر مزامنة ${new Date(offlineCachedAt).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })})` : ''}. للبصمة: توجه للجهاز الجداري.
+                            </span>
+                        </div>
+                    )}
 
                     {bottomContent && (
                         <div className="mt-1 pt-1 border-t border-white/10 w-full animate-in fade-in slide-in-from-top-1 duration-200 overflow-visible relative">

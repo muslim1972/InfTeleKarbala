@@ -41,7 +41,7 @@ export const initializeOneSignal = (): Promise<void> => {
             appId: APP_ID,
             allowLocalhostAsSecureOrigin: true,
             serviceWorkerParam: { scope: '/' },
-            serviceWorkerPath: 'OneSignalSDKWorker.js',
+            serviceWorkerPath: 'sw.js',
           });
           isInitialized = true;
         }
@@ -59,7 +59,7 @@ export const initializeOneSignal = (): Promise<void> => {
         appId: APP_ID,
         allowLocalhostAsSecureOrigin: true,
         serviceWorkerParam: { scope: '/' },
-        serviceWorkerPath: 'OneSignalSDKWorker.js',
+        serviceWorkerPath: 'sw.js',
       })
         .then(() => {
           isInitialized = true;

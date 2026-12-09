@@ -1,11 +1,46 @@
 import { resolve } from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 import packageJson from './package.json'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      manifest: false,
+      injectManifest: {
+        globPatterns: [
+          'index.html',
+          'manifest.json',
+          'icon-192.png',
+          'icon-512.png',
+          'favicon.ico',
+          'assets/*.js',
+          'assets/*.css',
+          'assets/*-arabic-*.woff2',
+        ],
+        globIgnores: [
+          '**/vendor-pdf*',
+          '**/vendor-excel*',
+          '**/vendor-html2pdf*',
+          '**/vendor-face-api*',
+          '**/FiberSimulator*',
+          '**/vendor-livekit*',
+          '**/vendor-katex*',
+          '**/KioskPage*',
+          '**/kioskService*',
+        ],
+        maximumFileSizeToCacheInBytes: 1500 * 1024,
+      },
+    }),
+  ],
   // إزالة console.log و debugger من الإنتاج مع إبقاء console.error و console.warn
   esbuild: {
     pure: ['console.log', 'console.info', 'console.debug'],

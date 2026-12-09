@@ -40,15 +40,19 @@ async function fetchEmployeeData(userId: string): Promise<EmployeeFinancialData>
             .eq('user_id', userId)
     ]);
 
-    if (financialResult.error) {
-        console.error('Error fetching financial_records:', financialResult.error);
-        throw new Error('فشل جلب البيانات المالية');
-    }
-    if (adminResult.error) {
-        console.error('Error fetching administrative_summary:', adminResult.error);
-        throw new Error('فشل جلب البيانات الإدارية');
-    }
-    if (yearlyResult.error) {
+    if (financialResult.error || adminResult.error || yearlyResult.error) {
+        const cachedFallback = await cacheManager.get<EmployeeFinancialData>(`${CACHE_CONFIG.FINANCIAL_KEY}${userId}`);
+        if (cachedFallback) {
+            return cachedFallback;
+        }
+        if (financialResult.error) {
+            console.error('Error fetching financial_records:', financialResult.error);
+            throw new Error('فشل جلب البيانات المالية');
+        }
+        if (adminResult.error) {
+            console.error('Error fetching administrative_summary:', adminResult.error);
+            throw new Error('فشل جلب البيانات الإدارية');
+        }
         console.error('Error fetching yearly_records:', yearlyResult.error);
         throw new Error('فشل جلب البيانات السنوية');
     }
@@ -58,6 +62,8 @@ async function fetchEmployeeData(userId: string): Promise<EmployeeFinancialData>
         adminData: adminResult.data || null,
         yearlyData: yearlyResult.data || []
     };
+
+    await cacheManager.set(`${CACHE_CONFIG.FINANCIAL_KEY}${userId}`, data);
 
     return data;
 }

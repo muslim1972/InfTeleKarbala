@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.72"
-  last_updated: "2026-12-08"
+  version: "0.8.73"
+  last_updated: "2026-12-09"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4291,3 +4291,19 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 5. **التحقق والنشر:**
    - اجتياز `verify-bricks.mjs --snapshot` (`492` ملفاً، تغطية `100%` `364/364`)، واجتياز `tsc` بلا أخطاء في الملفات المعدلة، وبناء `npm run build`، والنشر عبر `deploy-dist.ps1` (`SAME=379, DIFF=0, MISSING=0`).
    - اجتياز محرك الهجمات السيبرانية `verify-cyber-attacks.mjs` (`15/15 BLOCKED/PROTECTED/SECURED/REVOKED`) ومحرك حوكمة الترافيك `verify-traffic-governance.mjs --live` (`0` أخطاء حرجة).
+
+
+---
+
+### 2026-12-09 16:40 — تفعيل PWA Offline الآمن (منع `ERR_CONNECTION_CLOSED` مع عرض القراءة المقيّد بالحساب) (D181)
+
+1. **عامل الخدمة المحصّن ([sw.ts](file:///D:/InfTeleKarbala/src/sw.ts) + [vite.config.ts](file:///D:/InfTeleKarbala/vite.config.ts)):**
+   - اعتماد `vite-plugin-pwa` بوضع `injectManifest` مع استيراد `OneSignalSDK.sw.js` داخل `src/sw.ts` وتوحيد `serviceWorkerPath: 'sw.js'` في [OneSignalService.ts](file:///D:/InfTeleKarbala/src/services/notifications/OneSignalService.ts) لمنع أي تعارض مع إشعارات الدفع.
+   - حصر `precache` في الغلاف الأساسي فقط (`114` ملفاً = `4.92 MB` خام / `~1.3 MB` مضغوطاً) واستبعاد الحزم الثقيلة ونماذج الوجه والوسائط والقرآن، مع فرض `NetworkOnly` على جميع مسارات `/rest/`, `/auth/`, `/storage/`, `/functions/`, `/realtime/`, `/kiosk`, `/band` لمنع تخزين أي بيانات حساسة أو روابط موقّعة في `CacheStorage`.
+   - إضافة استثناء `no-cache` لملفي `/sw.js` و`/registerSW.js` في `nginx-frontend/nginx.conf`.
+2. **كاش القراءة الشخصي المقيّد بالحساب ([offlineReadCache.ts](file:///D:/InfTeleKarbala/src/utils/offlineReadCache.ts) + [AuthContext.tsx](file:///D:/InfTeleKarbala/src/context/AuthContext.tsx) + [useEmployeeData.ts](file:///D:/InfTeleKarbala/src/hooks/useEmployeeData.ts)):**
+   - حفظ لقطة قراءة آمنة للموظف الحالي (بصلاحية 12 ساعة، وبدون واصف الوجه، وباستبعاد الكيوسك والزائر) في `IndexedDB` مع حفظ البيانات المالية في `CacheManager` كسقوط آمن عند انقطاع الشبكة.
+   - تمييز انقطاع الشبكة في `verifyLiveSession` عن رفض الخادم (`SEC-06`) بحيث لا يُطرد الموظف عند تعثر الشبكة بل يتحول إلى `isOfflineMode` ويعيد التحقق فور عودة الاتصال، مع المسح الفوري للكاش عند الخروج أو إلغاء الجلسة.
+   - عرض شريط تنبيه وضع عدم الاتصال في [AppHeader.tsx](file:///D:/InfTeleKarbala/src/components/layout/AppHeader.tsx) يوجّه الموظف للبصمة عبر الجهاز الجداري.
+3. **التحقق والنشر:**
+   - اجتياز `tsc` (`0` أخطاء)، و`verify-bricks.mjs --snapshot` (`494` ملفاً، تغطية `100%` `366/366`)، والنشر عبر `deploy-dist.ps1` (`SAME=380, DIFF=0, MISSING=0`)، واجتياز `verify-cyber-attacks.mjs` (`18/18`) و`verify-traffic-governance.mjs --live` (`0` أخطاء حرجة).

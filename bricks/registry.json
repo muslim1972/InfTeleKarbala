@@ -63,6 +63,8 @@
         "src/utils/GeolocationManager.ts",
         "src/utils/staticDataCache.ts",
         "src/utils/storageUrlResolver.ts",
+        "src/utils/offlineReadCache.ts",
+        "src/sw.ts",
         "src/utils/arabicShaper.ts"
       ],
       "contract": "bricks/FE-CORE/BRICK.md"

@@ -5,6 +5,8 @@ import { initOneSignal, logoutOneSignal } from "../services/notifications";
 import { geolocationManager } from "../utils/GeolocationManager";
 import { setGisStorageOwner } from "../features/fiber-simulator/gis/gis-maps.store";
 import { resetFiberSimSession } from "../features/fiber-simulator/session-reset";
+import { saveOfflineProfileSnapshot, getOfflineProfileSnapshot, clearOfflineProfileSnapshot } from "../utils/offlineReadCache";
+import { cacheManager } from "../cache/CacheManager";
 
 export interface AppUser {
   id: string;
@@ -55,6 +57,8 @@ export interface AppUser {
 interface AuthContextType {
   user: AppUser | null;
   loading: boolean;
+  isOfflineMode: boolean;
+  offlineCachedAt: number | null;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   loginAsVisitor: () => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -67,6 +71,8 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  isOfflineMode: false,
+  offlineCachedAt: null,
   login: async () => ({ success: false }),
   loginAsVisitor: async () => ({ success: false }),
   logout: async () => { },
@@ -112,6 +118,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return true;
   });
 
+  const [isOfflineMode, setIsOfflineMode] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const [offlineCachedAt, setOfflineCachedAt] = useState<number | null>(null);
+
   // Helper to log visit
   const logVisit = async (userData: AppUser) => {
     if (sessionStorage.getItem('session_logged')) return;
@@ -154,6 +165,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setLoading(false);
           }
           return;
+        }
+
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          const snap = await getOfflineProfileSnapshot();
+          if (snap && isMounted) {
+            setUser(snap.user);
+            setGisStorageOwner(snap.user.id);
+            setIsOfflineMode(true);
+            setOfflineCachedAt(snap.cachedAt);
+            setLoading(false);
+            return;
+          }
         }
 
         // 2. Check Supabase Session مع مهلة زمنية سريعة (2.5 ثانية كحد أقصى) لتفادي تعليق الـ Refresh Token
@@ -235,6 +258,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               work_schedule_id: profile.work_schedule_id
             };
             setUser(appUser);
+            setIsOfflineMode(false);
+            setOfflineCachedAt(Date.now());
+            void saveOfflineProfileSnapshot(appUser);
             /* استرجاع مالك خرائط GIS المحلية بعد أي إعادة تحميل للصفحة */
             setGisStorageOwner(appUser.id);
             resetFiberSimSession();
@@ -245,11 +271,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               initOneSignal(appUser.id).catch(() => {});
               logVisit(appUser).catch(() => {});
             }, 1000);
+          } else if (isMounted) {
+            const snap = await getOfflineProfileSnapshot();
+            if (snap && snap.user.id === session.user.id) {
+              setUser(snap.user);
+              setIsOfflineMode(true);
+              setOfflineCachedAt(snap.cachedAt);
+            }
           }
-        } else if (!session && (sessionError as any)?.message !== 'auth_timeout') {
-          sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
-          if (isMounted && !sessionStorage.getItem("visitor_user")) {
-            setUser(null);
+        } else if (!session) {
+          const isNetErr = (sessionError as any)?.message === 'auth_timeout' || (typeof navigator !== 'undefined' && !navigator.onLine);
+          if (isNetErr) {
+            const snap = await getOfflineProfileSnapshot();
+            if (snap && isMounted) {
+              setUser(snap.user);
+              setIsOfflineMode(true);
+              setOfflineCachedAt(snap.cachedAt);
+              return;
+            }
+          }
+          if ((sessionError as any)?.message !== 'auth_timeout') {
+            sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
+            if (isMounted && !sessionStorage.getItem("visitor_user")) {
+              setUser(null);
+            }
           }
         }
       } catch (err) {
@@ -273,29 +318,72 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     });
 
-    // مراقبة فورية لعودة التطبيق للواجهة الأمامية للتحقق من إلغاء الجلسة
+    // مراقبة فورية لعودة التطبيق للواجهة الأمامية للتحقق من إلغاء الجلسة (مع تمييز انقطاع الشبكة)
     const verifyLiveSession = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (isMounted) setIsOfflineMode(true);
+        return;
+      }
       if (document.visibilityState === 'visible') {
         try {
           const { data: activeProfile, error: pErr } = await supabase.rpc('get_own_profile').maybeSingle();
-          if (pErr || !activeProfile) {
+          if (pErr) {
+            const msg = String((pErr as any)?.message || '');
+            const status = (pErr as any)?.status;
+            const isNetFail = msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed') || !navigator.onLine;
+            if (isNetFail) {
+              if (isMounted) setIsOfflineMode(true);
+              return;
+            }
+            if (status === 401 || status === 403 || (pErr as any)?.code === 'PGRST301') {
+              console.warn("الجلسة ملغاة أو منتهية الصلاحية. تسجيل الخروج الفوري...");
+              sessionStorage.removeItem("cached_app_user");
+              localStorage.removeItem("cached_app_user");
+              void clearOfflineProfileSnapshot();
+              void cacheManager.clear();
+              await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+              if (isMounted) setUser(null);
+            }
+            return;
+          }
+          if (!activeProfile) {
             console.warn("الجلسة ملغاة أو منتهية الصلاحية. تسجيل الخروج الفوري...");
             sessionStorage.removeItem("cached_app_user");
             localStorage.removeItem("cached_app_user");
+            void clearOfflineProfileSnapshot();
+            void cacheManager.clear();
             await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
             if (isMounted) setUser(null);
+          } else if (isMounted) {
+            setIsOfflineMode(false);
           }
-        } catch (e) {}
+        } catch (e) {
+          if (typeof navigator !== 'undefined' && !navigator.onLine && isMounted) {
+            setIsOfflineMode(true);
+          }
+        }
       }
+    };
+
+    const handleOnline = () => {
+      if (isMounted) setIsOfflineMode(false);
+      void verifyLiveSession();
+    };
+    const handleOffline = () => {
+      if (isMounted) setIsOfflineMode(true);
     };
 
     document.addEventListener('visibilitychange', verifyLiveSession);
     window.addEventListener('focus', verifyLiveSession);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     return () => {
       isMounted = false;
       document.removeEventListener('visibilitychange', verifyLiveSession);
       window.removeEventListener('focus', verifyLiveSession);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       subscription.unsubscribe();
     };
   }, []);
@@ -504,6 +592,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setGisStorageOwner(null);
       /* حالة المحاكي في الذاكرة تُمسح فوراً — لا يحملها الحساب التالي */
       resetFiberSimSession();
+      void clearOfflineProfileSnapshot();
+      void cacheManager.clear();
+      setIsOfflineMode(false);
+      setOfflineCachedAt(null);
       const userGov = user?.governorate;
       setUser(null);
 
@@ -675,7 +767,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
+    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
       {!loading && children}
     </AuthContext.Provider>
   );
