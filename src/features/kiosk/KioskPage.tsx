@@ -173,7 +173,7 @@ const KioskActivationScreen = ({ onActivated }: { onActivated: (a: KioskActivati
     setError(null);
     try {
       const cleanCode = code.trim().toUpperCase();
-      const activation = await activateKiosk(cleanCode, undefined, undefined, manualPassword);
+      const activation = await activateKiosk(cleanCode, undefined, manualPassword);
       toast.success(`تم تفعيل الطرفية العامة: ${activation.device.name}`);
       onActivated(activation);
     } catch (err: any) {
@@ -364,7 +364,7 @@ export const KioskPage = () => {
         if (!data?.session) {
           // استعادة جلسة الخدمة تلقائياً في الخلفية إن انقطعت
           try {
-            await signInKioskAccount();
+            await signInKioskAccount({ code: activation.code, mode: 'refresh' });
           } catch {
             clearStoredActivation();
             setActivation(null);

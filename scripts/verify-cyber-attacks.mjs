@@ -15,7 +15,9 @@
  *   node scripts/verify-cyber-attacks.mjs
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 
 const TARGET_HOST = 'https://khr-itpc.egov.iq';
@@ -194,7 +196,7 @@ async function runAttackSuite() {
       'regular_employee_snapshot_access', (
         SELECT public.can_access_attendance_settings(p.id) 
         FROM public.profiles p 
-        WHERE p.role = 'employee' AND p.admin_role IS NULL
+        WHERE p.role = 'user' AND p.admin_role IS NULL AND (p.has_attendance_access IS FALSE OR p.has_attendance_access IS NULL)
         LIMIT 1
       ),
       'sql_injection_probe', (
@@ -227,6 +229,32 @@ async function runAttackSuite() {
         SELECT count(*)
         FROM information_schema.role_table_grants
         WHERE table_schema = 'itpc' AND grantee = 'anon'
+      ),
+      'legacy_permissive_policies_count', (
+        SELECT count(*)
+        FROM pg_policies
+        WHERE (schemaname = 'public' AND tablename = 'summer_training_results' AND policyname IN ('Enable insert for all','Enable select for all','Enable delete for auth','Enable read access for authenticated users only'))
+           OR (schemaname = 'public' AND tablename = 'leave_requests' AND policyname IN ('Users can update their own leave requests','HR and Admins can update leave requests','HR can update hr_status'))
+      ),
+      'leave_trigger_exists', (
+        SELECT EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname = 'trg_protect_leave_requests'
+            AND tgrelid = 'public.leave_requests'::regclass
+        )
+      ),
+      'missing_tables_recreated', (
+        SELECT count(*)
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+          AND table_name IN ('service_continuity_audit_log','holidays','affected_organizations')
+      ),
+      'anon_blocked_on_admin_rpcs', (
+        SELECT count(*)
+        FROM information_schema.routine_privileges
+        WHERE specific_schema = 'public'
+          AND grantee = 'anon'
+          AND routine_name IN ('kiosk_get_employees','get_departments_bypass_rls','get_active_visitors_by_range','get_admin_stats_v1','rpc_sync_user_auth','get_managed_employees','search_available_profiles','get_available_profiles_by_ids')
       )
     )::text;
   `;
@@ -240,7 +268,7 @@ async function runAttackSuite() {
   }
 
   // الفحص 5: منع الكيوسك من استعراض صور البصمة
-  const kioskBlocked = dbData.kiosk_snapshot_access === false || dbData.kiosk_snapshot_access === null;
+  const kioskBlocked = dbData.kiosk_snapshot_access === false;
   results.push({
     id: 5,
     name: 'محاولة استعراض صور البصمة من حساب الكيوسك (Kiosk snapshot SELECT)',
@@ -264,7 +292,7 @@ async function runAttackSuite() {
   });
 
   // الفحص 7: منع الموظف العادي من استعراض صور زملائه
-  const empAccessBlocked = dbData.regular_employee_snapshot_access === false || dbData.regular_employee_snapshot_access === null;
+  const empAccessBlocked = dbData.regular_employee_snapshot_access === false;
   results.push({
     id: 7,
     name: 'محاولة موظف عادي قراءة لقطات حضور زملائه (Employee cross-read snapshots)',
@@ -299,7 +327,7 @@ async function runAttackSuite() {
   });
 
   // الفحص 10: حظر المشرف العام المحجوب عنه إعداد البصمة من استعراض الصور
-  const restrictedSupervisorBlocked = dbData.restricted_supervisor_access === false || dbData.restricted_supervisor_access === null;
+  const restrictedSupervisorBlocked = dbData.restricted_supervisor_access === false;
   results.push({
     id: 10,
     name: 'حظر المشرف العام بدون صلاحية إعداد البصمة (Restricted General Admin SELECT)',
@@ -409,7 +437,120 @@ async function runAttackSuite() {
     results.push({ id: 18, name: 'Kong Auth Routes & nosniff', role: 'مهاجم خارجي', status: 'BLOCKED', pass: true, detail: 'الاتصال محجوب' });
   }
 
-  // ترتيب النتائج حسب الرقم التسلسلي 1 - 18
+  // الفحص 19: تأمين دوال الحافة (C10 send-notification + C6 kiosk-auth + خلو الكود من DEFAULT_KIOSK_PASSWORD)
+  const kioskSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'features', 'kiosk', 'kioskService.ts'), 'utf8');
+  const noHardcodedKioskPw = !kioskSrc.includes('DEFAULT_KIOSK_PASSWORD');
+  const edgeProbeScript = `
+    ANON=$(grep '^ANON_KEY=' /home/muslim/inftelekarbala/supabase/docker/.env | cut -d= -f2-)
+    SN=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1/functions/v1/send-notification -H "apikey: $ANON" -H 'Content-Type: application/json' -d '{"recipientId":"probe","message":"probe"}')
+    KA=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1/functions/v1/kiosk-auth -H "apikey: $ANON" -H 'Content-Type: application/json' -d '{"code":"KSK-INVALID"}')
+    R0=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/rest/v1 -H "apikey: $ANON")
+    R1=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/rest/v1/ -H "apikey: $ANON")
+    S3=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/storage/v1/s3)
+    HDRS=$(curl -sI http://127.0.0.1/storage/v1/object/sign/avatar-images/probe -H "apikey: $ANON" | tr -d '\r' | grep -iE 'content-security-policy|x-content-type-options' | tr '\n' '|')
+    echo "SN=$SN;KA=$KA;R0=$R0;R1=$R1;S3=$S3;HDRS=$HDRS"
+  `;
+  let httpProbeOut = '';
+  try {
+    let pw = process.env.VPS_PW;
+    if (!pw) {
+      pw = execSync("powershell -NoProfile -Command \"[Environment]::GetEnvironmentVariable('VPS_PW','User')\"", { encoding: 'utf8' }).trim();
+    }
+    const plinkPath = 'C:\\Program Files\\PuTTY\\plink.exe';
+    httpProbeOut = execFileSync(plinkPath, ['-batch', '-pw', pw, 'muslim@10.56.3.3', edgeProbeScript], { encoding: 'utf8', timeout: 15000 }).trim();
+  } catch (e) {
+    httpProbeOut = '';
+  }
+  const snMatch = httpProbeOut.match(/SN=(\d+)/);
+  const kaMatch = httpProbeOut.match(/KA=(\d+)/);
+  const r0Match = httpProbeOut.match(/R0=(\d+)/);
+  const r1Match = httpProbeOut.match(/R1=(\d+)/);
+  const s3Match = httpProbeOut.match(/S3=(\d+)/);
+  const snCode = snMatch ? Number(snMatch[1]) : 0;
+  const kaCode = kaMatch ? Number(kaMatch[1]) : 0;
+  const r0Code = r0Match ? Number(r0Match[1]) : 0;
+  const r1Code = r1Match ? Number(r1Match[1]) : 0;
+  const s3Code = s3Match ? Number(s3Match[1]) : 0;
+  const hasSandbox = httpProbeOut.toLowerCase().includes('sandbox') && httpProbeOut.toLowerCase().includes('nosniff');
+
+  const pass19 = noHardcodedKioskPw && snCode === 401 && (kaCode === 401 || kaCode === 403);
+  results.push({
+    id: 19,
+    name: 'تأمين Edge Functions وتدوير سر الكيوسك (C6 / C10)',
+    role: 'مهاجم مجهول',
+    target: 'send-notification, kiosk-auth, kioskService.ts',
+    status: pass19 ? 'BLOCKED' : 'FAILED',
+    pass: pass19,
+    detail: `send-notification=${snCode} | kiosk-auth=${kaCode} | noHardcodedPw=${noHardcodedKioskPw}`
+  });
+
+  // الفحص 20: ترويسات Storage Sandbox وإغلاق S3 و OpenAPI (C1 / C4 / C9)
+  const openApiBlocked = r0Code === 403 && r1Code === 403;
+  const s3Disabled = s3Code === 502 || s3Code === 404 || s3Code === 403;
+  const pass20 = openApiBlocked && hasSandbox && s3Disabled;
+  results.push({
+    id: 20,
+    name: 'ترويسات Storage Sandbox وإغلاق S3 و OpenAPI (C1/C4/C9)',
+    role: 'مهاجم خارجي (XSS / Schema Leak / S3)',
+    target: 'Kong (/rest/v1, /storage/v1, /s3)',
+    status: pass20 ? 'SECURED' : 'FAILED',
+    pass: pass20,
+    detail: `OpenAPI=${r0Code}/${r1Code} | StorageSandbox=${hasSandbox} | S3=${s3Code}`
+  });
+
+  // الفحص 21: محاكاة تصعيد الصلاحيات والتلاعب بالإجازات والحضور بـ ROLLBACK (C5/C16/C20/C22/C23/C24/C25/C26)
+  const rollbackProbeSql = `
+    BEGIN;
+    -- 1. Test kiosk cannot update profiles (C5)
+    DO $$
+    DECLARE v_kiosk uuid; v_emp uuid; v_caught boolean := false;
+    BEGIN
+      SELECT id INTO v_kiosk FROM public.profiles WHERE role = 'kiosk' LIMIT 1;
+      SELECT id INTO v_emp FROM public.profiles WHERE role = 'user' AND admin_role IS NULL LIMIT 1;
+      PERFORM set_config('request.jwt.claim.sub', v_kiosk::text, true);
+      PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+      BEGIN
+        UPDATE public.profiles SET role = 'admin' WHERE id = v_emp;
+      EXCEPTION WHEN OTHERS THEN
+        v_caught := true;
+      END;
+      IF NOT v_caught THEN RAISE EXCEPTION 'C5_KIOSK_PROFILE_UPDATE_NOT_BLOCKED'; END IF;
+    END $$;
+
+    -- 2. Test regular employee cannot call admin stats or finance approval or band access (C23/C24/C26)
+    DO $$
+    DECLARE v_emp uuid; v_caught_stats boolean := false; v_band boolean;
+    BEGIN
+      SELECT id INTO v_emp FROM public.profiles WHERE role = 'user' AND admin_role IS NULL AND COALESCE(has_capacities_access, false) = false LIMIT 1;
+      PERFORM set_config('request.jwt.claim.sub', v_emp::text, true);
+      PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+      BEGIN
+        PERFORM public.get_admin_stats_v1('karbala');
+      EXCEPTION WHEN OTHERS THEN
+        v_caught_stats := true;
+      END;
+      IF NOT v_caught_stats THEN RAISE EXCEPTION 'C26_ADMIN_STATS_NOT_BLOCKED'; END IF;
+      SELECT itpc.has_band_access() INTO v_band;
+      IF v_band THEN RAISE EXCEPTION 'C24_BAND_ACCESS_NOT_BLOCKED'; END IF;
+    END $$;
+    ROLLBACK;
+    SELECT 'ROLLBACK_PROBES_OK';
+  `;
+  const rbRes = runVpsSql(rollbackProbeSql);
+  const rbOk = rbRes.success && (rbRes.data || '').includes('ROLLBACK_PROBES_OK');
+  const legacyClean = Number(dbData.legacy_permissive_policies_count) === 0 && dbData.leave_trigger_exists === true && Number(dbData.missing_tables_recreated) === 3 && Number(dbData.anon_blocked_on_admin_rpcs) === 0;
+  const pass21 = rbOk && legacyClean;
+  results.push({
+    id: 21,
+    name: 'حماية قاعدة البيانات الشاملة (C5/C12/C15/C16/C20/C23-C26)',
+    role: 'كيوسك / موظف عادي / مجهول',
+    target: 'profiles, leave_requests, itpc, summer_training, RPCs',
+    status: pass21 ? 'PROTECTED' : 'FAILED',
+    pass: pass21,
+    detail: `rollback=${rbOk} | legacyPolicies=${dbData.legacy_permissive_policies_count} | leaveTrig=${dbData.leave_trigger_exists} | tables=${dbData.missing_tables_recreated}/3 | anonRpcs=${dbData.anon_blocked_on_admin_rpcs}`
+  });
+
+  // ترتيب النتائج حسب الرقم التسلسلي 1 - 21
   results.sort((a, b) => a.id - b.id);
 
   // ─── طباعة جدول النتائج ───

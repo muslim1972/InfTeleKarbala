@@ -110,7 +110,6 @@ const STORAGE_KEY = 'kiosk_activation_v2';
 const LEGACY_STORAGE_KEY = 'kiosk_activation_v1';
 
 export const DEFAULT_KIOSK_EMAIL = 'ksk-000000@inftele.com';
-export const DEFAULT_KIOSK_PASSWORD = 'InfTele#KioskKarbala2026';
 
 export interface KioskActivation {
   code: string;
@@ -262,27 +261,49 @@ export const fetchAuthorizedSupervisors = async (code: string): Promise<KioskSup
   return (res.supervisors || []) as KioskSupervisor[];
 };
 
-/** تسجيل الدخول بحساب خدمة الكيوسك المعتمد داخل العميل المعزول */
-export const signInKioskAccount = async (email = DEFAULT_KIOSK_EMAIL, password = DEFAULT_KIOSK_PASSWORD) => {
-  const { error } = await kioskSupabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) {
-    if (error.message?.toLowerCase().includes('invalid')) {
-      throw new Error('بيانات حساب خدمة الطرفيات العامة غير متطابقة على الخادم');
-    }
-    throw new Error('تعذر تسجيل الدخول لحساب الخدمة: ' + (error.message || 'خطأ غير معروف'));
+/** تسجيل الدخول بحساب خدمة الكيوسك المعتمد عبر دالة الخادم kiosk-auth دون تضمين كلمة سر في المتصفح */
+export const signInKioskAccount = async (params: {
+  code: string;
+  supervisorId?: string;
+  manualPassword?: string;
+  mode?: 'activate' | 'refresh';
+}) => {
+  const { data, error } = await kioskSupabase.functions.invoke('kiosk-auth', {
+    body: {
+      code: params.code.trim().toUpperCase(),
+      supervisorId: params.supervisorId,
+      manualPassword: params.manualPassword,
+      mode: params.mode || 'activate',
+    },
+  });
+
+  if (error || !data?.access_token || !data?.refresh_token) {
+    throw new Error(data?.error || error?.message || 'بيانات حساب خدمة الطرفيات العامة غير متطابقة على الخادم');
+  }
+
+  const { error: sessErr } = await kioskSupabase.auth.setSession({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+  });
+  if (sessErr) {
+    throw new Error('تعذر تثبيت جلسة خدمة الطرفية: ' + sessErr.message);
   }
 };
 
 /**
- * التفعيل الكامل: دخول حساب الخدمة + التحقق البيومتري من المشرف + تسجيل في قاعدة البيانات
+ * التفعيل الكامل: مصادقة الخادم عبر kiosk-auth + التحقق البيومتري من المشرف + تسجيل في قاعدة البيانات
  */
 export const activateKiosk = async (
   code: string,
   supervisorId?: string,
-  email = DEFAULT_KIOSK_EMAIL,
-  password = DEFAULT_KIOSK_PASSWORD
+  manualPassword?: string
 ): Promise<KioskActivation> => {
-  await signInKioskAccount(email, password);
+  await signInKioskAccount({
+    code,
+    supervisorId,
+    manualPassword,
+    mode: 'activate',
+  });
 
   const cleanCode = code.trim().toUpperCase();
   const { data, error } = await kioskSupabase.rpc('kiosk_activate', {

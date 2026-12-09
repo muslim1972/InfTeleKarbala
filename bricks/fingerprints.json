@@ -1,5 +1,5 @@
 {
- "created": "2026-12-09T21:36:59.444Z",
+ "created": "2026-12-09T22:11:10.303Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -1051,11 +1051,11 @@
   },
   "src/features/kiosk/KioskPage.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "a4ae102f0d14"
+   "sha": "2345085a6ec4"
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "b2e777e3a78a"
+   "sha": "50761638e762"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",
@@ -1391,7 +1391,7 @@
   },
   "src/services/notifications/PushService.ts": {
    "brick": "FE-CORE-05",
-   "sha": "7a4b46393ef4"
+   "sha": "a75c99f4a0d3"
   },
   "src/services/notifications/index.ts": {
    "brick": "FE-CORE-05",
@@ -1964,6 +1964,10 @@
   "supabase/migrations/20261208210000_sec_all_storage_buckets_private.sql": {
    "brick": "BE-MIG-01",
    "sha": "5449dc3251b3"
+  },
+  "supabase/migrations/20261210010000_sec_c5_to_c26_hardening.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "54efedb51174"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

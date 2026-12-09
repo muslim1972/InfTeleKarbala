@@ -36,7 +36,15 @@ export const sendPushNotification = async (
       absoluteUrl = `${window.location.origin}${internalPath.startsWith('/') ? '' : '/'}${internalPath}`;
     }
 
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      return false;
+    }
+
     const { data, error } = await supabase.functions.invoke('send-notification', {
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+      },
       body: {
         recipientId,
         title: options?.title,

@@ -4329,3 +4329,30 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - تحديث [TabAddEmployee.tsx](file:///D:/InfTeleKarbala/src/components/admin/dashboard/TabAddEmployee.tsx) لتوليد كلمة مرور عشوائية للقراءة فقط بلون رمادي مع زر نسخ.
 4. **التحقق والنشر:**
    - اجتياز `tsc` (`0` أخطاء)، و`verify-bricks.mjs --snapshot` (`495` ملفاً، تغطية `100%` `367/367`)، والنشر عبر `deploy-dist.ps1` (`SAME=380, DIFF=0, MISSING=0`).
+
+
+---
+
+### 2026-12-10 01:15 — الدفعة الأمنية الشاملة (C4–C7، C9–C13، C15–C16، C18–C26): تدوير سر الكيوسك، تأمين الدوال الطرفية، تحصين RLS والدوال و Kong (D183)
+
+1. **تدوير سر الكيوسك وإلغاء كلمة السر المضمنة في المتصفح (`C6`):**
+   - حذف `DEFAULT_KIOSK_PASSWORD` نهائياً من [kioskService.ts](file:///d:/InfTeleKarbala/src/features/kiosk/kioskService.ts) وتحديث [KioskPage.tsx](file:///d:/InfTeleKarbala/src/features/kiosk/KioskPage.tsx).
+   - تدوير كلمة سر `ksk-000000@inftele.com` على VPS إلى كلمة عشوائية قوية مخزنة حصراً في `KIOSK_SERVICE_PASSWORD` داخل `.env` و`docker-compose.yml`، وإنشاء الدالة الطرفية `kiosk-auth` لتسجيل الدخول الخادمي الآمن عبر `service_role`.
+   - حصر `kiosk_get_employees` على حساب الكيوسك والمشرفين المخولين فقط وسحبها من `anon`.
+2. **تأمين دالة الإشعارات (`C10`):**
+   - فرض التحقق الحتمي من Bearer JWT (`auth/v1/user`) ومنع حسابات `kiosk`/`visitor` داخل `send-notification/index.ts` على VPS، وتمرير التوكن صراحةً في [PushService.ts](file:///d:/InfTeleKarbala/src/services/notifications/PushService.ts).
+3. **التحصين الشامل لقاعدة البيانات ([20261210010000_sec_c5_to_c26_hardening.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261210010000_sec_c5_to_c26_hardening.sql)):**
+   - `C5`: حظر حسابات `kiosk`/`visitor` من تعديل `profiles` في `protect_profile_privileged_columns`، ومنع `hr` من ترقية أي مستخدم إلى `role='admin'` أو تعيين `admin_role`.
+   - `C7`: حصر `rpc_sync_user_auth` في `developer`/`it_supervisor`/`general`.
+   - `C11`: تشديد `sec03_objects_select_authenticated` على `storage.objects` لحظر `kiosk` وعزل مرفقات الدردشة بالمشاركين.
+   - `C12/C18`: فرض `auth.uid()` وعزل المحافظة وحجب `face_descriptor` في `get_departments_bypass_rls` و`get_managed_employees` و`search_available_profiles` و`get_available_profiles_by_ids`.
+   - `C13`: حجب الأرقام المالية عن `anon` في `verify_continuity_letter` وتصفير `password_hash` في `authenticate_training_student`.
+   - `C15/C21`: إنشاء الجداول المرجعية المفقودة (`service_continuity_audit_log`, `holidays`, `affected_organizations`) وتفعيل RLS عليها.
+   - `C16/C22`: إسقاط السياسات التراثية المفتوحة على `leave_requests` وفرض الزناد `trg_protect_leave_requests` وتوسيع `app.trusted_leave_rpc` ليشمل `process_leave_approval` و`modify_leave_request` و`mark_long_leave_printed`.
+   - `C19/C20/C23/C24/C25/C26`: فرض صلاحيات الطباعة والمالية في الاستمرارية والإجازات، ومنع تعديل الموظف المباشر على `attendance_records`، وفرض `itpc.has_band_access()` في مخطط `itpc`، وإسقاط السياسات المفتوحة على `summer_training_results`، وحصر `get_active_visitors_by_range` و`get_admin_stats_v1` بالمشرفين مع عزل المحافظة.
+4. **تشديد بوابة Kong (`C4/C9`) وترقية `OPS-04`:**
+   - إضافة `Content-Security-Policy: default-src 'none'; sandbox` و`X-Content-Type-Options: nosniff` على `/storage/v1/` وتوسيع `rest-v1-openapi` ليحجب `/rest/v1` و`/rest/v1/` بـ `403`.
+   - إصلاح خطأ `role='user'` في [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) وترقيته إلى `21` فحصاً حياً (بما فيها اختبارات `ROLLBACK` و`curl` الحي على VPS).
+5. **التحقق والنشر:**
+   - اجتياز `tsc` (بلا أخطاء في الملفات المعدلة)، وبناء `npm run build`، وتحديث `verify-bricks.mjs --snapshot` (`496` ملفاً، تغطية `100%` `367/367`)، والنشر عبر `deploy-dist.ps1` (`SAME=380, DIFF=0, MISSING=0`).
+   - اجتياز `verify-cyber-attacks.mjs` (`21/21`) و`verify-traffic-governance.mjs --live` (`5` فحوصات ناجحة، `0` أخطاء حرجة).
