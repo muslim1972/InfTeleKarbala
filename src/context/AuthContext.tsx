@@ -869,12 +869,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       return {
         success: true,
-        message: data?.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر برمز مؤقت.'
+        message: data?.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر لمتابعة طلب استعادة كلمة المرور.'
       };
     } catch (err: any) {
       return {
         success: true,
-        message: 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر برمز مؤقت.'
+        message: 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر لمتابعة طلب استعادة كلمة المرور.'
       };
     }
   };

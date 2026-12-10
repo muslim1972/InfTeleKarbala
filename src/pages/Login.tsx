@@ -380,7 +380,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
               <>
                 <h3 className="text-2xl font-bold text-white mb-4 font-tajawal">نسيت كلمة المرور؟</h3>
                 <p className="text-white/60 text-sm mb-4 leading-relaxed">
-                  أدخل اسم المستخدم الخاص بك للتحقق من هويتك وإرسال كلمة مرور مؤقتة للمسؤول المباشر.
+                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور إلى المسؤول المباشر.
                 </p>
                 {notifWarning && (
                   <div className="mb-4 p-3 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-200 text-xs font-bold leading-relaxed flex items-center gap-2">

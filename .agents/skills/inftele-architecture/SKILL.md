@@ -4390,3 +4390,14 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - تحديث [AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx) و[Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) لفرض `aal2` عند تسجيل الدخول أو استعادة الجلسة لأي حساب مفعّل عليه `TOTP`، ورفع `maxLength` لحقل كلمة المرور في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) من `6` إلى `64` ليتوافق مع سياسة الـ 8 مراتب.
 3. **ترقية `OPS-04` ([verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs)) إلى `23` فحصاً حياً:**
    - إضافة الفحص `23` لاختبار `/auth/v1/reauthenticate`, `/storage/v1/s3`, `/rest/v1/%2f`, `/rest/v1/;`، وتسجيل `MfaSettingsCard.tsx` في [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).
+
+
+---
+
+### 2026-12-10 03:50 — تحصين مسار استعادة كلمة المرور (`rpc_handle_forgot_password`) كطلب إشعار آمن للمسؤول فقط (D186)
+
+1. **إغلاق ثغرة `DoS` والنص الصريح في [20261210034500_sec_harden_forgot_password_rpc.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261210034500_sec_harden_forgot_password_rpc.sql):**
+   - تحويل `rpc_handle_forgot_password` إلى طلب إشعار للمسؤول المباشر فقط (`request_only: true`) دون تغيير كلمة مرور الحساب من واجهة `anon` ودون توليد رمز من 6 أرقام أو كتابة أي كلمة سر صريحة في `profiles.password`.
+   - تطهير أي قيم متبقية في `profiles.password` (`UPDATE 0`).
+2. **تحديث الواجهة والنشر والرفع:**
+   - تحديث الرسائل التوضيحية في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) و[AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx)، وبناء الحزمة ونشرها (`SAME=380, DIFF=0, MISSING=0`) واجتياز `OPS-03` و`OPS-04` (`23/23`).
