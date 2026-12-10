@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useGovernorate } from "../context/GovernorateContext";
-import { Loader2, LogIn, User, Eye, EyeOff, CheckCircle, AlertCircle, WifiOff } from "lucide-react";
+import { Loader2, LogIn, User, Eye, EyeOff, CheckCircle, AlertCircle, WifiOff, ShieldCheck } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { ThemeToggleFloating } from "../components/ui/ThemeToggleFloating";
 import { TraineeLoginPage } from "../features/training/components/TraineeLoginPage";
@@ -37,7 +37,9 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     error?: string;
   } | null>(null);
 
-  const { login, loginAsVisitor, forgotPassword, isOfflineMode, enterOfflineReadMode } = useAuth();
+  const { login, completeMfaLogin, loginAsVisitor, forgotPassword, isOfflineMode, enterOfflineReadMode } = useAuth();
+  const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const { theme } = useTheme();
   const [offlineSnapName, setOfflineSnapName] = useState<string | null>(null);
   const [networkUnavailable, setNetworkUnavailable] = useState(false);
@@ -62,7 +64,29 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
       return;
     }
 
+    if (mfaChallenge) {
+      if (mfaCode.trim().length < 6) {
+        setError("يرجى إدخال رمز التحقق المكون من 6 أرقام");
+        setLoading(false);
+        return;
+      }
+      const mfaRes = await completeMfaLogin(mfaChallenge.factorId, mfaCode);
+      if (!mfaRes.success) {
+        setError(mfaRes.error || "رمز التحقق غير صحيح");
+      }
+      setLoading(false);
+      return;
+    }
+
     const result = await login(username, password);
+
+    if (result.mfaRequired && result.factorId) {
+      setMfaChallenge({ factorId: result.factorId });
+      setMfaCode("");
+      setError(null);
+      setLoading(false);
+      return;
+    }
 
     if (!result.success) {
       const errText = String(result.error || '');
@@ -182,70 +206,114 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
             ? 'bg-white/80 border-gray-200 shadow-xl shadow-gray-200/50' 
             : 'bg-white/5 border-white/10 shadow-2xl ring-1 ring-white/5'
         }`}>
-          <div className="space-y-2">
-            <label className={`block text-sm font-bold text-right px-1 drop-shadow-sm transition-colors ${
-              theme === 'light' ? 'text-slate-700' : 'text-white/90'
-            }`}>اسم المستخدم</label>
-            <input
-              type="text"
-              required
-              autoComplete="username"
-              className={`w-full border rounded-xl px-4 py-4 transition-all text-right backdrop-blur-sm shadow-inner text-lg ${
-                theme === 'light'
-                  ? 'bg-white border-gray-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-green'
-                  : 'bg-black/40 border-white/10 text-white placeholder:text-white/30 focus:border-brand-green focus:bg-black/60'
-              }`}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          </div>
+          {!mfaChallenge && (
+            <>
+              <div className="space-y-2">
+                <label className={`block text-sm font-bold text-right px-1 drop-shadow-sm transition-colors ${
+                  theme === 'light' ? 'text-slate-700' : 'text-white/90'
+                }`}>اسم المستخدم</label>
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  className={`w-full border rounded-xl px-4 py-4 transition-all text-right backdrop-blur-sm shadow-inner text-lg ${
+                    theme === 'light'
+                      ? 'bg-white border-gray-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-green'
+                      : 'bg-black/40 border-white/10 text-white placeholder:text-white/30 focus:border-brand-green focus:bg-black/60'
+                  }`}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </div>
 
-          <div className="space-y-2 relative">
-            <label className={`block text-sm font-bold text-right px-1 drop-shadow-sm transition-colors ${
-              theme === 'light' ? 'text-slate-700' : 'text-white/90'
-            }`}>كلمة المرور</label>
-            <div className="relative">
+              <div className="space-y-2 relative">
+                <label className={`block text-sm font-bold text-right px-1 drop-shadow-sm transition-colors ${
+                  theme === 'light' ? 'text-slate-700' : 'text-white/90'
+                }`}>كلمة المرور</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    maxLength={64}
+                    autoComplete="current-password"
+                    className={`w-full border rounded-xl pr-4 pl-12 py-3 transition-all font-mono tracking-[0.2em] text-center backdrop-blur-sm shadow-inner text-lg ${
+                      theme === 'light'
+                        ? 'bg-white border-gray-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-green'
+                        : 'bg-black/40 border-white/10 text-white placeholder:text-white/30 focus:border-brand-green focus:bg-black/60'
+                    }`}
+                    placeholder="••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors p-1 z-10 ${
+                      theme === 'light' ? 'text-slate-400 hover:text-slate-600' : 'text-white/50 hover:text-white'
+                    }`}
+                    title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+                <div className="text-right px-1 mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotUsername(username);
+                      setForgotResult(null);
+                      setShowForgotModal(true);
+                    }}
+                    className={`text-xs font-bold transition-colors underline underline-offset-4 ${
+                      theme === 'light' ? 'text-slate-500 hover:text-brand-green decoration-slate-200' : 'text-white/60 hover:text-brand-green decoration-white/20'
+                    }`}
+                  >
+                    نسيت كلمة المرور؟
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {mfaChallenge ? (
+            <div className="space-y-4 py-2 animate-in fade-in duration-300">
+              <div className="flex items-center justify-center gap-2 text-emerald-500 font-bold text-sm">
+                <ShieldCheck className="w-5 h-5" />
+                <span>المصادقة الثنائية مطلوبة</span>
+              </div>
+              <p className={`text-xs text-center ${theme === 'light' ? 'text-slate-600' : 'text-white/70'}`}>
+                أدخل رمز التحقق المكون من 6 أرقام من تطبيق المصادقة:
+              </p>
               <input
-                type={showPassword ? "text" : "password"}
-                required
+                type="text"
+                inputMode="numeric"
                 maxLength={6}
-                autoComplete="current-password"
-                className={`w-full border rounded-xl pr-4 pl-12 py-3 transition-all font-mono tracking-[0.5em] text-center backdrop-blur-sm shadow-inner text-lg ${
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="000000"
+                dir="ltr"
+                autoFocus
+                className={`w-full border rounded-xl py-3.5 px-4 text-center font-mono text-xl tracking-[0.4em] focus:outline-none focus:ring-1 transition-all ${
                   theme === 'light'
-                    ? 'bg-white border-gray-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-green'
-                    : 'bg-black/40 border-white/10 text-white placeholder:text-white/30 focus:border-brand-green focus:bg-black/60'
+                    ? 'bg-slate-50 border-slate-200 text-slate-900 focus:border-brand-green focus:ring-brand-green'
+                    : 'bg-black/30 border-white/15 text-white focus:border-brand-green focus:ring-brand-green'
                 }`}
-                placeholder="••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors p-1 z-10 ${
-                  theme === 'light' ? 'text-slate-400 hover:text-slate-600' : 'text-white/50 hover:text-white'
-                }`}
-                title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-              >
-                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-            <div className="text-right px-1 mt-1">
-              <button
-                type="button"
                 onClick={() => {
-                  setForgotUsername(username);
-                  setForgotResult(null);
-                  setShowForgotModal(true);
+                  setMfaChallenge(null);
+                  setMfaCode("");
+                  setError(null);
                 }}
-                className={`text-xs font-bold transition-colors underline underline-offset-4 ${
-                  theme === 'light' ? 'text-slate-500 hover:text-brand-green decoration-slate-200' : 'text-white/60 hover:text-brand-green decoration-white/20'
+                className={`w-full text-xs font-bold underline underline-offset-4 ${
+                  theme === 'light' ? 'text-slate-500 hover:text-slate-800' : 'text-white/60 hover:text-white'
                 }`}
               >
-                نسيت كلمة المرور؟
+                العودة لتسجيل الدخول
               </button>
             </div>
-          </div>
+          ) : null}
 
           {error && (
             <div className={`p-3 rounded-xl border text-sm text-center font-bold backdrop-blur-md animate-in zoom-in duration-300 ${

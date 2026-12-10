@@ -44,6 +44,7 @@
         "src/pages/GovernorateSelection.tsx",
         "src/constants/governorates.ts",
         "src/components/features/SettingsModal.tsx",
+        "src/components/features/MfaSettingsCard.tsx",
         "src/context/AccessibilityContext.tsx"
       ],
       "contract": "bricks/FE-CORE/BRICK.md"

@@ -62,7 +62,8 @@ interface AuthContextType {
   offlineCachedAt: number | null;
   mustChangeWeakPassword: boolean;
   enterOfflineReadMode: () => Promise<boolean>;
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (username: string, password: string) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean; factorId?: string }>;
+  completeMfaLogin: (factorId: string, code: string) => Promise<{ success: boolean; error?: string }>;
   loginAsVisitor: () => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (updates: Partial<AppUser>) => Promise<{ success: boolean; error?: string }>;
@@ -79,6 +80,7 @@ const AuthContext = createContext<AuthContextType>({
   mustChangeWeakPassword: false,
   enterOfflineReadMode: async () => false,
   login: async () => ({ success: false }),
+  completeMfaLogin: async () => ({ success: false }),
   loginAsVisitor: async () => ({ success: false }),
   logout: async () => { },
   updateProfile: async () => ({ success: false }),
@@ -211,6 +213,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         const session = data?.session;
         if (session?.user) {
+          // Enforce AAL2 if user has enrolled MFA TOTP factor
+          try {
+            const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+            if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
+              await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+              sessionStorage.removeItem("cached_app_user");
+              if (isMounted) {
+                setUser(null);
+                setLoading(false);
+              }
+              return;
+            }
+          } catch {}
+
           // Fetch full profile via secure RPC مع مهلة أمان سريعة (2.5 ثانية)
           const profilePromise = supabase.rpc('get_own_profile').single();
           const profileTimeout = new Promise<{ data: any; error: any }>((resolve) =>
@@ -472,6 +488,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         })
       ).catch(console.warn);
 
+      // Check if MFA (AAL2) is required for this account
+      try {
+        const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
+          const { data: factorsData } = await supabase.auth.mfa.listFactors();
+          const totpFactor = factorsData?.totp?.find((f) => f.status === 'verified');
+          if (totpFactor) {
+            return { success: false, mfaRequired: true, factorId: totpFactor.id };
+          }
+        }
+      } catch (mfaErr) {
+        console.warn('MFA check failed:', mfaErr);
+      }
+
       // 4. Fetch Full Profile Details via secure RPC (bypasses RLS safely) مع مهلة 12 ثانية
       let fullProfileResult: { data: any; error: any };
       try {
@@ -555,6 +585,78 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
 
+
+  const completeMfaLogin = async (factorId: string, code: string) => {
+    try {
+      const { error: verErr } = await supabase.auth.mfa.challengeAndVerify({
+        factorId,
+        code: code.trim(),
+      });
+      if (verErr) {
+        return { success: false, error: 'رمز التحقق غير صحيح أو منتهي الصلاحية' };
+      }
+
+      const { data: fullProfile, error: fetchErr }: { data: any; error: any } = await supabase.rpc('get_own_profile').single();
+      if (fetchErr || !fullProfile) {
+        return { success: false, error: 'تعذر تحميل بيانات المستخدم بعد التحقق' };
+      }
+
+      const appUser: AppUser = {
+        id: fullProfile.id,
+        username: fullProfile.username,
+        full_name: fullProfile.full_name,
+        job_number: fullProfile.job_number,
+        role: fullProfile.role || 'user',
+        admin_role: fullProfile.admin_role,
+        governorate: fullProfile.governorate,
+        avatar_url: fullProfile.avatar || fullProfile.avatar_url,
+        department_id: fullProfile.department_id,
+        can_view_requests: fullProfile.can_view_requests,
+        specialization: fullProfile.specialization,
+        graduation_year: fullProfile.graduation_year,
+        appointment_date: fullProfile.appointment_date,
+        work_nature: fullProfile.work_nature,
+        dept_text: fullProfile.dept_text,
+        section_text: fullProfile.section_text,
+        unit_text: fullProfile.unit_text,
+        has_capacities_access: fullProfile.has_capacities_access,
+        has_attendance_access: fullProfile.has_attendance_access,
+        has_kiosk_access: fullProfile.has_kiosk_access,
+        can_access_promotion: fullProfile.can_access_promotion,
+        is_promotion_lecturer: fullProfile.is_promotion_lecturer,
+        is_training_supervisor: fullProfile.is_training_supervisor,
+        email: fullProfile.email,
+        face_descriptor: fullProfile.face_descriptor,
+        mother_name: fullProfile.mother_name,
+        gender: fullProfile.gender,
+        birth_date: fullProfile.birth_date,
+        general_specialization: fullProfile.general_specialization,
+        position_title: fullProfile.position_title,
+        phone_number: fullProfile.phone_number,
+        reinstatement_date: fullProfile.reinstatement_date,
+        leave_date: fullProfile.leave_date,
+        reinstatement_type: fullProfile.reinstatement_type,
+        is_retired: fullProfile.is_retired,
+        retirement_date: fullProfile.retirement_date,
+        retirement_note: fullProfile.retirement_note,
+        administrative_status: fullProfile.administrative_status ?? null,
+        admin_status_entity: fullProfile.admin_status_entity ?? null,
+        admin_status_order_number: fullProfile.admin_status_order_number ?? null,
+        admin_status_order_date: fullProfile.admin_status_order_date ?? null,
+        admin_status_detachment_date: fullProfile.admin_status_detachment_date ?? null,
+        work_schedule_id: fullProfile.work_schedule_id,
+      };
+
+      setUser(appUser);
+      setGisStorageOwner(appUser.id);
+      resetFiberSimSession();
+      initOneSignal(appUser.id).catch(() => {});
+      logVisit(appUser).catch(() => {});
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'فشل التحقق الثنائي' };
+    }
+  };
 
   const loginAsVisitor = async () => {
     const visitorUser: AppUser = {
@@ -788,7 +890,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, mustChangeWeakPassword, enterOfflineReadMode, login, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
+    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, mustChangeWeakPassword, enterOfflineReadMode, login, completeMfaLogin, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
       {!loading && children}
     </AuthContext.Provider>
   );

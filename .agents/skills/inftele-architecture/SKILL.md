@@ -4375,3 +4375,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - إضافة الفحص `22` للتحقق الحتمي من `C15`, `C20`, `C25`، وإلزام كشف أي `ERROR:` في ناتج SQL، وتسجيل `submit_training_exam` في `BE-TRN-01` ضمن [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).
 5. **ما تبقى في طبقة البنية التحتية للـ VPS/الحافة (خارج الكود):**
    - ترقية حاويات `Kong 3.9.1` و`Storage 1.60.4` (`C2/C3/C9/C14` — علماً أن منفذ `S3` معطل حالياً)، تعطيل `TLS 1.0/1.1` وتغطية `band` في شهادة البروكسي الأمامي، وتفعيل `SMTP` حقيقي لـ `GoTrue` أو إبقاء مسار الاستعادة معطلاً (`C17`).
+
+
+---
+
+### 2026-12-10 03:05 — أسيجة البنية التحتية في Kong/GoTrue وتفعيل المصادقة الثنائية TOTP 2FA (D185)
+
+1. **أسيجة `Kong` و`GoTrue` على VPS (`C2`, `C3`, `C9`, `C17`):**
+   - حجب `/auth/v1/reauthenticate` بـ `404` عبر `request-termination` لمنع خطأ `500` الناتج عن غياب SMTP حقيقي.
+   - إضافة سياج مزدوج لحجب `/storage/v1/s3` (`404`) في `kong.yml`، وتوسيع مطابقة `rest-v1-openapi-root` لحجب لواحق `C9` المرمّزة (`%2f`, `;`, `%3b`, `%20`, `%23`).
+   - تفعيل `GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED=true` و`GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL=10` في `docker-compose.yml` وإعادة تشغيل `supabase-auth` و`supabase-kong` بنجاح (`healthy`).
+2. **نظام المصادقة الثنائية `TOTP 2FA` (بدون الاعتماد على SMTP):**
+   - إنشاء [MfaSettingsCard.tsx](file:///d:/InfTeleKarbala/src/components/features/MfaSettingsCard.tsx) لتفعيل/إلغاء `TOTP` وعرض QR Code والمفتاح السري ودمجه في [SettingsModal.tsx](file:///d:/InfTeleKarbala/src/components/features/SettingsModal.tsx).
+   - تحديث [AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx) و[Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) لفرض `aal2` عند تسجيل الدخول أو استعادة الجلسة لأي حساب مفعّل عليه `TOTP`، ورفع `maxLength` لحقل كلمة المرور في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) من `6` إلى `64` ليتوافق مع سياسة الـ 8 مراتب.
+3. **ترقية `OPS-04` ([verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs)) إلى `23` فحصاً حياً:**
+   - إضافة الفحص `23` لاختبار `/auth/v1/reauthenticate`, `/storage/v1/s3`, `/rest/v1/%2f`, `/rest/v1/;`، وتسجيل `MfaSettingsCard.tsx` في [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).

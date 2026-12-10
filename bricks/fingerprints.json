@@ -1,9 +1,9 @@
 {
- "created": "2026-12-09T23:27:31.478Z",
+ "created": "2026-12-09T23:57:00.088Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "9c9e304a27ae"
+   "sha": "65d12e8b64f2"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -381,6 +381,10 @@
    "brick": "FE-MED-01",
    "sha": "edad94c16fa7"
   },
+  "src/components/features/MfaSettingsCard.tsx": {
+   "brick": "FE-CORE-03",
+   "sha": "3bc9686f954b"
+  },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
    "sha": "185baffff1bb"
@@ -395,7 +399,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "931281823f0b"
+   "sha": "59649f9c9f3a"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -575,7 +579,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "f9c87243434e"
+   "sha": "bc48c56d4944"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1355,7 +1359,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "1512fcc0eee1"
+   "sha": "9068c9c5166d"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",

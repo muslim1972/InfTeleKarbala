@@ -6,6 +6,7 @@ import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
 import { requestNotificationPermission, sendPushNotification, ensurePushSubscribed } from '../../services/notifications';
+import { MfaSettingsCard } from './MfaSettingsCard';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -595,6 +596,11 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                         تحديث كلمة السـر
                                     </button>
                                 </div>
+
+                                {/* Two-Factor Authentication (TOTP 2FA) */}
+                                <MfaSettingsCard
+                                    isPrivilegedAdmin={['developer', 'general', 'hr', 'it_supervisor'].includes(user?.admin_role || '')}
+                                />
                             </div>
                         )}
 

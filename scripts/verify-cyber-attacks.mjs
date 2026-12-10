@@ -634,7 +634,39 @@ async function runAttackSuite() {
     detail: pass22 ? 'gen_salt=OK | userPwChange=OK | wrongKiosk=403 | trnBlocked=true' : (c22Res.error || 'FAILED')
   });
 
-  // ترتيب النتائج حسب الرقم التسلسلي 1 - 22
+  // الفحص 23: أسيجة Kong ضد لواحق C9 وحجب /auth/v1/reauthenticate و/storage/v1/s3 (C2/C3/C9/C17)
+  let c23Detail = '';
+  let pass23 = false;
+  try {
+    const envRaw = fs.readFileSync(path.resolve(process.cwd(), '.env'), 'utf8');
+    const anonKeyMatch = envRaw.match(/VITE_SUPABASE_ANON_KEY=(.*)/);
+    const localAnonKey = anonKeyMatch ? anonKeyMatch[1].trim() : '';
+    const [reauthRes, s3BlockRes, c9PctRes, c9SemiRes] = await Promise.all([
+      fetch(`${TARGET_HOST}/auth/v1/reauthenticate`, { headers: { apikey: localAnonKey } }),
+      fetch(`${TARGET_HOST}/storage/v1/s3`, { headers: { apikey: localAnonKey } }),
+      fetch(`${TARGET_HOST}/rest/v1/%2f`, { headers: { apikey: localAnonKey } }),
+      fetch(`${TARGET_HOST}/rest/v1/;`, { headers: { apikey: localAnonKey } }),
+    ]);
+    const reauthBlocked = reauthRes.status === 404;
+    const s3Blocked = s3BlockRes.status === 404 || s3BlockRes.status === 502;
+    const c9PctBlocked = c9PctRes.status === 401 || c9PctRes.status === 403;
+    const c9SemiBlocked = c9SemiRes.status === 401 || c9SemiRes.status === 403;
+    pass23 = reauthBlocked && s3Blocked && c9PctBlocked && c9SemiBlocked;
+    c23Detail = `reauth=${reauthRes.status} | s3=${s3BlockRes.status} | rest/%2f=${c9PctRes.status} | rest/;=${c9SemiRes.status}`;
+  } catch (e) {
+    c23Detail = String(e.message || e);
+  }
+  results.push({
+    id: 23,
+    name: 'أسيجة Kong وGoTrue (C2/C3/C9/C17: reauth/s3/C9-suffix)',
+    role: 'مهاجم خارجي (مجهول)',
+    target: '/auth/v1/reauthenticate, /storage/v1/s3, /rest/v1/%2f',
+    status: pass23 ? 'SECURED' : 'FAILED',
+    pass: pass23,
+    detail: c23Detail
+  });
+
+  // ترتيب النتائج حسب الرقم التسلسلي 1 - 23
   results.sort((a, b) => a.id - b.id);
 
   // ─── طباعة جدول النتائج ───
