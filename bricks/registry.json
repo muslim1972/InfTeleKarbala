@@ -338,7 +338,8 @@
         "check_rate_limit",
         "update_rate_limit",
         "rpc_sync_user_auth__impl",
-        "rpc_delete_user_robust__impl"
+        "rpc_delete_user_robust__impl",
+        "revoke_user_sessions"
       ],
       "tables": [
         "login_logs",
@@ -403,7 +404,8 @@
         "core_resolve_approval_chain",
         "core_dispatch_request_notifications",
         "core_settle_request_approval",
-        "core_enforce_governorate_notification_isolation"
+        "core_enforce_governorate_notification_isolation",
+        "trg_fn_fanout_duty_notif_to_deputy"
       ],
       "tables": [
         "system_notifications",
@@ -458,7 +460,8 @@
       ],
       "tables": [
         "departments",
-        "governorate_cards"
+        "governorate_cards",
+        "v_dept1"
       ],
       "contract": "bricks/BE-CORE-support/BRICK.md"
     },
@@ -487,7 +490,15 @@
         "update_and_approve_continuity_by_finance",
         "mark_continuity_printed",
         "get_service_continuity_request_for_print",
-        "get_unspecified_gender_profiles"
+        "get_unspecified_gender_profiles",
+        "process_hr_movement_finance",
+        "is_employee_detached",
+        "block_detached_employee_requests",
+        "get_hr_movement_request_for_print",
+        "mark_hr_movement_printed",
+        "submit_hr_movement_request",
+        "get_governorate_director_id",
+        "is_governorate_director"
       ],
       "tables": [
         "profiles",
@@ -498,7 +509,9 @@
         "penalties_details",
         "administrative_summary",
         "user_acknowledgments",
-        "service_continuity_requests"
+        "service_continuity_requests",
+        "service_continuity_audit_log",
+        "hr_movement_requests"
       ],
       "buckets": [
         "avatar-images"
@@ -520,7 +533,8 @@
         "delete_monthly_snapshot__impl",
         "sync_active_monthly_snapshot__impl",
         "get_historical_user_data",
-        "rename_monthly_snapshot"
+        "rename_monthly_snapshot",
+        "link_recovered_snapshot"
       ],
       "tables": [
         "financial_records",
@@ -546,12 +560,26 @@
         "remove_employee_special_schedule",
         "remove_employee_weekly_exemption",
         "save_employee_special_schedule",
-        "save_employee_weekly_exemption"
+        "save_employee_weekly_exemption",
+        "get_effective_work_hours",
+        "update_supervised_employee_schedule",
+        "get_supervised_employee_monthly_report",
+        "save_temporary_work_hour_override",
+        "save_special_work_presets",
+        "can_manage_duty_schedules",
+        "assign_roster_schedule_to_employees",
+        "can_access_attendance_settings",
+        "respond_temporary_work_hour_override",
+        "get_supervised_department_employees",
+        "get_special_work_presets",
+        "is_department_supervisor"
       ],
       "tables": [
         "employee_weekly_exemptions",
         "work_schedules",
-        "work_schedule_days"
+        "work_schedule_days",
+        "temporary_work_hour_overrides",
+        "work_hour_issuing_entities"
       ],
       "contract": "bricks/ATT/BRICK.md"
     },
@@ -648,7 +676,9 @@
         "work_location_employees",
         "official_holidays",
         "public_holidays",
-        "work_location_audit_logs"
+        "work_location_audit_logs",
+        "holidays",
+        "affected_organizations"
       ],
       "contract": "bricks/ATT/BRICK.md",
       "db": [
@@ -677,17 +707,29 @@
         "get_lifetime_leaves_usage",
         "log_leave_insert_history",
         "respond_to_substitute_request",
-        "trg_fn_accumulate_time_off"
+        "trg_fn_accumulate_time_off",
+        "process_long_leave_finance",
+        "get_long_leave_request_for_print",
+        "get_duty_destination_suggestions",
+        "apply_due_long_leave_deductions",
+        "mark_long_leave_printed",
+        "protect_leave_requests_columns",
+        "respond_compensatory_request",
+        "grant_compensatory_day",
+        "can_access_employee_compensatory",
+        "request_compensatory_day"
       ],
       "tables": [
         "leave_requests",
         "leave_history",
         "leaves_details",
         "five_year_leaves",
-        "leave_trigger_logs"
+        "leave_trigger_logs",
+        "compensatory_days"
       ],
       "buckets": [
-        "order-image"
+        "order-image",
+        "leave-order-attachments"
       ]
     },
     {
@@ -824,7 +866,8 @@
         "itpc.fn_audit_demand_letters",
         "itpc.sync_capacities_user_on_profile_change",
         "itpc.check_last_admin",
-        "itpc.get_installment_schedule_and_alerts"
+        "itpc.get_installment_schedule_and_alerts",
+        "itpc.has_band_access"
       ],
       "tables": [
         "itpc.app_news",
