@@ -1,9 +1,9 @@
 {
- "created": "2026-12-10T02:39:42.461Z",
+ "created": "2026-12-10T02:54:28.336Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "8cfa362b482c"
+   "sha": "37cbdb568913"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -383,7 +383,7 @@
   },
   "src/components/features/MfaSettingsCard.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "f52d801b0690"
+   "sha": "b2981a59eb73"
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
@@ -579,7 +579,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "cd02efe52002"
+   "sha": "d2357ee25dbc"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1449,6 +1449,10 @@
    "brick": "FE-CORE-04",
    "sha": "9a7b642899d8"
   },
+  "src/utils/mfaTrustedSession.ts": {
+   "brick": "FE-CORE-02",
+   "sha": "d6626dc060c8"
+  },
   "src/utils/offlineReadCache.ts": {
    "brick": "FE-CORE-04",
    "sha": "dcd652129547"
@@ -1532,6 +1536,10 @@
   "supabase/functions/livekit-token/index.ts": {
    "brick": "BE-COM-01",
    "sha": "5e0904db50f1"
+  },
+  "supabase/functions/mfa-session/index.ts": {
+   "brick": "BE-CORE-02",
+   "sha": "12569cffafff"
   },
   "supabase/functions/send-2fa-email/index.ts": {
    "brick": "BE-CORE-02",
@@ -1984,6 +1992,10 @@
   "supabase/migrations/20261210051500_sec_close_c8_c16_c17_c21.sql": {
    "brick": "BE-MIG-01",
    "sha": "393ff19c73da"
+  },
+  "supabase/migrations/20261210060000_sec_mfa_trusted_48h_sessions.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "f0f0780b2592"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

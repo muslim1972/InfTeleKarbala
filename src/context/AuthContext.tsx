@@ -8,6 +8,7 @@ import { resetFiberSimSession } from "../features/fiber-simulator/session-reset"
 import { saveOfflineProfileSnapshot, getOfflineProfileSnapshot, clearOfflineProfileSnapshot } from "../utils/offlineReadCache";
 import { cacheManager } from "../cache/CacheManager";
 import { validateStrongPassword } from "../utils/passwordPolicy";
+import { issueTrustedMfaCookie, refreshTrustedMfaCookie, revokeTrustedMfaCookie } from "../utils/mfaTrustedSession";
 
 export interface AppUser {
   id: string;
@@ -196,7 +197,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
         }
 
-        const session = data?.session;
+        let session = data?.session;
+        if (!session?.user && (typeof navigator === 'undefined' || navigator.onLine)) {
+          const trusted = await refreshTrustedMfaCookie();
+          if (trusted?.access_token) {
+            const { data: restored } = await supabase.auth.setSession({
+              access_token: trusted.access_token,
+              refresh_token: 'httponly-cookie-managed',
+            }).catch(() => ({ data: { session: null } }));
+            if (restored?.session?.user) {
+              session = restored.session;
+            }
+          }
+        }
         if (session?.user) {
           // Enforce AAL2 if user has enrolled MFA TOTP factor
           try {
@@ -341,6 +354,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               return;
             }
             if (status === 401 || status === 403 || (pErr as any)?.code === 'PGRST301') {
+              const refreshed = await refreshTrustedMfaCookie();
+              if (refreshed?.access_token) {
+                await supabase.auth.setSession({
+                  access_token: refreshed.access_token,
+                  refresh_token: 'httponly-cookie-managed',
+                }).catch(() => {});
+                return;
+              }
               console.warn("الجلسة ملغاة أو منتهية الصلاحية. تسجيل الخروج الفوري...");
               sessionStorage.removeItem("cached_app_user");
               localStorage.removeItem("cached_app_user");
@@ -383,8 +404,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    const mfaRefreshTimer = window.setInterval(async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const { data: sData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      if (sData?.session?.refresh_token === 'httponly-cookie-managed') {
+        const refreshed = await refreshTrustedMfaCookie();
+        if (refreshed?.access_token) {
+          await supabase.auth.setSession({
+            access_token: refreshed.access_token,
+            refresh_token: 'httponly-cookie-managed',
+          }).catch(() => {});
+        }
+      }
+    }, 40 * 60 * 1000);
+
     return () => {
       isMounted = false;
+      window.clearInterval(mfaRefreshTimer);
       document.removeEventListener('visibilitychange', verifyLiveSession);
       window.removeEventListener('focus', verifyLiveSession);
       window.removeEventListener('online', handleOnline);
@@ -579,6 +615,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return { success: false, error: 'رمز التحقق غير صحيح أو منتهي الصلاحية' };
       }
 
+      const { data: sessData } = await supabase.auth.getSession();
+      if (sessData?.session?.access_token && sessData?.session?.refresh_token) {
+        const issued = await issueTrustedMfaCookie(
+          sessData.session.access_token,
+          sessData.session.refresh_token
+        );
+        if (issued?.access_token) {
+          await supabase.auth.setSession({
+            access_token: issued.access_token,
+            refresh_token: 'httponly-cookie-managed',
+          }).catch(() => {});
+        }
+      }
+
       const { data: fullProfile, error: fetchErr }: { data: any; error: any } = await supabase.rpc('get_own_profile').single();
       if (fetchErr || !fullProfile) {
         return { success: false, error: 'تعذر تحميل بيانات المستخدم بعد التحقق' };
@@ -657,7 +707,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn("Local signOut warning:", localErr);
       }
 
-      // 3. إعلام الخادم في الخلفية دون حجب أو انتظار
+      // 3. إعلام الخادم في الخلفية دون حجب أو انتظار + إبطال كوكي 48 ساعة
+      void revokeTrustedMfaCookie();
       supabase.auth.signOut({ scope: 'global' }).catch(() => {});
     } catch (error) {
       console.warn("Supabase signout warning:", error);

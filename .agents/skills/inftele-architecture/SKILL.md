@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.75"
+  version: "0.8.76"
   last_updated: "2026-12-10"
 ---
 
@@ -4427,3 +4427,19 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - `C21`: فرض عزل المحافظة في `process_service_continuity_hr_issue`.
 3. **التحقق والنشر:**
    - ترقية [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) إلى `24/24`، واجتياز `tsc` (`0` أخطاء في الملفات المعدلة)، و`verify-bricks.mjs --db --snapshot` (`500` بصمة، تغطية `src` `100%` `367/367`)، و`verify-traffic-governance.mjs --live`، والنشر عبر `deploy-dist.ps1` (`SAME=378, DIFF=0, MISSING=0`).
+
+
+---
+
+### 2026-12-10 06:00 — جلسة `48 ساعة` محصّنة لـ `2FA` عبر `HttpOnly Cookie` + قفل خادمي ومهمة `pg_cron` (D189)
+
+1. **الطبقة القاعدية والخادمية ([20261210060000_sec_mfa_trusted_48h_sessions.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261210060000_sec_mfa_trusted_48h_sessions.sql)):**
+   - إنشاء جدول `public.mfa_trusted_sessions` (مع RLS محصور بـ `service_role`) ودالتي `mfa_trusted_session_verify` و`cleanup_expired_mfa_48h_sessions`.
+   - تحديث `core_require_aal2_if_enrolled()` لرفض أي جلسة MFA تجاوزت 48 ساعة، وجدولة `pg_cron` (`mfa_48h_session_cleanup`) كل 15 دقيقة لإسقاط الجلسات المنتهية من `auth.sessions`.
+2. **الدالة الطرفية ([mfa-session/index.ts](file:///d:/InfTeleKarbala/supabase/functions/mfa-session/index.ts)):**
+   - تشفير `refresh_token` بـ `AES-256-GCM` داخل كوكي `khr_mfa_rt` (`HttpOnly; Secure; SameSite=Strict; Path=/functions/v1/mfa-session; Max-Age=172800`) مع التدوير الفوري عند `issue` و`refresh` والمسح عند `revoke`.
+3. **الواجهة ([mfaTrustedSession.ts](file:///d:/InfTeleKarbala/src/utils/mfaTrustedSession.ts)، [AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx)، [MfaSettingsCard.tsx](file:///d:/InfTeleKarbala/src/components/features/MfaSettingsCard.tsx)):**
+   - من لم يفعّل `2FA` تبقى جلسته في `sessionStorage` وتُمحى فور الإغلاق. من أتم `2FA` يُحفظ الـ `refresh_token` في `HttpOnly Cookie` فقط وتُستعاد الجلسة عند الفتح خلال 48 ساعة دون `localStorage`.
+4. **التحقق والنشر:**
+   - `verify-bricks.mjs --db --snapshot`: `100%` (`src 368/368`, `db 207/207`, `tables 104/104`, `buckets 10/10`, `0` تحذيرات).
+   - `tsc`: `0` أخطاء، `deploy-dist.ps1`: `SAME=378, DIFF=0, MISSING=0`، `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`.

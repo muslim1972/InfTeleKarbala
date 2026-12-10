@@ -25,6 +25,7 @@
       "status": "inventoried",
       "owns": [
         "src/context/AuthContext.tsx",
+        "src/utils/mfaTrustedSession.ts",
         "src/pages/Login.tsx",
         "src/components/auth",
         "src/utils/permissions.ts",
@@ -339,14 +340,17 @@
         "update_rate_limit",
         "rpc_sync_user_auth__impl",
         "rpc_delete_user_robust__impl",
-        "revoke_user_sessions"
+        "revoke_user_sessions",
+        "mfa_trusted_session_verify",
+        "cleanup_expired_mfa_48h_sessions"
       ],
       "tables": [
         "login_logs",
         "rate_limits",
         "api_rate_limits",
         "_encryption_keys",
-        "_internal_keys"
+        "_internal_keys",
+        "mfa_trusted_sessions"
       ],
       "edge": [
         "auth-login",
@@ -354,7 +358,8 @@
         "auth-verify-2fa",
         "send-2fa-email",
         "admin-sync-auth",
-        "bulk-create-users"
+        "bulk-create-users",
+        "mfa-session"
       ],
       "owns": [
         "supabase/functions/auth-login",
@@ -362,7 +367,8 @@
         "supabase/functions/auth-verify-2fa",
         "supabase/functions/send-2fa-email",
         "supabase/functions/admin-sync-auth",
-        "supabase/functions/bulk-create-users"
+        "supabase/functions/bulk-create-users",
+        "supabase/functions/mfa-session"
       ],
       "contract": "bricks/BE-CORE-02-auth/BRICK.md"
     },

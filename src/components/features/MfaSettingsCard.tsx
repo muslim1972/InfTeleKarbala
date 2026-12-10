@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, ShieldAlert, QrCode, Copy, Check, KeyRound, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { revokeTrustedMfaCookie } from '../../utils/mfaTrustedSession';
 import { useTheme } from '../../context/ThemeContext';
 import { toast } from 'react-hot-toast';
 
@@ -128,6 +129,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
                 factorId: verifiedFactorId,
             });
             if (error) throw error;
+            await revokeTrustedMfaCookie();
 
             toast.success('تم إلغاء المصادقة الثنائية بنجاح؛ عاد الدخول بكلمة المرور فقط');
             setVerifiedFactorId(null);
