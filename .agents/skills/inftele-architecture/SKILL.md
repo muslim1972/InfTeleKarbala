@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.76"
+  version: "0.8.77"
   last_updated: "2026-12-10"
 ---
 
@@ -4443,3 +4443,15 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 4. **التحقق والنشر:**
    - `verify-bricks.mjs --db --snapshot`: `100%` (`src 368/368`, `db 207/207`, `tables 104/104`, `buckets 10/10`, `0` تحذيرات).
    - `tsc`: `0` أخطاء، `deploy-dist.ps1`: `SAME=378, DIFF=0, MISSING=0`، `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`.
+
+
+---
+
+### 2026-12-10 18:30 — إصلاح تضارب تصفير عداد الدخول (`update_rate_limit`) ومنع طمس أخطاء الشبكة/الحظر برسالة كلمة المرور (D190)
+
+1. **إصلاح قاعدة البيانات ([20261210183000_fix_login_rate_limit_reset.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261210183000_fix_login_rate_limit_reset.sql)):**
+   - تحديث `update_rate_limit` لتصفير مفتاح `'login:' || lower(trim(p_identifier))` عند نجاح تسجيل الدخول ومنع تراكم المحاولات الناجحة نحو الحظر المؤقت.
+2. **إصلاح واجهة الدخول ([AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx)، [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx)):**
+   - إزالة الـ `else` العمياء في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) التي كانت تحوّل أخطاء المهلة والانقطاع الشبكي والحظر المؤقت إلى عبارة «اسم المستخدم أو كلمة المرور غير صحيحة».
+   - تمييز أخطاء الشبكة/WAF/Timeout بوضوح عن خطأ `Invalid login credentials` الفعلي.
+3. **التحقق والنشر:** `verify-bricks.mjs --db --snapshot` (`0` تحذيرات)، `tsc` (`0` أخطاء)، `deploy-dist.ps1` (`SAME=378, DIFF=0, MISSING=0`)، و`verify-cyber-attacks.mjs` (`24/24`).

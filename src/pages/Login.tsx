@@ -90,12 +90,12 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
 
     if (!result.success) {
       const errText = String(result.error || '');
-      const isNetFail = errText.includes('Failed to fetch') || errText.includes('Network') || errText.includes('انتهت') || errText.includes('الاتصال');
+      const isNetFail = errText.includes('Failed to fetch') || errText.includes('Network') || errText.includes('انتهت') || errText.includes('الاتصال') || errText.includes('أطول من المعتاد') || errText.includes('وقتاً طويلاً') || errText.includes('الشبكة');
       if (isNetFail) {
         setNetworkUnavailable(true);
-        setError("تعذر الاتصال بالخادم حالياً.");
+        setError(errText || "تعذر الاتصال بالخادم حالياً.");
       } else {
-        setError("اسم المستخدم أو كلمة المرور غير صحيحة");
+        setError(errText || "اسم المستخدم أو كلمة المرور غير صحيحة");
       }
     }
     setLoading(false);

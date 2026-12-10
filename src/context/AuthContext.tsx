@@ -462,10 +462,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { data: profile, error: profileErr } = profileResult;
 
       if (profileErr) {
-        if (profileErr.message?.includes('Blocked')) {
-          return { success: false, error: 'استنفذت عدد المحاولات المسموح بها. يرجى العودة بعد 30 دقيقة.' };
+        const pMsg = String(profileErr.message || '');
+        if (pMsg.includes('Blocked')) {
+          return { success: false, error: 'استنفذت عدد المحاولات المسموح بها. يرجى العودة بعد 15 دقيقة.' };
         }
-        return { success: false, error: 'حدث خطأ أثناء تسجيل الدخول' };
+        if (pMsg.includes('Failed to fetch') || pMsg.includes('Network') || pMsg.includes('JSON') || pMsg.includes('Unexpected token') || pMsg.includes('timeout')) {
+          return { success: false, error: 'تعذر الاتصال بالخادم (ضعف في الشبكة أو انقطاع مؤقت). يرجى المحاولة بعد قليل.' };
+        }
+        return { success: false, error: 'تعذر التحقق من الخادم حالياً. يرجى المحاولة مرة أخرى.' };
       }
 
       if (!profile) {
@@ -492,10 +496,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { data: authData, error: authError } = authResult;
 
       if (authError || !authData?.user) {
+        const aMsg = String(authError?.message || '');
         if (authError && authError.status === 500) {
           return { success: false, error: 'حدث خطأ في قاعدة بيانات المصادقة (500). يرجى مراجعة الدعم الفني.' };
         }
-        return { success: false, error: 'كلمة المرور غير صحيحة' };
+        if (aMsg.includes('Failed to fetch') || aMsg.includes('Network') || aMsg.includes('JSON') || aMsg.includes('Unexpected token') || authError?.status === 502 || authError?.status === 503 || authError?.status === 504) {
+          return { success: false, error: 'تعذر الاتصال بالخادم (ضعف في الشبكة أو انقطاع مؤقت). يرجى المحاولة بعد قليل.' };
+        }
+        if (aMsg.includes('Invalid login credentials')) {
+          return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
+        }
+        return { success: false, error: aMsg || 'تعذر إتمام تسجيل الدخول، يرجى المحاولة مرة أخرى' };
       }
 
       // Clear rate limit on success (non-blocking)
