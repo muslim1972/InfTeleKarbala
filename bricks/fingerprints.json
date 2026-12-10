@@ -1,5 +1,5 @@
 {
- "created": "2026-12-10T00:42:20.152Z",
+ "created": "2026-12-10T01:02:27.931Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -383,7 +383,7 @@
   },
   "src/components/features/MfaSettingsCard.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "3bc9686f954b"
+   "sha": "f52d801b0690"
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
@@ -399,7 +399,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "59649f9c9f3a"
+   "sha": "51cfa78de66a"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -579,7 +579,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "eccdccaf5969"
+   "sha": "05b69ce4ba87"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1359,7 +1359,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "464a1a22e578"
+   "sha": "32aea2f63024"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",
@@ -1980,6 +1980,10 @@
   "supabase/migrations/20261210034500_sec_harden_forgot_password_rpc.sql": {
    "brick": "BE-MIG-01",
    "sha": "e71d3a69ee75"
+  },
+  "supabase/migrations/20261210041000_sec_forgot_pw_deputy_director.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "bf89e61f381e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -4401,3 +4401,14 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - تطهير أي قيم متبقية في `profiles.password` (`UPDATE 0`).
 2. **تحديث الواجهة والنشر والرفع:**
    - تحديث الرسائل التوضيحية في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) و[AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx)، وبناء الحزمة ونشرها (`SAME=380, DIFF=0, MISSING=0`) واجتياز `OPS-03` و`OPS-04` (`23/23`).
+
+
+---
+
+### 2026-12-10 04:15 — توجيه إشعارات استعادة كلمة المرور لمعاون مدير المديرية، وتأكيد إلغاء `2FA` برمز التحقق، ودعم المظهر النهاري في الإعدادات (D187)
+
+1. **توجيه `rpc_handle_forgot_password` لمعاون مدير المديرية حصراً ([20261210041000_sec_forgot_pw_deputy_director.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261210041000_sec_forgot_pw_deputy_director.sql)):**
+   - إرسال إشعارات طلب استعادة كلمة المرور حصرياً إلى شاغل منصب «معاون مدير المديرية» الذي يمتلك صلاحية إدارية عليا في المحافظة، وتحديث النصوص في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) و[AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx).
+2. **ترقية [MfaSettingsCard.tsx](file:///d:/InfTeleKarbala/src/components/features/MfaSettingsCard.tsx) و[SettingsModal.tsx](file:///d:/InfTeleKarbala/src/components/features/SettingsModal.tsx):**
+   - تحويل زر الإلغاء عند التفعيل إلى زر أحمر «إلغاء المصادقة الثنائية» مع تنبيه أمني واضح وطلب رمز `2FA` السداسي (`challengeAndVerify`) قبل تنفيذ `unenroll`.
+   - تثبيت شارة الحالة (`whitespace-nowrap shrink-0`) لمنع التفاف النص، وربط نافذة الإعدادات وبطاقة `2FA` بمبدّل الوضع النهاري/الليلي (`useTheme`).

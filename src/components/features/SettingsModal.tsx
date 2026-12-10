@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Camera, Lock, User, UserPen, Eye, EyeOff, Save, KeyRound, CheckCircle2, ShieldCheck, Bell, Mic, Volume2, Type, ZoomIn, RotateCcw, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { validateStrongPassword } from '../../utils/passwordPolicy';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
@@ -21,6 +22,8 @@ function SignedAvatarImage({ url }: { url: string }) {
 
 export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     const { user, updateProfile, changePassword, uploadAvatar, mustChangeWeakPassword } = useAuth();
+    const { theme } = useTheme();
+    const isLight = theme === 'light';
     const { fontScale, setFontScale, increaseFontScale, decreaseFontScale, resetFontScale, currentOption } = useAccessibility();
     const [loading, setLoading] = useState(false);
     const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'permissions' | 'accessibility'>(
@@ -271,9 +274,35 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     };
 
     return (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 pb-28 md:pb-32 overflow-y-auto bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
+        <div className={`fixed inset-0 z-[1000] flex items-center justify-center p-4 pb-28 md:pb-32 overflow-y-auto backdrop-blur-md animate-in fade-in duration-300 ${isLight ? 'bg-slate-900/40' : 'bg-black/60'}`}>
+            {isLight && (
+                <style>{`
+                    .settings-light-scope .text-white { color: #0f172a !important; }
+                    .settings-light-scope .text-white\\/90 { color: #1e293b !important; }
+                    .settings-light-scope .text-white\\/80 { color: #334155 !important; }
+                    .settings-light-scope .text-white\\/70 { color: #475569 !important; }
+                    .settings-light-scope .text-white\\/60 { color: #475569 !important; }
+                    .settings-light-scope .text-white\\/50 { color: #64748b !important; }
+                    .settings-light-scope .text-white\\/40 { color: #64748b !important; }
+                    .settings-light-scope .bg-slate-900\\/50,
+                    .settings-light-scope .bg-black\\/40,
+                    .settings-light-scope .bg-black\\/20 { background-color: #f8fafc !important; }
+                    .settings-light-scope .bg-white\\/5 { background-color: #f1f5f9 !important; }
+                    .settings-light-scope .border-white\\/10,
+                    .settings-light-scope .border-white\\/5 { border-color: #e2e8f0 !important; }
+                    .settings-light-scope input { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+                    .settings-light-scope button[class*="bg-gradient-to-r"],
+                    .settings-light-scope button[class*="bg-emerald-600"],
+                    .settings-light-scope button[class*="bg-red-600"],
+                    .settings-light-scope button[class*="bg-blue-600"] { color: #ffffff !important; }
+                `}</style>
+            )}
             {/* Main Modal Container */}
-            <div className="w-full max-w-2xl max-h-[calc(100vh-9rem)] overflow-hidden flex flex-col rounded-3xl bg-zinc-950/80 border border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.5)] ring-1 ring-white/5 backdrop-blur-xl relative">
+            <div className={`w-full max-w-2xl max-h-[calc(100vh-9rem)] overflow-hidden flex flex-col rounded-3xl border shadow-2xl backdrop-blur-xl relative ${
+                isLight
+                    ? 'settings-light-scope bg-white border-slate-200 text-slate-900'
+                    : 'bg-zinc-950/80 border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.5)] ring-1 ring-white/5'
+            }`}>
 
                 {/* Decorative Background Elements */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-brand-green/10 rounded-full blur-[100px] pointer-events-none"></div>

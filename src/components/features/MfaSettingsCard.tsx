@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, ShieldAlert, QrCode, Copy, Check, KeyRound, Trash2, Loader2 } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, QrCode, Copy, Check, KeyRound, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useTheme } from '../../context/ThemeContext';
 import { toast } from 'react-hot-toast';
 
 interface MfaSettingsCardProps {
@@ -8,9 +9,12 @@ interface MfaSettingsCardProps {
 }
 
 /**
- * بطاقة إدارة المصادقة الثنائية (TOTP 2FA) — لا تعتمد على SMTP وتعمل عبر تطبيقات المصادقة
+ * بطاقة إدارة المصادقة الثنائية (TOTP 2FA) — تدعم التفعيل والإلغاء المحمي برمز تحقق فعلي والمظهر النهاري/الليلي
  */
 export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardProps) => {
+    const { theme } = useTheme();
+    const isLight = theme === 'light';
+
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
     const [verifiedFactorId, setVerifiedFactorId] = useState<string | null>(null);
@@ -21,6 +25,10 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
     } | null>(null);
     const [verifyCode, setVerifyCode] = useState('');
     const [copiedSecret, setCopiedSecret] = useState(false);
+
+    // حالة تأكيد إلغاء المصادقة الثنائية مع التحقق المزدوج (Alert + 2FA Code)
+    const [showDisableConfirm, setShowDisableConfirm] = useState(false);
+    const [disableCode, setDisableCode] = useState('');
 
     const loadFactors = useCallback(async () => {
         setLoading(true);
@@ -43,7 +51,6 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
     const handleStartEnroll = async () => {
         setActionLoading(true);
         try {
-            // تنظيف أي عامل غير موثق سابق قبل بدء تسجيل جديد
             const { data: existing } = await supabase.auth.mfa.listFactors();
             const unverified = existing?.totp?.filter((f) => f.status !== 'verified') || [];
             for (const f of unverified) {
@@ -101,18 +108,33 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
         }
     };
 
-    const handleDisableMfa = async () => {
-        if (!verifiedFactorId) return;
+    const handleConfirmDisableMfa = async () => {
+        if (!verifiedFactorId || disableCode.trim().length < 6) {
+            toast.error('يرجى إدخال رمز التحقق المكون من 6 أرقام لإتمام الإلغاء');
+            return;
+        }
         setActionLoading(true);
         try {
+            // التحقق أولاً من رمز المصادقة الثنائية لرفع الجلسة إلى AAL2 وتأكيد هوية المالك
+            const { error: verErr } = await supabase.auth.mfa.challengeAndVerify({
+                factorId: verifiedFactorId,
+                code: disableCode.trim(),
+            });
+            if (verErr) {
+                throw new Error('رمز المصادقة الثنائية غير صحيح — لا يمكن إلغاء الحماية');
+            }
+
             const { error } = await supabase.auth.mfa.unenroll({
                 factorId: verifiedFactorId,
             });
             if (error) throw error;
-            toast.success('تم إلغاء تفعيل المصادقة الثنائية');
+
+            toast.success('تم إلغاء المصادقة الثنائية بنجاح؛ عاد الدخول بكلمة المرور فقط');
             setVerifiedFactorId(null);
+            setShowDisableConfirm(false);
+            setDisableCode('');
         } catch (err: any) {
-            toast.error(err?.message || 'تعذر إلغاء المصادقة الثنائية (يتطلب جلسة AAL2 حديثة)');
+            toast.error(err?.message || 'تعذر إلغاء المصادقة الثنائية');
         } finally {
             setActionLoading(false);
         }
@@ -131,31 +153,41 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
     };
 
     return (
-        <div className="bg-slate-900/50 border border-white/10 rounded-3xl p-6 space-y-5 relative overflow-hidden">
-            <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4">
+        <div className={`rounded-3xl p-6 space-y-5 relative overflow-hidden border ${
+            isLight
+                ? 'bg-slate-50 border-slate-200'
+                : 'bg-slate-900/50 border-white/10'
+        }`}>
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3.5 min-w-0">
                     <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
                         verifiedFactorId
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                            : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500'
+                            : 'bg-amber-500/15 border-amber-500/30 text-amber-500'
                     }`}>
                         {verifiedFactorId ? <ShieldCheck className="w-6 h-6" /> : <ShieldAlert className="w-6 h-6" />}
                     </div>
-                    <div>
-                        <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                            المصادقة الثنائية (TOTP 2FA)
-                            <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ${
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h3 className={`text-base sm:text-lg font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                                المصادقة الثنائية (TOTP 2FA)
+                            </h3>
+                            <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap shrink-0 ${
                                 verifiedFactorId
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                                    : 'bg-white/10 text-white/60 border border-white/10'
+                                    ? isLight
+                                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                    : isLight
+                                        ? 'bg-slate-200 text-slate-600 border border-slate-300'
+                                        : 'bg-white/10 text-white/70 border border-white/10'
                             }`}>
                                 {loading ? 'جاري الفحص...' : verifiedFactorId ? 'مفعّلة (AAL2)' : 'غير مفعّلة'}
                             </span>
-                        </h3>
-                        <p className="text-xs text-white/60 mt-1 leading-relaxed">
+                        </div>
+                        <p className={`text-xs mt-1.5 leading-relaxed ${isLight ? 'text-slate-600' : 'text-white/60'}`}>
                             حماية إضافية عبر تطبيق Google / Microsoft Authenticator بدون الحاجة للبريد الإلكتروني.
                             {isPrivilegedAdmin && !verifiedFactorId && (
-                                <span className="block text-amber-300 font-bold mt-1">
+                                <span className={`block font-bold mt-1 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
                                     موصى بها بشدة لحسابات الإدارة العليا لحماية الصلاحيات الحساسة.
                                 </span>
                             )}
@@ -177,31 +209,37 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
             )}
 
             {enrollData && (
-                <div className="bg-black/30 border border-white/10 rounded-2xl p-5 space-y-4">
-                    <p className="text-xs text-white/80 font-bold text-center">
+                <div className={`border rounded-2xl p-5 space-y-4 ${
+                    isLight ? 'bg-white border-slate-200' : 'bg-black/30 border-white/10'
+                }`}>
+                    <p className={`text-xs font-bold text-center ${isLight ? 'text-slate-700' : 'text-white/80'}`}>
                         1. امسح رمز QR بتطبيق المصادقة أو انسخ المفتاح السري يدوياً:
                     </p>
                     <div className="flex justify-center">
-                        <div className="bg-white p-3 rounded-2xl shadow-lg">
+                        <div className="bg-white p-3 rounded-2xl shadow-lg border border-slate-200">
                             <img src={enrollData.qrCode} alt="TOTP QR Code" className="w-40 h-40" />
                         </div>
                     </div>
-                    <div className="flex items-center gap-2 bg-black/40 border border-white/10 rounded-xl px-3 py-2">
-                        <code className="text-xs text-emerald-300 font-mono flex-1 truncate text-center" dir="ltr">
+                    <div className={`flex items-center gap-2 border rounded-xl px-3 py-2 ${
+                        isLight ? 'bg-slate-50 border-slate-200' : 'bg-black/40 border-white/10'
+                    }`}>
+                        <code className={`text-xs font-mono flex-1 truncate text-center ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`} dir="ltr">
                             {enrollData.secret}
                         </code>
                         <button
                             type="button"
                             onClick={handleCopySecret}
-                            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                            className={`p-1.5 rounded-lg transition-colors ${
+                                isLight ? 'bg-slate-200 hover:bg-slate-300 text-slate-700' : 'bg-white/10 hover:bg-white/20 text-white'
+                            }`}
                             title="نسخ المفتاح السري"
                         >
-                            {copiedSecret ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                            {copiedSecret ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                         </button>
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-white/70 block text-center">
+                        <label className={`text-xs font-bold block text-center ${isLight ? 'text-slate-700' : 'text-white/70'}`}>
                             2. أدخل الرمز المكون من 6 أرقام من التطبيق للتأكيد:
                         </label>
                         <input
@@ -212,7 +250,9 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
                             onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
                             placeholder="000000"
                             dir="ltr"
-                            className="w-full bg-black/40 border border-white/15 rounded-xl py-3 px-4 text-white font-mono text-lg tracking-[0.4em] text-center focus:outline-none focus:border-emerald-500"
+                            className={`w-full border rounded-xl py-3 px-4 font-mono text-lg tracking-[0.4em] text-center focus:outline-none focus:border-emerald-500 ${
+                                isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-black/40 border-white/15 text-white'
+                            }`}
                         />
                     </div>
 
@@ -230,7 +270,9 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
                             type="button"
                             onClick={() => setEnrollData(null)}
                             disabled={actionLoading}
-                            className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 font-bold text-sm"
+                            className={`px-4 py-3 rounded-xl font-bold text-sm ${
+                                isLight ? 'bg-slate-200 hover:bg-slate-300 text-slate-700' : 'bg-white/10 hover:bg-white/15 text-white/80'
+                            }`}
                         >
                             إلغاء
                         </button>
@@ -238,16 +280,75 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
                 </div>
             )}
 
-            {!loading && verifiedFactorId && (
+            {!loading && verifiedFactorId && !showDisableConfirm && (
                 <button
                     type="button"
-                    onClick={handleDisableMfa}
+                    onClick={() => {
+                        setDisableCode('');
+                        setShowDisableConfirm(true);
+                    }}
                     disabled={actionLoading}
-                    className="w-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all text-sm disabled:opacity-50"
+                    className="w-full bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition-all text-sm shadow-lg shadow-red-500/20 disabled:opacity-50 active:scale-[0.98]"
                 >
-                    {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                    <span>إلغاء تفعيل المصادقة الثنائية</span>
+                    <Trash2 className="w-4 h-4" />
+                    <span>إلغاء المصادقة الثنائية</span>
                 </button>
+            )}
+
+            {!loading && verifiedFactorId && showDisableConfirm && (
+                <div className={`border rounded-2xl p-4 space-y-3.5 animate-in fade-in duration-200 ${
+                    isLight ? 'bg-red-50 border-red-200' : 'bg-red-950/30 border-red-500/30'
+                }`}>
+                    <div className="flex items-start gap-2.5">
+                        <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${isLight ? 'text-red-600' : 'text-red-400'}`} />
+                        <div className="text-xs leading-relaxed">
+                            <p className={`font-bold ${isLight ? 'text-red-800' : 'text-red-200'}`}>
+                                تنبيه أمني: أنت على وشك إلغاء المصادقة الثنائية (2FA)
+                            </p>
+                            <p className={`mt-1 ${isLight ? 'text-red-700' : 'text-red-300/80'}`}>
+                                بعد الإلغاء، سيعود تسجيل الدخول باستخدام اسم المستخدم وكلمة المرور فقط دون رمز تطبيق المصادقة. للتأكد من هويتك، أدخل الرمز السداسي الحالي من تطبيق المصادقة:
+                            </p>
+                        </div>
+                    </div>
+
+                    <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={disableCode}
+                        onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, ''))}
+                        placeholder="000000"
+                        dir="ltr"
+                        className={`w-full border rounded-xl py-2.5 px-4 font-mono text-lg tracking-[0.4em] text-center focus:outline-none focus:border-red-500 ${
+                            isLight ? 'bg-white border-red-300 text-slate-900' : 'bg-black/40 border-red-500/30 text-white'
+                        }`}
+                    />
+
+                    <div className="flex gap-2">
+                        <button
+                            type="button"
+                            onClick={handleConfirmDisableMfa}
+                            disabled={actionLoading || disableCode.length < 6}
+                            className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm transition-all disabled:opacity-50"
+                        >
+                            {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                            <span>تأكيد الإلغاء والعودة لكلمة المرور</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowDisableConfirm(false);
+                                setDisableCode('');
+                            }}
+                            disabled={actionLoading}
+                            className={`px-4 py-2.5 rounded-xl font-bold text-sm ${
+                                isLight ? 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100' : 'bg-white/10 hover:bg-white/15 text-white/80'
+                            }`}
+                        >
+                            تراجع
+                        </button>
+                    </div>
+                </div>
             )}
         </div>
     );
