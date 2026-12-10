@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.74"
+  version: "0.8.75"
   last_updated: "2026-12-10"
 ---
 
@@ -4412,3 +4412,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 2. **ترقية [MfaSettingsCard.tsx](file:///d:/InfTeleKarbala/src/components/features/MfaSettingsCard.tsx) و[SettingsModal.tsx](file:///d:/InfTeleKarbala/src/components/features/SettingsModal.tsx):**
    - تحويل زر الإلغاء عند التفعيل إلى زر أحمر «إلغاء المصادقة الثنائية» مع تنبيه أمني واضح وطلب رمز `2FA` السداسي (`challengeAndVerify`) قبل تنفيذ `unenroll`.
    - تثبيت شارة الحالة (`whitespace-nowrap shrink-0`) لمنع التفاف النص، وربط نافذة الإعدادات وبطاقة `2FA` بمبدّل الوضع النهاري/الليلي (`useTheme`).
+
+
+---
+
+### 2026-12-10 05:15 — إزالة دخول الزائر بالكامل وإغلاق الفجوات المتبقية (`C8`, `C16`, `C17`, `C21`) (D188)
+
+1. **إزالة دخول الزائر (`visitor`) ومتعلقاته بدون أيتام:**
+   - حذف زر «الدخول كزائر» من [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx)، وحذف `loginAsVisitor` وجلسة `visitor_user` من [AuthContext.tsx](file:///d:/InfTeleKarbala/src/context/AuthContext.tsx)، وحذف المسار من [App.tsx](file:///d:/InfTeleKarbala/src/App.tsx)، وحذف [VisitorDashboard.tsx](file:///d:/InfTeleKarbala/src/pages/VisitorDashboard.tsx) وإزالته من [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).
+2. **إغلاق الثغرات المتبقية في قاعدة البيانات ([20261210051500_sec_close_c8_c16_c17_c21.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261210051500_sec_close_c8_c16_c17_c21.sql)):**
+   - `C16`: منع الاعتماد الذاتي في `submit_typed_leave_request` (حظر `p_supervisor_id = auth.uid()` أو إدراج النفس في `p_approval_chain` لغير `general`) وفرض سقف الإجازة الاعتيادية (`1..9` أيام ومنع الماضي للموظف العادي)، ومنع اعتماد إجازة عند `substitute_status = 'pending'` في `process_leave_approval`، ومنع تعديل `days_count` لطلب معتمد في `modify_leave_request`.
+   - `C8`: إزالة كشف `id`, `job_number`, `role`, `full_name` من `get_login_profile`، وتبديل قفل المحاولات من ترويسة `X-Forwarded-For` القابلة للتزوير إلى عدّاد على اسم المستخدم (`login:<username>`، حد 8 محاولات).
+   - `C17`: إنشاء `core_require_aal2_if_enrolled()` وربطها في `core_require_role`، `process_leave_approval`، و`process_service_continuity_hr_issue` لفرض `aal2` خادمياً على الحسابات المفعّل عليها `TOTP 2FA`.
+   - `C21`: فرض عزل المحافظة في `process_service_continuity_hr_issue`.
+3. **التحقق والنشر:**
+   - ترقية [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) إلى `24/24`، واجتياز `tsc` (`0` أخطاء في الملفات المعدلة)، و`verify-bricks.mjs --db --snapshot` (`500` بصمة، تغطية `src` `100%` `367/367`)، و`verify-traffic-governance.mjs --live`، والنشر عبر `deploy-dist.ps1` (`SAME=378, DIFF=0, MISSING=0`).

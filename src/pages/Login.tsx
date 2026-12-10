@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useGovernorate } from "../context/GovernorateContext";
-import { Loader2, LogIn, User, Eye, EyeOff, CheckCircle, AlertCircle, WifiOff, ShieldCheck } from "lucide-react";
+import { Loader2, LogIn, Eye, EyeOff, CheckCircle, AlertCircle, WifiOff, ShieldCheck } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { ThemeToggleFloating } from "../components/ui/ThemeToggleFloating";
 import { TraineeLoginPage } from "../features/training/components/TraineeLoginPage";
@@ -37,7 +37,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     error?: string;
   } | null>(null);
 
-  const { login, completeMfaLogin, loginAsVisitor, forgotPassword, isOfflineMode, enterOfflineReadMode } = useAuth();
+  const { login, completeMfaLogin, forgotPassword, isOfflineMode, enterOfflineReadMode } = useAuth();
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const { theme } = useTheme();
@@ -348,16 +348,6 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                 <span className="truncate">عرض بيانات {offlineSnapName} بدون اتصال (للقراءة فقط)</span>
               </button>
             )}
-
-            {/* Visitor Login Button */}
-            <button
-              type="button"
-              onClick={loginAsVisitor}
-              className="w-full bg-blue-600/80 hover:bg-blue-600 text-white font-bold py-4 px-6 rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:shadow-[0_0_30px_rgba(37,99,235,0.5)] active:scale-[0.98] backdrop-blur-sm border border-white/10"
-            >
-              <span>الدخول كزائر</span>
-              <User className="w-5 h-5" />
-            </button>
 
             {/* Trainee Login Button */}
             <button

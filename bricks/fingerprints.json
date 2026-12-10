@@ -1,9 +1,9 @@
 {
- "created": "2026-12-10T01:02:27.931Z",
+ "created": "2026-12-10T01:59:47.190Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "65d12e8b64f2"
+   "sha": "aa786579828e"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -43,7 +43,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "fa0a01f722a2"
+   "sha": "631f6c04f7ad"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -579,7 +579,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "05b69ce4ba87"
+   "sha": "cd02efe52002"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1359,7 +1359,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "32aea2f63024"
+   "sha": "0c50a2ec4c40"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",
@@ -1372,10 +1372,6 @@
   "src/pages/SplashScreenLegacy.tsx": {
    "brick": "FE-SPL-01",
    "sha": "c64a38106a21"
-  },
-  "src/pages/VisitorDashboard.tsx": {
-   "brick": "FE-HR-01",
-   "sha": "d0e3d7b04230"
   },
   "src/services/GlobalAudioManager.ts": {
    "brick": "FE-MED-01",
@@ -1984,6 +1980,10 @@
   "supabase/migrations/20261210041000_sec_forgot_pw_deputy_director.sql": {
    "brick": "BE-MIG-01",
    "sha": "bf89e61f381e"
+  },
+  "supabase/migrations/20261210051500_sec_close_c8_c16_c17_c21.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "393ff19c73da"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

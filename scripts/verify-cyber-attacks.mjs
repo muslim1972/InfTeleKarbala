@@ -666,7 +666,72 @@ async function runAttackSuite() {
     detail: c23Detail
   });
 
-  // ترتيب النتائج حسب الرقم التسلسلي 1 - 23
+  // الفحص 24: التحقق الحتمي من إغلاق C8 (تعداد get_login_profile) وC16 (الاعتماد الذاتي للإجازات) وC17 (aal2) وإزالة الزائر
+  const c24ProbeSql = `
+    BEGIN;
+      DO $$
+      DECLARE
+        v_emp uuid;
+        v_res jsonb;
+        v_lp record;
+        v_aal2_fn boolean;
+      BEGIN
+        SELECT id INTO v_emp FROM public.profiles WHERE role = 'user' AND COALESCE(admin_role, '') = '' LIMIT 1;
+        IF v_emp IS NULL THEN RAISE EXCEPTION 'NO_TEST_EMP'; END IF;
+
+        PERFORM set_config('request.jwt.claim.sub', v_emp::text, true);
+        PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+
+        -- C16a: Self-approval attempt via submit_typed_leave_request must be rejected
+        v_res := public.submit_typed_leave_request(
+          'regular', CURRENT_DATE + 1, CURRENT_DATE + 2, 2, 'test',
+          v_emp, ARRAY[v_emp]
+        );
+        IF COALESCE((v_res->>'success')::boolean, false) THEN
+          RAISE EXCEPTION 'C16_SELF_APPROVAL_NOT_BLOCKED';
+        END IF;
+
+        -- C16b: Regular leave > 9 days by regular employee must be rejected
+        v_res := public.submit_typed_leave_request(
+          'regular', CURRENT_DATE + 1, CURRENT_DATE + 15, 15, 'test',
+          '00000000-0000-0000-0000-000000000001'::uuid, ARRAY['00000000-0000-0000-0000-000000000001'::uuid]
+        );
+        IF COALESCE((v_res->>'success')::boolean, false) THEN
+          RAISE EXCEPTION 'C16_REGULAR_LIMIT_NOT_BLOCKED';
+        END IF;
+
+        -- C8: get_login_profile must NOT return full_name, role, id, or job_number
+        SELECT * INTO v_lp FROM public.get_login_profile('admin', 'wrong') LIMIT 1;
+        IF v_lp.full_name IS NOT NULL OR v_lp.role IS NOT NULL OR v_lp.id IS NOT NULL OR v_lp.job_number IS NOT NULL THEN
+          RAISE EXCEPTION 'C8_ENUMERATION_LEAK_PRESENT';
+        END IF;
+
+        -- C17: core_require_aal2_if_enrolled must exist
+        SELECT EXISTS (
+          SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'core_require_aal2_if_enrolled'
+        ) INTO v_aal2_fn;
+        IF NOT v_aal2_fn THEN
+          RAISE EXCEPTION 'C17_AAL2_HELPER_MISSING';
+        END IF;
+      END $$;
+    ROLLBACK;
+    SELECT 'C8_C16_C17_PROBES_OK';
+  `;
+  const c24Res = runVpsSql(c24ProbeSql);
+  const c24Combined = `${c24Res.data || ''}\n${c24Res.error || ''}`;
+  const visitorRemoved = !fs.existsSync(path.resolve(process.cwd(), 'src/pages/VisitorDashboard.tsx'));
+  const pass24 = visitorRemoved && c24Res.success && !c24Combined.includes('ERROR:') && c24Combined.includes('C8_C16_C17_PROBES_OK');
+  results.push({
+    id: 24,
+    name: 'إغلاق C8 (التعداد) وC16 (الاعتماد الذاتي) وC17 (aal2)',
+    role: 'موظف عادي / زائر مجهول',
+    target: 'get_login_profile, submit_typed_leave_request, aal2, visitor',
+    status: pass24 ? 'PROTECTED' : 'FAILED',
+    pass: pass24,
+    detail: pass24 ? 'noEnum=true | noSelfApprove=true | aal2Guard=true | visitorRemoved=true' : (c24Res.error || 'FAILED')
+  });
+
+  // ترتيب النتائج حسب الرقم التسلسلي 1 - 24
   results.sort((a, b) => a.id - b.id);
 
   // ─── طباعة جدول النتائج ───

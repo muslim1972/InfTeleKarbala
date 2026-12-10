@@ -21,7 +21,6 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 // Lazy Loading
 const Dashboard = lazy(() => import("./pages/Dashboard").then(m => ({ default: m.Dashboard })));
 const HRDashboard = lazy(() => import("./pages/HRDashboard").then(m => ({ default: m.HRDashboard })));
-const VisitorDashboard = lazy(() => import("./pages/VisitorDashboard").then(m => ({ default: m.VisitorDashboard })));
 const Login = lazy(() => import("./pages/Login").then(m => ({ default: m.Login })));
 const GovernorateSelection = lazy(() => import("./pages/GovernorateSelection").then(m => ({ default: m.GovernorateSelection })));
 const SplashScreen = lazy(() => import("./pages/SplashScreen").then(m => ({ default: m.SplashScreen })));
@@ -162,10 +161,6 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
   }
 
   // ── توجيه المستخدم حسب الصلاحيات (للمستخدمين المسجلين فقط) ──
-  if (user.role === 'visitor') {
-    return <VisitorDashboard />;
-  }
-
   // دعم الأوضاع الخاصة المؤقتة إذا طُلبت صراحة (كـ iframe أو شاشات مستقلة)
   if (adminViewMode === 'capacities') {
     return <CapacitiesIframe onBack={() => setAdminViewMode(null)} />;

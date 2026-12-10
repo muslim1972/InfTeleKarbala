@@ -122,7 +122,6 @@
         "src/pages/Dashboard.tsx",
         "src/pages/AdminDashboard.tsx",
         "src/pages/HRDashboard.tsx",
-        "src/pages/VisitorDashboard.tsx",
         "src/features/hr",
         "src/components/admin/dashboard",
         "src/components/admin/ProfileDataUpdater.tsx",
@@ -384,6 +383,7 @@
         "media_in_my_gov",
         "poll_in_my_gov",
         "core_require_role",
+        "core_require_aal2_if_enrolled",
         "toggle_requests_tab_all",
         "get_requests_tab_all_status",
         "sync_printer_operator_flags"

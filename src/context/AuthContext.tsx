@@ -64,7 +64,6 @@ interface AuthContextType {
   enterOfflineReadMode: () => Promise<boolean>;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean; factorId?: string }>;
   completeMfaLogin: (factorId: string, code: string) => Promise<{ success: boolean; error?: string }>;
-  loginAsVisitor: () => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (updates: Partial<AppUser>) => Promise<{ success: boolean; error?: string }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -81,7 +80,6 @@ const AuthContext = createContext<AuthContextType>({
   enterOfflineReadMode: async () => false,
   login: async () => ({ success: false }),
   completeMfaLogin: async () => ({ success: false }),
-  loginAsVisitor: async () => ({ success: false }),
   logout: async () => { },
   updateProfile: async () => ({ success: false }),
   changePassword: async () => ({ success: false }),
@@ -94,11 +92,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<AppUser | null>(() => {
     if (typeof window === 'undefined') return null;
     try {
-      const visitor = sessionStorage.getItem("visitor_user");
-      if (visitor) return JSON.parse(visitor);
-
-      // تنظيف أي توكنات قديمة عالقة في الذاكرة الدائمة لضمان انتهاء الجلسة عند إغلاق التطبيق
+      // تنظيف أي توكنات قديمة أو جلسات زائر عالقة في الذاكرة الدائمة
       try {
+        sessionStorage.removeItem("visitor_user");
         sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
@@ -119,7 +115,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(() => {
     if (typeof window === 'undefined') return true;
     try {
-      if (sessionStorage.getItem("visitor_user")) return false;
       if (sessionStorage.getItem("cached_app_user")) return false;
     } catch (e) {}
     return true;
@@ -165,16 +160,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const initAuth = async () => {
       try {
-        // 1. Check for Visitor Session
-        const visitor = sessionStorage.getItem("visitor_user");
-        if (visitor) {
-          if (isMounted) {
-            setUser(JSON.parse(visitor));
-            setLoading(false);
-          }
-          return;
-        }
-
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
           const snap = await getOfflineProfileSnapshot();
           if (snap && isMounted) {
@@ -314,7 +299,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
           if ((sessionError as any)?.message !== 'auth_timeout') {
             sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
-            if (isMounted && !sessionStorage.getItem("visitor_user")) {
+            if (isMounted) {
               setUser(null);
             }
           }
@@ -331,12 +316,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!session) {
-        if (!sessionStorage.getItem("visitor_user")) {
-          sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
-          setGisStorageOwner(null);
-          resetFiberSimSession();
-          if (isMounted) setUser(null);
-        }
+        sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
+        setGisStorageOwner(null);
+        resetFiberSimSession();
+        if (isMounted) setUser(null);
       }
     });
 
@@ -658,21 +641,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const loginAsVisitor = async () => {
-    const visitorUser: AppUser = {
-      id: 'visitor-id',
-      username: 'visitor',
-      full_name: 'زائر النظام',
-      role: 'visitor',
-    };
-    setGisStorageOwner('visitor-id');
-    resetFiberSimSession();
-    setUser(visitorUser);
-    sessionStorage.setItem("visitor_user", JSON.stringify(visitorUser));
-    sessionStorage.removeItem('session_logged');
-    return { success: true };
-  };
-
   const logout = async () => {
     try {
       // 1. قطع جميع اشتراكات القنوات اللحظية (Realtime WebSockets) لمنع أي استهلاك بالخلفية
@@ -751,13 +719,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const updateProfile = async (updates: Partial<AppUser>) => {
     if (!user) return { success: false, error: "No user logged in" };
 
-    if (user.role === 'visitor') {
-      const newUser = { ...user, ...updates };
-      setUser(newUser);
-      sessionStorage.setItem("visitor_user", JSON.stringify(newUser));
-      return { success: true };
-    }
-
     try {
       // Map AppUser updates to Profile columns if needed
       // (e.g. avatar_url -> avatar if schema differs, but ideally keep consistent)
@@ -788,7 +749,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const changePassword = async (newPassword: string) => {
     if (!user) return { success: false, error: "No user logged in" };
-    if (user.role === 'visitor') return { success: true };
     const pwCheck = validateStrongPassword(newPassword);
     if (!pwCheck.valid) return { success: false, error: pwCheck.reason || "كلمة المرور ضعيفة" };
 
@@ -825,11 +785,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const uploadAvatar = async (file: File) => {
     if (!user) return { success: false, error: "No user logged in" };
-    if (user.role === 'visitor') {
-      const fakeUrl = URL.createObjectURL(file);
-      await updateProfile({ avatar_url: fakeUrl });
-      return { success: true, url: fakeUrl };
-    }
 
     try {
       const fileExt = file.name.split('.').pop();
@@ -890,7 +845,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, mustChangeWeakPassword, enterOfflineReadMode, login, completeMfaLogin, loginAsVisitor, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
+    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, mustChangeWeakPassword, enterOfflineReadMode, login, completeMfaLogin, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
       {!loading && children}
     </AuthContext.Provider>
   );
