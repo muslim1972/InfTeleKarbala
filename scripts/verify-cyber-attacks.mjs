@@ -584,13 +584,13 @@ async function runAttackSuite() {
       v_pw_ok := public.secure_change_password('UserStrong#2026!');
       IF NOT v_pw_ok THEN RAISE EXCEPTION 'C20_SECURE_CHANGE_PW_FAILED'; END IF;
 
-      -- 3) C20b: regular user CANNOT call submit_attendance_record_secure directly
+      -- 3) C20b: regular user CANNOT submit attendance for ANOTHER employee
       BEGIN
-        PERFORM public.submit_attendance_record_secure(v_emp, NULL, '{"status":"present"}'::jsonb, 'WRONG-CODE');
+        PERFORM public.submit_attendance_record_secure(v_admin, NULL, '{"status":"present"}'::jsonb, NULL);
       EXCEPTION WHEN OTHERS THEN
         v_caught_att := true;
       END;
-      IF NOT v_caught_att THEN RAISE EXCEPTION 'C20_ATTENDANCE_USER_NOT_BLOCKED'; END IF;
+      IF NOT v_caught_att THEN RAISE EXCEPTION 'C20_ATTENDANCE_OTHER_USER_NOT_BLOCKED'; END IF;
 
       -- 4) C20c: kiosk CANNOT submit with WRONG-CODE
       PERFORM set_config('request.jwt.claim.sub', v_kiosk::text, true);

@@ -26,9 +26,8 @@ export const timesheetService = {
           employee:profiles!inner!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date),
           department:departments(name, governorate)
         `)
-        .gte('check_in', start)
-        .lte('check_in', end)
-        .order('check_in', { ascending: true })
+        .or(`and(check_in.gte.${start},check_in.lte.${end}),and(check_in.is.null,created_at.gte.${start},created_at.lte.${end})`)
+        .order('created_at', { ascending: true })
         .order('id', { ascending: true })
         .range(from, to);
 

@@ -313,7 +313,8 @@ export function evaluateRosterAttendance(
   let midnightVerified = false;
   let hasOverflow = false;
 
-  const isSecondDayContinuation = shiftType === 'connected_night_rest' || shiftType === 'connected_night_morning';
+  const isSecondDayContinuation = shiftType === 'connected_night_rest';
+  const requiresMidnightBridgeShift = isSecondDayContinuation || shiftType === 'connected_night_morning';
   let morningHandoverEarlyNote = '';
 
   if (filteredPunches.length > 0) {
@@ -420,7 +421,7 @@ export function evaluateRosterAttendance(
         }
 
         const isNormalOut =
-          (shiftType === 'morning' || shiftType === 'evening' || shiftType === 'connected_morning_evening') &&
+          (shiftType === 'morning' || shiftType === 'evening' || shiftType === 'connected_morning_evening' || shiftType === 'connected_night_morning') &&
           totalMinutes >= checkOutWindowStartMins &&
           totalMinutes <= checkOutWindowEndMins;
 
@@ -476,7 +477,7 @@ export function evaluateRosterAttendance(
   const requiresMidnightBridge =
     shiftType === 'night' ||
     shiftType === 'connected_evening_night' ||
-    isSecondDayContinuation;
+    requiresMidnightBridgeShift;
 
   if (requiresMidnightBridge) {
     if (midnightVerified) {

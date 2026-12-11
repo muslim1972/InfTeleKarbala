@@ -968,7 +968,7 @@ export default function AttendanceCheckInOut({
       null
     );
 
-    if (!hasExistingPunch) {
+    if (!hasExistingPunch && !effectiveWorkScheduleId) {
       if (shiftType === 'morning') {
         const nowServer = getServerNow();
         const bDate = getBaghdadDate(nowServer);

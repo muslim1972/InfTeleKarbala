@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.77"
-  last_updated: "2026-12-10"
+  version: "0.8.78"
+  last_updated: "2026-12-11"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4455,3 +4455,16 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - إزالة الـ `else` العمياء في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx) التي كانت تحوّل أخطاء المهلة والانقطاع الشبكي والحظر المؤقت إلى عبارة «اسم المستخدم أو كلمة المرور غير صحيحة».
    - تمييز أخطاء الشبكة/WAF/Timeout بوضوح عن خطأ `Invalid login credentials` الفعلي.
 3. **التحقق والنشر:** `verify-bricks.mjs --db --snapshot` (`0` تحذيرات)، `tsc` (`0` أخطاء)، `deploy-dist.ps1` (`SAME=378, DIFF=0, MISSING=0`)، و`verify-cyber-attacks.mjs` (`24/24`).
+
+
+---
+
+### 2026-12-11 07:15 — الإصلاح الجذري الشامل لبصمات المناوبين والخفراء وتقارير `Timesheets` ضمن الدرع السيبراني `C20` (D191)
+
+1. **إعادة تمكين بصمة الموبايل للموظف لنفسه فقط ([20261211071500_fix_attendance_employee_mobile_submit.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261211071500_fix_attendance_employee_mobile_submit.sql)):**
+   - تحديث `submit_attendance_record_secure` للسماح للموظف المصادق عليه (`auth.uid() = p_employee_id`) بتسجيل بصمته لنفسه فقط مع إبقاء كافة ضوابط `C20` (منع التعديل لغير اليوم، منع البصمة لموظف آخر، اشتقاق `department_id` و`work_schedule_id` خادمياً، ومنع `mass-assignment`).
+2. **إظهار سجلات الخفر العابرة لمنتصف الليل في التقارير و`PDF` ([timesheetService.ts](file:///d:/InfTeleKarbala/src/features/attendance/services/timesheetService.ts)):**
+   - تعديل استعلام `getMonthlyTimesheets` ليشمل `check_in IS NULL` مع `created_at` ضمن النطاق، فلا تسقط سجلات اليوم الثاني للخفر التي تضع البصمات الأولى في `إثبات 1..2` دون `check_in`.
+3. **توحيد تسكين `connected_night_morning` ومنع الحظر المبكر قبل `06:00` للمناوبين ([rosterAttendanceEngine.ts](file:///d:/InfTeleKarbala/src/features/attendance/engines/rosterAttendanceEngine.ts)، [AttendanceCheckInOut.tsx](file:///d:/InfTeleKarbala/src/features/attendance/components/AttendanceCheckInOut.tsx)):**
+   - فصل `connected_night_morning` عن `connected_night_rest` لتسكين بصمات اليوم الثاني المتصل بصباحي تصاعدياً (`check_in` ثم `إثبات 1..4` ثم `check_out`) بتطابق 1:1 بين الموبايل والتقرير، واستثناء حاملي `work_schedule_id` من حظر ما قبل `06:00 ص`.
+4. **التحقق والنشر:** `verify-bricks.mjs --db --snapshot` (`0` تحذيرات)، `tsc` (`0` أخطاء)، `deploy-dist.ps1` (`SAME=378, DIFF=0, MISSING=0`)، `verify-cyber-attacks.mjs` (`24/24`)، `verify-traffic-governance.mjs --live` (`5/5`).

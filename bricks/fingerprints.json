@@ -1,5 +1,5 @@
 {
- "created": "2026-12-10T15:23:51.777Z",
+ "created": "2026-12-11T04:10:44.276Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -619,7 +619,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "927f5d07171c"
+   "sha": "741e2e99d1ec"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -723,7 +723,7 @@
   },
   "src/features/attendance/engines/rosterAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e2ef9bd2694b"
+   "sha": "689fa4c4e1a3"
   },
   "src/features/attendance/hooks/useAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -791,7 +791,7 @@
   },
   "src/features/attendance/services/timesheetService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "26a6b8b832a5"
+   "sha": "74216ae43522"
   },
   "src/features/attendance/services/webauthnService.ts": {
    "brick": "FE-ATT-01",
@@ -2000,6 +2000,10 @@
   "supabase/migrations/20261210183000_fix_login_rate_limit_reset.sql": {
    "brick": "BE-MIG-01",
    "sha": "6c7b5f416c81"
+  },
+  "supabase/migrations/20261211071500_fix_attendance_employee_mobile_submit.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "aee4981b001f"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
