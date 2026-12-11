@@ -725,6 +725,36 @@ async function runAttackSuite() {
         EXCEPTION WHEN OTHERS THEN
           IF SQLERRM LIKE 'C17_ADMIN_MFA_RESET_BYPASSED%' THEN RAISE; END IF;
         END;
+
+        -- C17-JSON: Verify core_require_aal2_if_enrolled() honors PostgREST request.jwt.claims JSON
+        DECLARE
+          v_mfa_dev uuid;
+          v_mfa_st jsonb;
+        BEGIN
+          SELECT mf.user_id INTO v_mfa_dev
+          FROM auth.mfa_factors mf
+          JOIN public.profiles p ON p.id = mf.user_id
+          WHERE mf.status = 'verified' AND p.admin_role = 'developer'
+          LIMIT 1;
+          IF v_mfa_dev IS NOT NULL THEN
+            PERFORM set_config('request.jwt.claim.sub', '', true);
+            PERFORM set_config('request.jwt.claim.role', '', true);
+            PERFORM set_config('request.jwt.claim.aal', '', true);
+            PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_mfa_dev, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+            BEGIN
+              PERFORM public.rpc_admin_get_user_mfa_status(v_emp);
+              RAISE EXCEPTION 'C17_AAL1_JSON_NOT_BLOCKED';
+            EXCEPTION WHEN OTHERS THEN
+              IF SQLERRM LIKE 'C17_AAL1_JSON_NOT_BLOCKED%' THEN RAISE; END IF;
+            END;
+
+            PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_mfa_dev, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+            v_mfa_st := public.rpc_admin_get_user_mfa_status(v_emp);
+            IF NOT COALESCE((v_mfa_st->>'can_reset')::boolean, false) THEN
+              RAISE EXCEPTION 'C17_AAL2_JSON_REJECTED';
+            END IF;
+          END IF;
+        END;
       END $$;
     ROLLBACK;
     SELECT 'C8_C16_C17_PROBES_OK';

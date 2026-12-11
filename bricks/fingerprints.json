@@ -1,5 +1,5 @@
 {
- "created": "2026-12-11T15:05:19.817Z",
+ "created": "2026-12-11T15:30:52.814Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
@@ -211,7 +211,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "75d59e7bf04f"
+   "sha": "8b1891bb2e94"
   },
   "src/components/admin/data-patcher/ManualStep.tsx": {
    "brick": "FE-HR-02",
@@ -2016,6 +2016,10 @@
   "supabase/migrations/20261211163000_sec_admin_mfa_reset_and_probe_cleanup.sql": {
    "brick": "BE-MIG-01",
    "sha": "f945de5c6d0e"
+  },
+  "supabase/migrations/20261211173000_fix_core_require_aal2_jwt_claims.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "fae8f62ad9e6"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

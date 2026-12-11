@@ -4505,3 +4505,20 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 4. **التحقق والنشر:**
    - `verify-bricks.mjs --db --snapshot`: `100%` (`src 369/369`, `db 210/210`, `tables 104/104`, `buckets 10/10`, `508` بصمة)، `tsc`: `0` أخطاء جديدة.
    - `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`، `npm run build`: `25.19s`، `deploy-dist.ps1`: `SAME=380, DIFF=0, MISSING=0`.
+
+
+---
+
+### 2026-12-11 17:30 — إصلاح حارس `AAL2` في PostgreSQL لقراءة `auth.jwt()` (`request.jwt.claims`) وإظهار أخطاء فحص `2FA` (D194)
+
+1. **تشخيص اللغز عند محاولة المشرف المفعّل لـ `2FA` حفظ كلمة سر أو فحص حالة موظف:**
+   - تبيّن أن دالة `core_require_aal2_if_enrolled()` (من `D188`/`D189`) كانت تقرأ حصراً `current_setting('request.jwt.claim.aal', true)` و`request.jwt.claim.session_id` و`request.jwt.claim.role`، بينما `PostgREST` الحديث على الخادم يمرّر مطالبات الـ JWT في `request.jwt.claims` (JSON عبر `auth.jwt()`) فقط.
+   - النتيجة كانت افتراض `v_aal = 'aal1'` دائماً حتى للمشرف الذي أكمل `2FA` بجلسة `aal2` حقيقية، فظهرت رسالة `MFA aal2 verification required` عند استدعاء `rpc_sync_user_auth` أو `rpc_admin_get_user_mfa_status`.
+   - كما تبيّن أن كلمة سر «علي حسين لفتة» (`103131041`) الفعلية كانت `ali@2026` (بحرف `a` صغير) قبل المحاولة؛ ولم يتغيّر أي شيء عند رفض `Ali@2026`، لذا نجح الدخول عند كتابة `ali@2026`.
+2. **الإصلاح ([20261211173000_fix_core_require_aal2_jwt_claims.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261211173000_fix_core_require_aal2_jwt_claims.sql)، [TabManageEmployees.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabManageEmployees.tsx)):**
+   - تحديث `core_require_aal2_if_enrolled()` لقراءة `role` و`aal` و`session_id` من كلٍّ من `request.jwt.claim.*` و`auth.jwt()` (`request.jwt.claims`) معاً على غرار `auth.uid()` و`auth.role()`.
+   - تحديث [TabManageEmployees.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabManageEmployees.tsx) لإظهار حالة الخطأ في `mfaStatus` عند فشل `rpc_admin_get_user_mfa_status` بدل إخفائها كـ `(غير مفعّل)`.
+   - ترقية الفحص `24` في [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) لاختبار `request.jwt.claims` بصيغة `PostgREST` الفعلية (`aal1` مرفوض و`aal2` مسموح).
+3. **التحقق والنشر:**
+   - `verify-bricks.mjs --db --snapshot`: `100%` (`src 369/369`, `db 210/210`, `tables 104/104`, `buckets 10/10`, `509` بصمة)، `tsc`: `0` أخطاء جديدة في `TabManageEmployees.tsx`.
+   - `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`، `deploy-dist.ps1`: `SAME=380, DIFF=0, MISSING=0`.

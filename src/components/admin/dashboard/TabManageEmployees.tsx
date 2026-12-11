@@ -159,22 +159,23 @@ export const TabManageEmployees = ({
 
     // حالة التحقق بخطوتين (2FA) للموظف المحدد وإعادة تعيينها للمشرفين المخوّلين
     const canManageMfa = ['developer', 'it_supervisor', 'general'].includes(currentUser?.admin_role || '');
-    const [mfaStatus, setMfaStatus] = React.useState<{ loading: boolean; hasMfa: boolean; canReset: boolean }>({
+    const [mfaStatus, setMfaStatus] = React.useState<{ loading: boolean; hasMfa: boolean; canReset: boolean; error: string | null }>({
         loading: false,
         hasMfa: false,
         canReset: false,
+        error: null,
     });
     const [showMfaResetModal, setShowMfaResetModal] = React.useState(false);
     const [resettingMfa, setResettingMfa] = React.useState(false);
 
     React.useEffect(() => {
         if (!selectedEmployee?.id || !canManageMfa) {
-            setMfaStatus({ loading: false, hasMfa: false, canReset: false });
+            setMfaStatus({ loading: false, hasMfa: false, canReset: false, error: null });
             setShowMfaResetModal(false);
             return;
         }
         let cancelled = false;
-        setMfaStatus(prev => ({ ...prev, loading: true }));
+        setMfaStatus(prev => ({ ...prev, loading: true, error: null }));
         (async () => {
             try {
                 const { data, error } = await supabase.rpc('rpc_admin_get_user_mfa_status', {
@@ -182,17 +183,28 @@ export const TabManageEmployees = ({
                 });
                 if (cancelled) return;
                 if (error || !data) {
-                    setMfaStatus({ loading: false, hasMfa: false, canReset: false });
+                    setMfaStatus({
+                        loading: false,
+                        hasMfa: false,
+                        canReset: false,
+                        error: error?.message || 'تعذر فحص حالة التحقق بخطوتين',
+                    });
                     return;
                 }
                 setMfaStatus({
                     loading: false,
                     hasMfa: Boolean((data as any).has_mfa),
                     canReset: Boolean((data as any).can_reset),
+                    error: null,
                 });
-            } catch {
+            } catch (err: any) {
                 if (!cancelled) {
-                    setMfaStatus({ loading: false, hasMfa: false, canReset: false });
+                    setMfaStatus({
+                        loading: false,
+                        hasMfa: false,
+                        canReset: false,
+                        error: err?.message || 'تعذر فحص حالة التحقق بخطوتين',
+                    });
                 }
             }
         })();
@@ -802,6 +814,11 @@ export const TabManageEmployees = ({
                                                 <>
                                                     <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                                                     <span>جاري فحص حالة التحقق بخطوتين...</span>
+                                                </>
+                                            ) : mfaStatus.error ? (
+                                                <>
+                                                    <ShieldAlert className="w-4 h-4 shrink-0 text-amber-500" />
+                                                    <span>تعذر فحص حالة 2FA ({mfaStatus.error})</span>
                                                 </>
                                             ) : mfaStatus.hasMfa ? (
                                                 <>
