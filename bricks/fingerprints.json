@@ -1,9 +1,9 @@
 {
- "created": "2026-12-11T11:44:54.412Z",
+ "created": "2026-12-11T15:05:19.817Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "4b11b24b104a"
+   "sha": "7d9cafd490e0"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -211,7 +211,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "56b7eb16877b"
+   "sha": "75d59e7bf04f"
   },
   "src/components/admin/data-patcher/ManualStep.tsx": {
    "brick": "FE-HR-02",
@@ -1363,7 +1363,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "c35aca786d34"
+   "sha": "8e95a3f3f137"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",
@@ -2012,6 +2012,10 @@
   "supabase/migrations/20261211120000_lev01_roster_timeoff_rules_and_security.sql": {
    "brick": "BE-MIG-01",
    "sha": "5a78901e3ebf"
+  },
+  "supabase/migrations/20261211163000_sec_admin_mfa_reset_and_probe_cleanup.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "f945de5c6d0e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

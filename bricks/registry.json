@@ -342,7 +342,9 @@
         "rpc_delete_user_robust__impl",
         "revoke_user_sessions",
         "mfa_trusted_session_verify",
-        "cleanup_expired_mfa_48h_sessions"
+        "cleanup_expired_mfa_48h_sessions",
+        "rpc_admin_get_user_mfa_status",
+        "rpc_admin_reset_user_mfa"
       ],
       "tables": [
         "login_logs",

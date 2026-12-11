@@ -17,6 +17,8 @@
 | `change_password(user, old, new)` | عبر Edge `auth-change-password` | |
 | `rpc_sync_user_auth(user, email, pw)` | authenticated (كان anon حتى 2026-10-09) | useEmployeeManager — إداري |
 | `rpc_delete_user_robust(user)` | authenticated | useEmployeeManager — إداري |
+| `rpc_admin_get_user_mfa_status(user)` | authenticated (`developer`/`it_supervisor`/`general`) | TabManageEmployees — فحص حالة 2FA للموظف (D193) |
+| `rpc_admin_reset_user_mfa(user)` | authenticated (`developer`/`it_supervisor`/`general`) | TabManageEmployees — إلغاء تفعيل 2FA وإسقاط جلسات الهدف دون المساس بكلمة المرور (D193) |
 | `hash_password` / `verify_password` | نعم | ⚠ يجب ألا تكون مكشوفة لـ anon (مراجعة) |
 | `check_user_exists` / `check_employee_exists_global` | نعم | ⚠ تسمح بتعداد أسماء المستخدمين (مراجعة) |
 | مشغل `fn_sync_profile_password_to_auth` | — | profiles → auth.users |

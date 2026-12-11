@@ -4488,3 +4488,20 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
    - `verify-bricks.mjs --db --snapshot`: `100%` (`src 369/369`, `db 208/208`, `tables 104/104`, `buckets 10/10`, `507` بصمة).
    - `verify-cyber-attacks.mjs`: `24/24` (`100% PROTECTED/BLOCKED/SECURED`)، `verify-traffic-governance.mjs --live`: `5/5` ناجح.
    - النشر المعتمد `deploy-dist.ps1`: `SAME=380, DIFF=0, MISSING=0`، و`scripts/runtime-check.sh`: ناجح (`200 OK`).
+
+
+---
+
+### 2026-12-11 16:30 — زر إلغاء تفعيل التحقق بخطوتين للموظف من لوحة المشرف وتنظيف مخلفات اختبار الاختراق `2026-12-09` (D193)
+
+1. **التحقيق الجنائي في حادثة «علي حسين لفتة» (`103131041`):**
+   - ثبت من `auth.mfa_factors` و`auth.audit_log_entries` و`auth.sessions` أن عامل المصادقة `khr3-probe` زُرع يوم `2026-12-09 16:14 UTC` عبر `curl/8.22.0` أثناء فحص الثغرات قبل إغلاقها في `D182`–`D189`، وترافق مع `18` طلب إجازة وهمياً و`6` طلبات استمرارية و`1` انفكاك و`1` يوم تعويضية وإشعاراتها الاختبارية، بينما الحساب اليتيم `testuser123@inftele.com` بقي في `auth.users`.
+2. **دوال الخادم والتنظيف الجراحي ([20261211163000_sec_admin_mfa_reset_and_probe_cleanup.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261211163000_sec_admin_mfa_reset_and_probe_cleanup.sql)، [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json)):**
+   - إنشاء `rpc_admin_get_user_mfa_status(p_user_id)` و`rpc_admin_reset_user_mfa(p_user_id)` ضمن نواة `BE-CORE-02`: حصرهما بـ `developer`/`it_supervisor`/`general` عبر `core_require_role` (مع فرض `core_require_aal2_if_enrolled` وعزل المحافظة ومنع المساس بحسابات الإدارة العليا لغير `developer`)، وحذف عوامل `auth.mfa_factors` وجلسات `mfa_trusted_sessions` وإسقاط جلسات الهدف دون المساس بكلمة مروره الحالية مع التوثيق في `activity_logs`.
+   - تنظيف عامل `khr3-probe` وكافة الطلبات والإشعارات الوهمية من نافذة `2026-12-09` وحذف الحساب اليتيم `testuser123@inftele.com`.
+3. **الواجهة الأمامية ([TabManageEmployees.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabManageEmployees.tsx)، [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx)):**
+   - إضافة زر **«إلغاء تفعيل التحقق بخطوتين»** أسفل حقل كلمة المرور المؤقتة في تبويبة «إدارة الموظفين ← المعلومات الأساسية» (أخضر نشط عند تفعيل `2FA`، ورمادي معطل عند عدم تفعيله، مع نافذة تأكيد واضحة ودون اشتراط تغيير كلمة المرور).
+   - إضافة سطر إرشادي في شاشة التحقق الثنائي في [Login.tsx](file:///d:/InfTeleKarbala/src/pages/Login.tsx)، وترقية الفحص `24` في [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) لاختبار حظر `anon` والموظف العادي عن دوال إعادة تعيين `2FA`.
+4. **التحقق والنشر:**
+   - `verify-bricks.mjs --db --snapshot`: `100%` (`src 369/369`, `db 210/210`, `tables 104/104`, `buckets 10/10`, `508` بصمة)، `tsc`: `0` أخطاء جديدة.
+   - `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`، `npm run build`: `25.19s`، `deploy-dist.ps1`: `SAME=380, DIFF=0, MISSING=0`.

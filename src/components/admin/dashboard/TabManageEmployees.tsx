@@ -6,6 +6,8 @@ import {
     FileSpreadsheet, 
     DatabaseZap, 
     Shield, 
+    ShieldCheck,
+    ShieldOff,
     ClipboardCheck, 
     ShieldAlert, 
     Scissors, 
@@ -15,6 +17,8 @@ import {
     UserPlus,
     ArrowRight
 } from "lucide-react";
+import { supabase } from "../../../lib/supabase";
+import { toast } from "react-hot-toast";
 import { TabAdminRecords } from "./TabAdminRecords";
 import { HistoryViewer } from "../HistoryViewer";
 import { DepartmentSelector } from "../DepartmentSelector";
@@ -152,6 +156,71 @@ export const TabManageEmployees = ({
 
     const [showFixSickBalanceModal, setShowFixSickBalanceModal] = React.useState(false);
     const [showSnapshots, setShowSnapshots] = React.useState(false);
+
+    // حالة التحقق بخطوتين (2FA) للموظف المحدد وإعادة تعيينها للمشرفين المخوّلين
+    const canManageMfa = ['developer', 'it_supervisor', 'general'].includes(currentUser?.admin_role || '');
+    const [mfaStatus, setMfaStatus] = React.useState<{ loading: boolean; hasMfa: boolean; canReset: boolean }>({
+        loading: false,
+        hasMfa: false,
+        canReset: false,
+    });
+    const [showMfaResetModal, setShowMfaResetModal] = React.useState(false);
+    const [resettingMfa, setResettingMfa] = React.useState(false);
+
+    React.useEffect(() => {
+        if (!selectedEmployee?.id || !canManageMfa) {
+            setMfaStatus({ loading: false, hasMfa: false, canReset: false });
+            setShowMfaResetModal(false);
+            return;
+        }
+        let cancelled = false;
+        setMfaStatus(prev => ({ ...prev, loading: true }));
+        (async () => {
+            try {
+                const { data, error } = await supabase.rpc('rpc_admin_get_user_mfa_status', {
+                    p_user_id: selectedEmployee.id,
+                });
+                if (cancelled) return;
+                if (error || !data) {
+                    setMfaStatus({ loading: false, hasMfa: false, canReset: false });
+                    return;
+                }
+                setMfaStatus({
+                    loading: false,
+                    hasMfa: Boolean((data as any).has_mfa),
+                    canReset: Boolean((data as any).can_reset),
+                });
+            } catch {
+                if (!cancelled) {
+                    setMfaStatus({ loading: false, hasMfa: false, canReset: false });
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedEmployee?.id, canManageMfa]);
+
+    const handleConfirmResetMfa = async () => {
+        if (!selectedEmployee?.id || resettingMfa) return;
+        setResettingMfa(true);
+        try {
+            const { data, error } = await supabase.rpc('rpc_admin_reset_user_mfa', {
+                p_user_id: selectedEmployee.id,
+            });
+            if (error) throw error;
+            if (!(data as any)?.success) {
+                throw new Error('تعذر إلغاء تفعيل التحقق بخطوتين');
+            }
+            setMfaStatus(prev => ({ ...prev, hasMfa: false }));
+            setShowMfaResetModal(false);
+            toast.success('تم إلغاء تفعيل التحقق بخطوتين بنجاح — يمكن للموظف الدخول الآن بكلمة مروره الحالية.');
+        } catch (err: any) {
+            toast.error(err?.message || 'فشل إلغاء تفعيل التحقق بخطوتين');
+        } finally {
+            setResettingMfa(false);
+        }
+    };
 
     return (
         <div className="space-y-6">
@@ -706,6 +775,49 @@ export const TabManageEmployees = ({
                                     />
                                 </div>
                             </div>
+
+                            {canManageMfa && (
+                                <div className="grid grid-cols-[132px_1fr] items-center gap-2">
+                                    <div className="flex justify-start pl-2">
+                                        <label className="text-xs font-bold block text-muted-foreground text-right w-full">التحقق بخطوتين (2FA)</label>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 relative">
+                                        <div className="w-6 shrink-0" />
+
+                                        <button
+                                            type="button"
+                                            disabled={mfaStatus.loading || !mfaStatus.hasMfa || !mfaStatus.canReset || resettingMfa}
+                                            onClick={() => setShowMfaResetModal(true)}
+                                            className={cn(
+                                                "flex-1 h-10 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border",
+                                                mfaStatus.loading
+                                                    ? "bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 cursor-wait"
+                                                    : mfaStatus.hasMfa && mfaStatus.canReset
+                                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-500 shadow-sm shadow-emerald-600/20 active:scale-[0.98] cursor-pointer"
+                                                        : "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-80"
+                                            )}
+                                        >
+                                            {mfaStatus.loading ? (
+                                                <>
+                                                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                                                    <span>جاري فحص حالة التحقق بخطوتين...</span>
+                                                </>
+                                            ) : mfaStatus.hasMfa ? (
+                                                <>
+                                                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                                                    <span>إلغاء تفعيل التحقق بخطوتين</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <ShieldOff className="w-4 h-4 shrink-0" />
+                                                    <span>إلغاء تفعيل التحقق بخطوتين (غير مفعّل)</span>
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* فاصل ودمج معلومات الدرجة الوظيفية داخل المعلومات الأساسية */}
@@ -1067,6 +1179,53 @@ export const TabManageEmployees = ({
                             loading={loading}
                         />
                     </div>
+                    )}
+
+                    {/* نافذة تأكيد إلغاء تفعيل التحقق بخطوتين للموظف */}
+                    {showMfaResetModal && selectedEmployee && (
+                        <div className="fixed inset-0 z-[1000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 pb-28 md:pb-32 overflow-y-auto animate-in fade-in duration-200">
+                            <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-emerald-500/30 shadow-2xl p-6 space-y-4 text-right">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                        <ShieldAlert className="w-6 h-6" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-base font-black text-slate-900 dark:text-white">
+                                            تأكيد إلغاء تفعيل التحقق بخطوتين (2FA)
+                                        </h3>
+                                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                                            الموظف: {selectedEmployee.full_name}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 text-xs leading-relaxed text-slate-700 dark:text-slate-200 space-y-1.5">
+                                    <p>• سيتم فك ارتباط تطبيق المصادقة عن هذا الحساب فوراً دون تغيير كلمة المرور الحالية.</p>
+                                    <p>• سيتمكن الموظف من الدخول مباشرة بكلمة مروره الحالية فقط.</p>
+                                    <p>• يمكنه لاحقاً إعادة تفعيل التحقق بخطوتين من الإعدادات الشخصية متى شاء.</p>
+                                </div>
+
+                                <div className="flex gap-2 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={handleConfirmResetMfa}
+                                        disabled={resettingMfa}
+                                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                                    >
+                                        {resettingMfa ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                                        <span>تأكيد إلغاء التحقق بخطوتين</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowMfaResetModal(false)}
+                                        disabled={resettingMfa}
+                                        className="px-5 py-3 rounded-xl font-bold text-sm bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                                    >
+                                        تراجع
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     )}
                 </div>
             ) : (

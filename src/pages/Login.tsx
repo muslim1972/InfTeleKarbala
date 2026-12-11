@@ -284,6 +284,9 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
               <p className={`text-xs text-center ${theme === 'light' ? 'text-slate-600' : 'text-white/70'}`}>
                 أدخل رمز التحقق المكون من 6 أرقام من تطبيق المصادقة:
               </p>
+              <p className={`text-[11px] text-center leading-relaxed ${theme === 'light' ? 'text-slate-500' : 'text-white/50'}`}>
+                تظهر هذه الخطوة للحسابات المربوطة مسبقاً عبر الإعدادات فقط؛ إذا فقدت تطبيق المصادقة راجع مدير النظام لإلغاء التحقق بخطوتين.
+              </p>
               <input
                 type="text"
                 inputMode="numeric"

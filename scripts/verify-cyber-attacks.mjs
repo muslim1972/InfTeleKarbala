@@ -706,13 +706,25 @@ async function runAttackSuite() {
           RAISE EXCEPTION 'C8_ENUMERATION_LEAK_PRESENT';
         END IF;
 
-        -- C17: core_require_aal2_if_enrolled must exist
+        -- C17: core_require_aal2_if_enrolled must exist & admin MFA reset RPCs must block non-admins/anon
         SELECT EXISTS (
           SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'core_require_aal2_if_enrolled'
         ) INTO v_aal2_fn;
         IF NOT v_aal2_fn THEN
           RAISE EXCEPTION 'C17_AAL2_HELPER_MISSING';
         END IF;
+
+        IF has_function_privilege('anon', 'public.rpc_admin_reset_user_mfa(uuid)'::regprocedure, 'EXECUTE')
+           OR has_function_privilege('anon', 'public.rpc_admin_get_user_mfa_status(uuid)'::regprocedure, 'EXECUTE') THEN
+          RAISE EXCEPTION 'C17_ADMIN_MFA_RPC_ANON_EXPOSED';
+        END IF;
+
+        BEGIN
+          PERFORM public.rpc_admin_reset_user_mfa(v_emp);
+          RAISE EXCEPTION 'C17_ADMIN_MFA_RESET_BYPASSED_BY_USER';
+        EXCEPTION WHEN OTHERS THEN
+          IF SQLERRM LIKE 'C17_ADMIN_MFA_RESET_BYPASSED%' THEN RAISE; END IF;
+        END;
       END $$;
     ROLLBACK;
     SELECT 'C8_C16_C17_PROBES_OK';
