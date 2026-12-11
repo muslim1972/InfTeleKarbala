@@ -11,6 +11,9 @@ export {
 export { webauthnService } from './services/webauthnService';
 export { geofenceService } from './services/geofenceService';
 export { workLocationService } from './services/workLocationService';
+export { temporaryWorkHoursService } from './services/temporaryWorkHoursService';
+export { resolveEffectiveDutyWindows } from './utils/shiftScheduleUtils';
+export type { EffectiveWorkHours, ResolvedDutyWindows } from './utils/shiftScheduleUtils';
 
 // Hooks
 export { useAttendance, useBiometricVerification } from './hooks/useAttendance';

@@ -723,7 +723,8 @@
         "respond_compensatory_request",
         "grant_compensatory_day",
         "can_access_employee_compensatory",
-        "request_compensatory_day"
+        "request_compensatory_day",
+        "lev_validate_time_off_policy"
       ],
       "tables": [
         "leave_requests",

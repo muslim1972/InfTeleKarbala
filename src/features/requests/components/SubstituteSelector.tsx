@@ -94,6 +94,7 @@ export const SubstituteSelector: React.FC<Props> = ({
                 departmentName: emp.department_name || emp.departments?.name || undefined
               });
             }}
+            governorate={user?.governorate || undefined}
             placeholder="ابحث بالاسم أو الرقم الوظيفي لتحديد الموظف البديل..."
             disabled={disabled}
             clearOnSelect={true}

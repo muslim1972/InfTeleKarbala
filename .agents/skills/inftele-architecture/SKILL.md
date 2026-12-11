@@ -4468,3 +4468,23 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **توحيد تسكين `connected_night_morning` ومنع الحظر المبكر قبل `06:00` للمناوبين ([rosterAttendanceEngine.ts](file:///d:/InfTeleKarbala/src/features/attendance/engines/rosterAttendanceEngine.ts)، [AttendanceCheckInOut.tsx](file:///d:/InfTeleKarbala/src/features/attendance/components/AttendanceCheckInOut.tsx)):**
    - فصل `connected_night_morning` عن `connected_night_rest` لتسكين بصمات اليوم الثاني المتصل بصباحي تصاعدياً (`check_in` ثم `إثبات 1..4` ثم `check_out`) بتطابق 1:1 بين الموبايل والتقرير، واستثناء حاملي `work_schedule_id` من حظر ما قبل `06:00 ص`.
 4. **التحقق والنشر:** `verify-bricks.mjs --db --snapshot` (`0` تحذيرات)، `tsc` (`0` أخطاء)، `deploy-dist.ps1` (`SAME=378, DIFF=0, MISSING=0`)، `verify-cyber-attacks.mjs` (`24/24`)، `verify-traffic-governance.mjs --live` (`5/5`).
+
+
+---
+
+### 2026-12-11 12:00 — إصلاح قواعد الإجازات الزمنية للمناوبين والشفتات المتصلة وحصانة دوال الإجازات والبديل (D192)
+
+1. **محرك قواعد الكتل المتصلة والتوقيت ([rosterTimeOffRules.ts](file:///d:/InfTeleKarbala/src/features/requests/utils/rosterTimeOffRules.ts)، تصدير `temporaryWorkHoursService` و`resolveEffectiveDutyWindows` من [src/features/attendance/index.ts](file:///d:/InfTeleKarbala/src/features/attendance/index.ts)):**
+   - نمذجة الكتل الزمنية المتصلة للمناوب (`morning`, `evening`, `night`, `morning_evening`, `evening_night`, `full_day`) وتدقيق امتداد خفر الأمس، ومعايرة نهاية الصباحي للمناوب `14:30`، وحظر النصف الثاني للخفر `00:00–08:00`، وإعفاء المناوب من قيود الجمعة/العطل الرسمية مع التزامن مع الأوامر المؤقتة لتعديل ساعات الدوام.
+2. **ترقية واجهة الزمنيات والبديل ([TimeOffRequestForm.tsx](file:///d:/InfTeleKarbala/src/features/requests/components/TimeOffRequestForm.tsx)، [SubstituteSelector.tsx](file:///d:/InfTeleKarbala/src/features/requests/components/SubstituteSelector.tsx)):**
+   - اعتماد توقيت `Asia/Baghdad` الحصري، وتحميل كافة أيام الجدول السبعة وعطل `attendance_settings.weekend_days` و`official_holidays` والأوامر المؤقتة.
+   - قفل خيارات `shift_start` المتصلة بخفر الأمس تلقائياً (كما في حالة م. مسلم عقيل: خميس مسائي+خفر متصل بصباحي الجمعة — تتاح له نهاية الدوام `14:30` فقط)، وقفل `shift_end` لأي كتلة تنتهي بخفر، مع بطاقة حالة مباشرة على الدوام والتبديل التلقائي للنوع المتاح.
+   - تقييد `SubstituteSelector` بالبحث ضمن محافظة الموظف (`user?.governorate`) لمنع اختيار بديل من محافظة أخرى.
+3. **الحصانة السيبرانية وقواعد الخادم ([20261211120000_lev01_roster_timeoff_rules_and_security.sql](file:///d:/InfTeleKarbala/supabase/migrations/20261211120000_lev01_roster_timeoff_rules_and_security.sql)، [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json)):**
+   - إنشاء دالة التحقق المركزية الداخلية `lev_validate_time_off_policy` وتحديث `submit_typed_leave_request` و`submit_time_leave_auto_converted` و`respond_to_substitute_request`: سحب `anon`/`PUBLIC` بالكامل، التحقق من `auth.uid()`، حظر `kiosk`/`visitor`، عزل البديل بالمحافظة، إعادة حساب التراكمي خادمياً، رفض محاولات الاعتماد الذاتي الصريحة (`C16`) قبل حل سلسلة الاعتماد خادمياً عبر `core_resolve_approval_chain`، وتمرير `app.trusted_leave_rpc`.
+   - تسجيل `lev_validate_time_off_policy` ضمن نواة `BE-LEV-01` في [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json).
+4. **التحقق والنشر:**
+   - اختبارات الوحدة (`_archive/node/test_roster_timeoff_rules.mjs`): `8/8` ناجح، فحص قاعدة البيانات (`_archive/node/smoke_test_lev_db.mjs`): ناجح، `npx tsc --noEmit -p tsconfig.app.json`: `0` أخطاء جديدة، `npm run build`: ناجح في `27.00s`.
+   - `verify-bricks.mjs --db --snapshot`: `100%` (`src 369/369`, `db 208/208`, `tables 104/104`, `buckets 10/10`, `507` بصمة).
+   - `verify-cyber-attacks.mjs`: `24/24` (`100% PROTECTED/BLOCKED/SECURED`)، `verify-traffic-governance.mjs --live`: `5/5` ناجح.
+   - النشر المعتمد `deploy-dist.ps1`: `SAME=380, DIFF=0, MISSING=0`، و`scripts/runtime-check.sh`: ناجح (`200 OK`).

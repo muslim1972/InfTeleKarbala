@@ -13,12 +13,24 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Clock, AlertCircle, CheckCircle, Network, UserCheck, Loader2, AlertTriangle, X, CalendarDays, Trash2, Sparkles } from 'lucide-react';
+import { Clock, AlertCircle, CheckCircle, Network, UserCheck, Loader2, AlertTriangle, X, CalendarDays, Trash2, Sparkles, Lock, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../lib/supabase';
 import { sendPushNotification } from '../../../services/notifications';
 import { SubstituteSelector, type SubstituteEmployee } from './SubstituteSelector';
+import { temporaryWorkHoursService, resolveEffectiveDutyWindows } from '../../../features/attendance';
+import {
+  buildDutyTimeWindows,
+  DEFAULT_DUTY_WINDOWS,
+  evaluateTimeOffScheduleForDate,
+  getPrevDateStr,
+  getSafeDayOfWeek,
+  isForbiddenNightSecondHalf,
+  type ConnectedShiftBlock,
+  type DutyTimeWindows,
+  type ScheduleDayInput,
+} from '../utils/rosterTimeOffRules';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 type TimeOffSubtype = 'mid_shift' | 'shift_start' | 'shift_end';
@@ -105,11 +117,6 @@ function formatDurationText(mins: number): string {
   return `${m} دقيقة`;
 }
 
-function isWeekend(dateStr: string): boolean {
-  const day = new Date(dateStr).getDay();
-  return day === 5 || day === 6;
-}
-
 // ── Props ───────────────────────────────────────────────────────────────────
 interface Props {
   onSuccess?: () => void;
@@ -125,24 +132,29 @@ interface ManagerInfo {
 const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
   const { user } = useAuth();
 
-  // تاريخ اليوم بالتوقيت المحلي (وليس UTC) لتفادي انزياح التاريخ ليلاً
-  const now0 = new Date();
-  const todayStr = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, '0')}-${String(now0.getDate()).padStart(2, '0')}`;
+  // تاريخ اليوم ووقته بتوقيت بغداد المعتمد (وليس UTC) لتفادي انزياح التاريخ ليلاً
+  const todayStr = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format(new Date()), []);
 
-  // وقت الآن الحالي بتنسيق HH:mm في توقيت بغداد/الجهاز المحلي
   const [nowTick, setNowTick] = useState(Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNowTick(Date.now()), 15000);
     return () => window.clearInterval(t);
   }, []);
   const nowClock = useMemo(() => {
-    const d = new Date(nowTick);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Baghdad',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(nowTick));
+    const h = parts.find(p => p.type === 'hour')?.value || '00';
+    const m = parts.find(p => p.type === 'minute')?.value || '00';
+    return `${h === '24' ? '00' : h}:${m}`;
   }, [nowTick]);
 
   // ── Form state ────────────────────────────────────────────────────────────
   const [subtype, setSubtype] = useState<TimeOffSubtype>('mid_shift');
-  const [requestDate, setRequestDate] = useState(''); // تاريخ الإجازة (إلزامي قبل الأوقات)
+  const [requestDate, setRequestDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format(new Date()));
   const [leaveTime, setLeaveTime] = useState('');   // ساعة الخروج/المغادرة
   const [returnTime, setReturnTime] = useState('');  // ساعة العودة
 
@@ -153,20 +165,65 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
   const [loadingExisting, setLoadingExisting] = useState(false);
 
   // ── Schedule state ────────────────────────────────────────────────────────
-  const [shiftStart, setShiftStart] = useState('08:00');
-  const [shiftEnd, setShiftEnd] = useState('15:00');
-  const [workScheduleId, setWorkScheduleId] = useState<string | null>(null);
   const [isRosterSchedule, setIsRosterSchedule] = useState(false);
-  const [availableShifts, setAvailableShifts] = useState<{ key: 'morning' | 'evening' | 'night'; label: string; start: string; end: string }[]>([]);
-  const [selectedRosterShift, setSelectedRosterShift] = useState<'morning' | 'evening' | 'night' | null>(null);
+  const [isSpecialSchedule, setIsSpecialSchedule] = useState(false);
+  const [allScheduleDays, setAllScheduleDays] = useState<Record<number, ScheduleDayInput>>({});
+  const [weekendDays, setWeekendDays] = useState<string[]>(['Friday', 'Saturday']);
+  const [holidayName, setHolidayName] = useState<string | null>(null);
+  const [dutyWindows, setDutyWindows] = useState<DutyTimeWindows>(DEFAULT_DUTY_WINDOWS);
+  const [loadingSchedule, setLoadingSchedule] = useState(true);
+  const [selectedBlockKey, setSelectedBlockKey] = useState<ConnectedShiftBlock['key'] | null>(null);
   const [substitute, setSubstitute] = useState<SubstituteEmployee | null>(null);
 
-  // فرض تحويل المناوب تلقائياً إلى بداية الشفت ومنع وسط الدوام
+  const effectiveTargetDate = requestDate || todayStr;
+  const scheduleEval = useMemo(() => {
+    const todayDow = getSafeDayOfWeek(effectiveTargetDate);
+    const prevDow = getSafeDayOfWeek(getPrevDateStr(effectiveTargetDate));
+    return evaluateTimeOffScheduleForDate({
+      dateStr: effectiveTargetDate,
+      todayStr,
+      nowClock,
+      isRosterSchedule,
+      isSpecialSchedule,
+      todayScheduleDay: allScheduleDays[todayDow] || null,
+      prevScheduleDay: allScheduleDays[prevDow] || null,
+      holidayName,
+      weekendDays,
+      windows: dutyWindows,
+    });
+  }, [effectiveTargetDate, todayStr, nowClock, isRosterSchedule, isSpecialSchedule, allScheduleDays, holidayName, weekendDays, dutyWindows]);
+
+  const selectedBlock = useMemo<ConnectedShiftBlock | null>(() => {
+    if (!scheduleEval.blocks.length) return null;
+    return scheduleEval.blocks.find(b => b.key === selectedBlockKey) || scheduleEval.blocks[0];
+  }, [scheduleEval.blocks, selectedBlockKey]);
+
+  const shiftStart = selectedBlock?.start || (isRosterSchedule ? dutyWindows.rosterMorningStart : dutyWindows.fixedMorningStart);
+  const shiftEnd = selectedBlock?.end || (isRosterSchedule ? dutyWindows.rosterMorningEnd : dutyWindows.fixedMorningEnd);
+
+  // فرض التحويل التلقائي الذكي عند تغيّر الجدول أو الشفتات المتصلة
   useEffect(() => {
-    if (isRosterSchedule && subtype === 'mid_shift') {
-      setSubtype('shift_start');
+    if (!isRosterSchedule || loadingSchedule) return;
+    if (!selectedBlock) {
+      if (subtype === 'mid_shift') setSubtype('shift_start');
+      return;
     }
-  }, [isRosterSchedule, subtype]);
+    if (subtype === 'mid_shift') {
+      setSubtype(!selectedBlock.allowStart && selectedBlock.allowEnd ? 'shift_end' : 'shift_start');
+      return;
+    }
+    if (subtype === 'shift_start' && !selectedBlock.allowStart && selectedBlock.allowEnd) {
+      setSubtype('shift_end');
+      setLeaveTime('');
+      setReturnTime('');
+      return;
+    }
+    if (subtype === 'shift_end' && !selectedBlock.allowEnd && selectedBlock.allowStart) {
+      setSubtype('shift_start');
+      setLeaveTime('');
+      setReturnTime('');
+    }
+  }, [isRosterSchedule, loadingSchedule, selectedBlock, subtype]);
 
   // ── UI state ──────────────────────────────────────────────────────────────
   const [error, setError] = useState<string | null>(null);
@@ -193,7 +250,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
   const [approvalChain, setApprovalChain] = useState<string[]>([]);
   const [loadingManager, setLoadingManager] = useState(true);
 
-  // ── جلب الإجازات الزمنية المسجلة لنفس التاريخ (pending/approved) مع عزل سقف كل شفت للمناوب ──
+  // ── جلب الإجازات الزمنية المسجلة لنفس التاريخ (pending/approved) مع عزل سقف كل كتلة ──
   const fetchExistingForDate = useCallback(async (targetDate: string) => {
     if (!user || !targetDate) {
       setExistingMinutes(0);
@@ -212,16 +269,9 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       const activeRows = (data || []).filter((r: any) => r.cancellation_status !== 'approved');
       setExistingRequests(activeRows);
 
-      // استقلالية شفتات المناوب: عزل الرصيد وسقف الـ 120 دقيقة لكل شفت على حدة
       let relevantRows = activeRows;
-      if (isRosterSchedule && selectedRosterShift) {
-        relevantRows = activeRows.filter((r: any) => {
-          const st = r.leave_start_time || '';
-          if (selectedRosterShift === 'morning') return st >= '07:00:00' && st < '14:00:00';
-          if (selectedRosterShift === 'evening') return st >= '14:00:00' && st < '19:30:00';
-          if (selectedRosterShift === 'night') return st >= '19:30:00' || st < '07:00:00';
-          return true;
-        });
+      if (isRosterSchedule && selectedBlock) {
+        relevantRows = activeRows.filter((r: any) => selectedBlock.containsTime(r.leave_start_time || ''));
       }
 
       const total = relevantRows.reduce((s: number, r: any) => s + (r.time_duration_minutes || 0), 0);
@@ -232,7 +282,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     } finally {
       setLoadingExisting(false);
     }
-  }, [user, isRosterSchedule, selectedRosterShift]);
+  }, [user, isRosterSchedule, selectedBlock]);
 
   useEffect(() => {
     fetchExistingForDate(requestDate || todayStr);
@@ -260,23 +310,25 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
   // ── Derived: effective times based on subtype ─────────────────────────────
   const effectiveLeaveTime = useMemo(() => {
     if (subtype === 'shift_start') {
-      // للمناوب: البداية تطابق وقت بداية الشفت المختار تماماً (بلا سماحية)
       if (isRosterSchedule) return shiftStart;
-      // الدوام الصباحي الثابت: احتساب الإجازة يبدأ بعد انتهاء السماحية الصباحية 08:30
-      if (shiftStart === '08:00') return '08:30';
+      if (!isSpecialSchedule && shiftStart === dutyWindows.fixedMorningStart) {
+        return dutyWindows.fixedMorningGraceStart;
+      }
       return shiftStart;
     }
     return leaveTime;
-  }, [subtype, shiftStart, leaveTime, isRosterSchedule]);
+  }, [subtype, shiftStart, leaveTime, isRosterSchedule, isSpecialSchedule, dutyWindows]);
 
   const effectiveReturnTime = useMemo(() => {
     if (subtype === 'shift_end') {
-      // الدوام الصباحي: احتساب الإجازة ينتهي عند بداية سماحية الانصراف 14:30
-      if (!isRosterSchedule && shiftEnd === '15:00') return '14:30';
+      if (isRosterSchedule) return shiftEnd;
+      if (!isSpecialSchedule && shiftEnd === dutyWindows.fixedMorningEnd) {
+        return dutyWindows.fixedMorningGraceEnd;
+      }
       return shiftEnd;
     }
     return returnTime;
-  }, [subtype, shiftEnd, returnTime, isRosterSchedule]);
+  }, [subtype, shiftEnd, returnTime, isRosterSchedule, isSpecialSchedule, dutyWindows]);
 
   // ── Derived: duration in minutes ──────────────────────────────────────────
   const leaveRelative = useMemo(() => getRelativeMins(effectiveLeaveTime, shiftStart, shiftEnd), [effectiveLeaveTime, shiftStart, shiftEnd]);
@@ -293,31 +345,29 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
   const exceedsLimit = cumulativeMinutes > MAX_DURATION_MINUTES;
   const subtypeConfig = SUBTYPE_CONFIGS[subtype];
 
-  // ── الذكاء الكاشف للشفت المناسب (Shift Auto-Detection / Smart Suggestion) ──
+  // ── الذكاء الكاشف للكتلة المناسبة (عند وجود كتلتين منفصلتين مثل صباحي + خفر) ──
   const suggestedRosterShift = useMemo(() => {
-    if (!isRosterSchedule || availableShifts.length <= 1) return null;
-    if (!effectiveLeaveTime) return null;
+    if (!isRosterSchedule || scheduleEval.blocks.length <= 1) return null;
+    if (!effectiveLeaveTime || !selectedBlock) return null;
 
-    // إذا كان الوقت المدخل يقع ضمن الشفت المختار حالياً فلا نقترح تغييراً
     const fitsCurrent = isRangeWithinShift(
       effectiveLeaveTime,
       effectiveReturnTime || '',
-      shiftStart,
-      shiftEnd
+      selectedBlock.start,
+      selectedBlock.end
     );
     if (fitsCurrent) return null;
 
-    // نبحث في الشفتات المتاحة الأخرى لنفس اليوم
-    for (const s of availableShifts) {
-      if (s.key === selectedRosterShift) continue;
-      if (isRangeWithinShift(effectiveLeaveTime, effectiveReturnTime || '', s.start, s.end)) {
-        return s;
+    for (const b of scheduleEval.blocks) {
+      if (b.key === selectedBlock.key) continue;
+      if (isRangeWithinShift(effectiveLeaveTime, effectiveReturnTime || '', b.start, b.end)) {
+        return b;
       }
     }
     return null;
-  }, [isRosterSchedule, availableShifts, effectiveLeaveTime, effectiveReturnTime, shiftStart, shiftEnd, selectedRosterShift]);
+  }, [isRosterSchedule, scheduleEval.blocks, selectedBlock, effectiveLeaveTime, effectiveReturnTime]);
 
-  // ── Fetch manager + schedule ──────────────────────────────────────────────
+  // ── Fetch manager + schedule (all 7 days + weekend_days) ──────────────
   useEffect(() => {
     if (!user) return;
 
@@ -325,28 +375,54 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     const fetchManagerAndSchedule = async () => {
       try {
         setLoadingManager(true);
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('department_id, work_schedule_id')
-          .eq('id', user.id)
-          .single();
+        setLoadingSchedule(true);
+        const [{ data: profile }, { data: settingsRow }] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('department_id, work_schedule_id, governorate')
+            .eq('id', user.id)
+            .single(),
+          supabase
+            .from('attendance_settings')
+            .select('weekend_days')
+            .limit(1)
+            .maybeSingle(),
+        ]);
+
+        if (cancelled) return;
+        if (Array.isArray(settingsRow?.weekend_days) && settingsRow.weekend_days.length > 0) {
+          setWeekendDays(settingsRow.weekend_days);
+        }
 
         let isRoster = false;
+        let isSpecial = false;
+        const daysMap: Record<number, ScheduleDayInput> = {};
+
         if (profile?.work_schedule_id) {
           const { data: ws } = await supabase
             .from('work_schedules')
-            .select('type, name')
+            .select('type, name, days:work_schedule_days(day_of_week, start_time, end_time, is_morning, is_evening, is_night, is_rest_day)')
             .eq('id', profile.work_schedule_id)
             .single();
           if (ws?.type === 'roster' || ws?.name?.includes('مناوب') || ws?.name?.includes('خفر')) {
             isRoster = true;
+          } else if (ws?.type === 'special' || ws?.name?.includes('دوام خاص')) {
+            isSpecial = true;
+          }
+          if (Array.isArray(ws?.days)) {
+            for (const d of ws.days) {
+              if (typeof d.day_of_week === 'number') {
+                daysMap[d.day_of_week] = d;
+              }
+            }
           }
         }
 
-        // حفظ معرف الدوام ونوع الجدول — أوقات اليوم تُحمَّل عبر effect مستقل (حسب التاريخ المختار)
         if (!cancelled) {
-          setWorkScheduleId(profile?.work_schedule_id ?? null);
           setIsRosterSchedule(isRoster);
+          setIsSpecialSchedule(isSpecial);
+          setAllScheduleDays(daysMap);
+          setLoadingSchedule(false);
         }
 
         if (cancelled) return;
@@ -385,7 +461,10 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       } catch (e) {
         console.error('TimeOffRequestForm: fetchManagerAndSchedule error', e);
       } finally {
-        if (!cancelled) setLoadingManager(false);
+        if (!cancelled) {
+          setLoadingManager(false);
+          setLoadingSchedule(false);
+        }
       }
     };
 
@@ -393,55 +472,44 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     return () => { cancelled = true; };
   }, [user]);
 
-  // ── تحميل أوقات دوام وشفتات يوم الطلب (تختلف بين أيام الأسبوع وللمناوبين) ──
+  // ── تحميل العطلة الرسمية وأوقات الدوام الفعلية (بما فيها الأوامر المؤقتة) لتاريخ الطلب ──
   useEffect(() => {
-    if (!workScheduleId) return;
-    const targetDate = requestDate || todayStr; // بلا تاريخ → دوام اليوم الحالي
-    const dayOfWeek = new Date(targetDate).getDay();
+    const targetDate = requestDate || todayStr;
+    if (!targetDate) return;
     let cancelled = false;
     (async () => {
       try {
-        const { data: scheduleDay } = await supabase
-          .from('work_schedule_days')
-          .select('start_time, end_time, is_morning, is_evening, is_night, is_rest_day')
-          .eq('schedule_id', workScheduleId)
-          .eq('day_of_week', dayOfWeek)
-          .maybeSingle(); // يوم الراحة = لا صف
+        const [holRes, effOverride] = await Promise.all([
+          !isRosterSchedule
+            ? supabase
+                .from('official_holidays')
+                .select('name')
+                .lte('start_date', targetDate)
+                .gte('end_date', targetDate)
+                .limit(1)
+            : Promise.resolve({ data: null } as any),
+          temporaryWorkHoursService.getEffectiveWorkHoursForDate(
+            targetDate,
+            user?.governorate || 'karbala'
+          ),
+        ]);
         if (cancelled) return;
-
-        if (isRosterSchedule && scheduleDay) {
-          const shifts: { key: 'morning' | 'evening' | 'night'; label: string; start: string; end: string }[] = [];
-          if (scheduleDay.is_morning) {
-            shifts.push({ key: 'morning', label: 'الشفت الصباحي (08:00 - 15:00)', start: '08:00', end: '15:00' });
-          }
-          if (scheduleDay.is_evening) {
-            shifts.push({ key: 'evening', label: 'الشفت المسائي (15:00 - 20:00)', start: '15:00', end: '20:00' });
-          }
-          if (scheduleDay.is_night) {
-            shifts.push({ key: 'night', label: 'شفت الخفر (20:00 - 08:00)', start: '20:00', end: '08:00' });
-          }
-          setAvailableShifts(shifts);
-
-          // تحديد الشفت الافتراضي
-          if (shifts.length > 0) {
-            const currentValid = shifts.find(s => s.key === selectedRosterShift);
-            const chosen = currentValid || shifts[0];
-            setSelectedRosterShift(chosen.key);
-            setShiftStart(chosen.start);
-            setShiftEnd(chosen.end);
-          }
+        const holName = holRes?.data && holRes.data.length > 0 ? holRes.data[0].name : null;
+        setHolidayName(holName);
+        if (effOverride) {
+          setDutyWindows(buildDutyTimeWindows(resolveEffectiveDutyWindows(effOverride)));
         } else {
-          setAvailableShifts([]);
-          setSelectedRosterShift(null);
-          if (scheduleDay?.start_time && scheduleDay?.end_time) {
-            setShiftStart(scheduleDay.start_time.substring(0, 5));
-            setShiftEnd(scheduleDay.end_time.substring(0, 5));
-          }
+          setDutyWindows(DEFAULT_DUTY_WINDOWS);
         }
-      } catch { /* الإبقاء على الدوام الحالي عند الفشل */ }
+      } catch {
+        if (!cancelled) {
+          setHolidayName(null);
+          setDutyWindows(DEFAULT_DUTY_WINDOWS);
+        }
+      }
     })();
     return () => { cancelled = true; };
-  }, [workScheduleId, requestDate, todayStr, isRosterSchedule]);
+  }, [requestDate, todayStr, isRosterSchedule, user?.governorate]);
 
 
 
@@ -454,27 +522,19 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     clearWarnings();
   }, [clearWarnings]);
 
-  // ── المحرك الذكي للتحذيرات المبكرة — يعمل لحظة تغيير التاريخ فوراً ──
-  //   • عطلة نهاية الأسبوع / إجازة رسمية
-  //   • تاريخ ماضٍ (إلا في بيئة التجربة فتحذير فقط لا يمنع)
-  //   • ساعة البداية سابقة على ساعة الآن نفس اليوم
-  //   • نهاية الزمنية قبل البداية
+  // ── المحرك الذكي للتحذيرات المبكرة — يتحسس جدول الدوام والمناوبة والعطل لحظياً ──
   useEffect(() => {
-    if (!requestDate) return;
-    removeWarningByPrefix('تاريخ الإجازة');
-    removeWarningByPrefix('ساعة');
+    if (!requestDate || loadingSchedule) return;
+    setWarnings([]);
 
-    // (1) عطلة نهاية الأسبوع
-    if (isWeekend(requestDate)) {
-      const dayName = new Date(requestDate).toLocaleDateString('ar-SA', { weekday: 'long' });
-      pushWarning(`تاريخ الإجازة (${dayName}) يقع في أيام العطلة الرسمية (الجمعة والسبت) — في العمل العادي يُرفض. (اختر يوماً آخر إن لم تكن في بيئة الفحص.)`);
+    if (scheduleEval.dayBlockedReason) {
+      pushWarning(scheduleEval.dayBlockedReason);
     }
 
-    // (2) تاريخ ماضٍ (قبل اليوم الحالي)
     if (requestDate < todayStr) {
-      pushWarning(`تاريخ الإجازة ${requestDate} هو تاريخ ماضٍ — في العمل العادي يُرفض.`);
+      pushWarning(`تاريخ الإجازة ${requestDate} هو تاريخ ماضٍ — لا يمكن تقديم إجازة لتاريخ ماضٍ.`);
     }
-  }, [requestDate, todayStr, pushWarning, removeWarningByPrefix]);
+  }, [requestDate, todayStr, loadingSchedule, scheduleEval.dayBlockedReason, pushWarning]);
 
   // ── تحذيرات فورية لساعات (عند blur لكل حقل من حقول الوقت) ──
   const validateTimeEarly = useCallback((kind: 'leave' | 'return') => {
@@ -484,40 +544,53 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     const effectiveLeave = effectiveLeaveTime;
     const effectiveReturn = effectiveReturnTime;
 
-    // (3) ساعة البداية في الماضي لنفس اليوم الحالي
     if (requestDate === todayStr && kind === 'leave' && effectiveLeave) {
-      if (timeToMinutes(effectiveLeave) <= timeToMinutes(nowClock)) {
-        pushWarning(`ساعة البداية (${effectiveLeave}) مضت أو متداخلة مع الوقت الحالي (${nowClock}) — في العمل العادي يُرفض.`);
+      if (getRelativeMins(effectiveLeave, shiftStart, shiftEnd) <= timeToMinutes(nowClock)) {
+        pushWarning(`ساعة البداية (${effectiveLeave}) مضت أو متداخلة مع الوقت الحالي (${nowClock}).`);
       }
     }
 
-    // (4) العودة قبل المغادرة
     if (effectiveLeave && effectiveReturn) {
-      const diff = timeToMinutes(effectiveReturn) - timeToMinutes(effectiveLeave);
+      const diff = getRelativeMins(effectiveReturn, shiftStart, shiftEnd) - getRelativeMins(effectiveLeave, shiftStart, shiftEnd);
       if (diff <= 0) {
         pushWarning(`ساعة العودة (${effectiveReturn}) يجب أن تكون بعد ساعة المغادرة (${effectiveLeave}).`);
       }
     }
-  }, [requestDate, todayStr, nowClock, effectiveLeaveTime, effectiveReturnTime, pushWarning, removeWarningByPrefix]);
+  }, [requestDate, todayStr, nowClock, effectiveLeaveTime, effectiveReturnTime, shiftStart, shiftEnd, pushWarning, removeWarningByPrefix]);
 
   // ── Validation ────────────────────────────────────────────────────────────
   const validate = useCallback((): boolean => {
     const config = SUBTYPE_CONFIGS[subtype];
 
-    // 1) التاريخ إلزامي قبل أي وقت
     if (!requestDate) {
       setError('يرجى تحديد تاريخ الإجازة أولاً');
       return false;
     }
-    // 2) منع وسط الدوام للمناوبين
-    if (isRosterSchedule && subtype === 'mid_shift') {
-      setError('لا يُسمح بالإجازة الزمنية في وسط الدوام للمناوبين. يرجى اختيار بداية الشفت أو نهاية الشفت.');
+    if (loadingSchedule) {
+      setError('جاري تحميل جدول الدوام، يرجى الانتظار لحظة...');
       return false;
     }
-    // 3) منع التواريخ الماضية نهائياً (اليوم الحالي والأيام القادمة مسموحة)
     if (requestDate < todayStr) {
       setError('لا يمكن تقديم إجازة زمنية لتاريخ ماضٍ.');
       return false;
+    }
+    if (!scheduleEval.canRequest) {
+      setError(scheduleEval.dayBlockedReason || 'لا يمكن تقديم إجازة زمنية في هذا اليوم حسب جدول دوامك.');
+      return false;
+    }
+    if (isRosterSchedule && subtype === 'mid_shift') {
+      setError('لا يُسمح بالإجازة الزمنية في وسط الدوام للمناوبين. يرجى اختيار بداية الدوام أو نهاية الدوام.');
+      return false;
+    }
+    if (isRosterSchedule && selectedBlock) {
+      if (subtype === 'shift_start' && !selectedBlock.allowStart) {
+        setError(selectedBlock.startDisabledReason || 'لا يمكن أخذ زمنية بداية الدوام لأنها متصلة بمناوبة سابقة.');
+        return false;
+      }
+      if (subtype === 'shift_end' && !selectedBlock.allowEnd) {
+        setError(selectedBlock.endDisabledReason || 'لا يمكن أخذ زمنية نهاية الدوام لهذه المناوبة.');
+        return false;
+      }
     }
 
     if (config.showLeaveTime && !leaveTime) {
@@ -531,16 +604,14 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
     // (التحذيرات المبكرة بالفعل ظاهرة للمستخدم — نتركها ونتجاوز التدقّقات الصارمة في بيئة التجربة)
 
-    // 3) فحص انطباق الوقت على الشفت للمناوب بذكاء ودقة
-    if (isRosterSchedule && selectedRosterShift) {
-      const currentShiftObj = availableShifts.find(s => s.key === selectedRosterShift);
-      const fitsCurrent = isRangeWithinShift(effectiveLeaveTime, effectiveReturnTime, shiftStart, shiftEnd);
+    if (isRosterSchedule && selectedBlock) {
+      const fitsCurrent = isRangeWithinShift(effectiveLeaveTime, effectiveReturnTime, selectedBlock.start, selectedBlock.end);
       if (!fitsCurrent) {
         if (suggestedRosterShift) {
-          setError(`الوقت المحدد (${effectiveLeaveTime} إلى ${effectiveReturnTime}) يقع خارج حدود ${currentShiftObj?.label || 'الشفت المختار'}، وينتمي إلى ${suggestedRosterShift.label}. يرجى التبديل إليه لتقديم الطلب.`);
+          setError(`الوقت المحدد (${effectiveLeaveTime} إلى ${effectiveReturnTime}) يقع خارج حدود ${selectedBlock.label}، وينتمي إلى ${suggestedRosterShift.label}. يرجى التبديل إليه لتقديم الطلب.`);
           return false;
         } else {
-          setError(`الوقت المحدد (${effectiveLeaveTime} إلى ${effectiveReturnTime}) يقع خارج نطاق دوام ${currentShiftObj?.label || 'الشفت المختار'} (${shiftStart} إلى ${shiftEnd}).`);
+          setError(`الوقت المحدد (${effectiveLeaveTime} إلى ${effectiveReturnTime}) يقع خارج نطاق دوام ${selectedBlock.label}.`);
           return false;
         }
       }
@@ -566,47 +637,32 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       }
     }
 
-    // Validate return is after leave (يتم تجاوزه في بيئة التجربة إذا وُجدت تحذيرات)
     if (durationMinutes <= 0) {
       setError('ساعة العودة يجب أن تكون بعد ساعة المغادرة');
       return false;
     }
 
-    // 4) منع طلب إجازة تبدأ في الماضي — لطلبات اليوم الحالي فقط
+    // 4) منع طلب إجازة تبدأ في الماضي — لطلبات اليوم الحالي فقط (بتوقيت بغداد)
     if (requestDate === todayStr) {
-      const now = new Date();
-      const nowClockLocal = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const leaveDT = new Date(`${requestDate}T${effectiveLeaveTime}:00`);
-      if (leaveRelative >= 1440) leaveDT.setDate(leaveDT.getDate() + 1);
-      if (leaveDT.getTime() <= now.getTime()) {
-        setError(`الوقت الآن ${nowClockLocal} — لا يمكن طلب إجازة زمنية لليوم تبدأ في وقت مضى أو متداخلة مع اللحظة الحالية.`);
+      const nowMins = timeToMinutes(nowClock);
+      if (leaveRelative <= nowMins) {
+        setError(`الوقت الآن ${nowClock} — لا يمكن طلب إجازة زمنية لليوم تبدأ في وقت مضى أو متداخلة مع اللحظة الحالية.`);
         return false;
       }
-    }
-
-    // عطلة نهاية الأسبوع: يظهر التحذير في المربع العلوي طالما بقي التاريخ. في بيئة التجربة
-    // نقبله لو المستخدم أصر، إلا في الوضع العادي يُرفض نهائياً.
-    if (isWeekend(requestDate)) {
-      setError('تاريخ الإجازة المحدد يقع في أيام العطلة الرسمية (الجمعة والسبت) — اختر يوماً آخر.');
-      return false;
     }
 
     // 5) قواعد شفت الخفر (20:00 إلى 08:00) — النصف الثاني (من 00:00 إلى 08:00) محظور بالكامل
-    const isNightShift = isRosterSchedule && (selectedRosterShift === 'night' || (shiftStart === '20:00' && shiftEnd === '08:00'));
-    if (isNightShift) {
+    if (isRosterSchedule && selectedBlock?.includesNight) {
       if (subtype === 'shift_end') {
-        setError('في شفت الخفر (20:00 إلى 08:00)، يُمنع منعاً باتاً طلب إجازة نهاية الدوام لأنها تنتهي ضمن النصف الثاني المحظور (00:00 إلى 08:00) حيث يعتبر الخفير حارساً للمقر الحكومي.');
+        setError('في شفت الخفر، يُمنع منعاً باتاً طلب إجازة نهاية الدوام لأنها تنتهي ضمن النصف الثاني المحظور (00:00 إلى 08:00) حيث يعتبر الخفير حارساً للمقر الحكومي.');
         return false;
       }
 
-      const isForbiddenNightHour = (t: string) => {
-        if (!t) return false;
-        const [h] = t.split(':').map(Number);
-        return h >= 0 && h < 8;
-      };
-
-      if (isForbiddenNightHour(effectiveLeaveTime) || isForbiddenNightHour(effectiveReturnTime)) {
-        setError('في شفت الخفر (20:00 إلى 08:00)، يُمنع منعاً باتاً طلب أي إجازة زمنية ضمن النصف الثاني (من 00:00 منتصف الليل حتى 08:00 صباحاً)؛ حيث يعتبر الخفير حارساً للمقر الحكومي بالإضافة لعمله الفني، ولا يُسمح له بمغادرة المقر لأي سبب كان.');
+      if (
+        isForbiddenNightSecondHalf(effectiveLeaveTime, dutyWindows.nightEnd) ||
+        isForbiddenNightSecondHalf(effectiveReturnTime, dutyWindows.nightEnd)
+      ) {
+        setError(`في شفت الخفر، يُمنع منعاً باتاً طلب أي إجازة زمنية ضمن النصف الثاني (من 00:00 منتصف الليل حتى ${dutyWindows.nightEnd} صباحاً)؛ حيث يعتبر الخفير حارساً للمقر الحكومي بالإضافة لعمله الفني، ولا يُسمح له بمغادرة المقر لأي سبب كان.`);
         return false;
       }
     }
@@ -623,7 +679,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     }
     setError(null);
     return true;
-  }, [subtype, leaveTime, returnTime, requestDate, shiftStart, shiftEnd, durationMinutes, leaveRelative, supervisorId, todayStr, effectiveLeaveTime, effectiveReturnTime, isRosterSchedule, selectedRosterShift, substitute]);
+  }, [subtype, leaveTime, returnTime, requestDate, loadingSchedule, scheduleEval, shiftStart, shiftEnd, durationMinutes, leaveRelative, supervisorId, todayStr, nowClock, effectiveLeaveTime, effectiveReturnTime, isRosterSchedule, selectedBlock, suggestedRosterShift, dutyWindows.nightEnd, substitute]);
 
   // ── Submit flow ───────────────────────────────────────────────────────────
   const handleSubmit = (e: React.FormEvent) => {
@@ -645,8 +701,8 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       const subtypeLabel = SUBTYPE_CONFIGS[subtype].label;
       const willConvert = exceedsLimit; // المجموع التراكمي تجاوز ساعتين → تحويل إجباري
 
-      const shiftNote = isRosterSchedule && selectedRosterShift
-        ? ` | شفت: ${availableShifts.find(s => s.key === selectedRosterShift)?.label || selectedRosterShift}`
+      const shiftNote = isRosterSchedule && selectedBlock
+        ? ` | مناوبة: ${selectedBlock.label}`
         : '';
       const finalReason = `(نوع الزمنية: ${subtypeLabel}${shiftNote} | التاريخ: ${requestDate} | ساعة الخروج: ${effectiveLeaveTime} | ساعة العودة: ${effectiveReturnTime} | المدة: ${durationMinutes} دقيقة${existingMinutes > 0 ? ` | مدد زمنية سابقة لنفس الشفت: ${existingMinutes} دقيقة` : ''}${willConvert ? ' — تم التحويل لإجازة اعتيادية لتجاوز مجموع المدد ساعتين' : ''})`;
 
@@ -773,7 +829,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
           </p>
           <div className="flex gap-3 justify-center">
             <button
-              onClick={() => { setSuccess(false); setSuccessConverted(false); setRequestDate(''); setLeaveTime(''); setReturnTime(''); setSubtype('mid_shift'); }}
+              onClick={() => { setSuccess(false); setSuccessConverted(false); setRequestDate(todayStr); setLeaveTime(''); setReturnTime(''); setSelectedBlockKey(null); setSubtype(isRosterSchedule ? 'shift_start' : 'mid_shift'); setSubstitute(null); }}
               className="bg-amber-600 text-white px-6 py-2 rounded-xl hover:bg-amber-700 transition shadow-lg shadow-amber-500/20 text-sm font-bold"
             >
               تقديم طلب جديد
@@ -808,7 +864,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         </p>
         <div className="flex gap-3 justify-center">
           <button
-            onClick={() => { setSuccess(false); setRequestDate(''); setLeaveTime(''); setReturnTime(''); setSubtype('mid_shift'); setSubstitute(null); }}
+            onClick={() => { setSuccess(false); setRequestDate(todayStr); setLeaveTime(''); setReturnTime(''); setSelectedBlockKey(null); setSubtype(isRosterSchedule ? 'shift_start' : 'mid_shift'); setSubstitute(null); }}
             className="bg-green-600 text-white px-6 py-2 rounded-xl hover:bg-green-700 transition shadow-lg shadow-green-500/20 text-sm font-bold"
           >
             تقديم طلب جديد
@@ -888,27 +944,57 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
           </label>
           {isRosterSchedule && (
             <div className="mb-2 p-2.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
-              ℹ️ <strong>تنبيه للمناوبين:</strong> تُمنح الإجازة الزمنية للمناوب فقط في بداية الشفت أو نهايته لتأمين تسليم واستلام المهام، ولا يُسمح بالإجازة الزمنية في وسط الشفت لمنع شغور موقع العمل.
+              ℹ️ <strong>تنبيه للمناوبين:</strong> تُمنح الإجازة الزمنية للمناوب فقط في بداية أول مناوبة في اليوم أو نهاية المناوبات المتصلة، ولا تُمنح بين مناوبتين متصلتين أو في وسط الشفت أو في النصف الثاني للخفر.
             </div>
           )}
           <div className={`grid ${isRosterSchedule ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
             {(Object.entries(SUBTYPE_CONFIGS) as [TimeOffSubtype, SubtypeConfig][])
               .filter(([key]) => !isRosterSchedule || key !== 'mid_shift')
-              .map(([key, config]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleSubtypeChange(key)}
-                className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl text-sm font-bold border-2 transition-all duration-200 ${
-                  subtype === key
-                    ? 'bg-amber-500 border-amber-500 text-white shadow-lg shadow-amber-500/25 scale-[1.02]'
-                    : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:border-amber-300 hover:shadow-sm'
-                }`}
-              >
-                <span className="text-lg">{config.icon}</span>
-                <span className="text-xs leading-tight">{config.label}</span>
-              </button>
-            ))}
+              .map(([key, config]) => {
+                const lockedReason =
+                  isRosterSchedule && selectedBlock
+                    ? key === 'shift_start' && !selectedBlock.allowStart
+                      ? selectedBlock.startDisabledReason
+                      : key === 'shift_end' && !selectedBlock.allowEnd
+                        ? selectedBlock.endDisabledReason
+                        : null
+                    : !scheduleEval.canRequest && !loadingSchedule
+                      ? scheduleEval.dayBlockedReason
+                      : null;
+                const isDisabledBtn = Boolean(lockedReason);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={isDisabledBtn}
+                    title={lockedReason || undefined}
+                    onClick={() => {
+                      if (!isDisabledBtn) handleSubtypeChange(key);
+                    }}
+                    className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl text-sm font-bold border-2 transition-all duration-200 ${
+                      isDisabledBtn
+                        ? 'bg-gray-100 dark:bg-slate-800/40 border-gray-200 dark:border-slate-700/60 text-gray-400 dark:text-slate-500 cursor-not-allowed opacity-70'
+                        : subtype === key
+                          ? 'bg-amber-500 border-amber-500 text-white shadow-lg shadow-amber-500/25 scale-[1.02]'
+                          : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:border-amber-300 hover:shadow-sm'
+                    }`}
+                  >
+                    <span className="text-lg flex items-center gap-1">
+                      {isDisabledBtn ? <Lock size={15} /> : config.icon}
+                    </span>
+                    <span className="text-xs leading-tight">{config.label}</span>
+                    {isDisabledBtn && (
+                      <span className="text-[10px] font-medium text-red-500/90 dark:text-red-400/90 leading-tight">
+                        {key === 'shift_start' && selectedBlock?.connectedFromPrevNight
+                          ? 'مقفل (متصل بخفر الأمس)'
+                          : key === 'shift_end' && selectedBlock?.includesNight
+                            ? 'مقفل (نهاية خفر ليلي)'
+                            : 'غير متاح'}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
           </div>
         </div>
 
@@ -970,8 +1056,8 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
             min={todayStr}
             onChange={(e) => {
               setRequestDate(e.target.value);
+              setSelectedBlockKey(null);
               setError(null);
-              // إفراغ الأوقات عند تغيير/إلغاء التاريخ (الدوام قد يختلف بين الأيام)
               setLeaveTime('');
               setReturnTime('');
             }}
@@ -979,22 +1065,56 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
           />
         </div>
 
-        {/* ── اختيار الشفت للمناوب (إذا كان لديه أكثر من شفت في نفس اليوم) ── */}
-        {isRosterSchedule && availableShifts.length > 1 && (
+        {/* ── بطاقة التحسس الذكي لجدول الدوام والمناوبة المتصلة ── */}
+        {requestDate && !loadingSchedule && (
+          <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
+            !scheduleEval.canRequest
+              ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800/60 text-red-800 dark:text-red-200'
+              : scheduleEval.isRosterSchedule
+                ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800/60 text-indigo-900 dark:text-indigo-200'
+                : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200'
+          }`}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 font-bold">
+                <ShieldCheck size={15} className="shrink-0" />
+                <span>
+                  {scheduleEval.isRosterSchedule ? 'جدول المناوب' : 'جدول الدوام'} ليوم {scheduleEval.dayNameAr}:
+                </span>
+              </div>
+              {scheduleEval.isCurrentlyOnDuty && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold shadow-sm">
+                  أنت الآن في المناوبة
+                </span>
+              )}
+            </div>
+            <p className="font-bold text-[13px]">{scheduleEval.scheduleSummary}</p>
+            {isRosterSchedule && selectedBlock?.connectedFromPrevNight && selectedBlock.allowEnd && (
+              <p className="text-[11px] opacity-90 leading-relaxed">
+                بسبب اتصال خفر الأمس ببداية الشفت الصباحي اليوم، تتاح لك إجازة <strong>نهاية الدوام فقط</strong> (حتى {selectedBlock.end}).
+              </p>
+            )}
+            {isRosterSchedule && selectedBlock && !selectedBlock.allowEnd && selectedBlock.allowStart && (
+              <p className="text-[11px] opacity-90 leading-relaxed">
+                تنتهي هذه المناوبة بشفت خفر ليلي؛ لذا تتاح لك إجازة <strong>بداية الدوام فقط</strong> (قبل 23:59).
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* ── اختيار الكتلة (فقط عند وجود فترتين منفصلتين غير متصلتين مثل صباحي + خفر) ── */}
+        {isRosterSchedule && scheduleEval.blocks.length > 1 && (
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 border border-indigo-200 dark:border-indigo-800/50 rounded-2xl space-y-2">
             <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-300">
-              اختر الشفت المراد تقديم الإجازة الزمنية له (لكل شفت ساعتان مستقلتان):
+              لديك فترتا مناوبة منفصلتان في هذا اليوم — اختر الفترة المطلوبة:
             </label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {availableShifts.map((s) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {scheduleEval.blocks.map((b) => (
                 <button
-                  key={s.key}
+                  key={b.key}
                   type="button"
                   onClick={() => {
-                    setSelectedRosterShift(s.key);
-                    setShiftStart(s.start);
-                    setShiftEnd(s.end);
-                    const leaveOk = leaveTime ? isRangeWithinShift(leaveTime, '', s.start, s.end) : true;
+                    setSelectedBlockKey(b.key);
+                    const leaveOk = leaveTime ? isRangeWithinShift(leaveTime, '', b.start, b.end) : true;
                     if (!leaveOk) {
                       setLeaveTime('');
                       setReturnTime('');
@@ -1002,33 +1122,31 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
                     setError(null);
                   }}
                   className={`p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
-                    selectedRosterShift === s.key
+                    selectedBlock?.key === b.key
                       ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-500/25'
                       : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:border-indigo-300'
                   }`}
                 >
-                  {s.label}
+                  {b.label}
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {/* ── اقتراح التبديل الذكي للشفت المناسب ── */}
+        {/* ── اقتراح التبديل الذكي للكتلة المناسبة ── */}
         {suggestedRosterShift && (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-100 shadow-sm animate-fade-in">
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 animate-pulse" />
               <div className="text-xs leading-relaxed">
-                <span className="font-bold">اقتراح ذكي:</span> الوقت المدخل ({effectiveLeaveTime}{effectiveReturnTime ? ` إلى ${effectiveReturnTime}` : ''}) يقع ضمن <strong>{suggestedRosterShift.label}</strong> وليس الشفت المحدد حالياً.
+                <span className="font-bold">اقتراح ذكي:</span> الوقت المدخل ({effectiveLeaveTime}{effectiveReturnTime ? ` إلى ${effectiveReturnTime}` : ''}) يقع ضمن <strong>{suggestedRosterShift.label}</strong> وليس الفترة المحددة حالياً.
               </div>
             </div>
             <button
               type="button"
               onClick={() => {
-                setSelectedRosterShift(suggestedRosterShift.key);
-                setShiftStart(suggestedRosterShift.start);
-                setShiftEnd(suggestedRosterShift.end);
+                setSelectedBlockKey(suggestedRosterShift.key);
                 setError(null);
               }}
               className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 shadow-sm"
@@ -1065,9 +1183,9 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
                   {isRosterSchedule
                     ? `بداية الشفت (${shiftStart})`
-                    : shiftStart === '08:00'
-                      ? 'بداية الإجازة (بعد سماحية الصباح 08:30)'
-                      : 'بداية الدوام الرسمي'}
+                    : !isSpecialSchedule && shiftStart === dutyWindows.fixedMorningStart
+                      ? `بداية الإجازة (بعد سماحية الصباح ${dutyWindows.fixedMorningGraceStart})`
+                      : `بداية الدوام الرسمي (${shiftStart})`}
                 </span>
               </div>
             )}
@@ -1096,8 +1214,8 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
               <div className="w-full px-4 py-3 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-gray-600 dark:text-gray-400 dir-ltr text-left text-base flex flex-col items-start justify-center">
                 <span className="font-mono font-bold text-gray-800 dark:text-gray-200">{effectiveReturnTime}</span>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  {!isRosterSchedule && shiftEnd === '15:00'
-                    ? 'نهاية الإجازة (بداية سماحية الانصراف 14:30)'
+                  {!isRosterSchedule && !isSpecialSchedule && shiftEnd === dutyWindows.fixedMorningEnd
+                    ? `نهاية الإجازة (بداية سماحية الانصراف ${dutyWindows.fixedMorningGraceEnd})`
                     : `نهاية الشفت (${shiftEnd})`}
                 </span>
               </div>
@@ -1174,7 +1292,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
               <AlertTriangle size={18} className="shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="font-bold mb-1">
-                  'النظام يعترض على ما يلي:'
+                  النظام يعترض على ما يلي:
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-xs leading-relaxed">
                   {warnings.map((w, i) => (

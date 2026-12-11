@@ -1,9 +1,9 @@
 {
- "created": "2026-12-11T04:10:44.276Z",
+ "created": "2026-12-11T11:44:54.412Z",
  "files": {
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "37cbdb568913"
+   "sha": "4b11b24b104a"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -751,7 +751,7 @@
   },
   "src/features/attendance/index.ts": {
    "brick": "FE-ATT-01",
-   "sha": "b0b742bad422"
+   "sha": "d88e8c5d80df"
   },
   "src/features/attendance/services/attendanceRequestEngine.ts": {
    "brick": "FE-ATT-01",
@@ -1163,7 +1163,7 @@
   },
   "src/features/requests/components/SubstituteSelector.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "5beb68185008"
+   "sha": "850a65009419"
   },
   "src/features/requests/components/SupervisorNotifications.tsx": {
    "brick": "FE-LEV-01",
@@ -1175,7 +1175,7 @@
   },
   "src/features/requests/components/TimeOffRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "38fe4f3bdf25"
+   "sha": "ab62307075c9"
   },
   "src/features/requests/components/requestTypes.ts": {
    "brick": "FE-LEV-01",
@@ -1184,6 +1184,10 @@
   "src/features/requests/pages/LeaveRequestPage.tsx": {
    "brick": "FE-LEV-01",
    "sha": "810af862d579"
+  },
+  "src/features/requests/utils/rosterTimeOffRules.ts": {
+   "brick": "FE-LEV-01",
+   "sha": "d2fa6852a024"
   },
   "src/features/training/components/AdminTrainingTab.tsx": {
    "brick": "FE-TRN-01",
@@ -2004,6 +2008,10 @@
   "supabase/migrations/20261211071500_fix_attendance_employee_mobile_submit.sql": {
    "brick": "BE-MIG-01",
    "sha": "aee4981b001f"
+  },
+  "supabase/migrations/20261211120000_lev01_roster_timeoff_rules_and_security.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "5a78901e3ebf"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
