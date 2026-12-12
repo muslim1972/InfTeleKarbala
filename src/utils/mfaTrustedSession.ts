@@ -1,10 +1,14 @@
-import { supabaseAnonKey, supabaseUrl } from '../lib/supabase';
+import { supabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase';
+
+// A new document cannot continue another foreground view past the absolute deadline.
+export const viewId = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  byte => byte.toString(16).padStart(2,'0')).join('');
 
 export interface TrustedMfaSessionResult {
   access_token: string;
   expires_in?: number;
   expires_at?: number;
-  user?: any;
+  user?: {id:string};
   remaining_seconds?: number;
 }
 
@@ -37,7 +41,18 @@ export async function issueTrustedMfaCookie(
   }
 }
 
-export async function refreshTrustedMfaCookie(): Promise<TrustedMfaSessionResult | null> {
+let pending: Promise<TrustedMfaSessionResult | null> | null = null;
+export function refreshTrustedMfaCookie() {
+  return pending ??= rotateCookie().finally(() => { pending = null; });
+}
+export async function installTrustedSession(access: string) {
+  // The SDK must never send a placeholder to the token endpoint after a long sleep.
+  await supabase.auth.stopAutoRefresh();
+  const result = await supabase.auth.setSession({ access_token: access, refresh_token:'httponly-cookie-managed' });
+  if (result.error) throw result.error;
+  return result.data.session;
+}
+async function rotateCookie(): Promise<TrustedMfaSessionResult | null> {
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 3500);
@@ -50,7 +65,7 @@ export async function refreshTrustedMfaCookie(): Promise<TrustedMfaSessionResult
         Authorization: `Bearer ${supabaseAnonKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ action: 'refresh' }),
+      body: JSON.stringify({ action: 'refresh', view_id: viewId }),
     });
     window.clearTimeout(timer);
     if (!res.ok) return null;
@@ -72,6 +87,7 @@ export async function revokeTrustedMfaCookie(): Promise<void> {
         Authorization: `Bearer ${supabaseAnonKey}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(3500),
       body: JSON.stringify({ action: 'revoke' }),
     });
   } catch {

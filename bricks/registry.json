@@ -342,9 +342,18 @@
         "rpc_delete_user_robust__impl",
         "revoke_user_sessions",
         "mfa_trusted_session_verify",
+        "app_session_window",
+        "app_cookie_window",
         "cleanup_expired_mfa_48h_sessions",
         "rpc_admin_get_user_mfa_status",
-        "rpc_admin_reset_user_mfa"
+        "rpc_admin_reset_user_mfa",
+        "core_validate_strong_password",
+        "supervisor_mfa_state",
+        "finish_supervisor_enrollment",
+        "password_gate",
+        "password_request_guard",
+        "invalidate_password_assessment",
+        "security_stats"
       ],
       "tables": [
         "login_logs",
@@ -352,7 +361,10 @@
         "api_rate_limits",
         "_encryption_keys",
         "_internal_keys",
-        "mfa_trusted_sessions"
+        "mfa_trusted_sessions",
+        "app_session_presence",
+        "password_assessments",
+        "password_rollout_sessions"
       ],
       "edge": [
         "auth-login",
@@ -468,8 +480,7 @@
       ],
       "tables": [
         "departments",
-        "governorate_cards",
-        "v_dept1"
+        "governorate_cards"
       ],
       "contract": "bricks/BE-CORE-support/BRICK.md"
     },
@@ -902,6 +913,8 @@
       "status": "stable",
       "owns": [
         "scripts/deploy-dist.ps1",
+        ".githooks",
+        "scripts/ops/release-gate.mjs",
         "scripts/dist-cmp-remote.sh",
         "scripts/runtime-check.sh"
       ]
@@ -921,8 +934,22 @@
       "status": "tested",
       "owns": [
         "scripts/verify-bricks.mjs",
+        "scripts/ops/db-inventory.sql",
+        "bricks/SECURITY-ASSURANCE.md",
         "bricks/registry.json"
       ]
+    },
+    {
+      "id": "OPS-04",
+      "name": "Cybersecurity checks",
+      "status": "inventoried",
+      "owns": ["scripts/verify-cyber-attacks.mjs", "scripts/ops/security"]
+    },
+    {
+      "id": "OPS-05",
+      "name": "Traffic governance and live metrics",
+      "status": "tested",
+      "owns": ["scripts/verify-traffic-governance.mjs"]
     }
   ]
 }

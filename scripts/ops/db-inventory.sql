@@ -20,3 +20,8 @@ from information_schema.tables
 where table_schema in ('public', 'itpc');
 
 select 'B|'||id from storage.buckets;
+
+-- Required read-only controls. No user records are selected.
+select 'CONTROL|' || count(*) || '|' || (select count(*) from storage.buckets where public)
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+where n.nspname in ('public','itpc') and c.relkind in ('r','p') and not c.relrowsecurity;

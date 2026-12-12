@@ -154,6 +154,11 @@ Deno.serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: 'Invalid rotation response' }), { status: 500, headers: corsHeaders })
       }
 
+      const rotated = decodeJwtPayload(rotData.access_token)
+      if (!claims.session_id || rotated?.session_id !== claims.session_id ||
+          rotated?.sub !== authUser.id || rotated?.aal !== 'aal2') {
+        return new Response(JSON.stringify({error:'session_mismatch'}),{status:401,headers:corsHeaders})
+      }
       const sidBytes = crypto.getRandomValues(new Uint8Array(32))
       const sid = toBase64Url(sidBytes)
       const tokenHash = await sha256Hex(sid)
@@ -169,6 +174,7 @@ Deno.serve(async (req: Request) => {
         },
         body: JSON.stringify({
           user_id: authUser.id,
+          auth_session_id: claims.session_id,
           token_hash: tokenHash,
           expires_at: expiresAt,
         }),
@@ -197,7 +203,7 @@ Deno.serve(async (req: Request) => {
           status: 200,
           headers: {
             ...corsHeaders,
-            'Set-Cookie': buildCookieHeader(encryptedCookie, MAX_TTL_SECONDS),
+            'Set-Cookie': buildCookieHeader(encryptedCookie, MAX_TTL_SECONDS + 3600),
           },
         }
       )
@@ -221,23 +227,22 @@ Deno.serve(async (req: Request) => {
       }
 
       const tokenHash = await sha256Hex(String(payload.sid))
-      const checkRes = await fetch(`${URL}/rest/v1/rpc/mfa_trusted_session_verify`, {
+      const checkRes = await fetch(`${URL}/rest/v1/rpc/app_cookie_window`, {
         method: 'POST',
         headers: {
           apikey: SERVICE,
           Authorization: `Bearer ${SERVICE}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ p_user_id: payload.uid, p_token_hash: tokenHash }),
+        body: JSON.stringify({ p_user: payload.uid, p_hash: tokenHash, p_view: body.view_id ?? null }),
       })
 
       if (!checkRes.ok) {
         return new Response(JSON.stringify({ error: 'session_check_failed' }), { status: 500, headers: corsHeaders })
       }
 
-      const checkRows = await checkRes.json()
-      const checkRow = Array.isArray(checkRows) ? checkRows[0] : checkRows
-      if (!checkRow?.valid || Number(checkRow.remaining_seconds || 0) <= 0) {
+      const seconds = Number(await checkRes.json())
+      if (!Number.isInteger(seconds) || seconds === 0 || seconds < -1) {
         return new Response(JSON.stringify({ error: 'session_expired_48h' }), {
           status: 401,
           headers: { ...corsHeaders, 'Set-Cookie': buildCookieHeader('', 0) },
@@ -266,14 +271,14 @@ Deno.serve(async (req: Request) => {
 
       const rotData = await rotRes.json()
       const newClaims = decodeJwtPayload(rotData?.access_token || '')
-      if (!rotData?.access_token || !rotData?.refresh_token || newClaims?.aal !== 'aal2') {
+      if (!rotData?.access_token || !rotData?.refresh_token || newClaims?.aal !== 'aal2' || newClaims?.sub !== payload.uid) {
         return new Response(JSON.stringify({ error: 'invalid_refreshed_session' }), {
           status: 401,
           headers: { ...corsHeaders, 'Set-Cookie': buildCookieHeader('', 0) },
         })
       }
 
-      const remaining = Math.min(MAX_TTL_SECONDS, Number(checkRow.remaining_seconds))
+      const remaining = Math.max(0, Math.min(MAX_TTL_SECONDS, seconds))
       const nextCookie = await encryptPayload(COOKIE_SECRET, {
         uid: payload.uid,
         sid: payload.sid,
@@ -293,7 +298,7 @@ Deno.serve(async (req: Request) => {
           status: 200,
           headers: {
             ...corsHeaders,
-            'Set-Cookie': buildCookieHeader(nextCookie, remaining),
+            'Set-Cookie': buildCookieHeader(nextCookie, remaining + 3600),
           },
         }
       )

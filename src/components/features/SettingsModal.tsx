@@ -21,20 +21,12 @@ function SignedAvatarImage({ url }: { url: string }) {
 }
 
 export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
-    const { user, updateProfile, changePassword, uploadAvatar, mustChangeWeakPassword } = useAuth();
+    const { user, updateProfile, changePassword, uploadAvatar } = useAuth();
     const { theme } = useTheme();
     const isLight = theme === 'light';
     const { fontScale, setFontScale, increaseFontScale, decreaseFontScale, resetFontScale, currentOption } = useAccessibility();
     const [loading, setLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'permissions' | 'accessibility'>(
-        mustChangeWeakPassword ? 'security' : 'profile'
-    );
-
-    useEffect(() => {
-        if (isOpen && mustChangeWeakPassword) {
-            setActiveTab('security');
-        }
-    }, [isOpen, mustChangeWeakPassword]);
+    const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'permissions' | 'accessibility'>('profile');
 
     // Permissions State
     const [notifStatus, setNotifStatus] = useState<string>('default');
@@ -571,7 +563,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
                                         {/* New Password */}
                                         <div className="space-y-2">
-                                            <label className="text-white/60 text-xs font-bold px-1">كلمة المرور الجديدة (8 مراتب على الأقل، حرف ورمز)</label>
+                                            <label className="text-white/60 text-xs font-bold px-1">كلمة المرور الجديدة (8 مراتب على الأقل، حرف إنكليزي ورقم ورمز من ~ ! @ # $ % ^ & *)</label>
                                             <div className="relative">
                                                 <input
                                                     type={showNewPassword ? "text" : "password"}
@@ -590,6 +582,31 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                                     {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                                 </button>
                                             </div>
+                                            {newPassword.length > 0 && (() => {
+                                                const c = validateStrongPassword(newPassword).checks;
+                                                const items = [
+                                                    { ok: c.minLength, label: '8+ مراتب' },
+                                                    { ok: c.hasLetter, label: 'حرف إنكليزي' },
+                                                    { ok: c.hasDigit, label: 'رقم' },
+                                                    { ok: c.hasSymbol, label: '~ ! @ # $ % ^ & *' },
+                                                ];
+                                                return (
+                                                    <div className="flex flex-wrap gap-1.5 pt-1 justify-end">
+                                                        {items.map((it) => (
+                                                            <span
+                                                                key={it.label}
+                                                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                                                    it.ok
+                                                                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                                                        : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                                                }`}
+                                                            >
+                                                                {it.ok ? '✓ ' : '✗ '}{it.label}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
 
                                         {/* Confirm Password */}

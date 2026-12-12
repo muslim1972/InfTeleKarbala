@@ -342,6 +342,14 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             return;
         }
 
+        if (password) {
+            const pwCheck = validateStrongPassword(password);
+            if (!pwCheck.valid) {
+                toast.error(pwCheck.reason || "كلمة المرور يجب أن تكون 8 مراتب على الأقل وتحتوي على حرف ورقم ورمز خاص");
+                return;
+            }
+        }
+
         setLoading(true);
         try {
             const passwordUpdatePayload: any = {};

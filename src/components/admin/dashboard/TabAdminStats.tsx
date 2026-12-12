@@ -1,3 +1,4 @@
+import { StatsStrip } from './StatsStrip';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -239,7 +240,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
     return (
         <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-1 sm:pt-2 pb-6 space-y-4 sm:space-y-6 animate-in fade-in duration-500">
             {/* Snapshot Header */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+            <StatsStrip key={currentGov} gov={currentGov} scope={govNameAr} theme={theme}>
                 <StatSummaryCard 
                     title="الموظفون بالخدمة" 
                     value={totalEmployees} 
@@ -279,7 +280,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                         theme={theme}
                     />
                 </div>
-            </div>
+            </StatsStrip>
 
             {/* Main Charts Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

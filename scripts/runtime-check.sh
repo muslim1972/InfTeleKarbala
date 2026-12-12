@@ -1,4 +1,21 @@
 #!/bin/bash
+# D201: require the actual served manifest, current bundles and service worker.
+set -e
+base=http://127.0.0.1
+homepage=$(curl -fsS "$base/")
+main=$(printf '%s' "$homepage" | grep -oE '/assets/main-[A-Za-z0-9_-]+\.js' | head -1)
+test -n "$main"
+for route in / "$main" /sw.js; do
+  http=$(curl -fsS -o /dev/null -w '%{http_code}' "$base$route")
+  echo "$route HTTP $http"
+  test "$http" = 200
+  disk=/home/muslim/inftelekarbala/dist$route
+  if [ "$route" = / ]; then disk=/home/muslim/inftelekarbala/dist/index.html; fi
+  test "$(curl -fsS "$base$route" | md5sum | cut -d' ' -f1)" = "$(md5sum "$disk" | cut -d' ' -f1)"
+done
+echo 'D201 runtime content matched'
+if [ "$1" != "--legacy" ]; then exit 0; fi
+set +e
 # فحص تشغيلي: البناء الجديد + إصلاح انهيار useGovernorate + عزل مواقع العمل
 echo "== مراجع index.html المقدَّم =="
 curl -s http://127.0.0.1/ | grep -oE 'assets/index-[A-Za-z0-9_-]+\.(js|css)' | head -4

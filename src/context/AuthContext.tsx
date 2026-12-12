@@ -1,3 +1,7 @@
+import { useSessionLifetime } from '../components/auth/useSessionLifetime';
+import { lazy, Suspense } from 'react';
+import { enrollmentDeadline, isSupervisor } from '../components/auth/supervision';
+import { PasswordGate } from "../components/auth/PasswordGate";
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -5,10 +9,13 @@ import { initOneSignal, logoutOneSignal } from "../services/notifications";
 import { geolocationManager } from "../utils/GeolocationManager";
 import { setGisStorageOwner } from "../features/fiber-simulator/gis/gis-maps.store";
 import { resetFiberSimSession } from "../features/fiber-simulator/session-reset";
-import { saveOfflineProfileSnapshot, getOfflineProfileSnapshot, clearOfflineProfileSnapshot } from "../utils/offlineReadCache";
+import { getOfflineProfileSnapshot, clearOfflineProfileSnapshot } from "../utils/offlineReadCache";
 import { cacheManager } from "../cache/CacheManager";
 import { validateStrongPassword } from "../utils/passwordPolicy";
-import { issueTrustedMfaCookie, refreshTrustedMfaCookie, revokeTrustedMfaCookie } from "../utils/mfaTrustedSession";
+import { installTrustedSession, issueTrustedMfaCookie, refreshTrustedMfaCookie, revokeTrustedMfaCookie } from "../utils/mfaTrustedSession";
+
+const SupervisorMfaNotice = lazy(() => import('../components/auth/SupervisorMfaNotice')
+  .then(m => ({ default: m.SupervisorMfaNotice })));
 
 export interface AppUser {
   id: string;
@@ -61,10 +68,9 @@ interface AuthContextType {
   loading: boolean;
   isOfflineMode: boolean;
   offlineCachedAt: number | null;
-  mustChangeWeakPassword: boolean;
   enterOfflineReadMode: () => Promise<boolean>;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean; factorId?: string }>;
-  completeMfaLogin: (factorId: string, code: string) => Promise<{ success: boolean; error?: string }>;
+  completeMfaLogin: (factorId: string, code: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (updates: Partial<AppUser>) => Promise<{ success: boolean; error?: string }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -77,7 +83,6 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isOfflineMode: false,
   offlineCachedAt: null,
-  mustChangeWeakPassword: false,
   enterOfflineReadMode: async () => false,
   login: async () => ({ success: false }),
   completeMfaLogin: async () => ({ success: false }),
@@ -89,43 +94,44 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  // تهيئة فورية للمستخدم من الكاش المحلي لمنع الشاشة البيضاء والتحميل الطويل نهائياً
-  const [user, setUser] = useState<AppUser | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      // تنظيف أي توكنات قديمة أو جلسات زائر عالقة في الذاكرة الدائمة
-      try {
-        sessionStorage.removeItem("visitor_user");
-        sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (key && (key.startsWith('sb-') || key.includes('supabase'))) {
-            localStorage.removeItem(key);
-          }
-        }
-      } catch (e) {}
-
-      const cached = sessionStorage.getItem("cached_app_user");
-      if (cached) return JSON.parse(cached);
-    } catch (e) {
-      console.warn("Error reading cached user", e);
-    }
-    return null;
-  });
-
-  const [loading, setLoading] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    try {
-      if (sessionStorage.getItem("cached_app_user")) return false;
-    } catch (e) {}
-    return true;
-  });
+  // Never restore a profile from sessionStorage before the server gate.
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
   const [offlineCachedAt, setOfflineCachedAt] = useState<number | null>(null);
+  const [notice, setNotice] = useState<'warn' | 'enroll' | null>(null);
+  const [finishing, setFinishing] = useState(false);
   const [mustChangeWeakPassword, setMustChangeWeakPassword] = useState<boolean>(false);
+
+  async function checkPassword(current?: string) {
+    const { data, error } = await supabase.rpc('password_gate', current === undefined ? {} : { p_current: current });
+    if (!error && data === 'restart') {
+      await finishEnrollment();
+      return false;
+    }
+    if (!error && (data === 'ok' || data === 'warn')) {
+      if (current !== undefined) setNotice(data === 'warn' ? 'warn' : null);
+      setMustChangeWeakPassword(false);
+      return true;
+    }
+    sessionStorage.removeItem('cached_app_user');
+    setUser(null);
+    await clearOfflineProfileSnapshot().catch(() => {});
+    if (!error && data === 'enroll') {
+      setMustChangeWeakPassword(false);
+      setNotice('enroll');
+      return false;
+    }
+    if (!error && data === 'change') {
+      setMustChangeWeakPassword(true);
+      return false;
+    }
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    return false;
+  }
 
   // Helper to log visit
   const logVisit = async (userData: AppUser) => {
@@ -144,11 +150,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         user_agent: navigator.userAgent,
         is_pwa: !!isStandalone
       });
-      /* عزل خرائط GIS المحلية: مفتاح تخزين لهذا المستخدم وحده */
-      setGisStorageOwner(userData.id);
-      resetFiberSimSession();
-      setUser(userData);
-      sessionStorage.setItem("cached_app_user", JSON.stringify(userData));
       sessionStorage.setItem('session_logged', 'true');
     } catch (e) {
       console.error("Failed to log visit", e);
@@ -161,6 +162,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const initAuth = async () => {
       try {
+        sessionStorage.removeItem('visitor_user');
+        sessionStorage.removeItem('cached_app_user');
+        localStorage.removeItem('cached_app_user');
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
           const snap = await getOfflineProfileSnapshot();
           if (snap && isMounted) {
@@ -201,13 +205,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (!session?.user && (typeof navigator === 'undefined' || navigator.onLine)) {
           const trusted = await refreshTrustedMfaCookie();
           if (trusted?.access_token) {
-            const { data: restored } = await supabase.auth.setSession({
-              access_token: trusted.access_token,
-              refresh_token: 'httponly-cookie-managed',
-            }).catch(() => ({ data: { session: null } }));
-            if (restored?.session?.user) {
-              session = restored.session;
-            }
+            session = await installTrustedSession(trusted.access_token);
           }
         }
         if (session?.user) {
@@ -225,6 +223,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
           } catch {}
 
+          if (!await checkPassword()) return;
           // Fetch full profile via secure RPC مع مهلة أمان سريعة (2.5 ثانية)
           const profilePromise = supabase.rpc('get_own_profile').single();
           const profileTimeout = new Promise<{ data: any; error: any }>((resolve) =>
@@ -280,11 +279,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setUser(appUser);
             setIsOfflineMode(false);
             setOfflineCachedAt(Date.now());
-            void saveOfflineProfileSnapshot(appUser);
+
             /* استرجاع مالك خرائط GIS المحلية بعد أي إعادة تحميل للصفحة */
             setGisStorageOwner(appUser.id);
             resetFiberSimSession();
-            sessionStorage.setItem("cached_app_user", JSON.stringify(appUser));
+
 
             // تشغيل الإشعارات وسجل الدخول في الخلفية دون حجب التطبيق
             setTimeout(() => {
@@ -329,6 +328,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!session) {
+        setNotice(null);
+        setMustChangeWeakPassword(false);
         sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
         setGisStorageOwner(null);
         resetFiberSimSession();
@@ -336,93 +337,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     });
 
-    // مراقبة فورية لعودة التطبيق للواجهة الأمامية للتحقق من إلغاء الجلسة (مع تمييز انقطاع الشبكة)
-    const verifyLiveSession = async () => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        if (isMounted) setIsOfflineMode(true);
-        return;
-      }
-      if (document.visibilityState === 'visible') {
-        try {
-          const { data: activeProfile, error: pErr } = await supabase.rpc('get_own_profile').maybeSingle();
-          if (pErr) {
-            const msg = String((pErr as any)?.message || '');
-            const status = (pErr as any)?.status;
-            const isNetFail = msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed') || !navigator.onLine;
-            if (isNetFail) {
-              if (isMounted) setIsOfflineMode(true);
-              return;
-            }
-            if (status === 401 || status === 403 || (pErr as any)?.code === 'PGRST301') {
-              const refreshed = await refreshTrustedMfaCookie();
-              if (refreshed?.access_token) {
-                await supabase.auth.setSession({
-                  access_token: refreshed.access_token,
-                  refresh_token: 'httponly-cookie-managed',
-                }).catch(() => {});
-                return;
-              }
-              console.warn("الجلسة ملغاة أو منتهية الصلاحية. تسجيل الخروج الفوري...");
-              sessionStorage.removeItem("cached_app_user");
-              localStorage.removeItem("cached_app_user");
-              void clearOfflineProfileSnapshot();
-              void cacheManager.clear();
-              await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-              if (isMounted) setUser(null);
-            }
-            return;
-          }
-          if (!activeProfile) {
-            console.warn("الجلسة ملغاة أو منتهية الصلاحية. تسجيل الخروج الفوري...");
-            sessionStorage.removeItem("cached_app_user");
-            localStorage.removeItem("cached_app_user");
-            void clearOfflineProfileSnapshot();
-            void cacheManager.clear();
-            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-            if (isMounted) setUser(null);
-          } else if (isMounted) {
-            setIsOfflineMode(false);
-          }
-        } catch (e) {
-          if (typeof navigator !== 'undefined' && !navigator.onLine && isMounted) {
-            setIsOfflineMode(true);
-          }
-        }
-      }
-    };
-
+    // The foreground pulse validates the session before reusing a restored access token.
     const handleOnline = () => {
       if (isMounted) setIsOfflineMode(false);
-      void verifyLiveSession();
     };
     const handleOffline = () => {
       if (isMounted) setIsOfflineMode(true);
     };
 
-    document.addEventListener('visibilitychange', verifyLiveSession);
-    window.addEventListener('focus', verifyLiveSession);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    const mfaRefreshTimer = window.setInterval(async () => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      const { data: sData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-      if (sData?.session?.refresh_token === 'httponly-cookie-managed') {
-        const refreshed = await refreshTrustedMfaCookie();
-        if (refreshed?.access_token) {
-          await supabase.auth.setSession({
-            access_token: refreshed.access_token,
-            refresh_token: 'httponly-cookie-managed',
-          }).catch(() => {});
-        }
-      }
-    }, 40 * 60 * 1000);
-
     return () => {
       isMounted = false;
-      window.clearInterval(mfaRefreshTimer);
-      document.removeEventListener('visibilitychange', verifyLiveSession);
-      window.removeEventListener('focus', verifyLiveSession);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       subscription.unsubscribe();
@@ -433,6 +360,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       const trimmedUsername = username.trim();
       const trimmedPassword = password.trim();
+      await clearOfflineProfileSnapshot();
+      await revokeTrustedMfaCookie();
+      await supabase.auth.startAutoRefresh();
 
       // تصفية فورية لأي جلسة سابقة أو قفل معلق لضمان بدء عملية المصادقة بحالة نظيفة 100%
       try {
@@ -518,20 +448,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         })
       ).catch(console.warn);
 
-      // Check if MFA (AAL2) is required for this account
-      try {
-        const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
-          const { data: factorsData } = await supabase.auth.mfa.listFactors();
-          const totpFactor = factorsData?.totp?.find((f) => f.status === 'verified');
-          if (totpFactor) {
-            return { success: false, mfaRequired: true, factorId: totpFactor.id };
-          }
-        }
-      } catch (mfaErr) {
-        console.warn('MFA check failed:', mfaErr);
+      const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError || !aal?.nextLevel || !aal.currentLevel) {
+        await supabase.auth.signOut({ scope: 'local' });
+        return { success: false, error: 'تعذر التأكد من حالة المصادقة الثنائية. أعد المحاولة.' };
+      }
+      if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const factor = factors?.totp?.find(f => f.status === 'verified');
+        if (factor) return { success: false, mfaRequired: true, factorId: factor.id };
+        await supabase.auth.signOut({ scope: 'local' });
+        return { success: false, error: 'تعذر تحميل وسيلة التحقق المسجّلة.' };
       }
 
+      if (!await checkPassword(trimmedPassword)) return { success: false, error: 'تعذر اعتماد الدخول. أعد المحاولة.' };
       // 4. Fetch Full Profile Details via secure RPC (bypasses RLS safely) مع مهلة 12 ثانية
       let fullProfileResult: { data: any; error: any };
       try {
@@ -597,7 +527,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       };
 
       setUser(appUser);
-      setMustChangeWeakPassword(!validateStrongPassword(trimmedPassword).valid);
+
       /* عزل خرائط GIS المحلية فوراً عند تسجيل الدخول — دون الاعتماد على
          logVisit الذي قد يعود مبكراً إذا كانت الجلسة مسجلة مسبقاً */
       setGisStorageOwner(appUser.id);
@@ -616,7 +546,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
 
 
-  const completeMfaLogin = async (factorId: string, code: string) => {
+  const completeMfaLogin = async (factorId: string, code: string, password: string) => {
     try {
       const { error: verErr } = await supabase.auth.mfa.challengeAndVerify({
         factorId,
@@ -626,6 +556,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return { success: false, error: 'رمز التحقق غير صحيح أو منتهي الصلاحية' };
       }
 
+      if (!await checkPassword(password)) return { success: false, error: 'تعذر اعتماد الدخول. أعد المحاولة.' };
       const { data: sessData } = await supabase.auth.getSession();
       if (sessData?.session?.access_token && sessData?.session?.refresh_token) {
         const issued = await issueTrustedMfaCookie(
@@ -633,10 +564,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           sessData.session.refresh_token
         );
         if (issued?.access_token) {
-          await supabase.auth.setSession({
-            access_token: issued.access_token,
-            refresh_token: 'httponly-cookie-managed',
-          }).catch(() => {});
+          await installTrustedSession(issued.access_token);
         }
       }
 
@@ -720,7 +648,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       // 3. إعلام الخادم في الخلفية دون حجب أو انتظار + إبطال كوكي 48 ساعة
       void revokeTrustedMfaCookie();
-      supabase.auth.signOut({ scope: 'global' }).catch(() => {});
+
     } catch (error) {
       console.warn("Supabase signout warning:", error);
     } finally {
@@ -778,6 +706,41 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  async function finishEnrollment() {
+    setFinishing(true);
+    try {
+      // Revoke the enrolment session, including the refresh token, after the verified AAL2 transition.
+      const { error, data } = await supabase.rpc('finish_supervisor_enrollment');
+      if (error || data !== true) await supabase.auth.signOut({ scope: 'local' });
+    } finally {
+      await Promise.race([revokeTrustedMfaCookie().catch(() => {}), new Promise(resolve => setTimeout(resolve, 3000))]);
+      await logout();
+    }
+  }
+
+  useEffect(() => {
+    if (!user || !isSupervisor(user) || finishing) return;
+    const delay = enrollmentDeadline - Date.now();
+    if (delay <= 0) {
+      if (isOfflineMode) setUser(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!navigator.onLine) {
+        void clearOfflineProfileSnapshot();
+        setUser(null);
+        return;
+      }
+      void checkPassword();
+    }, Math.min(delay + 1000, 2147483647));
+    return () => clearTimeout(timer);
+  }, [user?.id, isOfflineMode, finishing]);
+
+  useSessionLifetime(user, () => {
+    setUser(null);
+    void logout();
+  }, () => checkPassword());
+
   const updateProfile = async (updates: Partial<AppUser>) => {
     if (!user) return { success: false, error: "No user logged in" };
 
@@ -810,23 +773,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const changePassword = async (newPassword: string) => {
-    if (!user) return { success: false, error: "No user logged in" };
+    if (!user && !mustChangeWeakPassword) return { success: false, error: "No user logged in" };
     const pwCheck = validateStrongPassword(newPassword);
     if (!pwCheck.valid) return { success: false, error: pwCheck.reason || "كلمة المرور ضعيفة" };
 
     try {
-      // 1. Update Supabase Auth Password (Critical for Login)
-      const { error: authError } = await supabase.auth.updateUser({ password: newPassword });
-      if (authError) throw authError;
-
-      // 2. Update profiles table via SECURE RPC (Hashed)
-      const { error: dbError } = await supabase.rpc('secure_change_password', { 
-        p_new_password: newPassword 
+      const { data, error } = await supabase.rpc('secure_change_password', {
+        p_new_password: newPassword.trim()
       });
-
-      if (dbError) {
-        console.warn("Updated Auth but failed to sync profile password", dbError);
-      }
+      if (error || data !== true) throw error || new Error('تعذر حفظ كلمة المرور');
+      await clearOfflineProfileSnapshot().catch(() => {});
+      void revokeTrustedMfaCookie().catch(() => {});
 
       // 3. إنهاء الجلسة المحلية فوراً بعد تغيير كلمة المرور لإلزام الموظف بالدخول بكلمة المرور الجديدة
       sessionStorage.removeItem("cached_app_user");
@@ -907,8 +864,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, mustChangeWeakPassword, enterOfflineReadMode, login, completeMfaLogin, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
-      {!loading && children}
+    <AuthContext.Provider value={{ user, loading, isOfflineMode, offlineCachedAt, enterOfflineReadMode, login, completeMfaLogin, logout, updateProfile, changePassword, uploadAvatar, forgotPassword }}>
+      {finishing ? <p dir="rtl" role="status">تم التفعيل. جارٍ إنهاء الجلسة للعودة إلى تسجيل الدخول…</p> : !loading && (mustChangeWeakPassword ? <PasswordGate change={changePassword} logout={logout} />
+        : notice === 'enroll' || (user && notice === 'warn')
+          ? <Suspense fallback={<p dir="rtl">جارٍ تحميل إعدادات الأمان…</p>}>
+              <SupervisorMfaNotice finish={finishEnrollment} proceed={notice === 'warn' ? () => setNotice(null) : undefined} logout={logout}/>
+            </Suspense>
+          : children)}
     </AuthContext.Provider>
   );
 };

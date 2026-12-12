@@ -5,6 +5,8 @@
 # ملاحظة: الـ chunks القديمة تبقى على VPS لتوافق كاش المستخدمين
 # ============================================================
 $ErrorActionPreference = 'Stop'
+& node (Join-Path $PSScriptRoot 'ops/release-gate.mjs') deploy
+if ($LASTEXITCODE -ne 0) { throw 'Pre-deployment checks failed. See _archive/data/release.' }
 $pscp = 'C:\Program Files\PuTTY\pscp.exe'
 $plink = 'C:\Program Files\PuTTY\plink.exe'
 # كلمة السر من متغير البيئة VPS_PW (يُضبط مرة بـ setx) — لا تُكتب في الملفات
@@ -42,6 +44,7 @@ if ($LASTEXITCODE -ne 0) { throw 'فشلت المقارنة البعيدة' }
 # 3) جلب النتيجة ورفع DIFF/MISSING فقط
 & $plink -batch -pw $pw $host_ 'cat /tmp/dist-cmp.txt' |
     Out-File $cmpLocal -Encoding utf8
+if ($LASTEXITCODE -ne 0 -or @(Get-Content $cmpLocal).Count -ne $lines.Count) { throw 'Incomplete MD5 comparison' }
 $toUpload = Get-Content $cmpLocal |
     Where-Object { $_ -match '^(DIFF|MISSING) (.+)$' } |
     ForEach-Object { $Matches[2].Trim() } |
@@ -64,4 +67,10 @@ if ($failed.Count -gt 0) { throw "فشل رفع $($failed.Count) ملف" }
 
 # 4) تحقق نهائي: إعادة المقارنة — يجب SAME=الكل
 Write-Host "`n=== التحقق النهائي ===" -ForegroundColor Cyan
-& $plink -batch -pw $pw $host_ 'bash /tmp/dist-cmp-remote.sh'
+$summary = & $plink -batch -pw $pw $host_ 'bash /tmp/dist-cmp-remote.sh'
+$summary | Write-Output
+if ($LASTEXITCODE -ne 0 -or $summary -notcontains "SAME=$($lines.Count)" -or $summary -notcontains 'MISSING=0' -or $summary -notcontains 'DIFF=0') {
+    throw 'Remote MD5 verification failed'
+}
+& node (Join-Path $PSScriptRoot 'ops/release-gate.mjs') postdeploy
+if ($LASTEXITCODE -ne 0) { throw 'Post-deployment checks failed. See _archive/data/release.' }

@@ -390,7 +390,7 @@ export const TabAddEmployee = ({
                     {/* Row 6: Password (مولدة عشوائياً للقراءة فقط) */}
                     <div className="grid gap-2">
                         <Label htmlFor="password" className="flex items-center gap-1 font-semibold">
-                            كلمة المرور المؤقتة (مولّدة آلياً — 8+ مراتب، حرف ورمز)
+                            كلمة المرور المؤقتة (مولّدة آلياً — 8+ مراتب، حرف إنكليزي ورقم ورمز من ~ ! @ # $ % ^ & *)
                             <span className="text-red-500 font-bold">*</span>
                         </Label>
                         <div className="flex items-center gap-2">

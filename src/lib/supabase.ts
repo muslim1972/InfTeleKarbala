@@ -37,8 +37,8 @@ export const supabaseAnonKey = getDynamicSupabaseAnonKey();
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
-    persistSession: true,
+    // D201: never persist the main client's refresh token. Kiosk uses its own client.
+    persistSession: false,
     autoRefreshToken: true,
     detectSessionInUrl: true,
     lock: async (_name: string, _acquireTimeout: number, fn: () => Promise<any>) => await fn(),

@@ -7,12 +7,13 @@ import { toast } from 'react-hot-toast';
 
 interface MfaSettingsCardProps {
     isPrivilegedAdmin?: boolean;
+    onVerified?: () => Promise<void>;
 }
 
 /**
  * بطاقة إدارة المصادقة الثنائية (TOTP 2FA) — تدعم التفعيل والإلغاء المحمي برمز تحقق فعلي والمظهر النهاري/الليلي
  */
-export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardProps) => {
+export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSettingsCardProps) => {
     const { theme } = useTheme();
     const isLight = theme === 'light';
 
@@ -98,6 +99,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
             });
             if (verErr) throw verErr;
 
+            if (onVerified) { await onVerified(); return; }
             toast.success('تم تفعيل المصادقة الثنائية (2FA) بنجاح!');
             setEnrollData(null);
             setVerifyCode('');
@@ -155,7 +157,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
     };
 
     return (
-        <div className={`rounded-3xl p-6 space-y-5 relative overflow-hidden border ${
+        <div data-totp-enrolling={enrollData ? "true" : undefined} className={`rounded-3xl p-6 space-y-5 relative overflow-hidden border ${
             isLight
                 ? 'bg-slate-50 border-slate-200'
                 : 'bg-slate-900/50 border-white/10'
@@ -190,7 +192,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false }: MfaSettingsCardPr
                             حماية إضافية عبر تطبيق Google / Microsoft Authenticator بدون الحاجة للبريد الإلكتروني.
                             {isPrivilegedAdmin && !verifiedFactorId && (
                                 <span className={`block font-bold mt-1 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
-                                    موصى بها بشدة لحسابات الإدارة العليا لحماية الصلاحيات الحساسة.
+                                    مطلوبة لحماية الحسابات الإشرافية.
                                 </span>
                             )}
                         </p>

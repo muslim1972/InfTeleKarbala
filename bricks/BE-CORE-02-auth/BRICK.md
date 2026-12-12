@@ -19,6 +19,7 @@
 | `rpc_delete_user_robust(user)` | authenticated | useEmployeeManager — إداري |
 | `rpc_admin_get_user_mfa_status(user)` | authenticated (`developer`/`it_supervisor`/`general`) | TabManageEmployees — فحص حالة 2FA للموظف (D193) |
 | `rpc_admin_reset_user_mfa(user)` | authenticated (`developer`/`it_supervisor`/`general`) | TabManageEmployees — إلغاء تفعيل 2FA وإسقاط جلسات الهدف دون المساس بكلمة المرور (D193) |
+| `core_validate_strong_password(pw)` | service_role / داخلي | فرض سياسة كلمة المرور القوية خادمياً: 8+ مراتب، حرف، رقم، رمز خاص (D195) |
 | `hash_password` / `verify_password` | نعم | ⚠ يجب ألا تكون مكشوفة لـ anon (مراجعة) |
 | `check_user_exists` / `check_employee_exists_global` | نعم | ⚠ تسمح بتعداد أسماء المستخدمين (مراجعة) |
 | مشغل `fn_sync_profile_password_to_auth` | — | profiles → auth.users |
@@ -39,3 +40,11 @@ Edge: `auth-login`، `auth-change-password`، `auth-verify-2fa`، `send-2fa-emai
 | T2 | 10 محاولات خاطئة | حظر مؤقت | R2 |
 | T3 | فحص `encrypted_password` يبدأ بـ `$2` | نعم | R3 |
 | T4 | موظف عادي يستدعي `rpc_sync_user_auth` لغيره | رفض | R4 |
+
+### D196 — التحقق من كلمة المرور والتسجيل الإشرافي
+- 20261212203000_password_gate.sql يملك password_gate وpassword_request_guard وinvalidate_password_assessment وsecurity_stats وجدولي password_assessments وpassword_rollout_sessions.
+- يتطلب D194 وD195 وفحص عدم تعارض db_pre_request. يختص الحارس بـ PostgREST. لا تُعرض كلمات المرور أو بصماتها في الإحصاءات. الجلسات القديمة تبقى حتى تسجيل الدخول التالي ما لم تتغير الكلمة أو تثبت عدم مطابقتها.
+
+### D201 — جلسة المستند
+- app_session_presence وapp_session_window وapp_cookie_window ترتبط بجلسة المصادقة. يعيد الخادم تقييم مدة الثقة ولا يحق لمستند جديد استرجاعها بعد 48 ساعة. راجع [ملحق القياس](../SECURITY-ASSURANCE.md).
+- حالات lifetime.initial وlifetime.open وlifetime.newView وlifetime.closed وlifetime.untrusted في المشغل المعزول. تبقى الواجهات الخارجية ضمن مراجعة مستقلة.

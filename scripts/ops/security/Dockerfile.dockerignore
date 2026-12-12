@@ -1,0 +1,9 @@
+**
+!package.json
+!node_modules/@electric-sql/pglite/**
+!supabase/migrations/**
+!src/utils/passwordPolicy.ts
+!src/components/auth/supervision.ts
+!scripts/ops/security/*.mjs
+!src/context/AuthContext.tsx
+!src/utils/offlineReadCache.ts

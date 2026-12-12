@@ -70,7 +70,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
         setLoading(false);
         return;
       }
-      const mfaRes = await completeMfaLogin(mfaChallenge.factorId, mfaCode);
+      const mfaRes = await completeMfaLogin(mfaChallenge.factorId, mfaCode, password.trim());
       if (!mfaRes.success) {
         setError(mfaRes.error || "رمز التحقق غير صحيح");
       }

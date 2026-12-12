@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/ops/release-gate.mjs build",
     "build": "vite build",
+    "postbuild": "node scripts/ops/release-gate.mjs built",
     "lint": "eslint .",
     "preview": "vite preview",
     "publish-app": "powershell -ExecutionPolicy Bypass -File publish-android.ps1"
@@ -69,6 +71,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.39.1",
     "@tailwindcss/forms": "^0.5.10",
     "@types/node": "^24.10.1",

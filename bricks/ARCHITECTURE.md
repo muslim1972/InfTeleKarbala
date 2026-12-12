@@ -86,10 +86,14 @@ flowchart TD
 | FE-<DOMAIN>-01..n | لكل مجال: صفحات، مكونات، hooks، services — داخل `src/features/<domain>/` |
 
 ### OPS
+
+[ملحق القياس الأمني D200 والمراجع الخمسة](SECURITY-ASSURANCE.md)
+
 | OPS-01 | النشر `scripts/deploy-dist.ps1` + `dist-cmp-remote.sh` |
 | OPS-02 | VPS: spa_server.py، Supabase docker، ntfy |
 | OPS-03 | محرك الإنفاذ الحتمي `scripts/verify-bricks` |
-| OPS-04 | فحص الأنواع والبناء |
+| OPS-04 | فحوصات الأمن السيبراني |
+| OPS-05 | حوكمة الترافيك والقياسات الحية |
 
 ## 3. قالب النواة المعمارية الموحّد
 
@@ -117,7 +121,7 @@ bricks/<ID>-<slug>/
 | P5 | دوال `submit_leave_request` ×3 و`modify_leave_request` ×2 و`process_leave_approval` ×2 (overloads) | BE-LEV |
 | P6 | امتداد `pageinspect` مكشوف في public (bt_page_items, heap_page_items…) | BE-CORE-03 (أمني) |
 | P7 | منطق الحضور مكرر بين العميل وDB | BE-ATT-03/04 |
-| P8 | ~120 خطأ أنواع تاريخي | OPS-04 |
+| P8 | أخطاء الأنواع التاريخية | فحص مستقل قبل البناء عبر tsconfig.app.json |
 | P9 | مجلدات جذر متعددة للـSQL (`database/`, `sql-files/`, `supabase/migrations`, `scripts/sql`) | توحيد في `supabase/migrations` + `bricks/*/sql` |
 
 ## 6. ترتيب البناء (المراحل)

@@ -36,6 +36,7 @@ import { cn } from "../../../lib/utils";
 import { getExpectedNominalSalary } from "../../../utils/salaryScale";
 import { cleanText } from '../../../utils/profileUtils';
 import { validateFinancialRecord } from "../../../utils/payrollValidation";
+import { validateStrongPassword } from "../../../utils/passwordPolicy";
 
 // Lazy load heavy admin modals
 const ProfileDataUpdater = React.lazy(() => import('../ProfileDataUpdater').then(m => ({ default: m.ProfileDataUpdater })));
@@ -773,18 +774,47 @@ export const TabManageEmployees = ({
                                 </div>
 
                                 {/* Input Area + Spacer */}
-                                <div className="flex items-center gap-2 relative">
-                                    <div className="w-6 shrink-0" />
+                                <div className="flex flex-col gap-1.5">
+                                    <div className="flex items-center gap-2 relative">
+                                        <div className="w-6 shrink-0" />
 
-                                    <Input
-                                        type="text"
-                                        value={selectedEmployee.password || ""}
-                                        onChange={(e) => setSelectedEmployee({ ...selectedEmployee, password: e.target.value })}
-                                        placeholder="كلمة المرور"
-                                        dir="ltr"
-                                        className="font-mono text-left flex-1"
-                                        disabled={isFieldReadOnly('password')}
-                                    />
+                                        <Input
+                                            type="text"
+                                            maxLength={64}
+                                            value={selectedEmployee.password || ""}
+                                            onChange={(e) => setSelectedEmployee({ ...selectedEmployee, password: e.target.value })}
+                                            placeholder="اتركه فارغاً للإبقاء، أو أدخل 8+ مراتب (حرف إنكليزي + رقم + رمز)"
+                                            dir="ltr"
+                                            className="font-mono text-left flex-1"
+                                            disabled={isFieldReadOnly('password')}
+                                        />
+                                    </div>
+                                    {Boolean(selectedEmployee.password?.trim()) && (() => {
+                                        const c = validateStrongPassword(selectedEmployee.password).checks;
+                                        const items = [
+                                            { ok: c.minLength, label: '8+ مراتب' },
+                                            { ok: c.hasLetter, label: 'حرف إنكليزي' },
+                                            { ok: c.hasDigit, label: 'رقم' },
+                                            { ok: c.hasSymbol, label: '~ ! @ # $ % ^ & *' },
+                                        ];
+                                        return (
+                                            <div className="flex flex-wrap items-center gap-1.5 pr-8">
+                                                {items.map((it) => (
+                                                    <span
+                                                        key={it.label}
+                                                        className={cn(
+                                                            "text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                                                            it.ok
+                                                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                                                                : "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                                        )}
+                                                    >
+                                                        {it.ok ? '✓ ' : '✗ '}{it.label}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             </div>
 

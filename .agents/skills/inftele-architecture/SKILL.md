@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.78"
-  last_updated: "2026-12-11"
+  version: "0.8.85"
+  last_updated: "2026-12-13"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4522,3 +4522,72 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 3. **التحقق والنشر:**
    - `verify-bricks.mjs --db --snapshot`: `100%` (`src 369/369`, `db 210/210`, `tables 104/104`, `buckets 10/10`, `509` بصمة)، `tsc`: `0` أخطاء جديدة في `TabManageEmployees.tsx`.
    - `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`، `deploy-dist.ps1`: `SAME=380, DIFF=0, MISSING=0`.
+
+
+---
+
+### 2026-12-11 18:15 — التشديد الموحّد لسياسة كلمة المرور (8+ مراتب، حرف + رقم + رمز) في الواجهتين والخادم (D195)
+
+1. **الفحص والتقصي الميداني:**
+   - الموظفون ذوو كلمات المرور الرقمية (6 مراتب) **لم يتوقفوا عن الدخول** (`230` دخولاً لـ `64` مستخدماً يوم `12-10` و`119` دخولاً لـ `47` مستخدماً يوم `12-11`، ما عدا حسابات `123456` المدوّرة في `D182`). حساب «علي عباس جاسم» (`102484102`) دخل يوم `2026-12-10 14:28 UTC` بكلمة أخرى ولا تطابق كلمته `109642`.
+   - رُصدت فجوات تعقيد كلمة المرور: `validateStrongPassword` لم تكن تشترط رقماً (`[0-9]`)، و`handleUpdateEmployee` في [useEmployeeManager.ts](file:///d:/InfTeleKarbala/src/hooks/useEmployeeManager.ts) لم تكن تستدعيها، كما افتقرت `secure_change_password` و`rpc_sync_user_auth__impl` و`change_password` لفحص التعقيد خادمياً.
+2. **التنفيذ:**
+   - تحديث [passwordPolicy.ts](file:///d:/InfTeleKarbala/src/utils/passwordPolicy.ts) لفرض الشروط الأربعة (`>= 8` مراتب + حرف + رقم + رمز خاص) وإرجاع `checks`.
+   - فرض الفحص في `handleUpdateEmployee` داخل [useEmployeeManager.ts](file:///d:/InfTeleKarbala/src/hooks/useEmployeeManager.ts) وإضافة مؤشر الشروط الحي في [TabManageEmployees.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabManageEmployees.tsx) و[SettingsModal.tsx](file:///d:/InfTeleKarbala/src/components/features/SettingsModal.tsx) وتحديث الإرشادات في [AppHeader.tsx](file:///d:/InfTeleKarbala/src/components/layout/AppHeader.tsx) و[TabAddEmployee.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabAddEmployee.tsx).
+   - إنشاء `core_validate_strong_password(text)` وربطها خادمياً في `secure_change_password` و`rpc_sync_user_auth__impl` و`change_password` ضمن [`20261211181500_enforce_strong_password_rules.sql`](file:///d:/InfTeleKarbala/supabase/migrations/20261211181500_enforce_strong_password_rules.sql)، وتسجيلها في [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json) و[`bricks/BE-CORE-02-auth/BRICK.md`](file:///d:/InfTeleKarbala/bricks/BE-CORE-02-auth/BRICK.md).
+   - ترقية [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) للتحقق من رفض `12345678` و`abcdefgh` و`Karbala@@` على مستوى الخادم.
+3. **التحقق والنشر:**
+   - `JS_PW_POLICY_OK` + `ALL_DB_PW_CHECKS_OK` + `verify-bricks.mjs --db --snapshot`: `100%` (`369/369`, `db 211/211`, `tables 104/104`, `buckets 10/10`, `510` بصمة)، `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`، `tsc`: `0` أخطاء جديدة، `npm run build`: ناجح.
+
+
+---
+
+### 2026-12-11 18:15 — التشديد الموحّد لسياسة كلمة المرور (8+ مراتب، حرف + رقم + رمز) في الواجهتين والخادم (D195)
+
+1. **الفحص والتقصي الميداني:**
+   - تبيّن أن الموظفين ذوي كلمات المرور الرقمية (6 مراتب) **لم يتوقفوا عن الدخول** (`230` دخولاً لـ `64` مستخدماً يوم `12-10` و`119` دخولاً لـ `47` مستخدماً يوم `12-11`، ما عدا حسابات `123456` المدوّرة في `D182`). أما حساب «علي عباس جاسم» (`102484102`) فقد دخل يوم `2026-12-10 14:28 UTC` بكلمة أخرى ولا تطابق كلمته `109642`.
+   - رُصدت فجوتان في تعقيد كلمة المرور: `validateStrongPassword` لم تكن تشترط وجود رقم (`[0-9]`)، و`handleUpdateEmployee` في [useEmployeeManager.ts](file:///d:/InfTeleKarbala/src/hooks/useEmployeeManager.ts) لم تكن تستدعي `validateStrongPassword` عند تعديل كلمة مرور الموظف من شاشة المشرف، كما افتقرت `secure_change_password` و`rpc_sync_user_auth__impl` و`change_password` لفحص التعقيد خادمياً.
+2. **التنفيذ:**
+   - تحديث [passwordPolicy.ts](file:///d:/InfTeleKarbala/src/utils/passwordPolicy.ts) لفرض الشروط الأربعة معاً (`>= 8` مراتب + حرف + رقم + رمز خاص) وإرجاع تفاصيل `checks`.
+   - فرض الفحص في `handleUpdateEmployee` داخل [useEmployeeManager.ts](file:///d:/InfTeleKarbala/src/hooks/useEmployeeManager.ts) وإضافة مؤشر الشروط الحي في [TabManageEmployees.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabManageEmployees.tsx) و[SettingsModal.tsx](file:///d:/InfTeleKarbala/src/components/features/SettingsModal.tsx) وتحديث الإرشادات في [AppHeader.tsx](file:///d:/InfTeleKarbala/src/components/layout/AppHeader.tsx) و[TabAddEmployee.tsx](file:///d:/InfTeleKarbala/src/components/admin/dashboard/TabAddEmployee.tsx).
+   - إنشاء `core_validate_strong_password(text)` وربطها خادمياً في `secure_change_password` و`rpc_sync_user_auth__impl` و`change_password` ضمن [`20261211181500_enforce_strong_password_rules.sql`](file:///d:/InfTeleKarbala/supabase/migrations/20261211181500_enforce_strong_password_rules.sql)، وتسجيلها في [registry.json](file:///d:/InfTeleKarbala/bricks/registry.json) و[`bricks/BE-CORE-02-auth/BRICK.md`](file:///d:/InfTeleKarbala/bricks/BE-CORE-02-auth/BRICK.md).
+   - ترقية [verify-cyber-attacks.mjs](file:///d:/InfTeleKarbala/scripts/verify-cyber-attacks.mjs) للتحقق من رفض `12345678` و`abcdefgh` و`Karbala@@` على مستوى الخادم.
+3. **التحقق والنشر:**
+   - `JS_PW_POLICY_OK` + `ALL_DB_PW_CHECKS_OK` + `verify-bricks.mjs --db --snapshot`: `100%` (`369/369`, `db 211/211`, `tables 104/104`, `buckets 10/10`, `510` بصمة).
+   - `verify-cyber-attacks.mjs`: `24/24`، `verify-traffic-governance.mjs --live`: `5/5`، `tsc`: `0` أخطاء جديدة، `npm run build`: ناجح.
+
+### 2026-12-12 — D196 | فحص كلمة المرور بعد المصادقة وإحصاءات الأمان
+- القرار. يشمل الإلزام الموظفين وجميع درجات الإشراف والمطورين. لا بادئة مشتركة. يسبق الفحص جلب الملف الشخصي ويأتي بعد العامل الثاني عند تفعيله. الحد التقني لـ bcrypt يبلغ 72 بايت مع 8 محارف فأكثر وحرف إنكليزي ورقم ورمز من المجموعة المحددة.
+- التقدم. FE-CORE-02 وBE-CORE-02. يحفظ password_assessments نتيجة المطابقة فقط ويُسقطها تغيّر البصمة. تغيير الكلمة عبر secure_change_password في معاملة واحدة مع إبطال الجلسات. الجلسات القائمة وقت الترحيل تستمر إلى تسجيل الدخول التالي ما لم تثبت عدم المطابقة. الحارس مخصص لطلبات PostgREST.
+- الإحصاءات. استعلام مجمّع بحسب المحافظة للموظفين بالخدمة مع تمييز غير المفحوصين وعدّ عوامل التحقق المؤكدة مرة لكل موظف. الأسماء والأرقام الوظيفية عند طلب التقرير فقط للمطور ومشرف IT والمشرف العام ضمن الصلاحية. مشاركة PDF محلياً.
+- الحالة الحالية. اختبارات PostgreSQL مصغرة وChrome ببيانات اصطناعية ومنها حالات دخول المطور الأربع وتقريران من صفحتين. OPS-03 نجح 372/372 وفحص الأنواع والبناء نجحا. OPS-05 نجح مع تحذير القياسات. لا ترحيل أو نشر أو اعتماد بصمات نهائية.
+- الخطوة التالية. التحقق في بيئة معزولة من إعدادات PostgREST وتوافق العملاء السابقين وعزل خدمات التخزين والتحديثات الحية، واستكمال تدقيق OPS-04 قبل تفعيل D196 في الإنتاج.
+
+### 2026-12-12 — D197 | دقة تشخيص OPS-05 وملكية أدوات الفحص
+- القرار. لا تكفي وجهة db:5432 أو كتابة جسم طلب تخزين إلى ملف مؤقت لإثبات الضغط. يقيس محرك OPS-05 إشغال القرص والاتصالات وانتظار الأقفال وحجم مجمّع PostgREST وأخطاء التخزين والكتابة. لا ينسب انقطاعاً إلى WAF من غياب أخطاء 5xx. يفشل وضع --live عند تعذّر جمع القياسات المطلوبة.
+- التقدم. تسجيل OPS-04 وOPS-05 في registry وتصحيح التعارض بين دليل الأنوية وفحص الأنواع المستقل. نجحت 17 حالة اصطناعية و6/6 حياً. 8 عمليات كتابة مؤقتة لملفات التخزين، 0/146 أخطاء تخزين، 28% إشغال القرص، 45/300 اتصالاً، صفر انتظار أقفال، مجمّع 60. لم تتغير إعدادات الخادم.
+- الحالة الحالية. OPS-03 يغطي 372/372 و47 نواة مع 9 ملفات متغيرة عن البصمات. لم يُعتمد snapshot. لم تُنفذ محاكاة OPS-04 الحية. لا ترحيل ولا نشر ولا رفع. الخطوة التالية استكمال تدقيق الأمان المعزول والتحقق من التوافق قبل الاعتماد.
+
+### 2026-12-13 — D198 | مراجعة دفاعية محدودة التداول
+- طوبقت بنود SEC-01 إلى SEC-07 وC1 إلى C26 من تقارير 26 تشرين الثاني و9 كانون الأول مع الكود والأدلة المتاحة ومؤشرات إدارية للقراءة فقط. حُفظ التقرير خارج المستودع حفاظاً على السرية.
+- الحالة الحالية. لا اعتماد أمني نهائي. أُعيد فحص OPS-03 محلياً وتجارب D196 وD197 الاصطناعية. لا تشغيل هجومي ولا تغيير للإنتاج أو المحركات.
+- الخطوة التالية المقترحة. مراجعة صلاحيات البيانات والتفويضات الإدارية ونطاق بيانات الوجه وحفظ الأدلة، ثم اعتماد بيان اختبارات ثابت وربط كل نتيجة بدليل قبل تعديل مسار الاعتماد.
+
+### 2026-12-13 — D199 | إزالة أثر اختبار أقسام قديم
+- تطابق سجل SQL مع عبارة في اختبار 21 تشرين الثاني. لا تبعيات أو استعمال تطبيقي مثبت. حُفظت نسخة استرجاع محدودة الوصول خارج المستودع وتحقق pg_restore من قراءتها. حُذف public.v_dept1 بمعاملة مقيدة دون CASCADE وبقي departments. لا جداول عادية أو مقسمة بلا RLS في public وitpc بعد التغيير.
+- الخطوة التالية تعزيز OPS-03 وOPS-04 ومراجعة التحذير الإشرافي.
+
+### 2026-12-13 — D200 | مهلة المشرف وبيئة التحقق والأدلة الدفاعية
+- قرار المستخدم. حتى نهاية 27 كانون الأول 2026 تحذير للمشرف غير المفعّل بعد المصادقة. من بداية 28 بتوقيت بغداد يلزم إتمام التفعيل وإنهاء جلسة التسجيل ثم الدخول مجدداً. يقرّر الخادم حالة المشرف. دمجت التغييرات في ترحيل D196 غير المطبق. حُذفت كتابة ملف المستخدم الكامل إلى تخزين الجلسة.
+- الاحتواء المنفّذ. حُفظت مؤشرات غير شخصية محدودة وبصمات تحقق على الخادم، وأبطلت الجلسات الإدارية السابقة ليوم 10 كانون الأول فقط وتحقق عدم بقاء تحديث غير ملغى لها. لا تفترض إبطال كل JWT فوراً. لا تغيير لكلمات المرور أو للعوامل المسجلة.
+- حوكمة B.R.I.C.K. ملحق SECURITY-ASSURANCE.md وفحص OPS-03 للأيتام والملكية وتسجيل SHA-256 بعد النجاح. وضع --db --before-d196 يختبر خط الأساس المنشور حصراً. OPS-04 يشغّل بيانات اصطناعية ويطلب دليلاً مستقلاً في وضع الإصدار، ولا يعيد استخدام نتيجة 24/24 السابقة.
+- التحقق. نجاح 374/374 و211 دالة و103 جداول و10 حاويات في الجرد السابق للترحيل. OPS-05 الحي 6/6. اختبارات OPS-04 المحلية 33/33 تشمل محاكاة Auth وفحوصاً ساكنة. 6 حالات Chrome وهمية وبناء وفحص أنواع ناجح. حاوية Docker لم تُشغّل. لا اعتماد نهائي للبصمات ولا نشر للواجهة أو لترحيل D196.
+- الخطوة التالية مراجعة مستقلة للأدلة والقنوات خارج PostgREST وتجربة استعادة حساب المشرف والتكامل على بيئة مماثلة قبل النشر. لا تُرفق سجلات شخصية أو ملفات مراجعة خاصة بمستودع Git.
+
+### 2026-12-13 — D201 | دورة الجلسة وبوابة النشر
+- المراجعة بجولتين لمحاور المعمارية والأمن وتجربة المستخدم. اعتُمد حد 48 ساعة للجلسة الموثقة مع استمرار العرض المفتوح بحضور حديث. الجلسة العادية في الذاكرة وتغلق عند الإخفاء عدا تسجيل العامل. القتل المفاجئ قد يمنع وصول الطلب، ومهمة التنظيف تمس الجلسات التي سجلت حضوراً. تفاصيل القيود في bricks/SECURITY-ASSURANCE.md.
+- بناء على قرار المالك تُسجّل المراجعة المستقلة الغائبة كغير مختبرة خارج نتيجة OPS-04 المحلية. الفشل المثبت يوقف الإصدار. بوابة الإيداع والدفع والبناء والنشر تنشئ تقارير محلية دون إيداعها. اختُبر توقفها عند فشل متعمد في نسخة منفصلة.
+- نُفذ ترحيلا D196 وD201 بعد تجربة التراجع وحُدّثت خدمة mfa-session. تحقق تفعيل حارس الطلبات والتنظيف الدوري. جرد 219 دالة و106 جداول و10 حاويات. اجتاز الفحص المحلي 38/38 والبناء وفحص الأنواع. اختبار المتصفح ببيانات محاكاة، دون اعتماد خارجي أو قياس هاتف حقيقي.
+
+### 2026-12-13 — D201 | التحقق بعد نشر VPS
+- المقارنة قبل النقل SAME=296 DIFF=3 MISSING=84 وبعده SAME=383 DIFF=0 MISSING=0. اجتازت البوابة التحقق بعد النشر وOPS-05 الحي 6/6 دون تحذيرات. أثبت runtime-check.sh تطابق الصفحة الرئيسية وmain-CWdsCdea.js وsw.js مع القرص واستجابات HTTP 200 على الخادم.

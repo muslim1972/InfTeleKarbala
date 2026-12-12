@@ -296,33 +296,44 @@ function checkLiveVpsTelemetry() {
     addResult(
       6,
       'التشخيص الحي للخادم 10.56.3.3 (Kong / DB / WAF Attribution)',
-      'WARN',
+      'FAIL',
       'متغير البيئة VPS_PW غير مضبوط في الجلسة الحالية — تعذر الاتصال الحي بـ 10.56.3.3'
     );
     return;
   }
 
   try {
-    const remoteScript = [
-      'TOTAL=$(docker logs supabase-kong --since 24h 2>&1 | wc -l)',
-      'ERR5XX_1H=$(docker logs supabase-kong --since 1h 2>&1 | grep -cE "\\" (500|502|503|504) ")',
-      'ERR5XX_24H=$(docker logs supabase-kong --since 24h 2>&1 | grep -cE "\\" (500|502|503|504|499|429) ")',
-      'BODYTEMP=$(docker logs supabase-kong --since 24h 2>&1 | grep -c "client request body is buffered")',
-      'TOP_IP=$(docker logs supabase-kong --since 24h 2>&1 | awk \'{print $1}\' | grep -E "^[0-9]+\\." | sort | uniq -c | sort -rn | head -n 1)',
-      'PEAK_SEC=$(docker logs supabase-kong --since 24h 2>&1 | grep -oE "[0-9]{2}/[A-Za-z]{3}/[0-9]{4}:[0-9]{2}:[0-9]{2}:[0-9]{2}" | sort | uniq -c | sort -rn | head -n 1)',
-      'PG_MAX=$(docker exec supabase-db psql -U postgres -d postgres -tAc "SHOW max_connections;")',
-      'PG_CUR=$(docker exec supabase-db psql -U postgres -d postgres -tAc "SELECT count(*) FROM pg_stat_activity;")',
-      'PGRST_URI=$(docker inspect supabase-rest --format "{{range .Config.Env}}{{println .}}{{end}}" | grep "^PGRST_DB_URI=" | grep -oE "@[^/]+")',
-      'echo "TOTAL=$TOTAL"',
-      'echo "ERR5XX_1H=$ERR5XX_1H"',
-      'echo "ERR5XX_24H=$ERR5XX_24H"',
-      'echo "BODYTEMP=$BODYTEMP"',
-      'echo "TOP_IP=$TOP_IP"',
-      'echo "PEAK_SEC=$PEAK_SEC"',
-      'echo "PG_MAX=$PG_MAX"',
-      'echo "PG_CUR=$PG_CUR"',
-      'echo "PGRST_HOST=$PGRST_URI"',
-    ].join('\n') + '\n';
+    // D197: count access records once, keeping raw requests and credentials on the VPS.
+    const remoteScript = String.raw`set -eo pipefail
+export LC_ALL=C
+docker logs supabase-kong --since 24h 2>&1 | awk '
+  /client request body is buffered/ {temp++; if (/\/storage\/v1\/object\//) objects++}
+  /No space left on device|client_body_temp.*failed|Permission denied.*client_body_temp/ {io++}
+  $8 ~ /^HTTP\/[0-9.]+"$/ && $9 ~ /^[0-9][0-9][0-9]$/ {
+    total++
+    if ($9 >= 500 || $9 == 499 || $9 == 429) errors++
+    if ($7 ~ /^\/storage\//) {storage++; if ($9 >= 400) bad++}
+    if ($1 ~ /^[0-9.]+$/ && ++ips[$1] > high) {high=ips[$1];ip=$1}
+    if (++seconds[$4] > max) {max=seconds[$4];peak=substr($4,2)}
+  }
+  END {
+    print "TOTAL=" total+0
+    print "ERR5XX_24H=" errors+0
+    print "STORAGE=" storage+0
+    print "BAD=" bad+0
+    print "BODYTEMP=" temp+0
+    print "OBJECTS=" objects+0
+    print "IO_ERRORS=" io+0
+    print "TOP_IP=" high+0,ip
+    print "PEAK_SEC=" max+0,peak
+  }'
+docker logs supabase-kong --since 1h 2>&1 | awk '$8 ~ /^HTTP\/[0-9.]+"$/ && $9 ~ /^5[0-9][0-9]$/ {errors++} END {print "ERR5XX_1H=" errors+0}'
+docker exec supabase-kong df -Pk /usr/local/kong | awk 'END {sub(/%$/, "", $5);print "DISK=" $5}'
+docker exec supabase-db psql -U postgres -d postgres -Atc "SELECT current_setting('max_connections'),count(*),count(*) FILTER (WHERE wait_event_type='Lock') FROM pg_stat_activity" | awk -F'|' '{print "PG_MAX=" $1;print "PG_CUR=" $2;print "PG_LOCKS=" $3}'
+docker inspect supabase-rest --format '{{range .Config.Env}}{{println .}}{{end}}' | awk '
+  /^PGRST_DB_URI=/ {direct=($0 ~ /@db:5432(\/|$)/);print "DIRECT=" direct}
+  /^PGRST_DB_POOL=[0-9]+$/ {sub(/^PGRST_DB_POOL=/,""); print "POOL=" $0}'
+`;
 
     const res = spawnSync(
       'C:\\Program Files\\PuTTY\\plink.exe',
@@ -330,7 +341,7 @@ function checkLiveVpsTelemetry() {
       { input: remoteScript, encoding: 'utf8', timeout: 25000 }
     );
     if (res.error) throw new Error(res.error.message);
-    if (res.status !== 0 && !res.stdout) throw new Error((res.stderr || 'SSH exit ' + res.status).slice(0, 120));
+    if (res.status !== 0) throw new Error((res.stderr || 'SSH exit ' + res.status).slice(0, 120));
     const out = res.stdout || '';
 
     const kv = {};
@@ -339,40 +350,36 @@ function checkLiveVpsTelemetry() {
       if (idx > 0) kv[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
     }
 
-    const total = Number(kv.TOTAL || 0);
-    const err5xx1h = Number(kv.ERR5XX_1H || 0);
-    const err5xx24h = Number(kv.ERR5XX_24H || 0);
-    const bodyTemp = Number(kv.BODYTEMP || 0);
-    const pgMax = Number(kv.PG_MAX || 0);
-    const pgCur = Number(kv.PG_CUR || 0);
-    const topIp = kv.TOP_IP || 'غير محدد';
-    const peakSec = kv.PEAK_SEC || 'غير محدد';
-    const pgrstHost = kv.PGRST_HOST || 'غير محدد';
-
-    const findings = [];
-    findings.push(`طلبات Kong (آخر 24س): ${total} | أعلى ذروة/ثانية: [${peakSec}]`);
-    findings.push(`أخطاء 5xx (آخر ساعة): ${err5xx1h} | (آخر 24س مع 499/429): ${err5xx24h}`);
-    findings.push(`تحذيرات صور كبيرة (client_body_temp): ${bodyTemp}`);
-    findings.push(`اتصالات Postgres: ${pgCur}/${pgMax} (PostgREST: ${pgrstHost})`);
-    findings.push(`أعلى IP وسيط وارد: [${topIp}]`);
-
-    if (err5xx1h === 0) {
-      findings.push('التشخيص الحتمي: خادم VPS (10.56.3.3) سليم (0 أخطاء 5xx في آخر ساعة) — أي ERR_CONNECTION_CLOSED عند الذروة مصدره WAF/Reverse Proxy الأمامي');
+    const required = ['TOTAL','ERR5XX_1H','ERR5XX_24H','BODYTEMP','OBJECTS','STORAGE','BAD',
+      'IO_ERRORS','DISK','PG_MAX','PG_CUR','PG_LOCKS','DIRECT'];
+    if (required.some(k => !/^\d+$/.test(kv[k])) || !Number(kv.TOTAL) || !Number(kv.PG_MAX)
+        || !Number(kv.PG_CUR) || !Number(kv.PEAK_SEC?.split(' ')[0])) {
+      throw new Error('قياسات ناقصة أو صيغة سجل HTTP غير معروفة');
     }
-
-    const isWarn = bodyTemp > 0 || pgrstHost.includes('db:5432');
-    addResult(
-      6,
-      'التشخيص الحي للخادم 10.56.3.3 (Kong / DB / WAF Attribution)',
-      err5xx1h > 10 ? 'FAIL' : (isWarn ? 'WARN' : 'PASS'),
-      findings.join(' | '),
-      'VPS 10.56.3.3 (Kong / Postgres)'
-    );
+    const errors = Number(kv.ERR5XX_1H);
+    const reasons = [];
+    if (errors) reasons.push('أخطاء خادم خلال الساعة الأخيرة');
+    if (Number(kv.BODYTEMP) > Number(kv.OBJECTS)) reasons.push('تخزين مؤقت خارج مسار ملفات التخزين');
+    if (Number(kv.BAD) || Number(kv.STORAGE) < Number(kv.OBJECTS)) reasons.push('أخطاء تخزين أو نقص سجلات الخدمة');
+    if (Number(kv.DISK) >= 80) reasons.push('ارتفاع إشغال القرص');
+    if (Number(kv.PG_CUR) >= Number(kv.PG_MAX) * 0.8 || Number(kv.PG_LOCKS)) reasons.push('ضغط اتصالات أو انتظار أقفال');
+    if (kv.DIRECT === '1' && !(Number(kv.POOL) > 0 && Number(kv.POOL) < Number(kv.PG_MAX))) reasons.push('راجع حجم مجمّع PostgREST');
+    if (Number(kv.IO_ERRORS)) reasons.push('أخطاء كتابة على القرص');
+    const findings = [
+      `طلبات HTTP خلال 24 ساعة: ${kv.TOTAL} | الذروة/ثانية: [${kv.PEAK_SEC}] | الوسيط: [${kv.TOP_IP}]`,
+      `أخطاء 5xx آخر ساعة: ${errors} | 5xx و499 و429 خلال 24 ساعة: ${kv.ERR5XX_24H}`,
+      `كتابة مؤقتة: ${kv.BODYTEMP} منها ${kv.OBJECTS} لملفات التخزين | أخطاء التخزين: ${kv.BAD}/${kv.STORAGE} | إشغال القرص: ${kv.DISK}%`,
+      `Postgres: ${kv.PG_CUR}/${kv.PG_MAX} | انتظار أقفال: ${kv.PG_LOCKS} | PostgREST: ${kv.DIRECT === '1' ? 'db:5432' : 'وسيط أو عنوان آخر'} | حجم المجمّع: ${kv.POOL || 'غير محدد'}`,
+      ...reasons,
+    ];
+    const critical = errors > 10 || Number(kv.IO_ERRORS) > 0 || Number(kv.DISK) >= 95 || Number(kv.PG_CUR) >= Number(kv.PG_MAX);
+    addResult(6, 'التشخيص الحي للخادم (Kong / DB)', critical ? 'FAIL' : reasons.length ? 'WARN' : 'PASS',
+      findings.join(' | '), 'VPS 10.56.3.3 (Kong / Postgres)');
   } catch (err) {
     addResult(
       6,
       'التشخيص الحي للخادم 10.56.3.3 (Kong / DB / WAF Attribution)',
-      'WARN',
+      'FAIL',
       `تعذر جلب القياسات الحية من 10.56.3.3: ${String(err.message || 'unknown').slice(0, 120)}`
     );
   }
@@ -409,7 +416,7 @@ if (failCount > 0) {
   console.log('--------------------------------------------------------------------------------\n');
   process.exit(1);
 } else {
-  console.log(`✓ نجاح تام لمحرك OPS-05: ${passCount} فحوصات ناجحة (0 أخطاء حرجة | ${warnCount} تحذير) — التطبيق محصّن ضد شلالات الترافيك.`);
+  console.log(`نتيجة OPS-05: ${passCount} ناجح | ${warnCount} تحذير | ${results.length-passCount-warnCount} متروك | 0 أخطاء حرجة`);
   console.log('--------------------------------------------------------------------------------\n');
   process.exit(0);
 }
