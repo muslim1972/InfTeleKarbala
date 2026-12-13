@@ -1,5 +1,5 @@
 import { parseISO, isValid, differenceInMinutes, format } from 'date-fns';
-import { parseTimeToMinutes } from './shiftScheduleUtils';
+import { reportLeaveLimits, parseTimeToMinutes } from './shiftScheduleUtils';
 import type { RosterAuditFlags } from './timesheetPunchProjector';
 import { getDutyLabel } from '../services/leaveIntegrationService';
 
@@ -83,7 +83,9 @@ function computeWallClockNetLateMins(params: {
       ? shiftInfo.graceMinutes
       : (!shiftInfo.isRoster && expectedTimeStr === '08:00' ? 30 : 0);
 
-    const netLate = (inClockMins - expectedInMins) - grace;
+    const netLate = inClockMins - (rec._approvedTimeLeaves
+      ? reportLeaveLimits(expectedTimeStr,shiftInfo.earlyLeaveEnd || shiftInfo.expectedOut,grace,rec._approvedTimeLeaves).arrival
+      : expectedInMins + grace);
     return netLate > 0 ? netLate : 0;
   } catch {
     return 0;
@@ -124,7 +126,9 @@ function computeWallClockNetEarlyMins(params: {
     if (isOvernight && format(outDate, 'yyyy-MM-dd') === format(currentDateObj, 'yyyy-MM-dd')) return 0;
 
     const outClockMins = outDate.getHours() * 60 + outDate.getMinutes();
-    const early = endMins - outClockMins;
+    const early = (rec._approvedTimeLeaves
+      ? reportLeaveLimits(shiftInfo.expectedIn,effectiveEndStr,shiftInfo.graceMinutes ?? 0,rec._approvedTimeLeaves).departure
+      : endMins) - outClockMins;
     return early > 0 ? early : 0;
   } catch {
     return 0;
@@ -262,7 +266,7 @@ export function getTimesheetDayStatus(params: {
 
   // 2. إجازة رسمية معتمدة (يوم كامل) أو تأخر تجاوز الساعتين
   if (hasApprovedDayLeave || isMandatoryFlag) {
-    const label = rec.leaveLabel || (dayLeave?.leave_type === 'sick' ? 'مرضية' : 'اعتيادية');
+    const label = rec.leaveLabel || (dayLeave?.leave_type === 'dispatch' ? 'إيفاد' : dayLeave?.leave_type === 'sick' ? 'مرضية' : 'اعتيادية');
 
     if (isMandatoryFlag) {
       return {
@@ -652,7 +656,7 @@ export function getTimesheetSmartNotes(params: {
   }
 
   if (hasApprovedDayLeave && !isMandatoryLeave) {
-    const label = rec.leaveLabel || (dayLeave?.leave_type === 'sick' ? 'مرضية' : 'اعتيادية');
+    const label = rec.leaveLabel || (dayLeave?.leave_type === 'dispatch' ? 'إيفاد' : dayLeave?.leave_type === 'sick' ? 'مرضية' : 'اعتيادية');
     if (rec.check_in && !rec._isEmpty) {
       if (shiftInfo?.isRoster && (shiftInfo.isEvening || shiftInfo.isNight)) {
         notes.push(`إجازة (${label}) للشفت الأول وحضور للشفت التالي`);

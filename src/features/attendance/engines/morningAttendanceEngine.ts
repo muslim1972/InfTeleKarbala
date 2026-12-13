@@ -19,11 +19,12 @@
 
 import { getBaghdadDate } from '../utils/shiftRules';
 import type { RawPunch } from '../utils/punchCategorizer';
-import { resolveEffectiveDutyWindows, minutesToHHMM, minutesToHHMMSS, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
+import { morningLeaveLimits, resolveEffectiveDutyWindows, minutesToHHMM, minutesToHHMMSS, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
 
 export interface MorningLeaveRequest {
   id: string;
   leave_type: string;
+  time_off_subtype?: string|null;
   start_date: string;
   end_date?: string | null;
   leave_start_time?: string | null; // HH:mm:ss
@@ -139,6 +140,7 @@ export function evaluateMorningAttendance(
     calendarInfo?.isRestDay ||
     calendarInfo?.isOfficialHoliday ||
     calendarInfo?.isCompensatory ||
+    approvedLeaves.some(l => l.status === 'approved' && l.leave_type === 'dispatch') ||
     approvedLeaves.some(l => l.status === 'approved' && l.leave_type !== 'time_off' && l.leave_type !== 'time_leave' && (l.time_duration_minutes || 0) === 0)
   );
   const sortedPunches = [...(rawPunchesInput || [])]
@@ -220,7 +222,7 @@ export function evaluateMorningAttendance(
   slots.check_in_verified_by_biometric = firstPunch.verified_by_biometric;
 
   const firstParts = getBaghdadTimeParts(firstPunch.time);
-  const onTimeLimitMinutes = windows.morningOnTimeLimitMinutes;
+  const {arrival: onTimeLimitMinutes, departure: earlyLimitMinutes} = morningLeaveLimits(windows,approvedLeaves);
 
   // فحص التأخير الصباحي (بعد البداية + 30د سماح) - يُعطل تماماً في أيام العطل والاستراحة والإجازات
   if (!isOffDay && firstParts.totalMinutes > onTimeLimitMinutes) {
@@ -246,6 +248,7 @@ export function evaluateMorningAttendance(
   // 3. فحص الإجازة الزمنية المعتمدة لليوم (إن وجدت)
   const timeLeave = approvedLeaves.find(
     l => l.status === 'approved' &&
+         (!l.time_off_subtype || l.time_off_subtype === 'mid_shift') &&
          l.leave_start_time &&
          l.leave_end_time &&
          (l.leave_type === 'time_off' || l.leave_type === 'time_leave' || (l.time_duration_minutes || 0) > 0)
@@ -284,7 +287,7 @@ export function evaluateMorningAttendance(
     slots.check_out_verified_by_biometric = p2.verified_by_biometric;
 
     const p2Parts = getBaghdadTimeParts(p2.time);
-    const earlyLimitMinutes = windows.morningEarlyLeaveLimitMinutes;
+
     if (!isOffDay && p2Parts.totalMinutes < earlyLimitMinutes) {
       const earlyMins = earlyLimitMinutes - p2Parts.totalMinutes;
       const h = Math.floor(earlyMins / 60);
@@ -315,7 +318,7 @@ export function evaluateMorningAttendance(
     slots.check_out_verified_by_biometric = lastPunch.verified_by_biometric;
 
     const lastParts = getBaghdadTimeParts(lastPunch.time);
-    const earlyLimitMinutes = windows.morningEarlyLeaveLimitMinutes;
+
     if (!isOffDay && lastParts.totalMinutes < earlyLimitMinutes) {
       const earlyMins = earlyLimitMinutes - lastParts.totalMinutes;
       const h = Math.floor(earlyMins / 60);

@@ -200,7 +200,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             expectedIn = daySchedule.start_time?.substring(0, 5) || '08:00';
             expectedOut = daySchedule.end_time?.substring(0, 5) || '14:30';
             earlyLeaveEnd = expectedOut;
-            graceMinutes = schedule?.grace_period_minutes ?? 15;
+            graceMinutes = 0;
           }
 
           return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, isRest, isRoster, isMorning, isEvening, isNight, hasExemption };
@@ -268,6 +268,10 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             ? buildProjectedRecord(baseRec, projection, dKey)
             : null;
 
+          if (rec && !shiftInfo.isRoster) {
+            rec._approvedTimeLeaves = dayTimeLeaves;
+            rec._approvedDispatch = dayLeaveItem?.leave_type === 'dispatch';
+          }
           if (!rec) {
             const isWorking = dayType === 'يوم عمل';
             const isLeaveDay = Boolean(dayLeaveItem);

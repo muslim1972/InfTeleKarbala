@@ -138,3 +138,33 @@ export function resolveEffectiveDutyWindows(override?: EffectiveWorkHours | null
     nightCheckoutEndMinutes: nightEndMinutes + 90,
   };
 }
+
+/** D204. Exact approved boundaries take priority over inferred duration. */
+export function morningLeaveLimits(w: Pick<ResolvedDutyWindows,"morningStartMinutes"|"morningEndMinutes"|"morningOnTimeLimitMinutes"|"morningEarlyLeaveLimitMinutes">, leaves: readonly {
+  leave_type: string; status: string; time_off_subtype?: string|null;
+  time_duration_minutes?: number|null; leave_start_time?: string|null; leave_end_time?: string|null;
+}[]) {
+  let arrival = w.morningOnTimeLimitMinutes, departure = w.morningEarlyLeaveLimitMinutes;
+  for (const l of leaves) {
+    if (l.status !== 'approved' || !['time_off','time_leave'].includes(l.leave_type)) continue;
+    const duration = Math.max(0,l.time_duration_minutes || 0);
+    const from = parseTimeToMinutes(l.leave_start_time,-1);
+    const until = parseTimeToMinutes(l.leave_end_time,-1);
+    if (l.time_off_subtype === 'shift_end') {
+      const boundary = from >= 0 ? from : w.morningEarlyLeaveLimitMinutes-duration;
+      if (boundary >= w.morningStartMinutes) departure = Math.min(departure,boundary);
+    } else if (l.time_off_subtype === 'shift_start' || !l.time_off_subtype) {
+      const boundary = until >= 0 ? until : w.morningOnTimeLimitMinutes+duration;
+      if (boundary <= w.morningEndMinutes) arrival = Math.max(arrival,boundary);
+    }
+  }
+  return {arrival,departure};
+}
+
+/** Keep scheduled hours intact for overtime. Adjust only attendance thresholds. */
+export function reportLeaveLimits(start: string, end: string, grace: number, leaves: Parameters<typeof morningLeaveLimits>[1]) {
+  const from=parseTimeToMinutes(start);
+  const to=parseTimeToMinutes(end);
+  return morningLeaveLimits({morningStartMinutes:from,morningEndMinutes:to,
+    morningOnTimeLimitMinutes:from+grace,morningEarlyLeaveLimitMinutes:to},leaves);
+}

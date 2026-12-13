@@ -258,6 +258,7 @@ export async function auditRetroactiveMissingPunchesForEmployee(
 }
 
 export interface ProcessPunchParams {
+  windows: ReturnType<typeof resolveEffectiveDutyWindows>;
   employeeId: string;
   employeeName: string;
   recordDate: string; // YYYY-MM-DD
@@ -301,18 +302,13 @@ export async function processAttendancePunchNotifications(params: ProcessPunchPa
   } = params;
 
   // 1. استخراج المسؤول المباشر والبديل من شجرة الهيكلية وجلب ساعات الدوام الفعالة لليوم
-  const [supervisors, empGovRes] = await Promise.all([
-    resolveHierarchySupervisors(employeeId),
-    supabase.from('profiles').select('governorate').eq('id', employeeId).maybeSingle()
-  ]);
-  const empGov = empGovRes.data?.governorate || 'karbala';
-  const effectiveHours = await temporaryWorkHoursService.getEffectiveWorkHoursForDate(recordDate, empGov);
-  const windows = resolveEffectiveDutyWindows(effectiveHours);
+  const supervisors = await resolveHierarchySupervisors(employeeId);
+  const windows = params.windows;
   const allCandidates: AttendanceNotificationCandidate[] = [];
 
   // 2. فحص البصمة في يوم غير يوم عمل (عطلة رسمية، يوم استراحة، إجازة معتمدة، تعويضي)
   const fullDayLeave = (approvedLeaves || []).find(
-    l => l.status === 'approved' && l.leave_type !== 'time_off' && (l.time_duration_minutes || 0) === 0
+    l => l.status === 'approved' && (l.leave_type === 'dispatch' || (!['time_off','time_leave'].includes(l.leave_type) && (l.time_duration_minutes || 0) === 0))
   );
   const isOffDay = Boolean(isRestDay || isOfficialHoliday || isCompensatory || fullDayLeave);
 
@@ -373,7 +369,7 @@ export async function processAttendancePunchNotifications(params: ProcessPunchPa
 
   // 4. استخراج الإجازات الزمنية المعتمدة لليوم
   const timeOffs: ApprovedTimeOffInfo[] = (approvedLeaves || []).filter(
-    l => l.status === 'approved' && (l.leave_type === 'time_off' || (l.time_duration_minutes || 0) > 0)
+    l => l.status === 'approved' && ['time_off','time_leave'].includes(l.leave_type)
   );
 
   const startTimeOff = timeOffs.find(t => t.time_off_subtype === 'shift_start' || !t.time_off_subtype);

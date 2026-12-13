@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.89"
+  version: "0.8.92"
   last_updated: "2026-12-13"
 ---
 
@@ -4607,3 +4607,13 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 
 ### 2026-12-13 — D203 | نشر الخادم
 - SAME=305 DIFF=3 MISSING=76 ثم SAME=384 DIFF=0 MISSING=0. استجابات HTTP 200 مطابقة للقرص بما فيها main-DnTElpf7.js. OPS-04 محلي 38/38 وOPS-05 حي 6/6 دون تحذيرات بعد الرفع.
+
+### 2026-12-13 — D204 | حدود الدوام الصباحي والإجازة الزمنية
+- مداولة بجولتين. تمرير ساعات اليوم نفسها من attendanceService إلى المرسل بدلاً من استعلام ساعات المحافظة. توحيد حدود shift_start وshift_end وإعفاء الإيفاد المعتمد. يُحال المعلق للمراجعة دون منحه اعتماداً. تحديث التقييم الليلي وإضافة تسوية عند الاعتماد اللاحق لحالات الخروج والتأخير المغطاة بأوقات الطلب، دون تغيير البصمات. لا تعديل لمحرك المناوبات.
+- اختبار ثماني حالات في _archive/node/d204.mjs وفحص الأنواع والبناء. تحقق تراجع SQL ثم اعتماد. تصحيح حالتين مثبتتين فقط ليومي 7 و8 ديسمبر. تصحيح ثلاث رسائل في الحالة الأولى مع الاحتفاظ بالنص السابق في metadata. لم تطبّق الجداول الحالية بأثر رجعي قبل إنشائها. لا إيفاد معتمد حالياً في البيانات، لذا جُرّب اصطناعياً.
+
+### 2026-12-13 — D204 | تكامل كشوف الدوام
+- اجتازت الحزمة الأولى مطابقة 384/384 بعد نقل 81 ملفاً وHTTP 200. أظهر تدقيق إضافي أن العرض يحسب النقص مستقلاً عن حالة البصمة. رُبط تقرير المشرف والكشف باحتساب حدود الإجازة المعتمدة دون طرح مدتها مرتين، والتزم التقرير بصفر سماحية للدوام الخاص. اختبار _archive/node/d204-report.mjs أظهر 0 و1 و10 و11 دقيقة كما هو متوقع مع فصل تأخير الصباح عن إجازة نهاية اليوم.
+
+### 2026-12-13 — D204 | اكتمال نشر الكشوف
+- المقارنة النهائية SAME=384 DIFF=0 MISSING=0 بعد SAME=303 DIFF=3 MISSING=78. تطابق HTTP 200 للصفحة وmain-Dq-_-axH.js وsw.js. OPS-04 محلي 38/38 وOPS-05 حي 6/6.

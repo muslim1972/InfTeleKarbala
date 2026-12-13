@@ -610,6 +610,10 @@ export default function Timesheets() {
                if (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut) {
                    const rec = buildProjectedRecord(baseRec, projection, dateStrKey);
                    rec._dayDuty = dayDuty;
+                   if (!shiftInfo.isRoster) {
+                     rec._approvedTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l,dateStrKey));
+                     rec._approvedDispatch = dayLeave?.leave_type === 'dispatch';
+                   }
                    newRecords.push(rec);
 
                    const shiftKind = shiftInfo.isRoster ? 'shift' : 'morning';
@@ -632,7 +636,7 @@ export default function Timesheets() {
                    if (timeLeaves.length > 0) {
                        const totalTimeOffMins = timeLeaves.reduce((sum, l) => sum + (l.time_duration_minutes || 0), 0);
                        if (totalTimeOffMins > 0) {
-                         defMins = Math.max(0, defMins - totalTimeOffMins);
+                         if (shiftInfo.isRoster) defMins = Math.max(0, defMins - totalTimeOffMins);
                          const timeOffNote = `(إجازة زمنية: ${totalTimeOffMins} دقيقة)`;
                          if (!rec.notes) rec.notes = timeOffNote;
                          else if (!rec.notes.includes('إجازة زمنية')) rec.notes += ' | ' + timeOffNote;

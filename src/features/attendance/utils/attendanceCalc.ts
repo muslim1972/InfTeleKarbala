@@ -1,7 +1,7 @@
 import { differenceInMinutes, parseISO, isValid, format } from 'date-fns';
 import type { AttendanceRecord } from '../types';
 import type { ShiftType } from './shiftRules';
-import { parseTimeToMinutes } from './shiftScheduleUtils';
+import { reportLeaveLimits, parseTimeToMinutes } from './shiftScheduleUtils';
 
 export type LiveStatus = 'working' | 'on_break' | 'late' | 'checked_out' | 'absent' | 'not_checked_in';
 
@@ -168,6 +168,9 @@ export function computeDeficitMinutes(
     );
   }
   
+  if ((record as any)._approvedDispatch) return 0;
+  const limits = reportLeaveLimits(scheduleStart,earlyLeaveEndOverride || scheduleEnd,
+    gracePeriod ?? (scheduleStart==='08:00'?30:0),(record as any)._approvedTimeLeaves || []);
   let deficit = 0;
   
   const checkInDate = parseISO(record.check_in);
@@ -179,7 +182,8 @@ export function computeDeficitMinutes(
       : (scheduleStart === '08:00' ? 30 : 0);
 
     const lateMins = inClockMins - expectedStartMins;
-    if (lateMins > effectiveGrace) deficit += lateMins;
+    if (lateMins > effectiveGrace) deficit += limits.arrival > expectedStartMins + effectiveGrace
+      ? Math.max(0,inClockMins-limits.arrival) : lateMins;
   }
 
   const dayDuty = (record as any)._dayDuty;
@@ -200,7 +204,7 @@ export function computeDeficitMinutes(
 
       if (!(isOvernightShift && sameDayCheckout)) {
         const outClockMins = checkOutDate.getHours() * 60 + checkOutDate.getMinutes();
-        const earlyMins = endMins - outClockMins;
+        const earlyMins = Math.min(limits.departure,endMins) - outClockMins;
         if (earlyMins > 0) deficit += earlyMins;
       }
     }

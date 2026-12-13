@@ -21,7 +21,7 @@
  */
 
 import { getBaghdadMinutes } from './rosterAttendanceEngine';
-import { resolveEffectiveDutyWindows, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
+import { morningLeaveLimits, resolveEffectiveDutyWindows, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
 
 export interface PunchTimeInfo {
   time: string; // ISO string
@@ -124,10 +124,7 @@ export function evaluateMorningLateArrival(
 
   // 2. إذا كان الموظف لديه إجازة زمنية بداية الدوام (shift_start):
   if (morningTimeOff && (morningTimeOff.time_off_subtype === 'shift_start' || !morningTimeOff.time_off_subtype)) {
-    const durationMins = morningTimeOff.time_duration_minutes || 60;
-    // البداية الطبيعية المزحفة + مدة الزمنية
-    const baseLimitMinutes = windows.morningOnTimeLimitMinutes;
-    const timeOffLimitMinutes = baseLimitMinutes + durationMins;
+    const timeOffLimitMinutes = morningLeaveLimits(windows,[morningTimeOff]).arrival;
 
     if (totalMinutes <= timeOffLimitMinutes) {
       return []; // حضور طبيعي ضمن ساعات الإجازة الزمنية
@@ -365,9 +362,7 @@ export function evaluateMorningEarlyDeparture(
 
   // 2. إذا كان لدى الموظف إجازة زمنية نهاية الدوام (shift_end):
   if (endTimeOff && (endTimeOff.time_off_subtype === 'shift_end' || !endTimeOff.time_off_subtype)) {
-    const durationMins = endTimeOff.time_duration_minutes || 60;
-    const standardEndMinutes = windows.morningEarlyLeaveLimitMinutes;
-    const eligibleExitMinutes = standardEndMinutes - durationMins;
+    const eligibleExitMinutes = morningLeaveLimits(windows,[endTimeOff]).departure;
 
     // إذا خرج عند أو بعد وقت الاستحقاق: طبيعي
     if (totalMinutes >= eligibleExitMinutes) {

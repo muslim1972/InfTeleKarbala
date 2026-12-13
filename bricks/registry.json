@@ -642,6 +642,8 @@
         "get_next_official_work_day",
         "get_direct_supervisor_id",
         "evaluate_morning_shift_daily_attendance",
+        "reconcile_morning_leave",
+        "on_morning_leave_approval",
         "rpc_evaluate_morning_shift_attendance",
         "resolve_shift_absence_or_penalty"
       ]

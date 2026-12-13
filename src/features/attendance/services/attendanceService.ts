@@ -1147,11 +1147,16 @@ export const attendanceRecordService = {
       const isCheckInPunch = !record || (!record.check_in && Boolean(savedRecord.check_in));
       const isCheckOutPunch = Boolean(savedRecord.check_out && savedRecord.check_out !== record?.check_out);
 
+      // Defer a contested alert to the review workflow. Never credit a pending request as approved.
+      const pendingDay = leaveCtx.pendingRequests.some(r => r.leave_type === 'dispatch');
+      const pendingStart = pendingDay || leaveCtx.pendingRequests.some(r => r.time_off_subtype === 'shift_start');
+      const pendingEnd = pendingDay || leaveCtx.pendingRequests.some(r => r.time_off_subtype === 'shift_end');
       import('./morningNotificationDispatcher').then(({ processAttendancePunchNotifications }) => {
         processAttendancePunchNotifications({
           employeeId,
           employeeName: profile?.full_name || 'موظف',
           recordDate: today,
+          windows: evalDutyWindows,
           isMorningDuty,
           isFollowUpAfterNightShift,
           isFollowedByEveningShift,
@@ -1166,8 +1171,8 @@ export const attendanceRecordService = {
           isCompensatory,
           offDayLabel: dayTypeLabel || (isRestDay ? 'يوم استراحته الرسمية' : undefined),
           approvedLeaves: approvedLeavesData || [],
-          isCheckInPunch,
-          isCheckOutPunch,
+          isCheckInPunch: isCheckInPunch && !pendingStart,
+          isCheckOutPunch: isCheckOutPunch && !pendingEnd,
         }).catch(err => console.warn('[morningNotificationDispatcher] error:', err));
       }).catch(console.warn);
     } catch (dispErr) {
