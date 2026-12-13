@@ -353,7 +353,9 @@
         "password_gate",
         "password_request_guard",
         "invalidate_password_assessment",
-        "security_stats"
+        "security_stats",
+        "account_followup",
+        "track_password_change"
       ],
       "tables": [
         "login_logs",
@@ -363,6 +365,7 @@
         "_internal_keys",
         "mfa_trusted_sessions",
         "app_session_presence",
+        "account_events",
         "password_assessments",
         "password_rollout_sessions"
       ],

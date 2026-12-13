@@ -1,5 +1,5 @@
 {
- "created": "2026-12-12T23:28:01.397Z",
+ "created": "2026-12-13T06:41:52.054Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "f15245f67b8236dd2e53e7d1f75c1b11483ae30698ac7408252c83a88f0981b2"
+   "sha": "ee2307f28482f816b8c9a074c82980f9a2a572f7de5855e5179ba985261bce53"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -230,6 +230,10 @@
    "brick": "FE-HR-02",
    "sha": "c72fb681cea56debe85df7f3d5cf136dc7037458d8ddee349c84b108e0ce18b3"
   },
+  "src/components/admin/dashboard/AccountFollowup.tsx": {
+   "brick": "FE-HR-01",
+   "sha": "e6fc7eb6d0569472152337db26a33d702799ed1046e3371462051907eff048b8"
+  },
   "src/components/admin/dashboard/ActiveVisitorsModal.tsx": {
    "brick": "FE-HR-01",
    "sha": "a58a194036cc25f7f051bbfe83e6732513e2725e37d1b0bfa53e7623f137e8b5"
@@ -248,7 +252,7 @@
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
-   "sha": "ebe2ce2554e486ead314706b3a0f41058836bef648cebcfe0f9ac6e1276eca95"
+   "sha": "bb6fe8977acb072d6ec31ea601519c4bdfd4b681ea0ff37ab1e318a080396c47"
   },
   "src/components/admin/dashboard/TabAddEmployee.tsx": {
    "brick": "FE-HR-01",
@@ -264,7 +268,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "322f64f033e314168112468781d0cd45d782815bb1a38f9bd00e0ffc07e41838"
+   "sha": "0426238824c5da2b08e78ca7a8ac92e43728914f23d400eaa282581d258d7b55"
   },
   "src/components/admin/dashboard/securityReport.ts": {
    "brick": "FE-HR-01",
@@ -652,7 +656,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "ffcd9cc64ca351aa978f387e27b91d8579fcb5b496241641440fb811601b8752"
+   "sha": "eae4ebc3f97d8c7fc898464d8adc37c0bc6025bb4c6ceb060f4a5c766868f985"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1436,7 +1440,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "240de1bd5d47e3a8b7d80b62a749c9b478154bae49a503550af0830144641714"
+   "sha": "8fe42690ebbe15adcbcb1463955fb9dc16a383234c9b945ae18d007e14b04344"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",
@@ -2109,6 +2113,10 @@
   "supabase/migrations/20261213020000_session_lifetime.sql": {
    "brick": "BE-MIG-01",
    "sha": "f42488f9cb5e37a59c2186fd2d6543910462c02cda182b44ea1dc153b77ba9aa"
+  },
+  "supabase/migrations/20261213090000_account_followup.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "39ae701865a6d82a3caf6f6e8cbeac21e6bf8dfd9e310f988dea1ef08c71bfe0"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

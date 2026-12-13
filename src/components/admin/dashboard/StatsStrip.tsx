@@ -1,3 +1,4 @@
+import { AccountFollowup } from './AccountFollowup';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -77,8 +78,9 @@ export function StatsStrip({ children, gov, scope, theme }: {
   const again = <button className="underline p-2" onClick={() => setRetry(n => n + 1)}>تعذّر التحميل، أعد المحاولة</button>;
   return <div dir="rtl">
     <div className="relative">
-      <div ref={strip} className="flex gap-3 overflow-x-auto snap-x px-1 py-3 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:snap-start [&>*]:w-[max(184px,calc((100%-48px)/5))]">
+      <div ref={strip} className="flex gap-3 overflow-x-auto snap-x px-1 py-3 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:snap-start [&>*:not(dialog)]:w-[max(184px,calc((100%-48px)/5))]">
         {children}
+        <AccountFollowup gov={gov} theme={theme}/>
         {allowed && (['weak','mfa'] as const).map(key => {
           const Icon = key === 'weak' ? KeyRound : ShieldCheck;
           return <button key={key} onClick={() => setReport(key)}

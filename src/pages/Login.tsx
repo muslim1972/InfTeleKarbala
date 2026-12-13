@@ -22,6 +22,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
   };
 
   const [showTraineeLogin, setShowTraineeLogin] = useState(false);
+  const [changed,setChanged] = useState(() => sessionStorage.getItem("password_changed_notice")==="1");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -78,6 +79,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
       return;
     }
 
+    setChanged(false); sessionStorage.removeItem("password_changed_notice");
     const result = await login(username, password);
 
     if (result.mfaRequired && result.factorId) {
@@ -206,6 +208,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
             ? 'bg-white/80 border-gray-200 shadow-xl shadow-gray-200/50' 
             : 'bg-white/5 border-white/10 shadow-2xl ring-1 ring-white/5'
         }`}>
+          {changed && <div role="status" className="rounded-2xl p-4 bg-emerald-50 text-emerald-950 text-sm leading-6"><strong>تم تغيير كلمة المرور بنجاح</strong><p>تم إنهاء جلستك السابقة حفاظاً على أمان حسابك.</p><p>يرجى تسجيل الدخول مجدداً باستخدام كلمة المرور الجديدة التي أنشأتها الآن.</p></div>}
           {!mfaChallenge && (
             <>
               <div className="space-y-2">

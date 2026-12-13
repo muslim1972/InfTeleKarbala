@@ -782,6 +782,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         p_new_password: newPassword.trim()
       });
       if (error || data !== true) throw error || new Error('تعذر حفظ كلمة المرور');
+      if (mustChangeWeakPassword) sessionStorage.setItem("password_changed_notice","1");
       await clearOfflineProfileSnapshot().catch(() => {});
       void revokeTrustedMfaCookie().catch(() => {});
 

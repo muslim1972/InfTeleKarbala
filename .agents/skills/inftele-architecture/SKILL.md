@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.85"
+  version: "0.8.87"
   last_updated: "2026-12-13"
 ---
 
@@ -4591,3 +4591,11 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 
 ### 2026-12-13 — D201 | التحقق بعد نشر VPS
 - المقارنة قبل النقل SAME=296 DIFF=3 MISSING=84 وبعده SAME=383 DIFF=0 MISSING=0. اجتازت البوابة التحقق بعد النشر وOPS-05 الحي 6/6 دون تحذيرات. أثبت runtime-check.sh تطابق الصفحة الرئيسية وmain-CWdsCdea.js وsw.js مع القرص واستجابات HTTP 200 على الخادم.
+
+### 2026-12-13 — D202 | متابعة الدخول وإحالة الاسترداد
+- مداولة بجولتين. عُزلت واجهة AccountFollowup بين الإحصاءات وملف الموظف مع فتح التفاصيل عند الطلب. لم يُعتمد updated_at كتاريخ تغيير. احتساب محاولات آخر 15 دقيقة تقريبي، فقد يُستدعى حلّ اسم الدخول دون مصادقة لاحقة. تُميّز دفعة D182 بالتوقيت الموثّق.
+- نُفذ ترحيل account_followup وسجل account_events المغلق بسياسات الصفوف، بعد تجربة تراجع ناجحة. التحقق الخادمي للأدوار والمحافظة والعامل المسجل. منع طلب للنفس وتكراره 30 دقيقة. الإحالة إشعار للمخوّل مع توثيق المبادر، ولا تعدّل كلمة المرور. سجل التغيير من تاريخ التثبيت فقط.
+- رفض تحقق العامل الناقص ورفض وصول المشرف العام في كربلاء إلى بابل. جرد 371 حساباً بالخدمة في كربلاء، منها 6 من دفعة D182. رسالة واضحة بعد التغيير الإلزامي. اجتاز البناء، وحذّر OPS-05 من GET 404 و400 للتخزين قبل النشر.
+
+### 2026-12-13 — D202 | تحقق النشر
+- Chrome محاكاة العرض والبحث والإحالة على 360 و768 و1280. مطابقة 384/384 بعد رفع 84 ملفاً، وتطابق HTTP 200 للصفحة وmain-DwEnHxMV.js وsw.js. OPS-04 محلي 38/38. OPS-05 بعد النشر 5 نجاح وتحذير واحد. اعتماد 533 بصمة.

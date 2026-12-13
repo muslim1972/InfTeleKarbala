@@ -1,3 +1,4 @@
+import { AccountFollowup } from './AccountFollowup';
 import React from "react";
 import { 
     User, 
@@ -270,6 +271,7 @@ export const TabManageEmployees = ({
             ) : selectedEmployee ? (
                 <div ref={detailsRef} className="space-y-2 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-0 scroll-mt-20 w-full px-2 md:container md:mx-auto pb-2">
 
+                    <AccountFollowup key={selectedEmployee.id} employee={selectedEmployee.id} gov={selectedEmployee.governorate || ""} theme={theme}/>
                     {/* Retiree Honor Banner */}
                     {selectedEmployee.is_retired && (
                         <div className="mb-2 p-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border-2 border-amber-500/40 flex items-center justify-between gap-3 text-amber-900 dark:text-amber-200 animate-in fade-in duration-300">
