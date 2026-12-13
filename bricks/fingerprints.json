@@ -1,5 +1,5 @@
 {
- "created": "2026-12-13T21:06:11.023Z",
+ "created": "2026-12-13T21:16:36.942Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "943f82e0ef7b3c046c39384f864efa16ce1e67ca1469b7360f819f7e993dad84"
+   "sha": "2b78eef726f714c93029ceb89ea668ef4604dd84e84f414819ddb12775221133"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -310,9 +310,13 @@
    "brick": "FE-CORE-02",
    "sha": "1da48c55e7a8f74bcd9833d89ddeacc94a2e0836b399d26ee74d1ea13f0f71d4"
   },
+  "src/components/auth/IssueRecoveryCode.tsx": {
+   "brick": "FE-CORE-02",
+   "sha": "d662c50800d0fa3d57a57b8ef3e7b3c4cd97fea9f9e68fa55098f279a8aebf44"
+  },
   "src/components/auth/PasswordGate.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "e90f7520f18177d633db9ecdf1322a30b93e4f1f12d982e6e3415f4cb65252bb"
+   "sha": "7b09a0fc30cbc869755660c507f202c2aabbb689bad2f4efcb69a446b599a3f9"
   },
   "src/components/auth/SupervisorMfaNotice.tsx": {
    "brick": "FE-CORE-02",
@@ -420,7 +424,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "93314a8b9c86b91119a760da2adc78fcf13d2562ca2ff4b6d27102a41aa7a6bb"
+   "sha": "6e2c699648c00749c7f651e1930fc82a3add0540640f9a2c771d34508d354184"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -760,7 +764,7 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "64050ead6af3fa9cf7d5dcaff2667af4a7fd218ea0f2031b3dd12c41ac87acd4"
+   "sha": "901d93923c1ffb475f2f3c99663e29db6b7960f6f4d178f41c7ede6e50671b71"
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
@@ -1444,7 +1448,7 @@
   },
   "src/pages/Login.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "e159aafbce4a2ef82941c6edd32011f29c3b5f8917f01a139b73c0b7da2e866a"
+   "sha": "b88cda260461129639c53f7f4d9d297df55c73f408a1237385146d8572f4e672"
   },
   "src/pages/NotFound.tsx": {
    "brick": "FE-CORE-01",
@@ -2133,6 +2137,10 @@
   "supabase/migrations/20261213235500_recovery_and_snapshot_scope.sql": {
    "brick": "BE-MIG-01",
    "sha": "71cadd6ae257e6a0024c9618c843ad711def57208f441349635dec97ce507093"
+  },
+  "supabase/migrations/20261214001500_single_use_staff_recovery.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "bb3c78bb65590fabd645b692ca540ce740a27fff3c0431c24297202ed828696a"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -3,11 +3,12 @@ import { LockKeyhole } from 'lucide-react';
 import { validateStrongPassword } from '../../utils/passwordPolicy';
 
 type Props = {
+  recovery?: boolean;
   change: (value: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
 };
 
-export function PasswordGate({ change, logout }: Props) {
+export function PasswordGate({ change, logout, recovery }: Props) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,10 +29,10 @@ export function PasswordGate({ change, logout }: Props) {
       }}>
       <LockKeyhole className="text-emerald-400" size={32}/>
       <h1 className="text-xl font-bold">تغيير كلمة المرور مطلوب</h1>
-      <p className="text-sm text-slate-300">كلمة المرور الحالية لا تستوفي الشروط. بعد الحفظ ستنتهي جلساتك. سجّل دخولك مجدداً بالكلمة الجديدة.</p>
+      <p className="text-sm text-slate-300">{recovery ? "هذا رمز مؤقت صالح لمدة 15 دقيقة من إصداره. أدخل كلمة جديدة وأكدها. بعد الحفظ ستنتهي جلساتك، ثم سجّل الدخول بالكلمة الجديدة." : "كلمة المرور الحالية لا تستوفي الشروط. بعد الحفظ ستنتهي جلساتك. سجّل دخولك مجدداً بالكلمة الجديدة."}</p>
       {['كلمة المرور الجديدة','تأكيد كلمة المرور'].map((label,i) =>
         <label key={label} className="block text-sm">{label}
-          <input required type="password" dir="ltr" autoComplete="new-password" disabled={busy}
+          <input maxLength={64} required type="password" dir="ltr" autoComplete="new-password" disabled={busy}
             className="mt-2 block w-full rounded-xl bg-slate-800 border border-slate-600 p-3 focus:border-emerald-400"
             value={i ? confirm : password} onChange={e => {
               setError('');
@@ -48,7 +49,7 @@ export function PasswordGate({ change, logout }: Props) {
       </ul>
       <p role="alert" className="text-amber-300 text-sm">{error || (password && !valid ? reason : confirm && password !== confirm ? 'الكلمتان غير متطابقتين' : '')}</p>
       <button disabled={!ready} className="w-full rounded-xl py-3 bg-emerald-700 disabled:opacity-50">{busy ? 'جارٍ الحفظ…' : 'حفظ وتسجيل الخروج'}</button>
-      <button type="button" disabled={busy} className="w-full text-sm" onClick={logout}>تسجيل الخروج دون تغيير</button>
+      <button type="button" disabled={busy} className="w-full text-sm" onClick={logout}>{recovery ? "إلغاء والعودة للدخول" : "تسجيل الخروج دون تغيير"}</button>
     </form>
   </main>;
 }

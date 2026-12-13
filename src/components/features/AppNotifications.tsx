@@ -1,3 +1,4 @@
+import { IssueRecoveryCode } from '../auth/IssueRecoveryCode';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, X, CheckCircle, Clock, Printer, Edit2, CheckCheck, Eye } from 'lucide-react';
@@ -358,7 +359,7 @@ export const AppNotifications = () => {
         if (metaType === 'leave_punch_alert') return true;
         if (metaType === 'pending_request_punch') return true;
         if (notif.type === 'leave_request') return true;
-        if (notif.type === 'forgot_password' && meta.review_manager && !meta.forwarded) return true;
+        if (notif.type === 'forgot_password' && (meta.staff_request || meta.review_manager) && !meta.forwarded) return true;
         if (notif.type === 'device_mismatch') return true;
         if (notif.type === 'substitute_request') return true;
         
@@ -1320,6 +1321,12 @@ export const AppNotifications = () => {
                                                             {hideBtn}
                                                         </div>
                                                     );
+                                                }
+                                                if (notification.type === 'forgot_password' && meta.staff_request) {
+                                                    return <div className="flex gap-2 mt-2">
+                                                      <IssueRecoveryCode employee={meta.employee_id} name={meta.employee_name} request={meta.staff_request} />
+                                                      <button className="rounded-xl bg-indigo-600 text-white text-xs px-3" onClick={()=>handleMarkSystemNotificationRead(notification.id)}>اطلعت</button>
+                                                    </div>;
                                                 }
                                                 if (notification.type === 'forgot_password' && meta.review_manager && !meta.forwarded) {
                                                     return <div className="flex gap-2 mt-2">

@@ -1,3 +1,7 @@
+import { revokeTrustedMfaCookie } from '../utils/mfaTrustedSession';
+import { PasswordGate } from '../components/auth/PasswordGate';
+import { supabase } from '../lib/supabase';
+import { clearOfflineProfileSnapshot } from '../utils/offlineReadCache';
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useGovernorate } from "../context/GovernorateContext";
@@ -24,6 +28,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
   const [showTraineeLogin, setShowTraineeLogin] = useState(false);
   const [changed,setChanged] = useState(() => sessionStorage.getItem("password_changed_notice")==="1");
   const [username, setUsername] = useState("");
+  const [recovery, setRecovery] = useState<{user:string; code:string; gov:string} | null>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -80,6 +85,23 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     }
 
     setChanged(false); sessionStorage.removeItem("password_changed_notice");
+    const code = password.trim().toUpperCase();
+    if (/^R@7-[A-F0-9]{24}$/.test(code)) {
+      const user = username.trim();
+      setPassword('');
+      setShowPassword(false);
+      try {
+        await supabase.auth.signOut({scope:'local'}).catch(()=>{});
+        const { data, error } = await supabase.rpc('redeem_staff_code', {
+          p_username:user, p_governorate:currentGov, p_code:code, p_new:null,
+        });
+        if (error) throw error;
+        if (data === true) setRecovery({user, code, gov:currentGov});
+        else setError('تحقق من المحافظة واسم المستخدم والرمز المؤقت. تنتهي صلاحيته بعد 15 دقيقة من الإصدار.');
+      } catch { setError('تعذّر التحقق من الرمز. تحقق من الاتصال وأعد المحاولة.'); }
+      finally { setLoading(false); }
+      return;
+    }
     const result = await login(username, password);
 
     if (result.mfaRequired && result.factorId) {
@@ -123,6 +145,23 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     setForgotLoading(false);
   };
 
+
+  if (recovery) return <PasswordGate recovery logout={async () => setRecovery(null)} change={async value => {
+    try {
+      const {data,error} = await supabase.rpc('redeem_staff_code', {
+        p_username:recovery.user, p_governorate:recovery.gov, p_code:recovery.code, p_new:value.trim(),
+      });
+      if (error) throw error;
+      if (data !== true) return {success:false,error:'الرمز منتهي أو غير صالح. لا تستخدم الرمز نفسه كلمة مرور.'};
+      await clearOfflineProfileSnapshot();
+      sessionStorage.removeItem('cached_app_user');
+      localStorage.removeItem('cached_app_user');
+      await revokeTrustedMfaCookie().catch(()=>{});
+      await supabase.auth.signOut({scope:'local'}).catch(()=>{});
+      sessionStorage.setItem('password_changed_notice','1');
+      return {success:true};
+    } catch { return {success:false,error:'تعذر تأكيد الحفظ. تحقق من اتصالك، ثم جرّب الدخول بالكلمة الجديدة قبل طلب رمز آخر.'}; }
+  }}/>;
 
   if (showTraineeLogin) {
     return (
@@ -376,7 +415,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
               <>
                 <h3 className="text-2xl font-bold text-white mb-4 font-tajawal">نسيت كلمة المرور؟</h3>
                 <p className="text-white/60 text-sm mb-4 leading-relaxed">
-                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور داخل محافظتك. راجع المسؤول شخصياً لإثبات هويتك.
+                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور داخل محافظتك. بعد التحقق من هويتك، أدخل الرمز المؤقت في حقل كلمة المرور خلال 15 دقيقة من إصداره.
                 </p>
                 {notifWarning && (
                   <div className="mb-4 p-3 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-200 text-xs font-bold leading-relaxed flex items-center gap-2">

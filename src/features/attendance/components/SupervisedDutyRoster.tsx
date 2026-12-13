@@ -1,3 +1,4 @@
+import { IssueRecoveryCode } from '../../../components/auth/IssueRecoveryCode';
 import {createPortal} from 'react-dom';
 /**
  * SupervisedDutyRoster.tsx
@@ -79,6 +80,7 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   },[]);
   const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
 
+  const [recoveryTarget,setRecoveryTarget]=useState<ManagedEmployee | null>(null);
   const reviewRecovery = async (emp: ManagedEmployee) => {
     setOpenDutyMenuId(null);
     setUpdatingEmpId(emp.id);
@@ -86,7 +88,7 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
       const { data: requestId, error } = await supabase.rpc('pending_staff_referral', { p_employee: emp.id });
       if (error) throw error;
       if (!requestId) {
-        toast('لا يوجد طلب استرداد متاح لك لهذا الموظف خلال آخر 24 ساعة.');
+        setRecoveryTarget(emp);
         return;
       }
       if (!window.confirm('هل تحققت حضورياً من هوية ' + emp.full_name + '؟ ستُحال معاملة استعادة كلمة المرور إلى المخوّل في المحافظة دون تغيير كلمة المرور.')) return;
@@ -679,6 +681,7 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
       </div>
 
       {/* مودال تخصيص شفتات المناوبة الأسبوعية */}
+      {recoveryTarget && <IssueRecoveryCode employee={recoveryTarget.id} name={recoveryTarget.full_name} close={()=>setRecoveryTarget(null)} />}
       {rosterEmployee && (
         <EmployeeRosterModal
           employee={rosterEmployee}

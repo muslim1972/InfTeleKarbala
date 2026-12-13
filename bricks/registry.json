@@ -331,6 +331,8 @@
         "check_user_exists",
         "check_employee_exists_global",
         "rpc_handle_forgot_password",
+        "issue_staff_code",
+        "redeem_staff_code",
         "request_local_recovery",
         "pending_staff_referral",
         "recovery_manager",
@@ -370,6 +372,7 @@
         "_internal_keys",
         "mfa_trusted_sessions",
         "app_session_presence",
+        "staff_recovery_requests",
         "account_events",
         "password_assessments",
         "password_rollout_sessions"
