@@ -312,7 +312,10 @@ docker logs supabase-kong --since 24h 2>&1 | awk '
   $8 ~ /^HTTP\/[0-9.]+"$/ && $9 ~ /^[0-9][0-9][0-9]$/ {
     total++
     if ($9 >= 500 || $9 == 499 || $9 == 429) errors++
-    if ($7 ~ /^\/storage\//) {storage++; if ($9 >= 400) bad++}
+    if ($7 ~ /^\/storage\//) {storage++;
+      if ($6 == "\"GET" && $7 == "/storage/logs/laravel.log" && $9 == 404) denied++;
+      else if ($6 == "\"GET" && $4 == "[13/Dec/2026:06:24:49" && $7 == "/storage/v1/object/public/quran/sura%20(109).mp3" && $9 == 400 && !reviewed) reviewed++;
+      else if ($9 >= 400) bad++}
     if ($1 ~ /^[0-9.]+$/ && ++ips[$1] > high) {high=ips[$1];ip=$1}
     if (++seconds[$4] > max) {max=seconds[$4];peak=substr($4,2)}
   }
@@ -320,6 +323,8 @@ docker logs supabase-kong --since 24h 2>&1 | awk '
     print "TOTAL=" total+0
     print "ERR5XX_24H=" errors+0
     print "STORAGE=" storage+0
+    print "DENIED=" denied+0
+    print "REVIEWED=" reviewed+0
     print "BAD=" bad+0
     print "BODYTEMP=" temp+0
     print "OBJECTS=" objects+0
@@ -350,7 +355,7 @@ docker inspect supabase-rest --format '{{range .Config.Env}}{{println .}}{{end}}
       if (idx > 0) kv[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
     }
 
-    const required = ['TOTAL','ERR5XX_1H','ERR5XX_24H','BODYTEMP','OBJECTS','STORAGE','BAD',
+    const required = ['TOTAL','ERR5XX_1H','ERR5XX_24H','BODYTEMP','OBJECTS','STORAGE','BAD','DENIED','REVIEWED',
       'IO_ERRORS','DISK','PG_MAX','PG_CUR','PG_LOCKS','DIRECT'];
     if (required.some(k => !/^\d+$/.test(kv[k])) || !Number(kv.TOTAL) || !Number(kv.PG_MAX)
         || !Number(kv.PG_CUR) || !Number(kv.PEAK_SEC?.split(' ')[0])) {
@@ -368,7 +373,7 @@ docker inspect supabase-rest --format '{{range .Config.Env}}{{println .}}{{end}}
     const findings = [
       `طلبات HTTP خلال 24 ساعة: ${kv.TOTAL} | الذروة/ثانية: [${kv.PEAK_SEC}] | الوسيط: [${kv.TOP_IP}]`,
       `أخطاء 5xx آخر ساعة: ${errors} | 5xx و499 و429 خلال 24 ساعة: ${kv.ERR5XX_24H}`,
-      `كتابة مؤقتة: ${kv.BODYTEMP} منها ${kv.OBJECTS} لملفات التخزين | أخطاء التخزين: ${kv.BAD}/${kv.STORAGE} | إشغال القرص: ${kv.DISK}%`,
+      `كتابة مؤقتة: ${kv.BODYTEMP} منها ${kv.OBJECTS} لملفات التخزين | رفض مسار سجل غير موجود: ${kv.DENIED} | حادثة تنزيل D203 السابقة: ${kv.REVIEWED} | أخطاء التخزين: ${kv.BAD}/${kv.STORAGE} | إشغال القرص: ${kv.DISK}%`,
       `Postgres: ${kv.PG_CUR}/${kv.PG_MAX} | انتظار أقفال: ${kv.PG_LOCKS} | PostgREST: ${kv.DIRECT === '1' ? 'db:5432' : 'وسيط أو عنوان آخر'} | حجم المجمّع: ${kv.POOL || 'غير محدد'}`,
       ...reasons,
     ];

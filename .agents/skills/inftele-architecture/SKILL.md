@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.87"
+  version: "0.8.89"
   last_updated: "2026-12-13"
 ---
 
@@ -4599,3 +4599,11 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 
 ### 2026-12-13 — D202 | تحقق النشر
 - Chrome محاكاة العرض والبحث والإحالة على 360 و768 و1280. مطابقة 384/384 بعد رفع 84 ملفاً، وتطابق HTTP 200 للصفحة وmain-DwEnHxMV.js وsw.js. OPS-04 محلي 38/38. OPS-05 بعد النشر 5 نجاح وتحذير واحد. اعتماد 533 بصمة.
+
+### 2026-12-13 — D203 | استئناف إعداد TOTP وتنزيل السور
+- تشخيص بجولتين. قائمة totp في المكتبة المثبتة للمؤكد فقط. نقرأ all عند الطلب ونطلب موافقة صاحب الجلسة قبل إلغاء العامل غير المؤكد من نوع TOTP المطابق لاسم التطبيق حصراً. منع التكرار وعدم الاستمرار عند خطأ الإلغاء أو وجود عامل موثق. لا تعديل مباشر لحسابات المستخدمين.
+- استخدام توقيع storageUrlResolver لتنزيل الصوت مع مفتاح تخزين ثابت دون حفظ رابط موقّع. OPS-05 يفصل رفض GET 404 لمسار سجل غير موجود ويصنّف واقعة 400 واحدة محددة بالمسار والتوقيت. تكرار خطأ التنزيل يبقى تحذيراً.
+- اجتازت أربع حالات Chrome اصطناعية للعامل وأربع حالات تنزيل محلية. OPS-05 الحي 6/6 قبل النشر.
+
+### 2026-12-13 — D203 | نشر الخادم
+- SAME=305 DIFF=3 MISSING=76 ثم SAME=384 DIFF=0 MISSING=0. استجابات HTTP 200 مطابقة للقرص بما فيها main-DnTElpf7.js. OPS-04 محلي 38/38 وOPS-05 حي 6/6 دون تحذيرات بعد الرفع.

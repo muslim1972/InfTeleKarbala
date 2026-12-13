@@ -1,3 +1,5 @@
+import { resolveStorageUrl } from '../../utils/storageUrlResolver';
+import { toast } from 'react-hot-toast';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence, useTransform, useMotionTemplate } from "framer-motion";
 import { 
@@ -101,10 +103,14 @@ export const AudioHub = () => {
         setIsDownloading(track.id);
         try {
             const cache = await caches.open('quran-audio-cache');
-            await cache.add(track.url);
+            const signed = await resolveStorageUrl(track.url);
+            if (!signed || !signed.includes('/storage/v1/object/sign/')) throw new Error();
+            const response = await fetch(signed);
+            if (!response.ok || response.status === 206 || response.headers.get('content-type')?.includes('text/html')) throw new Error();
+            await cache.put(track.url, new Response(await response.blob()));
             setCachedIds(prev => new Set(prev).add(track.id));
         } catch (e) {
-            console.error("Download failed", e);
+            toast.error('تعذّر تنزيل السورة. تحقّق من اتصالك وأعد المحاولة.');
         } finally {
             setIsDownloading(null);
         }

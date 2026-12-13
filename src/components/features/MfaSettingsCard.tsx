@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, ShieldAlert, QrCode, Copy, Check, KeyRound, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { revokeTrustedMfaCookie } from '../../utils/mfaTrustedSession';
@@ -50,15 +50,27 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
         void loadFactors();
     }, [loadFactors]);
 
+    const starting = useRef(false);
     const handleStartEnroll = async () => {
+        if (starting.current) return;
+        starting.current = true;
         setActionLoading(true);
         try {
-            const { data: existing } = await supabase.auth.mfa.listFactors();
-            const unverified = existing?.totp?.filter((f) => f.status !== 'verified') || [];
-            for (const f of unverified) {
-                await supabase.auth.mfa.unenroll({ factorId: f.id }).catch(() => {});
+            const { data: existing, error: listError } = await supabase.auth.mfa.listFactors();
+            if (listError || !existing) throw listError;
+            const active = existing.all.find(f => f.factor_type === 'totp' && f.status === 'verified');
+            if (active) {
+                setVerifiedFactorId(active.id);
+                toast.success('المصادقة الثنائية مفعّلة بالفعل');
+                return;
             }
-
+            const pending = existing.all.filter(f => f.factor_type === 'totp' &&
+                f.status === 'unverified' && f.friendly_name === 'InfTeleKarbala Authenticator');
+            if (pending.length && !window.confirm('لديك إعداد سابق غير مكتمل. هل تريد إلغاء الرمز السابق وإنشاء رمز جديد على جهازك؟')) return;
+            for (const f of pending) {
+                const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
+                if (error) throw error;
+            }
             const { data, error } = await supabase.auth.mfa.enroll({
                 factorType: 'totp',
                 friendlyName: 'InfTeleKarbala Authenticator',
@@ -73,8 +85,9 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
             });
             setVerifyCode('');
         } catch (err: any) {
-            toast.error(err?.message || 'فشل بدء إعداد المصادقة الثنائية');
+            toast.error(/friendly name|already exists/i.test(err?.message || '') ? 'يوجد إعداد آخر قيد التنفيذ. أغلق النوافذ الأخرى وأعد المحاولة.' : 'تعذّر بدء الإعداد. تحقّق من الاتصال وأعد المحاولة.');
         } finally {
+            starting.current = false;
             setActionLoading(false);
         }
     };

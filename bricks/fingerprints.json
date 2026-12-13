@@ -1,5 +1,5 @@
 {
- "created": "2026-12-13T06:41:52.054Z",
+ "created": "2026-12-13T07:06:35.109Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -80,7 +80,7 @@
   },
   "scripts/verify-traffic-governance.mjs": {
    "brick": "OPS-05",
-   "sha": "36b0e3dd7c0ce8f7c9cec301679a1026f740ad2d277ee6e2b14269600a365257"
+   "sha": "cb6cca0a0d7333649b0806a3f252a7e05a462140942cdf59cbe7db620b0dfe62"
   },
   "spa_server.py": {
    "brick": "OPS-02",
@@ -424,7 +424,7 @@
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
-   "sha": "fa7c79793ce64766f55f7cc3fd7f4cf7909e084be69ae170292ee7b8fe4f27a5"
+   "sha": "3be4b9bc4d335cd1638577d58e183c8c5c01b2b4f1fc5321e382e8321461837c"
   },
   "src/components/features/DirectivesModal.tsx": {
    "brick": "FE-HR-01",
@@ -460,7 +460,7 @@
   },
   "src/components/features/MfaSettingsCard.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "00f95cceaefd9741224b1516285bc1df4b1af5713f4fa0fd1cca74021056f4bf"
+   "sha": "3a86f2484c96d33afd358940e5571d8b954f7033a74fba947aa11f0c36e8e19d"
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
