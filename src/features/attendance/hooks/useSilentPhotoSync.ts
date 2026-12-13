@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from 'react';
 import { supabase } from '../../../lib/supabase';
-import { getPendingSnapshots, removePendingSnapshot } from '../utils/pendingSnapshotStorage';
+import { getPendingSnapshots, savePendingSnapshot, removePendingSnapshot } from '../utils/pendingSnapshotStorage';
 import { uploadSnapshot } from '../utils/snapshotStorage';
 
 export const useSilentPhotoSync = () => {
@@ -25,29 +25,21 @@ export const useSilentPhotoSync = () => {
 
         // رفع بطيء ومتقطع لتفادي إجهاد السيرفر
         for (const item of pending) {
-          // محاولة الرفع فقط إذا لم تتجاوز المحاولات 5
-          if (item.attempts < 5) {
-            const res = await uploadSnapshot(item.base64Data, `recovery_${item.userId}`);
-            if (res.url) {
-              try {
-                await supabase.rpc('link_recovered_snapshot', {
-                  p_user_id: item.userId,
-                  p_snapshot_url: res.url,
-                  p_timestamp: item.timestamp || null,
-                });
-              } catch (linkErr) {
-                console.warn('[SilentPhotoSync] link_recovered_snapshot error:', linkErr);
-              }
-              await removePendingSnapshot(item.id);
-            } else {
-              item.attempts += 1;
-            }
-          } else {
-            // حذف الصورة التالفة بعد 5 محاولات فاشلة لتنظيف المساحة
-            await removePendingSnapshot(item.id);
-          }
-          // انتظار نصف ثانية بين كل رفعة
-          await new Promise((r) => setTimeout(r, 600));
+          const {data:{session}} = await supabase.auth.getSession();
+          if (!session || session.user.id !== item.userId || Date.now()-Date.parse(item.timestamp)<30000) continue;
+          await new Promise(resolve => setTimeout(resolve, 600));
+          const {data: state,error: readError}=await supabase.rpc('snapshot_recovery_state',{p_at:item.timestamp});
+          if (readError) continue;
+          if (state==='complete') { await removePendingSnapshot(item.id); continue; }
+          if (state!=='missing') continue;
+          const url=item.uploadedUrl || (await uploadSnapshot(item.base64Data, 'recovery_'+item.userId)).url;
+          if (!url) continue;
+          if (!item.uploadedUrl) await savePendingSnapshot({...item,uploadedUrl:url});
+          const {data:linked,error}=await supabase.rpc('link_recovered_snapshot',{
+            p_user_id:item.userId,p_snapshot_url:url,p_timestamp:item.timestamp,
+          });
+          if (!error && linked===true) await removePendingSnapshot(item.id);
+
         }
       } catch (err) {
         console.warn('[SilentPhotoSync] Sync loop caught error:', err);
@@ -57,10 +49,12 @@ export const useSilentPhotoSync = () => {
     };
 
     // تشغيل عند أول فتح، وعند استعادة اتصال الإنترنت
-    runSync();
+    void runSync();
+    const timer=window.setTimeout(runSync,45000);
     window.addEventListener('online', runSync);
 
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener('online', runSync);
     };
   }, []);

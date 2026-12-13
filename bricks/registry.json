@@ -331,6 +331,8 @@
         "check_user_exists",
         "check_employee_exists_global",
         "rpc_handle_forgot_password",
+        "request_local_recovery",
+        "pending_staff_referral",
         "recovery_manager",
         "recovery_officer",
         "forward_recovery",
@@ -559,6 +561,7 @@
         "sync_active_monthly_snapshot__impl",
         "get_historical_user_data",
         "rename_monthly_snapshot",
+        "snapshot_recovery_state",
         "link_recovered_snapshot"
       ],
       "tables": [

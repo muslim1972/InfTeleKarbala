@@ -118,7 +118,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
     setForgotLoading(true);
     setForgotResult(null);
 
-    const result = await forgotPassword(forgotUsername, true);
+    const result = await forgotPassword(forgotUsername, true, currentGov);
     setForgotResult(result);
     setForgotLoading(false);
   };
@@ -376,7 +376,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
               <>
                 <h3 className="text-2xl font-bold text-white mb-4 font-tajawal">نسيت كلمة المرور؟</h3>
                 <p className="text-white/60 text-sm mb-4 leading-relaxed">
-                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور إلى مسؤولك المباشر للتحقق من هويتك وإحالته إلى المخوّل.
+                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور داخل محافظتك. راجع المسؤول شخصياً لإثبات هويتك.
                 </p>
                 {notifWarning && (
                   <div className="mb-4 p-3 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-200 text-xs font-bold leading-relaxed flex items-center gap-2">
@@ -403,7 +403,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                       disabled={forgotLoading || !forgotUsername.trim()}
                       className="flex-1 bg-brand-green hover:bg-green-600 text-white font-bold py-4 rounded-2xl transition-all disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-brand-green/20"
                     >
-                      {forgotLoading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : "تحقق من الحساب"}
+                      {forgotLoading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : "إرسال الطلب"}
                     </button>
                     <button
                       type="button"
@@ -425,7 +425,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                     {forgotResult.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم توجيه طلبك للتحقق من هويتك.'}
                   </p>
                   <p className="text-white/60 text-sm text-center">
-                    راجع مسؤولك المباشر. عند غياب مسؤول في الهيكل يُحال الطلب إلى المخوّل في محافظتك.
+                    راجع مسؤولك المباشر. عند غيابه يتولى الطلب بديله، ثم بديل معاون المدير، ثم المعاون في محافظتك.
                   </p>
                 </div>
                 <div className="flex gap-3 mt-4">

@@ -75,7 +75,7 @@ interface AuthContextType {
   updateProfile: (updates: Partial<AppUser>) => Promise<{ success: boolean; error?: string }>;
   changePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
   uploadAvatar: (file: File) => Promise<{ success: boolean; url?: string; error?: string }>;
-  forgotPassword: (username: string, confirm?: boolean) => Promise<{ success: boolean; message?: string; error?: string }>;
+  forgotPassword: (username: string, confirm?: boolean, governorate?: string) => Promise<{ success: boolean; message?: string; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -831,9 +831,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const forgotPassword = async (username: string, confirm: boolean = true) => {
+  const forgotPassword = async (username: string, confirm: boolean = true, governorate?: string) => {
     try {
-      const { data, error } = await supabase.rpc('rpc_handle_forgot_password', {
+      const { data, error } = await supabase.rpc('request_local_recovery', {
+        p_governorate: governorate ?? null,
         p_username: username,
         p_confirm: confirm
       });

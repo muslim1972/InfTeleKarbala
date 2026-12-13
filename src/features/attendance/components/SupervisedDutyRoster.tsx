@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 /**
  * SupervisedDutyRoster.tsx
  * تبويبة إدارة دوام الكادر (صباحي / مناوب) وتقرير البصمة الشهري لمسؤولي التشكيلات الإدارية
@@ -67,7 +68,37 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   // حالة التحديث المباشر للموظف عند التبديل إلى صباحي
   const [updatingEmpId, setUpdatingEmpId] = useState<string | null>(null);
   // قائمة منسدلة مفتوحة لصف موظف معين (لضمان سهم واحد فقط)
+  const [menuAt,setMenuAt]=useState({top:0,left:0});
+  useEffect(()=>{
+    const close=()=>setOpenDutyMenuId(null);
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape') close()};
+    window.addEventListener('resize',close);
+    window.addEventListener('scroll',close,true);
+    window.addEventListener('keydown',key);
+    return ()=>{window.removeEventListener('resize',close);window.removeEventListener('scroll',close,true);window.removeEventListener('keydown',key)};
+  },[]);
   const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
+
+  const reviewRecovery = async (emp: ManagedEmployee) => {
+    setOpenDutyMenuId(null);
+    setUpdatingEmpId(emp.id);
+    try {
+      const { data: requestId, error } = await supabase.rpc('pending_staff_referral', { p_employee: emp.id });
+      if (error) throw error;
+      if (!requestId) {
+        toast('لا يوجد طلب استرداد متاح لك لهذا الموظف خلال آخر 24 ساعة.');
+        return;
+      }
+      if (!window.confirm('هل تحققت حضورياً من هوية ' + emp.full_name + '؟ ستُحال معاملة استعادة كلمة المرور إلى المخوّل في المحافظة دون تغيير كلمة المرور.')) return;
+      const result = await supabase.rpc('forward_recovery', { p_id: requestId });
+      if (result.error) throw result.error;
+      toast.success('تمت إحالة طلب الاسترداد إلى المخوّل.');
+    } catch {
+      toast.error('تعذرت مراجعة الطلب. تحقق من الاتصال وصلاحية الطلب والمصادقة الثنائية.');
+    } finally {
+      setUpdatingEmpId(null);
+    }
+  };
 
   // حالة مودال تخصيص شفتات المناوبة ومودال منح التعويضية
   const [rosterEmployee, setRosterEmployee] = useState<any | null>(null);
@@ -423,7 +454,12 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
                       <button
                         type="button"
                         disabled={isUpdating}
-                        onClick={() => setOpenDutyMenuId(isMenuOpen ? null : emp.id)}
+                        aria-expanded={isMenuOpen}
+                        onClick={e=>{
+                          const r=e.currentTarget.getBoundingClientRect();
+                          setMenuAt({left:Math.max(8,Math.min(innerWidth-152,r.left)),top:Math.max(8,r.bottom+156<innerHeight?r.bottom+4:r.top-152)});
+                          setOpenDutyMenuId(isMenuOpen ? null : emp.id)
+                        }}
                         className={`flex items-center justify-between gap-1.5 min-w-[78px] text-xs font-bold px-2.5 py-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
                           isRoster
                             ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100/80 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800/60'
@@ -438,8 +474,8 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
                         )}
                       </button>
 
-                      {isMenuOpen && (
-                        <div className="absolute left-0 top-full mt-1 z-40 w-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                      {isMenuOpen && createPortal(
+                        <div data-duty-dropdown dir="rtl" style={menuAt} className="fixed z-[100100] w-36 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg max-h-[calc(100dvh-16px)] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
                           <button
                             type="button"
                             onClick={() => handleDutyChange(emp, 'morning')}
@@ -469,7 +505,11 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
                           >
                             تعويضية
                           </button>
-                        </div>
+                          <button type="button" onClick={() => void reviewRecovery(emp)}
+                            className="w-full text-right px-3 py-1.5 text-xs font-bold border-t border-slate-100 dark:border-slate-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40">
+                            كلمة المرور
+                          </button>
+                        </div>, document.body
                       )}
                     </div>
 

@@ -41,7 +41,7 @@ import { useServerTime } from '../hooks/useServerTime';
 
 import { AttendanceReceiptModal } from './AttendanceReceiptModal';
 
-import { savePendingSnapshot } from '../utils/pendingSnapshotStorage';
+import { removePendingSnapshot, savePendingSnapshot } from '../utils/pendingSnapshotStorage';
 import { useSilentPhotoSync } from '../hooks/useSilentPhotoSync';
 import {
   loadDutyContext,
@@ -90,7 +90,7 @@ export default function AttendanceCheckInOut({
     timeLeaves: []
   });
   // بصمة معلّقة بانتظار تأكيد الموظف (يوم عطلة/استراحة/إجازة أو قبل الدوام الرسمي)
-  const [pendingLeavePunch, setPendingLeavePunch] = useState<{ snapshotResult: { url?: string; notes?: string }; warningMessage?: string; leaveType?: string } | null>(null);
+  const [pendingLeavePunch, setPendingLeavePunch] = useState<{ snapshotResult: { url?: string; notes?: string; tempId?: string }; warningMessage?: string; leaveType?: string } | null>(null);
   const navigate = useNavigate();
   const [confirmingPunch, setConfirmingPunch] = useState(false);
   const [pendingTimeOffWarning, setPendingTimeOffWarning] = useState(false);
@@ -544,7 +544,7 @@ export default function AttendanceCheckInOut({
   }, [handleStopCamera]);
 
   // ---- Capture Frame & Upload (مع معمارية التأخير الذكي وتفادي الذروة) ----
-  const captureAndUpload = useCallback(async (): Promise<{ url?: string; notes?: string }> => {
+  const captureAndUpload = useCallback(async (): Promise<{ url?: string; notes?: string; tempId?: string }> => {
     try {
       if (!canvasRef.current) return { notes: '(فشل تقني في التقاط الصورة: لا توجد لوحة رسم)' };
 
@@ -576,7 +576,7 @@ export default function AttendanceCheckInOut({
       // حفظ الصورة احتياطياً في مخزن الطوارئ الدائم IndexedDB تحسباً لانقطاع الشبكة
       const tempId = `snap_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       if (user?.id) {
-        savePendingSnapshot({
+        await savePendingSnapshot({
           id: tempId,
           userId: user.id,
           base64Data,
@@ -598,7 +598,7 @@ export default function AttendanceCheckInOut({
       setReceiptState((prev) => ({ ...prev, isUploading: false }));
 
       return upload.url
-        ? { url: upload.url }
+        ? { url: upload.url, tempId }
         : { notes: `(حفظ مؤقت في الجهاز — ${upload.error || 'جاري المزامنة'})` };
     } catch (err: any) {
       console.error('Error inside captureAndUpload:', err);
@@ -617,7 +617,7 @@ export default function AttendanceCheckInOut({
     toast('تم إلغاء عملية تثبيت البصمة', { icon: '🛑' });
   }, [handleStopCamera]);
 
-  const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string }) => {
+  const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string; tempId?: string }) => {
     if (abortPunchRef.current) {
         abortPunchRef.current = false;
         return;
@@ -648,6 +648,7 @@ export default function AttendanceCheckInOut({
         }
         throw err;
       }
+      if (snapshotResult.url && snapshotResult.tempId) void removePendingSnapshot(snapshotResult.tempId);
       // نجاح تسجيل البصمة — لا رسالة سلبية إذا كانت الصورة في طور المزامنة
       if (snapshotResult.url) {
         toast.success('تم تثبيت البصمة وتأمين السجل بنجاح');
@@ -681,6 +682,7 @@ export default function AttendanceCheckInOut({
         true, // bypassLeaveWarning — الموظف أكّد الاستمرار رغم التنبيه
         targetSlotRef.current
       );
+      if (pendingLeavePunch.snapshotResult.url && pendingLeavePunch.snapshotResult.tempId) void removePendingSnapshot(pendingLeavePunch.snapshotResult.tempId);
       if (pendingLeavePunch.leaveType === 'before_six_am') {
         toast.success('تم تثبيت البصمة قبل الدوام الرسمي وإشعار المسؤول المباشر والبديل');
       } else if (pendingLeavePunch.snapshotResult.url) {

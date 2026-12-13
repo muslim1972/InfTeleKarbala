@@ -1325,7 +1325,7 @@ export const AppNotifications = () => {
                                                     return <div className="flex gap-2 mt-2">
                                                       <button className="bg-teal-700 text-white p-2 rounded-xl text-xs font-bold" disabled={!!smartActionLoading}
                                                         onClick={async()=>{
-                                                          if (!window.confirm('هل تحققت من هوية صاحب الطلب عبر وسيلة موثوقة؟ ستُحال المعاملة إلى المخوّل دون إرسال كلمة مرور.')) return;
+                                                          if (!window.confirm('هل تحققت من هوية صاحب الطلب حضورياً؟ ستُحال المعاملة إلى المخوّل دون إرسال كلمة مرور.')) return;
                                                           setSmartActionLoading('recovery-'+notification.id);
                                                           try {
                                                             const {error}=await supabase.rpc('forward_recovery',{p_id:notification.id});
@@ -1334,8 +1334,12 @@ export const AppNotifications = () => {
                                                             await fetchSystemNotifications();
                                                           } catch {toast.error('تعذّرت الإحالة. تحقق من صلاحية الطلب والمسؤول الحالي. تنتهي مهلة الإحالة بعد 24 ساعة.');}
                                                           finally {setSmartActionLoading(null);}
-                                                        }}>تحققت من الهوية · إحالة للمخوّل</button>{hideBtn}
+                                                        }}>تحققت من الهوية · إحالة للمخوّل</button>
+                                                      <button className="rounded-xl bg-indigo-600 text-white text-xs px-3" onClick={()=>handleMarkSystemNotificationRead(notification.id)}>اطلعت</button>
                                                     </div>;
+                                                }
+                                                if (notification.type === 'forgot_password') {
+                                                    return <button className="mt-2 w-full rounded-xl bg-indigo-600 text-white text-xs p-2" onClick={()=>handleMarkSystemNotificationRead(notification.id)}>اطلعت</button>;
                                                 }
                                                 if (notification.type === 'device_mismatch') {
                                                     return (

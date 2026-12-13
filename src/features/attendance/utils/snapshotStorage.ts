@@ -77,6 +77,7 @@ export const uploadSnapshot = async (base64Data: string, prefix: string = 'snaps
       console.error(`Snapshot upload attempt ${attempt}/${MAX_ATTEMPTS} failed:`, error);
       // خطأ الصلاحيات أو الحاوية لا يتغير بالمحاولة — نكسر فوراً لتوفير الوقت
       const msg = String((error as any)?.message || error || '');
+      if (/row.level security|permission denied/i.test(msg)) break;
       if (/\b(401|403|404|unauthorized|invalid|jws|jwt|bucket|not found)\b/i.test(msg)) break;
       if (attempt < MAX_ATTEMPTS) await sleep(250 * attempt);
     }

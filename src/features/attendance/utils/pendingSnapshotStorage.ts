@@ -15,6 +15,7 @@ export interface PendingSnapshotItem {
   punchTimeText?: string;
   locationText?: string;
   attempts: number;
+  uploadedUrl?: string;
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -55,7 +56,7 @@ const getDB = (): Promise<IDBDatabase> => {
 export const savePendingSnapshot = async (item: PendingSnapshotItem): Promise<void> => {
   try {
     const db = await getDB();
-    return new Promise((resolve, reject) => {
+    return await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       const req = store.put(item);
@@ -70,7 +71,7 @@ export const savePendingSnapshot = async (item: PendingSnapshotItem): Promise<vo
 export const getPendingSnapshots = async (): Promise<PendingSnapshotItem[]> => {
   try {
     const db = await getDB();
-    return new Promise((resolve, reject) => {
+    return await new Promise<PendingSnapshotItem[]>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
@@ -86,7 +87,7 @@ export const getPendingSnapshots = async (): Promise<PendingSnapshotItem[]> => {
 export const removePendingSnapshot = async (id: string): Promise<void> => {
   try {
     const db = await getDB();
-    return new Promise((resolve, reject) => {
+    return await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       const req = store.delete(id);
