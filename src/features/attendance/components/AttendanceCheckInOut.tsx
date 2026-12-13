@@ -189,6 +189,16 @@ export default function AttendanceCheckInOut({
   const [pendingDeviceRequest, setPendingDeviceRequest] = useState<any | null>(null);
   const [isSubmittingDeviceRequest, setIsSubmittingDeviceRequest] = useState(false);
 
+  const [reviewers,setReviewers] = useState('');
+  useEffect(() => {
+    let active=true;
+    setReviewers('');
+    if (!pendingDeviceRequest?.id) return;
+    void Promise.resolve(supabase.rpc('device_reviewers')).then(({data,error})=>{
+      if(active && !error && typeof data==='string') setReviewers(data);
+    }).catch(()=>{});
+    return ()=>{active=false};
+  },[pendingDeviceRequest?.id,employeeId]);
   const checkCurrentDevice = useCallback(async () => {
     try {
       const dev = await getDeviceFingerprint();
@@ -212,7 +222,7 @@ export default function AttendanceCheckInOut({
           const { data: pendingReq } = await supabase
             .from('device_change_requests')
             .select('*')
-            .eq('employee_id', employeeId)
+            .eq('employee_id', employeeId).eq('new_device_id', dev)
             .eq('status', 'pending')
             .order('created_at', { ascending: false })
             .limit(1)
@@ -246,7 +256,7 @@ export default function AttendanceCheckInOut({
       const { data: pendingReq } = await supabase
         .from('device_change_requests')
         .select('*')
-        .eq('employee_id', employeeId)
+        .eq('employee_id', employeeId).eq('new_device_id', currentDeviceId)
         .eq('status', 'pending')
         .order('created_at', { ascending: false })
         .limit(1)
@@ -1290,7 +1300,7 @@ export default function AttendanceCheckInOut({
                   <div className="p-3 bg-amber-100/90 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 rounded-xl flex items-center justify-between gap-2 text-amber-900 dark:text-amber-200 shadow-inner">
                     <div className="flex items-center gap-2 text-xs font-bold">
                       <Clock className="w-4 h-4 animate-spin text-amber-600 shrink-0" />
-                      <span>طلب اعتماد هذا الجهاز قيد المراجعة حالياً لدى مسؤول البصمة (تجريبي 1)...</span>
+                      <span>طلب اعتماد هذا الجهاز قيد المراجعة حالياً لدى مسؤول البصمة{reviewers ? ' ('+reviewers+')' : ''}.</span>
                     </div>
                     <button
                       onClick={checkCurrentDevice}

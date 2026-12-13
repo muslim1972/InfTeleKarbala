@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState } from 'react';
 import { Upload, X, Loader2 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -54,7 +55,7 @@ const LeaveSupportingImages: React.FC<Props> = ({ onImagesChange, maxImages = 3 
       onImagesChange(updatedImages);
     } catch (err: any) {
       console.error('Error uploading image:', err);
-      setError(err.message || 'حدث خطأ أثناء رفع الصورة');
+      setError(formatArabicErrorMessage(err, 'حدث خطأ أثناء رفع الصورة'));
     } finally {
       setIsUploading(false);
       if (e.target) e.target.value = ''; // reset

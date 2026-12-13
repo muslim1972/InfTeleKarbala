@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, AlertTriangle, CheckCircle, Clock, Edit2, Search, ChevronDown, ChevronUp, Printer, List, Network, UserCheck, Info } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -790,7 +791,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
 
     } catch (err: any) {
       console.error('Submission error:', err);
-      setError(err.message || 'حدث خطأ أثناء إرسال الطلب');
+      setError(formatArabicErrorMessage(err, 'حدث خطأ أثناء إرسال الطلب'));
       setShowConfirmModal(false);
     } finally {
       setIsSubmitting(false);

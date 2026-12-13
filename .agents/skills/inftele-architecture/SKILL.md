@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.92"
+  version: "0.8.94"
   last_updated: "2026-12-13"
 ---
 
@@ -4617,3 +4617,11 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 
 ### 2026-12-13 — D204 | اكتمال نشر الكشوف
 - المقارنة النهائية SAME=384 DIFF=0 MISSING=0 بعد SAME=303 DIFF=3 MISSING=78. تطابق HTTP 200 للصفحة وmain-Dq-_-axH.js وsw.js. OPS-04 محلي 38/38 وOPS-05 حي 6/6.
+
+### 2026-12-13 — D205 | الزمنية والتأييد والاسترداد واعتماد الجهاز
+- مداولة بجولتين. تهيئة صفوف الجدول في lev_validate_time_off_policy وإضافة approved_at لطلبات الاستمرارية، مع اختبار موافقة مالية داخل ROLLBACK. تعريب الأخطاء النصية في ToastBar ونماذج الطلبات ورفع طبقة الرسائل. دالة device_reviewers تقتصر على موظف بطلب معلّق وتقرأ مشرف البصمة الحالي لنفس المحافظة.
+- فصل morningDutyPolicy واختبار احتساب الدوام الخاص مع الزمنية والإيفاد. حاجز خادمي يمنع إدخال تنبيه مبكر تغطيه نهاية خاصة أو إجازة عند وجود سجل خروج. صُححت ثلاث رسائل للخروج 13:47 يوم 13 كانون الأول مع حفظ أصل المحتوى، دون تغيير سجل الدوام. لا يمكن سحب إشعار سبق وصوله للهاتف.
+- الاسترداد من الدخول للمسؤول المباشر في الهيكل ثم التحقق والإحالة خلال 24 ساعة إلى المخوّل بالمحافظة، والتوجيه للمخوّل مباشرة عند غياب المسؤول. دون أسرار في الإشعارات. اختبار مسار الإحالة ومنع الإعادة وتسمية المشرف بمعاملات تراجع. لا تُحوّل الطلبات القديمة. اختبارات محلية d205-test وd204 وd204-report. تحذير OPS-05 لأخطاء تخزين مستقلة ضمن 24 ساعة.
+
+### 2026-12-13 — D205 | تحقق النشر
+- مطابقة SAME=384 DIFF=0 MISSING=0 بعد SAME=302 DIFF=3 MISSING=79. HTTP 200 ومطابقة الصفحة وmain-C9B5FYOK.js وsw.js. OPS-04 محلي 38/38، OPS-05 خمسة نجاح وتحذير تخزين دون خطأ حرج. لم تتغير سياسات التخزين.

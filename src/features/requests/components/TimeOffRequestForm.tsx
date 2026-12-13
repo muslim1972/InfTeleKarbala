@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 /**
  * TimeOffRequestForm.tsx
  * نموذج طلب الإجازة الزمنية المتقدم — يدعم 3 أنواع فرعية:
@@ -746,7 +747,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
       const response = rpcResult as any;
       if (!response?.success) {
-        setError(response?.message || 'تعذّر تقديم الطلب. حاول مرة أخرى.');
+        setError(formatArabicErrorMessage(response, 'تعذّر تقديم الطلب. حاول مرة أخرى.'));
         return;
       }
 
@@ -802,7 +803,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       setSuccessConverted(willConvert);
       setSuccess(true);
     } catch (err: any) {
-      setError(err?.message || 'حدث خطأ غير متوقع.');
+      setError(formatArabicErrorMessage(err, 'حدث خطأ غير متوقع.'));
     } finally {
       setIsSubmitting(false);
     }

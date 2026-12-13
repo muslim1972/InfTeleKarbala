@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect } from 'react';
 import { Upload, X, CheckCircle, AlertCircle, FileText, Loader2, Calendar, Hash, Image as ImageIcon } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -138,7 +139,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
       if (rpcErr) throw rpcErr;
       const res = data as any;
       if (!res?.success) {
-        setError(res?.message || 'تعذر إرسال الطلب');
+        setError(formatArabicErrorMessage(res, 'تعذر إرسال الطلب'));
         return;
       }
 
@@ -147,7 +148,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
       if (onSuccess) onSuccess();
     } catch (err: any) {
       console.error('Submit movement error:', err);
-      setError(err?.message || 'حدث خطأ أثناء إرسال الطلب');
+      setError(formatArabicErrorMessage(err, 'حدث خطأ أثناء إرسال الطلب'));
     } finally {
       setSubmitting(false);
     }

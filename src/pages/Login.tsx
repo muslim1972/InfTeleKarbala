@@ -376,7 +376,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
               <>
                 <h3 className="text-2xl font-bold text-white mb-4 font-tajawal">نسيت كلمة المرور؟</h3>
                 <p className="text-white/60 text-sm mb-4 leading-relaxed">
-                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور إلى معاون مدير المديرية.
+                  أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور إلى مسؤولك المباشر للتحقق من هويتك وإحالته إلى المخوّل.
                 </p>
                 {notifWarning && (
                   <div className="mb-4 p-3 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-200 text-xs font-bold leading-relaxed flex items-center gap-2">
@@ -422,10 +422,10 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                 </div>
                 <div className="bg-white/5 rounded-3xl p-6 border border-white/10 space-y-4">
                    <p className="text-white/90 text-lg leading-relaxed text-center font-tajawal">
-                    {forgotResult.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار مسؤولك المباشر برمز مؤقت.'}
+                    {forgotResult.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم توجيه طلبك للتحقق من هويتك.'}
                   </p>
                   <p className="text-white/60 text-sm text-center">
-                    يرجى مراجعة مسؤول شعبتك أو قسمك المباشر لاستلام كلمة المرور المؤقتة.
+                    راجع مسؤولك المباشر. عند غياب مسؤول في الهيكل يُحال الطلب إلى المخوّل في محافظتك.
                   </p>
                 </div>
                 <div className="flex gap-3 mt-4">
@@ -446,7 +446,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
                   <h3 className="text-2xl font-bold text-white font-tajawal">عذراً، تعذر التحقق</h3>
                   <div className="bg-white/5 rounded-[2rem] p-6 border border-white/10">
                     <p className="text-red-200 text-lg font-bold">
-                      {forgotResult?.error === 'user_not_found' ? "اسم المستخدم غير موجود" : "حدث خطأ غير متوقع"}
+                      {forgotResult.message || 'تعذّر إرسال الطلب'}
                     </p>
                     <p className="text-white/40 text-sm mt-3">
                       يرجى المحاولة مجدداً.

@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Clock,
@@ -551,7 +552,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
       const response = data as any;
       if (!response?.success) {
-        setError(response?.message || 'تعذّر تقديم الطلب. حاول مرة أخرى.');
+        setError(formatArabicErrorMessage(response, 'تعذّر تقديم الطلب. حاول مرة أخرى.'));
         return;
       }
 
@@ -598,7 +599,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
       fetchLatestDuty();
       fetchArchive();
     } catch (err: any) {
-      setError(err?.message || 'حدث خطأ غير متوقع.');
+      setError(formatArabicErrorMessage(err, 'حدث خطأ غير متوقع.'));
     } finally {
       setIsSubmitting(false);
     }

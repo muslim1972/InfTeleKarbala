@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import { useState } from 'react';
 import { User, Check, X, Calendar, FileText, AlertCircle, CheckCircle, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -236,7 +237,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
             onProcessed();
             onClose();
         } catch (err: any) {
-            setError(err.message || 'حدث خطأ أثناء حذف الطلب المعلق');
+            setError(formatArabicErrorMessage(err, 'حدث خطأ أثناء حذف الطلب المعلق'));
             setIsOrphanedError(false); // Fallback to normal error display
         } finally {
             setIsDeletingOrphan(false);

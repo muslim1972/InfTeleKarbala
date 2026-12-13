@@ -358,6 +358,7 @@ export const AppNotifications = () => {
         if (metaType === 'leave_punch_alert') return true;
         if (metaType === 'pending_request_punch') return true;
         if (notif.type === 'leave_request') return true;
+        if (notif.type === 'forgot_password' && meta.review_manager && !meta.forwarded) return true;
         if (notif.type === 'device_mismatch') return true;
         if (notif.type === 'substitute_request') return true;
         
@@ -1319,6 +1320,22 @@ export const AppNotifications = () => {
                                                             {hideBtn}
                                                         </div>
                                                     );
+                                                }
+                                                if (notification.type === 'forgot_password' && meta.review_manager && !meta.forwarded) {
+                                                    return <div className="flex gap-2 mt-2">
+                                                      <button className="bg-teal-700 text-white p-2 rounded-xl text-xs font-bold" disabled={!!smartActionLoading}
+                                                        onClick={async()=>{
+                                                          if (!window.confirm('هل تحققت من هوية صاحب الطلب عبر وسيلة موثوقة؟ ستُحال المعاملة إلى المخوّل دون إرسال كلمة مرور.')) return;
+                                                          setSmartActionLoading('recovery-'+notification.id);
+                                                          try {
+                                                            const {error}=await supabase.rpc('forward_recovery',{p_id:notification.id});
+                                                            if(error) throw error;
+                                                            toast.success('تمت الإحالة إلى المخوّل');
+                                                            await fetchSystemNotifications();
+                                                          } catch {toast.error('تعذّرت الإحالة. تحقق من صلاحية الطلب والمسؤول الحالي. تنتهي مهلة الإحالة بعد 24 ساعة.');}
+                                                          finally {setSmartActionLoading(null);}
+                                                        }}>تحققت من الهوية · إحالة للمخوّل</button>{hideBtn}
+                                                    </div>;
                                                 }
                                                 if (notification.type === 'device_mismatch') {
                                                     return (

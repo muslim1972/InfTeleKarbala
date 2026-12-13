@@ -1,3 +1,4 @@
+import { coveredDeparture } from '../utils/morningDutyPolicy';
 /**
  * morningNotificationDispatcher.ts
  * خدمة الإرسال والربط الهرمي لإشعارات البصمة مع منع التكرار (Idempotency)
@@ -392,7 +393,7 @@ export async function processAttendancePunchNotifications(params: ProcessPunchPa
   }
 
   // 6. فحص الخروج المبكر عند تسجيل بصمة الانصراف
-  if (isCheckOutPunch && slots.check_out) {
+  if (isCheckOutPunch && slots.check_out && !coveredDeparture(windows,approvedLeaves,getBaghdadMinutes(slots.check_out).totalMinutes)) {
     const earlyCandidates = evaluateMorningEarlyDeparture(
       slots.check_out,
       recordDate,

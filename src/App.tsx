@@ -5,7 +5,8 @@
 import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { Toaster } from "react-hot-toast";
+import { formatArabicErrorMessage } from "./utils/errorMessageFormatter";
+import { ToastBar, Toaster } from "react-hot-toast";
 import { Loader2 } from "lucide-react";
 import { AudioProvider } from "./context/AudioContext";
 import { ChatProvider } from "./context/ChatContext";
@@ -247,7 +248,9 @@ function App() {
             <ChatProvider>
               <CallProvider> {/* ✨ نظام المكالمات أصبح نشطاً الآن */}
                 <KnowledgeProvider>
-                  <Toaster position="top-center" reverseOrder={false} />
+                  <Toaster position="top-center" reverseOrder={false} containerStyle={{ zIndex: 2147483646, top: 'calc(env(safe-area-inset-top, 0px) + 72px)' }}>
+                    {t => <ToastBar toast={t.type==='error' && typeof t.message==='string' ? {...t,message:formatArabicErrorMessage(t.message)} : t} />}
+                  </Toaster>
                   <Suspense fallback={<LoadingScreen />}>
                     <Routes>
                       <Route path="/chat" element={<ProtectedRoute><ChatLayout /></ProtectedRoute>}>

@@ -1,3 +1,4 @@
+import { resolveMorningDuty } from '../utils/morningDutyPolicy';
 import { supabase } from '../../../lib/supabase';
 import { sendPushNotification } from '../../../services/notifications';
 import {
@@ -936,31 +937,9 @@ export const attendanceRecordService = {
     );
 
     // نوافذ الدوام الفعلية للتقييم: الدوام الخاص لا يخضع للسماحيات نهائياً (0 دقيقة بداية و0 دقيقة تقليص نهاية)
-    const evalDutyWindows = (() => {
-      if (isSpecialSchedule && currentScheduleDay?.start_time && currentScheduleDay?.end_time) {
-        const sStr = String(currentScheduleDay.start_time).substring(0, 5);
-        const eStr = String(currentScheduleDay.end_time).substring(0, 5);
-        const [sh, sm] = sStr.split(':').map(Number);
-        const [eh, em] = eStr.split(':').map(Number);
-        if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
-          const sMins = sh * 60 + sm;
-          const eMins = eh * 60 + em;
-          return {
-            ...dutyWindows,
-            morningStart: sStr,
-            morningEnd: eStr,
-            morningStartMinutes: sMins,
-            morningEndMinutes: eMins,
-            morningOnTimeLimitMinutes: sMins,       // صفر سماحية تأخير
-            morningEarlyLeaveLimitMinutes: eMins,   // صفر سماحية خروج مبكر
-            morningEarlyPunchMinMinutes: Math.max(0, sMins - 120),
-            morningCheckInWindowStartMinutes: Math.max(0, sMins - 30),
-            morningCheckoutMaxMinutes: eMins + 60,
-          };
-        }
-      }
-      return dutyWindows;
-    })();
+    const resolved = resolveMorningDuty(dutyWindows,isSpecialSchedule,currentScheduleDay);
+    const missingSchedule = !profile || (!!profile.work_schedule_id && !workSchedule) || !resolved;
+    const evalDutyWindows = resolved ?? dutyWindows;
 
     // فحص الحضور الصباحي قبل بداية النطاق المبكر لموظفي الصباحي (تحذير تفاعلي بدلاً من الحظر القاطع)
     if (shiftType === 'morning' && !record && !bypassLeaveWarning && !isRestDay) {
@@ -1005,7 +984,7 @@ export const attendanceRecordService = {
     rawPunches.push(newPunch);
 
     // 9. Run categorizer with shift rules
-    const { data: rawApprovedLeavesData } = await supabase
+    const { data: rawApprovedLeavesData, error: leaveReadError } = await supabase
       .from('leave_requests')
       .select('id, user_id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, with_request, status, reason')
       .eq('user_id', employeeId)
@@ -1014,6 +993,7 @@ export const attendanceRecordService = {
       .or(`end_date.gte.${today},end_date.is.null`);
 
     // تصفية حتمية عبر coversDate لضمان عدم تسلل أي إجازة لا تغطي تاريخ اليوم الفعلي
+    const deferReview = missingSchedule || !!leaveReadError;
     const approvedLeavesData = (rawApprovedLeavesData || []).filter((l: any) => coversDate(l as LeaveRequestLite, today));
 
     let updates: Partial<AttendanceRecord>;
@@ -1032,10 +1012,10 @@ export const attendanceRecordService = {
       updates = {
         raw_punches: morningResult.rawPunches,
         ...(morningResult.slots as any),
-        status: morningResult.status,
-        notes: morningResult.notes || undefined
+        status: deferReview ? (record?.status || "present") : morningResult.status,
+        notes: deferReview ? mergeNote(record?.notes, "تعذر التحقق من الجدول أو الإجازات، تحتاج البصمة إلى مراجعة") : morningResult.notes || undefined
       };
-      if (morningResult.pdfNote) {
+      if (!deferReview && morningResult.pdfNote) {
         (updates as any).admin_notes = morningResult.pdfNote;
       }
     } else {
@@ -1171,8 +1151,8 @@ export const attendanceRecordService = {
           isCompensatory,
           offDayLabel: dayTypeLabel || (isRestDay ? 'يوم استراحته الرسمية' : undefined),
           approvedLeaves: approvedLeavesData || [],
-          isCheckInPunch: isCheckInPunch && !pendingStart,
-          isCheckOutPunch: isCheckOutPunch && !pendingEnd,
+          isCheckInPunch: !deferReview && isCheckInPunch && !pendingStart,
+          isCheckOutPunch: !deferReview && isCheckOutPunch && !pendingEnd,
         }).catch(err => console.warn('[morningNotificationDispatcher] error:', err));
       }).catch(console.warn);
     } catch (dispErr) {

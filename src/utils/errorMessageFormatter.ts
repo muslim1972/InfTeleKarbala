@@ -26,6 +26,11 @@ export function formatArabicErrorMessage(err: any, fallbackMessage = 'حدث خ�
     }
   }
 
+  if (/v_d_today|v_d_prev|record .*not assigned/i.test(msg)) return 'تعذّر تحديد جدول الدوام لهذا اليوم. أعد اختيار التاريخ، وإذا تكرر الخطأ راجع مشرف البصمة.';
+  if (/service_continuity_requests|approved_at/i.test(msg)) return 'تعذّر حفظ معاملة التأييد. حدّث الطلب وتحقق من حالته قبل إعادة المحاولة.';
+  if (/permission denied for|insufficient_privilege|forbidden|42501/i.test(msg)) return 'ليست لديك صلاحية هذا الإجراء أو تغيّر المسؤول عن الطلب.';
+  if (/aal2|MFA.*required/i.test(msg)) return 'أكمل المصادقة الثنائية ثم أعد المحاولة.';
+  if (/column .*does not exist|relation .*does not exist|schema cache|PGRST/i.test(msg)) return 'تعذّر الوصول إلى بيانات الخدمة. راجع الدعم الفني إذا استمرت المشكلة.';
   // 1. أخطاء الكاميرا والفيديو
   if (/NotAllowedError|PermissionDeniedError|permission denied/i.test(msg)) {
     return 'تم رفض إذن استخدام الكاميرا. يرجى السماح للمتصفح بالوصول للكاميرا من إعدادات الموقع.';

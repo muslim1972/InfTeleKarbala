@@ -838,19 +838,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         p_confirm: confirm
       });
 
-      if (error) {
-        console.warn('Forgot password RPC error:', error);
-      }
-
-      return {
-        success: true,
-        message: data?.message || 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار معاون مدير المديرية لمتابعة طلب استعادة كلمة المرور.'
-      };
-    } catch (err: any) {
-      return {
-        success: true,
-        message: 'إذا كان اسم المستخدم مسجلاً، فسيتم إشعار معاون مدير المديرية لمتابعة طلب استعادة كلمة المرور.'
-      };
+      if (error || !data?.success) throw new Error();
+      return { success:true, message:data.message };
+    } catch {
+      return { success:false, message:'تعذّر إرسال طلب الاسترداد. تحقق من الاتصال ثم أعد المحاولة.' };
     }
   };
 

@@ -1,3 +1,4 @@
+import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 ﻿import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, Scissors, XCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -117,7 +118,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
             toast.success('تم إرسال الطلب بنجاح'); onSuccess();
         } catch (err: any) {
             console.error(err);
-            setError(err.message || 'حدث خطأ أثناء التعديل');
+            setError(formatArabicErrorMessage(err, 'حدث خطأ أثناء التعديل'));
         } finally {
             setIsSubmitting(false);
         }
