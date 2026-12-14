@@ -359,7 +359,7 @@ export const AppNotifications = () => {
         if (metaType === 'leave_punch_alert') return true;
         if (metaType === 'pending_request_punch') return true;
         if (notif.type === 'leave_request') return true;
-        if (notif.type === 'forgot_password' && (meta.staff_request || meta.review_manager) && !meta.forwarded) return true;
+        if (notif.type === 'forgot_password' && meta.staff_request) return true;
         if (notif.type === 'device_mismatch') return true;
         if (notif.type === 'substitute_request') return true;
         
@@ -1231,7 +1231,9 @@ export const AppNotifications = () => {
                                                         {notification.title}
                                                     </h5>
                                                     <p className="text-xs text-slate-900 dark:text-slate-100 font-bold mt-1 whitespace-pre-wrap leading-relaxed">
-                                                        {notification.content}
+                                                        {notification.type === 'forgot_password' && !notification.metadata?.staff_request && notification.metadata?.flow !== 'D209'
+                                                          ? 'هذا إشعار سابق لا يتيح توليد كلمة مؤقتة. إذا بقيت الحاجة، يرجى من الموظف تقديم طلب جديد عبر «نسيت كلمة المرور».'
+                                                          : notification.content}
                                                     </p>
                                                     <span className="text-xs text-slate-700 dark:text-slate-300 font-bold mt-2 block" dir="ltr" style={{ textAlign: 'right' }}>
                                                         {new Date(notification.created_at).toLocaleString('ar-IQ', {
@@ -1324,24 +1326,7 @@ export const AppNotifications = () => {
                                                 }
                                                 if (notification.type === 'forgot_password' && meta.staff_request) {
                                                     return <div className="flex gap-2 mt-2">
-                                                      <IssueRecoveryCode employee={meta.employee_id} name={meta.employee_name} request={meta.staff_request} />
-                                                      <button className="rounded-xl bg-indigo-600 text-white text-xs px-3" onClick={()=>handleMarkSystemNotificationRead(notification.id)}>اطلعت</button>
-                                                    </div>;
-                                                }
-                                                if (notification.type === 'forgot_password' && meta.review_manager && !meta.forwarded) {
-                                                    return <div className="flex gap-2 mt-2">
-                                                      <button className="bg-teal-700 text-white p-2 rounded-xl text-xs font-bold" disabled={!!smartActionLoading}
-                                                        onClick={async()=>{
-                                                          if (!window.confirm('هل تحققت من هوية صاحب الطلب حضورياً؟ ستُحال المعاملة إلى المخوّل دون إرسال كلمة مرور.')) return;
-                                                          setSmartActionLoading('recovery-'+notification.id);
-                                                          try {
-                                                            const {error}=await supabase.rpc('forward_recovery',{p_id:notification.id});
-                                                            if(error) throw error;
-                                                            toast.success('تمت الإحالة إلى المخوّل');
-                                                            await fetchSystemNotifications();
-                                                          } catch {toast.error('تعذّرت الإحالة. تحقق من صلاحية الطلب والمسؤول الحالي. تنتهي مهلة الإحالة بعد 24 ساعة.');}
-                                                          finally {setSmartActionLoading(null);}
-                                                        }}>تحققت من الهوية · إحالة للمخوّل</button>
+                                                      <IssueRecoveryCode employee={meta.employee_id} name={meta.employee_name} request={meta.staff_request} refresh={fetchSystemNotifications} />
                                                       <button className="rounded-xl bg-indigo-600 text-white text-xs px-3" onClick={()=>handleMarkSystemNotificationRead(notification.id)}>اطلعت</button>
                                                     </div>;
                                                 }
@@ -2239,11 +2224,3 @@ export const AppNotifications = () => {
         </>
     );
 };
-
-
-
-
-
-
-
-

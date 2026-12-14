@@ -24,12 +24,12 @@ export function PasswordGate({ change, logout, recovery }: Props) {
         try {
           const result = await change(password);
           if (!result.success) setError(result.error || 'تعذر حفظ كلمة المرور');
-          else window.location.reload();
+          else if (!recovery) window.location.reload();
         } finally { setBusy(false); }
       }}>
       <LockKeyhole className="text-emerald-400" size={32}/>
       <h1 className="text-xl font-bold">تغيير كلمة المرور مطلوب</h1>
-      <p className="text-sm text-slate-300">{recovery ? "هذا رمز مؤقت صالح لمدة 15 دقيقة من إصداره. أدخل كلمة جديدة وأكدها. بعد الحفظ ستنتهي جلساتك، ثم سجّل الدخول بالكلمة الجديدة." : "كلمة المرور الحالية لا تستوفي الشروط. بعد الحفظ ستنتهي جلساتك. سجّل دخولك مجدداً بالكلمة الجديدة."}</p>
+      <p className="text-sm text-slate-300">{recovery ? "أنت تستخدم كلمة مرور مؤقتة صالحة لمدة 15 دقيقة من إصدارها. أدخل كلمة مرور جديدة وأكدها لإكمال تسجيل الدخول." : "كلمة المرور الحالية لا تستوفي الشروط. بعد الحفظ ستنتهي جلساتك. سجّل دخولك مجدداً بالكلمة الجديدة."}</p>
       {['كلمة المرور الجديدة','تأكيد كلمة المرور'].map((label,i) =>
         <label key={label} className="block text-sm">{label}
           <input maxLength={64} required type="password" dir="ltr" autoComplete="new-password" disabled={busy}
@@ -48,7 +48,7 @@ export function PasswordGate({ change, logout, recovery }: Props) {
         })}
       </ul>
       <p role="alert" className="text-amber-300 text-sm">{error || (password && !valid ? reason : confirm && password !== confirm ? 'الكلمتان غير متطابقتين' : '')}</p>
-      <button disabled={!ready} className="w-full rounded-xl py-3 bg-emerald-700 disabled:opacity-50">{busy ? 'جارٍ الحفظ…' : 'حفظ وتسجيل الخروج'}</button>
+      <button disabled={!ready} className="w-full rounded-xl py-3 bg-emerald-700 disabled:opacity-50">{busy ? 'جارٍ الحفظ…' : recovery ? 'تسجيل الدخول' : 'حفظ وتسجيل الخروج'}</button>
       <button type="button" disabled={busy} className="w-full text-sm" onClick={logout}>{recovery ? "إلغاء والعودة للدخول" : "تسجيل الخروج دون تغيير"}</button>
     </form>
   </main>;

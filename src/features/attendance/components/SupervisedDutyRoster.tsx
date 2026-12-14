@@ -81,25 +81,9 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
   const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
 
   const [recoveryTarget,setRecoveryTarget]=useState<ManagedEmployee | null>(null);
-  const reviewRecovery = async (emp: ManagedEmployee) => {
+  const reviewRecovery = (emp: ManagedEmployee) => {
     setOpenDutyMenuId(null);
-    setUpdatingEmpId(emp.id);
-    try {
-      const { data: requestId, error } = await supabase.rpc('pending_staff_referral', { p_employee: emp.id });
-      if (error) throw error;
-      if (!requestId) {
-        setRecoveryTarget(emp);
-        return;
-      }
-      if (!window.confirm('هل تحققت حضورياً من هوية ' + emp.full_name + '؟ ستُحال معاملة استعادة كلمة المرور إلى المخوّل في المحافظة دون تغيير كلمة المرور.')) return;
-      const result = await supabase.rpc('forward_recovery', { p_id: requestId });
-      if (result.error) throw result.error;
-      toast.success('تمت إحالة طلب الاسترداد إلى المخوّل.');
-    } catch {
-      toast.error('تعذرت مراجعة الطلب. تحقق من الاتصال وصلاحية الطلب والمصادقة الثنائية.');
-    } finally {
-      setUpdatingEmpId(null);
-    }
+    setRecoveryTarget(emp);
   };
 
   // حالة مودال تخصيص شفتات المناوبة ومودال منح التعويضية
