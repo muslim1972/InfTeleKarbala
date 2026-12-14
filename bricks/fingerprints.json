@@ -1,5 +1,5 @@
 {
- "created": "2026-12-14T16:26:24.288Z",
+ "created": "2026-12-14T17:10:14.018Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -248,11 +248,11 @@
   },
   "src/components/admin/dashboard/EmployeeAudit.tsx": {
    "brick": "FE-HR-01",
-   "sha": "68142decb253e7bf135595b30a8335fc995b0a89dfdbeb76042a3db74b8cd77c"
+   "sha": "e48dddbc05575b9ccac559244ddb5fd884500a3fa0ac1d2b875d0003d2aa69db"
   },
   "src/components/admin/dashboard/EmployeesManagementHub.tsx": {
    "brick": "FE-HR-01",
-   "sha": "39aa03e4979c992c4796f0901c6240c27192c1cb87e92a29c1eea427bf9f3fa5"
+   "sha": "ea14e2d31757adaa4da491b0a58f0c5b48f4810961d99b0ade22e2cd27480dfd"
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
@@ -1532,7 +1532,7 @@
   },
   "src/utils/errorMessageFormatter.ts": {
    "brick": "FE-CORE-04",
-   "sha": "342f51d921475a85bf3179b481e5cbaff64a1ff6a7056b353692fbc840db6752"
+   "sha": "a3fcd6c90c273d933cf7090ee9f167e3984d32cb6f13645a237764896efa1a29"
   },
   "src/utils/formatDate.ts": {
    "brick": "FE-CORE-04",
@@ -2177,6 +2177,10 @@
   "supabase/migrations/20261214193000_request_attempts.sql": {
    "brick": "BE-MIG-01",
    "sha": "77e7a4b3b786fffcf49e58eb9449cad997025c57df716170dc509374c52b0e38"
+  },
+  "supabase/migrations/20261214201000_general_employee_audit.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "fba69137a483b574a15810ddcce47559937b874dbb789ccc01f83c3ac4bfa96a"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

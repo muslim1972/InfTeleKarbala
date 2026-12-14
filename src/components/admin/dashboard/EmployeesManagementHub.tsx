@@ -46,7 +46,7 @@ export const EmployeesManagementHub = () => {
 
     const { activeGovernorate } = useGovernorate();
     const [audit,setAudit] = useState(false);
-    const canAudit = currentUser?.admin_role === "developer" && currentUser.role === "admin" && !isHistorical;
+    const canAudit = currentUser?.role === "admin" && (currentUser.admin_role === "developer" || currentUser.admin_role === "general") && !isHistorical;
     const auditing = canAudit && audit && !!selectedEmployee;
     const [activeManageSubTab, setActiveManageSubTab] = useState<'main_info' | 'allowances_deductions' | 'admin_records'>('main_info');
     const [openRecordSection, setOpenRecordSection] = useState<string | null>(null);

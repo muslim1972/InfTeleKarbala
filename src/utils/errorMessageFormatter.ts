@@ -47,7 +47,9 @@ export function formatArabicErrorMessage(err: any, fallbackMessage = 'حدث خ�
 
   // 2. أخطاء الشبكة والاتصال بالسيرفر
   if (/Failed to fetch|NetworkError|ENOTFOUND|ECONNREFUSED|network|fetch failed|Offline/i.test(msg)) {
-    return 'تعذر الاتصال بالسيرفر. يرجى التأكد من تشغيل الـ VPN وجودة الاتصال بالشبكة.';
+    return typeof navigator !== 'undefined' && navigator.onLine === false
+      ? 'الجهاز غير متصل بالإنترنت. بعد عودة الاتصال تحقّق من سجل الطلبات قبل إعادة الإرسال.'
+      : 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم راجع آخر عملية قبل تكرارها.';
   }
 
   // 3. أخطاء قاعدة البيانات والـ Schema

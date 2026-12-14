@@ -104,7 +104,7 @@ export function EmployeeAudit({employee,name,governorate}:{employee:string;name:
       const {data,error} = await supabase.rpc('developer_employee_audit',{
         p_employee:employee,p_governorate:governorate,p_from:from,p_to:to
       });
-      if (error?.code==='42501') return setError('تحقق من صلاحية المطوّر والمحافظة وأعد الدخول بالمصادقة الثنائية.');
+      if (error?.code==='42501') return setError('تحقق من صلاحية المطوّر أو المشرف العام ونطاق المحافظة وأعد الدخول بالمصادقة الثنائية.');
       if (error || !Array.isArray(data?.events)) throw Error();
       setReport(data);
     } catch { setError('تعذر جلب السجل. تحقق من الاتصال وأعد المحاولة.'); }
@@ -130,7 +130,10 @@ export function EmployeeAudit({employee,name,governorate}:{employee:string;name:
           aria-pressed={attemptsOnly} onClick={()=>{setAttemptsOnly(!attemptsOnly);if(['attempt','attendance','absent','missing','exception'].includes(kind)) setKind('');setStatus('')}}>
           {attemptsOnly?'عرض السجل الكامل':'محاولات الإرسال'} · {attempts.length}
         </button>
-        <span>حفظ مؤكّد {attempts.filter(e=>e.status==='recorded').length} · فشل أو توقّف {attempts.filter(e=>e.status==='failed'||e.status==='blocked').length}</span>
+        <span>حفظ مؤكّد {attempts.filter(e=>e.status==='recorded').length}</span>
+        <span>فشل أو توقّف {attempts.filter(e=>e.status==='failed'||e.status==='blocked').length}</span>
+        <span>وصول غير مؤكّد {attempts.filter(e=>e.status==='uncertain').length}</span>
+        {attempts.some(e=>e.status==='acknowledged') && <span>ردّ إيجابي فقط {attempts.filter(e=>e.status==='acknowledged').length}</span>}
       </div>
       <p className="text-xs text-muted-foreground">تُعرض المحاولات حسب يوم الإرسال. تأكيد الحفظ لا يعني الموافقة. قد يتأخر بلاغ الجهاز حتى عودة الاتصال.</p>
       <p>الجدول الحالي · {report.schedule || 'غير محدد'} · قد يختلف عن جدول الفترة السابقة.</p>
