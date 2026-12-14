@@ -225,25 +225,9 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
       setLoadingEmployees(true);
       const activeSchedules = customSchedules || workSchedules;
 
-      let empRows: any[] = [];
-      const { data: rpcData, error: rpcError } = await supabase
-        .rpc('get_supervised_department_employees', { p_department_id: deptId });
-
-      if (!rpcError && rpcData) {
-        empRows = rpcData;
-      } else {
-        const { data: directData, error: directError } = await supabase
-          .from('profiles')
-          .select('id, full_name, work_schedule_id')
-          .eq('department_id', deptId)
-          .neq('id', user?.id)
-          .order('full_name');
-
-        if (directError) throw directError;
-        empRows = directData || [];
-      }
-
-      const formatted: ManagedEmployee[] = empRows
+      const { data, error } = await supabase.rpc('get_supervised_department_employees', { p_department_id: deptId });
+      if (error) throw error;
+      const formatted: ManagedEmployee[] = (data || [])
         .filter((p: any) => p.id !== user?.id)
         .map((p: any) => ({
           id: p.id,
@@ -254,6 +238,7 @@ export const SupervisedDutyRoster: React.FC<SupervisedDutyRosterProps> = ({ user
 
       setEmployees(formatted);
     } catch (err: any) {
+      setEmployees([]);
       console.error('Failed to load department employees:', err);
       toast.error('تعذر جلب أسماء موظفي التشكيل');
     } finally {

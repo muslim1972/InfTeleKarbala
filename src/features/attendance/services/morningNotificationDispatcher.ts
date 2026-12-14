@@ -25,109 +25,12 @@ import { getBaghdadMinutes, createBaghdadIso } from '../engines/rosterAttendance
 import { temporaryWorkHoursService } from './temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows, minutesToHHMM } from '../utils/shiftScheduleUtils';
 
-/**
- * استخراج المسؤول المباشر والبديل للموظف استناداً إلى شجرة الهيكلية الإدارية
- * مع تطبيق القواعد الحتمية المنظمة:
- * 1. مدير المديرية (المدير العام): لا يستلم إلا ما يخصه وما يخص معاون المدير فقط.
- * 2. معاون مدير المديرية: يستلم ما يخص مسؤولي الأقسام والمجمعات، وشعبة مكتب مدير المديرية.
- * 3. شعبة مكتب مدير المديرية (م. جنان والكادر): إشعاراتهم تُحوّل حتمياً إلى معاون المدير لعدم إشغال المدير العام.
- * 4. مسؤولو التشكيلات والأقسام: إشعاراتهم تصعد إلى معاون مدير المديرية.
- * 5. الموظف العادي: إشعاره يذهب حصراً لمسؤول تشكيله وبديله ولا يصعد للإدارة العليا.
- * 6. البديل: يُستثنى من استلام إشعار عن بصمة تخص نفسه، وبصمته تتبع قسمه في المعلومات الأساسية.
- */
+// Read both recipients from the same effective level as the server-side attendance jobs.
 export async function resolveHierarchySupervisors(employeeId: string): Promise<HierarchySupervisors> {
-  try {
-    const { data: empProfile } = await supabase
-      .from('profiles')
-      .select('id, department_id, governorate')
-      .eq('id', employeeId)
-      .maybeSingle();
-
-    if (!empProfile?.department_id) {
-      return { managerId: null, deputyManagerId: null };
-    }
-
-    // جلب بيانات الأقسام بالكامل لتتبع الشجرة
-    const { data: depts } = await supabase
-      .from('departments')
-      .select('id, name, parent_id, manager_id, deputy_manager_id');
-
-    if (!depts || depts.length === 0) {
-      return { managerId: null, deputyManagerId: null };
-    }
-
-    // تحديد الإدارة العليا (مدير المديرية) ومكتب معاون مدير المديرية
-    const directorDept = depts.find(d => !d.parent_id || d.name?.includes('مدير المديرية'));
-    const directorId = directorDept?.manager_id || null;
-
-    const assistantDept = depts.find(d => d.name?.includes('معاون مدير المديرية') || d.name?.includes('مكتب معاون'));
-    const assistantDirectorId = assistantDept?.manager_id || directorDept?.deputy_manager_id || null;
-
-    // ── الحالة 1: الموظف الباصم هو نفسه مدير المديرية (المدير العام) ──
-    if (directorId && employeeId === directorId) {
-      return { managerId: null, deputyManagerId: null };
-    }
-
-    // ── الحالة 2: الموظف الباصم هو نفسه معاون مدير المديرية ──
-    // إشعار معاون المدير يذهب حصراً إلى مدير المديرية
-    if (assistantDirectorId && employeeId === assistantDirectorId) {
-      return { managerId: directorId, deputyManagerId: null };
-    }
-
-    const currentDept = depts.find(d => d.id === empProfile.department_id);
-    if (!currentDept) {
-      return { managerId: assistantDirectorId, deputyManagerId: null };
-    }
-
-    // ── الحالة 3: الهيكلية الإدارية الطبيعية لكافة التشكيلات (أقسام، شُعب، مجمعات، وحدات) ──
-    // كادر أي تشكيل يتوجه إشعارهم إلى مسؤول تشكيلهم وبديله فقط (بما فيها شعبة مكتب المدير وكافة الشعب)
-    let rawDeputyId = currentDept.deputy_manager_id || null;
-    if (rawDeputyId === employeeId) {
-      rawDeputyId = null; // استثناء البديل إن كان هو نفس صاحب البصمة
-    }
-
-    let managerId: string | null = null;
-
-    if (currentDept.manager_id && currentDept.manager_id !== employeeId) {
-      // موظف عادي داخل التشكيل -> مسؤوله المباشر هو رئيس هذا التشكيل فقط
-      managerId = currentDept.manager_id;
-    } else {
-      // رئيس التشكيل نفسه هو من بصم (أو التشكيل بدون رئيس) -> تصعيد هرمي للأعلى
-      let walkDept: any = currentDept;
-      while (walkDept) {
-        walkDept = depts.find(d => d.id === walkDept.parent_id);
-        if (walkDept && walkDept.manager_id && walkDept.manager_id !== employeeId) {
-          managerId = walkDept.manager_id;
-          break;
-        }
-      }
-    }
-
-    // الحاجز الصارم لعزل المدير العام:
-    // أي تصعيد هرمي يصل إلى مدير المديرية (مثل مسؤولة شعبة مكتب المدير م. جنان أو غيرها) 
-    // يُحول حتمياً إلى معاون مدير المديرية لئلا يُشغل المدير العام بإشعارات البصمة
-    if (managerId && directorId && managerId === directorId && employeeId !== assistantDirectorId) {
-      managerId = assistantDirectorId;
-    }
-
-    // إذا لم يتحدد مسؤول بعد الصعود، نعتمد معاون المدير كمسؤول رئيسي
-    if (!managerId) {
-      managerId = assistantDirectorId;
-    }
-
-    // إذا كان البديل هو نفس المدير المختار، يُلغى البديل
-    if (rawDeputyId && (rawDeputyId === managerId || rawDeputyId === employeeId)) {
-      rawDeputyId = null;
-    }
-
-    return {
-      managerId,
-      deputyManagerId: rawDeputyId
-    };
-  } catch (err) {
-    console.error('Error in resolveHierarchySupervisors:', err);
-    return { managerId: null, deputyManagerId: null };
-  }
+  const { data, error } = await supabase.rpc('my_attendance_recipients', { emp: employeeId }).maybeSingle();
+  if (error) console.error('تعذر تحديد مسؤولي إشعار الحضور', error.code);
+  const row = data as { primary_id: string | null; backup_id: string | null } | null;
+  return { managerId: row?.primary_id ?? null, deputyManagerId: row?.backup_id ?? null };
 }
 
 /**

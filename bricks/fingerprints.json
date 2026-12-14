@@ -1,5 +1,5 @@
 {
- "created": "2026-12-13T21:16:36.942Z",
+ "created": "2026-12-14T06:58:02.093Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "2b78eef726f714c93029ceb89ea668ef4604dd84e84f414819ddb12775221133"
+   "sha": "fbbf1d6e72375425a736693db46fbb8ac8e96521ddb88e1543fbb7c860ddec63"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -140,7 +140,7 @@
   },
   "src/components/admin/DepartmentsManager.tsx": {
    "brick": "FE-HR-01",
-   "sha": "95e2d01af78f91de3be00a980cb167368641ae528118177a5bc250b2a5d0d926"
+   "sha": "79814f9c80d607e6013464ce5e81fe3608cbab1aaea71c90c061b8de5cf448e4"
   },
   "src/components/admin/FieldPermissionsModal.tsx": {
    "brick": "FE-HR-01",
@@ -696,7 +696,7 @@
   },
   "src/features/attendance/components/AttendanceAdminSettings.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "f3a1d043ff947369cbed8e6451bcdc7446563efdeb717c14aa87e8e50ba68181"
+   "sha": "dbabc2cd53e9f20c1b357988b760237015876fa60893e174f59dd5f2ea6f5b4c"
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
@@ -764,7 +764,7 @@
   },
   "src/features/attendance/components/SupervisedDutyRoster.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "901d93923c1ffb475f2f3c99663e29db6b7960f6f4d178f41c7ede6e50671b71"
+   "sha": "eedd5195ba2c342d356b5ee0e1c6a4df1296491061732f384e45761019d8cbc6"
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
@@ -856,7 +856,7 @@
   },
   "src/features/attendance/services/morningNotificationDispatcher.ts": {
    "brick": "FE-ATT-01",
-   "sha": "96f4dd90d35903a9152dae320d636586dbfb8e83047db0cd534984d7d5f16294"
+   "sha": "ddfad21cc29b8f1691d9477dd0f06296a8a9aec5d726856de14fa95e7b16a37b"
   },
   "src/features/attendance/services/rosterReminderService.ts": {
    "brick": "FE-ATT-01",
@@ -1112,7 +1112,7 @@
   },
   "src/features/hr/components/ServiceContinuityProcessModal.tsx": {
    "brick": "FE-HR-01",
-   "sha": "c25cf318439aa13724d341b587798a5bf31a99567c3243f5e498564d93117b77"
+   "sha": "94dbd0f1b3b901c94ad2e8028dce3601c2061cf94f17b6bb7e4f74de966c580a"
   },
   "src/features/hr/types.ts": {
    "brick": "FE-HR-01",
@@ -1128,7 +1128,7 @@
   },
   "src/features/hr/utils/printContinuityDirect.ts": {
    "brick": "FE-HR-01",
-   "sha": "3d05cb928800014dc9c528abb684c7f01c2c99ab3ecae8347628d3cedfffb38b"
+   "sha": "8189701fe767cccc3ad4ee34336c963b8dc6a9961a2dbe4d964c0902ec6a3779"
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
@@ -1570,6 +1570,10 @@
    "brick": "FE-HR-01",
    "sha": "d4b249c7543c61d9a0ce8ac04e8ef08b7b0e3ff7b59edbfcfb5a6f76495ebaf6"
   },
+  "src/utils/reportingHierarchy.ts": {
+   "brick": "FE-HR-01",
+   "sha": "7ddecb0dedc9df1fe8807b9bfbde60792450b83c1e11103d524f4a6a01505902"
+  },
   "src/utils/salaryRules.ts": {
    "brick": "FE-FIN-01",
    "sha": "dfd54926b16f3341dc09e483ae03eebaa94039ca9c516a898d4825f7d48afe93"
@@ -1589,6 +1593,10 @@
   "src/utils/storageUrlResolver.ts": {
    "brick": "FE-CORE-04",
    "sha": "2588a12daf65cda4e0dfc2e8f506ba19c822234761270269f2c6cbc00a94f32a"
+  },
+  "src/utils/tripartiteName.ts": {
+   "brick": "FE-HR-01",
+   "sha": "71528817438552dc14a1df188a50e83277f95da80d86f2d8b1571538dd67b509"
   },
   "src/utils/universalPatcherConfig.ts": {
    "brick": "FE-HR-02",
@@ -2141,6 +2149,10 @@
   "supabase/migrations/20261214001500_single_use_staff_recovery.sql": {
    "brick": "BE-MIG-01",
    "sha": "bb3c78bb65590fabd645b692ca540ce740a27fff3c0431c24297202ed828696a"
+  },
+  "supabase/migrations/20261214010000_reporting_hierarchy.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "98fa0c4f96e3d53efde00aaa62a48a4d79f9e86af60ae0f73b0e254c4917412c"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

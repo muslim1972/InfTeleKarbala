@@ -1,3 +1,5 @@
+import { getTripartiteName } from '../../utils/tripartiteName';
+import { reportingDepartment } from '../../utils/reportingHierarchy';
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { toast } from "react-hot-toast";
@@ -6,6 +8,8 @@ import { normalizeForComparison } from "../../utils/profileUtils";
 import { smoothScrollToId } from "../../hooks/useSmoothScroll";
 import { useGovernorate } from "../../context/GovernorateContext";
 import { EmployeeSearch } from "../shared/EmployeeSearch";
+
+const searchKey = (name: string) => (name || '').replace(/[إأآ]/g, 'ا').replace(/[\s\u064B-\u065F]/g, '').toLowerCase();
 
 interface Department {
     id: string;
@@ -34,7 +38,7 @@ interface DepartmentsManagerProps {
 export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme }) => {
     const [departments, setDepartments] = useState<Department[]>([]);
     const [users, setUsers] = useState<UserProfile[]>([]);
-    const [employeesByDept, setEmployeesByDept] = useState<Record<string, UserProfile[]>>({});
+    const toolbar = React.useRef<HTMLDivElement>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const { activeGovernorate } = useGovernorate();
@@ -84,11 +88,50 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
     // Global Search State (يدعم تعدد المواقع في الشجرة عند التكرار)
     const [globalSearchTerm, setGlobalSearchTerm] = useState("");
     const [highlightedEmpId, setHighlightedEmpId] = useState<string | null>(null);
-    const [searchMatches, setSearchMatches] = useState<SearchMatch[]>([]);
+
     const [activeMatchIndex, setActiveMatchIndex] = useState<number>(0);
     const [searchedUserName, setSearchedUserName] = useState<string | null>(null);
 
-    const activeMatch = searchMatches[activeMatchIndex] || null;
+    const employeesByDept = React.useMemo(() => {
+        const byId = new Map(departments.map(d => [d.id, d]));
+        const grouped: Record<string, UserProfile[]> = {};
+
+        // تهيئة المصفوفات لكل الأقسام
+        departments.forEach(dept => {
+            grouped[dept.id] = [];
+        });
+
+        users.forEach(u => {
+            const normUDept = u.dept_text ? normalizeForComparison(u.dept_text) : '';
+            const normUSection = u.section_text ? normalizeForComparison(u.section_text) : '';
+            const normUUnit = u.unit_text ? normalizeForComparison(u.unit_text) : '';
+
+            // 1. الأولوية المطلقة للاختيار من الواجهة (department_id)
+            let assignedDeptId: string | null = u.department_id || null;
+
+            // 2. إذا لم يكن هناك ارتباط صريح، نبحث في النصوص (أعمق عقدة أولاً)
+            if (!assignedDeptId && normUUnit) {
+                const match = departments.find(d => normalizeForComparison(d.name) === normUUnit);
+                if (match) assignedDeptId = match.id;
+            }
+
+            if (!assignedDeptId && normUSection) {
+                const match = departments.find(d => normalizeForComparison(d.name) === normUSection);
+                if (match) assignedDeptId = match.id;
+            }
+
+            if (!assignedDeptId && normUDept) {
+                const match = departments.find(d => normalizeForComparison(d.name) === normUDept);
+                if (match) assignedDeptId = match.id;
+            }
+
+            if (assignedDeptId) {
+                const reporting = reportingDepartment(byId, assignedDeptId, u.id);
+                if (reporting) grouped[reporting.id].push(u);
+            }
+        });
+        return grouped;
+    }, [departments, users]);
 
     const findEmployeeMatchesInTree = (targetUserId: string): SearchMatch[] => {
         const matches: SearchMatch[] = [];
@@ -125,9 +168,12 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         return matches;
     };
 
+    const searchMatches = highlightedEmpId ? findEmployeeMatchesInTree(highlightedEmpId) : [];
+    const currentIndex = activeMatchIndex < searchMatches.length ? activeMatchIndex : 0;
+    const activeMatch = searchMatches[currentIndex] || null;
     const clearSearchHighlight = () => {
         setHighlightedEmpId(null);
-        setSearchMatches([]);
+
         setActiveMatchIndex(0);
         setSearchedUserName(null);
     };
@@ -146,7 +192,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         });
 
         requestAnimationFrame(() => {
-            smoothScrollToId(target.domId, 350);
+            smoothScrollToId(target.domId, (document.querySelector('header.sticky')?.getBoundingClientRect().height ?? 0) + (toolbar.current?.offsetHeight ?? 0) + 16);
         });
     };
 
@@ -170,22 +216,9 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         const matches = findEmployeeMatchesInTree(selectedUser.id);
 
         if (matches.length > 0) {
-            setExpandedNodeIds(prev => {
-                const newSet = new Set(prev);
-                matches.forEach(m => {
-                    getDeptPathToRoot(m.deptId).forEach(id => newSet.add(id));
-                });
-                return newSet;
-            });
-
             setHighlightedEmpId(selectedUser.id);
-            setSearchMatches(matches);
-            setActiveMatchIndex(0);
             setSearchedUserName(selectedUser.full_name);
-
-            requestAnimationFrame(() => {
-                smoothScrollToId(matches[0].domId, 350);
-            });
+            jumpToMatch(0, matches);
         } else {
             clearSearchHighlight();
             toast.error("لم يتم العثور على الموظف في أي تشكيل إداري");
@@ -248,57 +281,6 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
             console.error("Error fetching users:", error);
         }
     };
-
-    // New: Handle dynamic grouping based on text fields and department names
-    useEffect(() => {
-        if (departments.length > 0 && users.length > 0) {
-            const grouped: Record<string, UserProfile[]> = {};
-            
-            // تهيئة المصفوفات لكل الأقسام
-            departments.forEach(dept => {
-                grouped[dept.id] = [];
-            });
-
-            users.forEach(u => {
-                const normUDept = u.dept_text ? normalizeForComparison(u.dept_text) : '';
-                const normUSection = u.section_text ? normalizeForComparison(u.section_text) : '';
-                const normUUnit = u.unit_text ? normalizeForComparison(u.unit_text) : '';
-
-                // 1. الأولوية المطلقة للاختيار من الواجهة (department_id)
-                let assignedDeptId: string | null = u.department_id || null;
-
-                // 2. إذا لم يكن هناك ارتباط صريح، نبحث في النصوص (أعمق عقدة أولاً)
-                if (!assignedDeptId && normUUnit) {
-                    const match = departments.find(d => normalizeForComparison(d.name) === normUUnit);
-                    if (match) assignedDeptId = match.id;
-                }
-                
-                if (!assignedDeptId && normUSection) {
-                    const match = departments.find(d => normalizeForComparison(d.name) === normUSection);
-                    if (match) assignedDeptId = match.id;
-                }
-
-                if (!assignedDeptId && normUDept) {
-                    const match = departments.find(d => normalizeForComparison(d.name) === normUDept);
-                    if (match) assignedDeptId = match.id;
-                }
-
-                if (assignedDeptId) {
-                    const assignedDept = departments.find(d => d.id === assignedDeptId);
-                    // استثناء المسؤول المباشر من قائمة الموظفين العاديين لنفس القسم/الشعبة
-                    if (assignedDept && assignedDept.manager_id === u.id) {
-                        return;
-                    }
-                    
-                    if (grouped[assignedDeptId]) {
-                        grouped[assignedDeptId].push(u);
-                    }
-                }
-            });
-            
-            setEmployeesByDept(grouped);
-        }
-    }, [departments, users]);
 
     useEffect(() => {
         fetchDepartments();
@@ -693,9 +675,10 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full px-2 md:container md:mx-auto items-start">
 
             {/* Tree Section (Main View) */}
-            <div className={`lg:col-span-2 rounded-2xl border shadow-sm overflow-hidden backdrop-blur-md ${theme === 'light' ? 'bg-white/60 border-gray-200' : 'bg-slate-950/60 border-white/10'}`}>
-                <div className={`p-4 border-b flex flex-col md:flex-row md:items-center justify-between gap-4 ${theme === 'light' ? 'bg-gray-50/50 border-gray-200' : 'bg-white/5 border-white/10'}`}>
-                    <div className="flex-1">
+            <div className={`lg:col-span-2 min-w-0 rounded-2xl border shadow-sm backdrop-blur-md ${theme === 'light' ? 'bg-white/60 border-gray-200' : 'bg-slate-950/60 border-white/10'}`}>
+                <div ref={toolbar} data-tree-toolbar className={`sticky top-[var(--app-header-height,0px)] z-[55] rounded-t-2xl shadow-sm ${theme === 'light' ? 'bg-white' : 'bg-slate-950'}`}>
+                <div className={`p-2 md:p-3 border-b flex flex-col md:flex-row md:items-center justify-between gap-2 ${theme === 'light' ? 'bg-gray-50/50 border-gray-200' : 'bg-white/5 border-white/10'}`}>
+                    <div className="hidden md:block flex-1">
                         <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-800' : 'text-white'}`}>شجرة الهيكلية الإدارية</h3>
                         <p className={`text-xs mt-1 ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>
                             استعراض الأقسام، المجمعات، والشعب
@@ -714,7 +697,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                         {globalSearchTerm && (
                             <div className={`absolute z-30 w-full mt-1 max-h-60 overflow-y-auto rounded-lg shadow-xl border ${theme === 'light' ? 'bg-white border-gray-200' : 'bg-slate-800 border-white/10'}`}>
                                 {users
-                                    .filter(u => u.full_name.includes(globalSearchTerm))
+                                    .filter(u => searchKey(u.full_name).includes(searchKey(globalSearchTerm)))
                                     .sort((a, b) => {
                                         const aStarts = a.full_name.startsWith(globalSearchTerm);
                                         const bStarts = b.full_name.startsWith(globalSearchTerm);
@@ -753,42 +736,40 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
 
                 {/* شريط التنقّل المدمج عند ظهور الموظف في أكثر من موقع (أو لتثبيت الموقع الحالي) */}
                 {searchMatches.length > 0 && activeMatch && (
-                    <div className={`px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    <div className={`px-2 py-2 border-b flex flex-nowrap whitespace-nowrap items-center justify-between gap-1 text-xs ${
                         searchMatches.length > 1
                             ? (theme === 'light' ? 'bg-amber-50/90 border-amber-200 text-amber-900' : 'bg-amber-950/40 border-amber-700/40 text-amber-200')
                             : (theme === 'light' ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900' : 'bg-emerald-950/30 border-emerald-700/40 text-emerald-200')
                     }`}>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold">{searchedUserName}</span>
+                        <div className="flex min-w-0 items-center gap-1">
+                            <span title={searchedUserName ?? undefined} className="font-bold truncate">{getTripartiteName(searchedUserName, "words")}</span>
                             <span className="px-2 py-0.5 rounded-full font-bold bg-white/80 dark:bg-slate-800/80 border border-current/20">
                                 {searchMatches.length > 1
-                                    ? `الموقع ${activeMatchIndex + 1} من ${searchMatches.length}`
+                                    ? `الموقع ${currentIndex + 1} من ${searchMatches.length}`
                                     : 'موقع واحد'}
                             </span>
-                            <span className="opacity-90">
-                                ({activeMatch.roleLabel} — {activeMatch.deptName})
-                            </span>
+
                         </div>
                         <div className="flex items-center gap-1.5">
                             {searchMatches.length > 1 && (
                                 <>
                                     <button
                                         type="button"
-                                        onClick={() => jumpToMatch(activeMatchIndex - 1)}
+                                        onClick={() => jumpToMatch(currentIndex - 1)}
                                         className="flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
                                         title="الانتقال إلى الموقع السابق"
                                     >
                                         <ChevronUp className="w-3.5 h-3.5" />
-                                        <span>السابق</span>
+                                        <span className="hidden sm:inline">السابق</span>
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => jumpToMatch(activeMatchIndex + 1)}
+                                        onClick={() => jumpToMatch(currentIndex + 1)}
                                         className="flex items-center gap-1 px-2.5 py-1 rounded-md font-bold bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
                                         title="الانتقال إلى الموقع التالي"
                                     >
                                         <ChevronDown className="w-3.5 h-3.5" />
-                                        <span>التالي</span>
+                                        <span className="hidden sm:inline">التالي</span>
                                     </button>
                                 </>
                             )}
@@ -804,6 +785,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                     </div>
                 )}
 
+                </div>
                 <div className="flex flex-col overflow-x-auto">
                     {loading ? (
                         <div className="p-8 flex justify-center w-full">

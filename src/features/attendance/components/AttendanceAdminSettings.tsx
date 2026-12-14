@@ -1,3 +1,4 @@
+import { getTripartiteName } from '../../../utils/tripartiteName';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { workLocationService } from '../services/workLocationService';
@@ -67,7 +68,6 @@ export default function AttendanceAdminSettings() {
   const [openDutyMenuId, setOpenDutyMenuId] = useState<string | null>(null);
   const [updatingEmpId, setUpdatingEmpId] = useState<string | null>(null);
 
-  const getTripartiteName = (name?: string) => (name || '').trim().split(/\s+/).slice(0, 3).join(' ');
 
   const handleQuickDutyChange = async (emp: any, targetMode: 'morning' | 'roster' | 'compensatory') => {
     setOpenDutyMenuId(null);
@@ -87,7 +87,7 @@ export default function AttendanceAdminSettings() {
         setUpdatingEmpId(emp.id);
         try {
           await workLocationService.updateEmployeeSchedule(emp.id, existingRoster.id);
-          toast.success(`تم تحويل دوام ${getTripartiteName(emp.full_name)} إلى مناوب`);
+          toast.success(`تم تحويل دوام ${getTripartiteName(emp.full_name, 'words')} إلى مناوب`);
           await loadWorkSchedules();
           if (selectedLocId) await loadAssignments(selectedLocId);
         } catch (err: any) {
@@ -105,7 +105,7 @@ export default function AttendanceAdminSettings() {
     try {
       const defaultMorning = workSchedules.find(s => s.is_default) || workSchedules.find(s => s.name?.includes('صباحي'));
       await workLocationService.updateEmployeeSchedule(emp.id, defaultMorning?.id || null);
-      toast.success(`تم تحويل دوام ${getTripartiteName(emp.full_name)} إلى صباحي`);
+      toast.success(`تم تحويل دوام ${getTripartiteName(emp.full_name, 'words')} إلى صباحي`);
       await loadWorkSchedules();
       if (selectedLocId) await loadAssignments(selectedLocId);
     } catch (err: any) {
@@ -1298,7 +1298,7 @@ export default function AttendanceAdminSettings() {
                               >
                                 {/* الاسم الثلاثي للموظف */}
                                 <span className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate flex-1">
-                                  {getTripartiteName(emp?.full_name)}
+                                  {getTripartiteName(emp?.full_name, 'words')}
                                 </span>
 
                                 {/* أدوات التحكم: صباحي/مناوب + تعديل + فك ربط */}
@@ -1555,7 +1555,7 @@ export default function AttendanceAdminSettings() {
                             {/* Employee — اسم ثلاثي فقط بدون رقم وظيفي */}
                             <td className="px-2.5 sm:px-4 py-2 whitespace-nowrap">
                               <div className="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                                {getTripartiteName(log.profiles?.full_name || 'غير معروف')}
+                                {getTripartiteName(log.profiles?.full_name || 'غير معروف', 'words')}
                               </div>
                             </td>
 
