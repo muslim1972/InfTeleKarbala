@@ -1,3 +1,4 @@
+import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
@@ -439,33 +440,39 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
   // ── Validation (كل الحقول مطلوبة عدا الموظف البديل) ────────────────────────
   const validate = useCallback((): boolean => {
     if (conflictWarning && conflictWarning.startsWith('⛔')) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'conflict');
       setError(conflictWarning);
       return false;
     }
 
     if (!dutyExecutionDate || dutyExecutionDate < todayStr) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'timing');
       setError('تاريخ تنفيذ الواجب يجب أن يكون اليوم أو تاريخاً مستقبلياً.');
       return false;
     }
 
     if (!departureTime) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'required');
       setError('يرجى تحديد ساعة المغادرة.');
       return false;
     }
 
     const depMins = parseHHMM(departureTime);
     if (depMins === null) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'timing');
       setError('صيغة ساعة المغادرة غير صالحة.');
       return false;
     }
 
     if (dutySubtype === 'mid_shift') {
       if (!returnTime) {
+        blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'required');
         setError('يرجى تحديد ساعة العودة لواجب وسط الدوام.');
         return false;
       }
       const retMins = parseHHMM(returnTime);
       if (retMins === null || retMins <= depMins) {
+        blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'timing');
         setError('ساعة العودة يجب أن تكون بعد ساعة المغادرة.');
         return false;
       }
@@ -474,29 +481,33 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
       const isOvernightShift = effectiveShiftBounds.endMins < effectiveShiftBounds.startMins;
       const adjustedDep = isOvernightShift && depMins < 12 * 60 ? depMins + 1440 : depMins;
       if (adjustedDep < minShiftEndDepartureMins) {
+        blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'timing');
         setError(`الضوابط تحتم الخروج للواجب من نوع نهاية الدوام بعد مرور ساعة كاملة على الأقل من بداية الدوام (ابتداءً من الساعة ${minShiftEndDepartureStr}).`);
         return false;
       }
     }
 
     if (!dutyType.trim()) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'required');
       setError('يرجى إدخال نوع الواجب.');
       return false;
     }
 
     if (!destination.trim()) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'required');
       setError('يرجى إدخال موقع الواجب.');
       return false;
     }
 
     if (!supervisorId) {
+      blockedSubmission(user?.id, 'duty', dutyExecutionDate, 'manager');
       setError('لم يتم تحديد مسؤولك المباشر في الهيكلية. راجع الإدارة.');
       return false;
     }
 
     setError(null);
     return true;
-  }, [
+  }, [user?.id,
     conflictWarning,
     dutyExecutionDate,
     todayStr,
@@ -529,7 +540,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
       const finalReason = `(واجب ${subtypeLabel} | نوع الواجب: ${dutyType.trim()} | من ${departureTime} إلى ${endTimeFinal})`;
       const cleanDest = destination.trim();
 
-      const { data, error: rpcError } = await supabase.rpc('submit_typed_leave_request', {
+      const { data, error: rpcError } = await submitTracked(user?.id, 'duty', dutyExecutionDate, 'submit_typed_leave_request', {
         p_leave_type: 'duty',
         p_start_date: dutyExecutionDate,
         p_end_date: dutyExecutionDate,
@@ -759,7 +770,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
         {isFormExpanded && (
           <div className="px-4 pb-4 pt-3 border-t border-slate-100 dark:border-slate-700/80">
-            <form onSubmit={handleSubmit} className="space-y-3.5">
+            <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, 'duty', dutyExecutionDate)} onSubmit={handleSubmit} className="space-y-3.5">
               {/* بطاقة التوضيح المختصرة بألوان نازكة */}
               <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700 rounded-xl flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 font-medium">
                 <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />

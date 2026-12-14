@@ -2,6 +2,15 @@ import { useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 
 const labels: Record<string,string> = {
+  attempt:'محاولة إرسال', recorded:'حُفظ في الخادم', acknowledged:'ردّ إيجابي على الجهاز', uncertain:'وصول غير مؤكّد',
+  blocked:'توقّف قبل الإرسال', failed:'فشل الإرسال', cumulative_time:'زمنية محوّلة',
+  required:'بيانات مطلوبة ناقصة أو غير صالحة', timing:'تاريخ أو توقيت غير مسموح', schedule:'قيود جدول الدوام أو المناوبة',
+  manager:'تعذّر تحديد المسؤول أو الإحالة إليه', substitute:'لم يُحدّد البديل المطلوب', duration:'المدة خارج الضوابط',
+  conflict:'تعارض مع طلب آخر', restricted:'الحساب غير مؤهل للتقديم', balance:'رصيد غير كافٍ',
+  offline:'الجهاز غير متصل', network:'لم يصل رد من الخدمة', timeout:'انتهت المهلة أو انقطع الطلب',
+  session:'يلزم تسجيل الدخول مجدداً', permission:'رفض الصلاحية', duplicate:'طلب مكرّر',
+  limit:'تجاوز حد الطلبات', server:'خطأ في الخدمة', rule:'رفض الطلب دون سبب مصنّف',
+  incomplete:'توقفت المتابعة قبل وصول النتيجة', reply:'وصل رد إيجابي دون إثبات مستقل للحفظ',
   exception:'استثناء بصمة', attendance:'بصمة', missing:'بلا سجل', absent:'غياب مسجّل', present:'حاضر', late:'متأخر', early_leave:'خروج مبكر',
   regular:'إجازة اعتيادية', long_regular:'اعتيادية طويلة', sick:'مرضية', long_sick:'مرضية طويلة',
   time_off:'إجازة زمنية', time_leave:'إجازة زمنية', shift_end:'نهاية الدوام', shift_start:'بداية الدوام',
@@ -14,6 +23,7 @@ const labels: Record<string,string> = {
 };
 const label = (key:string) => Object.hasOwn(labels,key) ? labels[key] : key;
 type Entry = {
+  attempted?:string; received?:string; problem?:string; target?:string; reference?:string;
   kind:string; status?:string; day?:string; end?:string; created?:string; subtype?:string;
   start?:string; finish?:string; minutes?:number; cancellation?:string; cut?:string; worked?:string;
   arrival?:string; departure?:string; virtual?:boolean; out?:string; back?:string;
@@ -42,6 +52,13 @@ function AuditEntry({item:e}:{item:Entry}) {
       {e.cancellation && e.cancellation!=='none' && <b className="text-amber-700 dark:text-amber-300">الإلغاء · {label(e.cancellation)}</b>}
       {e.cut && e.cut!=='none' && <span>القطع · {label(e.cut)}</span>}
     </div>
+    {e.kind==='attempt' && <div className="space-y-1 text-sm">
+      <p>{e.status==='recorded'?'إثبات الحفظ من الخادم':'بلاغ من جهاز الموظف'} · <bdi>{clock(e.attempted)}</bdi>
+        {e.target && <> · تاريخ الطلب المقصود <bdi>{e.target}</bdi></>}</p>
+      {e.problem && <p className="font-bold text-amber-700 dark:text-amber-300">{label(e.problem)}</p>}
+      <p className="text-xs text-muted-foreground">مرجع المحاولة <bdi>{e.reference}</bdi>
+        {e.received && e.status!=='recorded' && <> · استلام البلاغ <bdi>{dateInBaghdad(new Date(e.received))} {clock(e.received)}</bdi></>}</p>
+    </div>}
     {e.kind==='attendance' && <p>دخول <bdi>{clock(e.arrival)}</bdi> · خروج {e.virtual && 'افتراضي '}<bdi>{clock(e.departure)}</bdi>
       {e.device && ' · جهاز قيد المراجعة'}</p>}
     {(e.out || e.back) && <p>مغادرة <bdi>{clock(e.out)}</bdi> · عودة <bdi>{clock(e.back)}</bdi></p>}
@@ -64,14 +81,18 @@ export function EmployeeAudit({employee,name,governorate}:{employee:string;name:
   const [to,setTo] = useState(()=>dateInBaghdad(new Date()));
   const [kind,setKind] = useState('');
   const [status,setStatus] = useState('');
+  const [attemptsOnly,setAttemptsOnly] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [report,setReport] = useState<Report>();
   const events = report?.events ?? [];
   const kinds = new Set([...(kind?[kind]:[]),'attendance','absent','missing','time_off','regular','sick','long_regular','long_sick',
-    'duty','dispatch','disengagement','resumption','continuity','compensation','exception',...events.map(group)]);
-  const statuses = new Set([...(status?[status]:[]),'approved','pending','rejected','cancelled',...events.flatMap(e=>state(e) || [])]);
-  const rows = events.filter(e=>(!kind || group(e)===kind) && (!status || state(e)===status));
+    'duty','dispatch','disengagement','resumption','continuity','compensation','exception',...events.map(group),...events.flatMap(e=>e.kind==='attempt' && e.subtype?[e.subtype]:[])]);
+  const statuses = attemptsOnly
+    ? new Set(['recorded','blocked','failed','uncertain','acknowledged'])
+    : new Set([...(status?[status]:[]),'approved','pending','rejected','cancelled',...events.flatMap(e=>state(e) || [])]);
+  const attempts = events.filter(e=>e.kind==='attempt');
+  const rows = (attemptsOnly?attempts:events).filter(e=>(!kind || group(e)===kind || (e.kind==='attempt' && e.subtype===kind)) && (!status || state(e)===status));
   function clear() { setReport(undefined); setError(''); }
   async function query() {
     clear();
@@ -96,7 +117,7 @@ export function EmployeeAudit({employee,name,governorate}:{employee:string;name:
       <label className="min-w-0">من<input className={field} type="date" value={from} onChange={e=>{clear();setFrom(e.target.value)}}/></label>
       <label className="min-w-0">إلى<input className={field} type="date" value={to} onChange={e=>{clear();setTo(e.target.value)}}/></label>
       <label className="min-w-0">النوع<select className={field} value={kind} onChange={e=>setKind(e.target.value)}>
-        <option value="">كل الأنواع</option>{[...kinds].map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label>
+        <option value="">كل الأنواع</option>{[...kinds].filter(k=>!attemptsOnly || !['attempt','attendance','absent','missing','exception'].includes(k)).map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label>
       <label className="min-w-0">الحالة<select className={field} value={status} onChange={e=>setStatus(e.target.value)}>
         <option value="">كل الحالات</option>{[...statuses].map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label>
       <button type="button" onClick={query} className="col-span-2 lg:col-span-1 bg-indigo-700 text-white rounded-lg p-2 font-bold">
@@ -104,6 +125,14 @@ export function EmployeeAudit({employee,name,governorate}:{employee:string;name:
     </fieldset>
     {error && <p role="alert" className="text-red-600 dark:text-red-300">{error}</p>}
     {report && <>
+      <div className="flex flex-wrap gap-2 items-center">
+        <button type="button" className="rounded-lg px-3 py-2 border border-border aria-pressed:bg-indigo-700 aria-pressed:text-white"
+          aria-pressed={attemptsOnly} onClick={()=>{setAttemptsOnly(!attemptsOnly);if(['attempt','attendance','absent','missing','exception'].includes(kind)) setKind('');setStatus('')}}>
+          {attemptsOnly?'عرض السجل الكامل':'محاولات الإرسال'} · {attempts.length}
+        </button>
+        <span>حفظ مؤكّد {attempts.filter(e=>e.status==='recorded').length} · فشل أو توقّف {attempts.filter(e=>e.status==='failed'||e.status==='blocked').length}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">تُعرض المحاولات حسب يوم الإرسال. تأكيد الحفظ لا يعني الموافقة. قد يتأخر بلاغ الجهاز حتى عودة الاتصال.</p>
       <p>الجدول الحالي · {report.schedule || 'غير محدد'} · قد يختلف عن جدول الفترة السابقة.</p>
       <p className="text-muted-foreground">تشمل النتائج الطلبات المقدّمة أو المتداخلة مع الفترة. غياب سجل البصمة وحده لا يثبت الغياب.</p>
       <p role="status" className="font-bold">{rows.length ? 'النتائج المطابقة · '+rows.length : 'لا توجد نتائج مطابقة لهذه الخيارات.'}</p>

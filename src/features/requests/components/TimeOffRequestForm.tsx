@@ -1,3 +1,4 @@
+import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 /**
  * TimeOffRequestForm.tsx
@@ -564,41 +565,50 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     const config = SUBTYPE_CONFIGS[subtype];
 
     if (!requestDate) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'required');
       setError('يرجى تحديد تاريخ الإجازة أولاً');
       return false;
     }
     if (loadingSchedule) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
       setError('جاري تحميل جدول الدوام، يرجى الانتظار لحظة...');
       return false;
     }
     if (requestDate < todayStr) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'timing');
       setError('لا يمكن تقديم إجازة زمنية لتاريخ ماضٍ.');
       return false;
     }
     if (!scheduleEval.canRequest) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
       setError(scheduleEval.dayBlockedReason || 'لا يمكن تقديم إجازة زمنية في هذا اليوم حسب جدول دوامك.');
       return false;
     }
     if (isRosterSchedule && subtype === 'mid_shift') {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
       setError('لا يُسمح بالإجازة الزمنية في وسط الدوام للمناوبين. يرجى اختيار بداية الدوام أو نهاية الدوام.');
       return false;
     }
     if (isRosterSchedule && selectedBlock) {
       if (subtype === 'shift_start' && !selectedBlock.allowStart) {
+        blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
         setError(selectedBlock.startDisabledReason || 'لا يمكن أخذ زمنية بداية الدوام لأنها متصلة بمناوبة سابقة.');
         return false;
       }
       if (subtype === 'shift_end' && !selectedBlock.allowEnd) {
+        blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
         setError(selectedBlock.endDisabledReason || 'لا يمكن أخذ زمنية نهاية الدوام لهذه المناوبة.');
         return false;
       }
     }
 
     if (config.showLeaveTime && !leaveTime) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'required');
       setError('يرجى تحديد ساعة المغادرة');
       return false;
     }
     if (config.showReturnTime && !returnTime) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'required');
       setError('يرجى تحديد ساعة العودة');
       return false;
     }
@@ -609,9 +619,11 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       const fitsCurrent = isRangeWithinShift(effectiveLeaveTime, effectiveReturnTime, selectedBlock.start, selectedBlock.end);
       if (!fitsCurrent) {
         if (suggestedRosterShift) {
+          blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
           setError(`الوقت المحدد (${effectiveLeaveTime} إلى ${effectiveReturnTime}) يقع خارج حدود ${selectedBlock.label}، وينتمي إلى ${suggestedRosterShift.label}. يرجى التبديل إليه لتقديم الطلب.`);
           return false;
         } else {
+          blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
           setError(`الوقت المحدد (${effectiveLeaveTime} إلى ${effectiveReturnTime}) يقع خارج نطاق دوام ${selectedBlock.label}.`);
           return false;
         }
@@ -623,6 +635,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         const startMins = getRelativeMins(shiftStart, shiftStart, shiftEnd);
         const endMins = getRelativeMins(shiftEnd, shiftStart, shiftEnd);
         if (leaveMins < startMins || leaveMins >= endMins) {
+          blockedSubmission(user?.id, 'time_off', requestDate, 'timing');
           setError(`ساعة المغادرة (${leaveTime}) يجب أن تكون داخل وقت الدوام (${shiftStart} إلى ${shiftEnd})`);
           return false;
         }
@@ -632,6 +645,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         const startMins = getRelativeMins(effectiveLeaveTime, shiftStart, shiftEnd);
         const endMins = getRelativeMins(shiftEnd, shiftStart, shiftEnd);
         if (retMins <= startMins || retMins > endMins) {
+          blockedSubmission(user?.id, 'time_off', requestDate, 'timing');
           setError(`ساعة العودة (${returnTime}) يجب أن تكون داخل وقت الدوام وبعد ساعة المغادرة (${effectiveLeaveTime} إلى ${shiftEnd})`);
           return false;
         }
@@ -639,6 +653,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     }
 
     if (durationMinutes <= 0) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'timing');
       setError('ساعة العودة يجب أن تكون بعد ساعة المغادرة');
       return false;
     }
@@ -647,6 +662,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     if (requestDate === todayStr) {
       const nowMins = timeToMinutes(nowClock);
       if (leaveRelative <= nowMins) {
+        blockedSubmission(user?.id, 'time_off', requestDate, 'timing');
         setError(`الوقت الآن ${nowClock} — لا يمكن طلب إجازة زمنية لليوم تبدأ في وقت مضى أو متداخلة مع اللحظة الحالية.`);
         return false;
       }
@@ -655,6 +671,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
     // 5) قواعد شفت الخفر (20:00 إلى 08:00) — النصف الثاني (من 00:00 إلى 08:00) محظور بالكامل
     if (isRosterSchedule && selectedBlock?.includesNight) {
       if (subtype === 'shift_end') {
+        blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
         setError('في شفت الخفر، يُمنع منعاً باتاً طلب إجازة نهاية الدوام لأنها تنتهي ضمن النصف الثاني المحظور (00:00 إلى 08:00) حيث يعتبر الخفير حارساً للمقر الحكومي.');
         return false;
       }
@@ -663,6 +680,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         isForbiddenNightSecondHalf(effectiveLeaveTime, dutyWindows.nightEnd) ||
         isForbiddenNightSecondHalf(effectiveReturnTime, dutyWindows.nightEnd)
       ) {
+        blockedSubmission(user?.id, 'time_off', requestDate, 'schedule');
         setError(`في شفت الخفر، يُمنع منعاً باتاً طلب أي إجازة زمنية ضمن النصف الثاني (من 00:00 منتصف الليل حتى ${dutyWindows.nightEnd} صباحاً)؛ حيث يعتبر الخفير حارساً للمقر الحكومي بالإضافة لعمله الفني، ولا يُسمح له بمغادرة المقر لأي سبب كان.`);
         return false;
       }
@@ -670,22 +688,25 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
     // 6) إلزام الموظف المناوب بتحديد موظف بديل يغطي مكانه
     if (isRosterSchedule && !substitute) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'substitute');
       setError('يلزم تحديد موظف بديل للمناوب للتواجد في مقر العمل أثناء فترة الزمنية لحين عودة المناوب الأصيل.');
       return false;
     }
 
     if (!supervisorId) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'manager');
       setError('لم يتم تحديد مسؤولك المباشر في الهيكلية. راجع الإدارة.');
       return false;
     }
     setError(null);
     return true;
-  }, [subtype, leaveTime, returnTime, requestDate, loadingSchedule, scheduleEval, shiftStart, shiftEnd, durationMinutes, leaveRelative, supervisorId, todayStr, nowClock, effectiveLeaveTime, effectiveReturnTime, isRosterSchedule, selectedBlock, suggestedRosterShift, dutyWindows.nightEnd, substitute]);
+  }, [user?.id, subtype, leaveTime, returnTime, requestDate, loadingSchedule, scheduleEval, shiftStart, shiftEnd, durationMinutes, leaveRelative, supervisorId, todayStr, nowClock, effectiveLeaveTime, effectiveReturnTime, isRosterSchedule, selectedBlock, suggestedRosterShift, dutyWindows.nightEnd, substitute]);
 
   // ── Submit flow ───────────────────────────────────────────────────────────
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (user?.is_retired) {
+      blockedSubmission(user?.id, 'time_off', requestDate, 'restricted');
       toast.error('الحساب في وضع الأرشيف (محال للتقاعد) — لا يمكن تقديم طلبات إجازة زمنية جديدة');
       return;
     }
@@ -710,7 +731,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       let rpcResult: any;
       if (willConvert) {
         // التحويل الإجباري: إدراج مباشر كإجازة اعتيادية معتمدة + إشعارات للمسؤول/HR/الموظف
-        const { data, error: rpcError } = await supabase.rpc('submit_time_leave_auto_converted', {
+        const { data, error: rpcError } = await submitTracked(user?.id, 'time_off', requestDate, 'submit_time_leave_auto_converted', {
           p_leave_date: requestDate,
           p_reason: finalReason,
           p_supervisor_id: supervisorId,
@@ -723,7 +744,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         if (rpcError) throw rpcError;
         rpcResult = data;
       } else {
-        const { data, error: rpcError } = await supabase.rpc('submit_typed_leave_request', {
+        const { data, error: rpcError } = await submitTracked(user?.id, 'time_off', requestDate, 'submit_typed_leave_request', {
           p_leave_type: 'time_off',
           p_start_date: requestDate,
           p_end_date: requestDate,
@@ -883,7 +904,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-5" dir="rtl">
+      <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, 'time_off', requestDate)} onSubmit={handleSubmit} className="space-y-5" dir="rtl">
         {user?.is_retired && (
           <div className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-900 dark:text-amber-200 text-center space-y-2">
             <div className="font-bold text-sm flex items-center justify-center gap-2">

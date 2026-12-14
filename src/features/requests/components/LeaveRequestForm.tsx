@@ -1,3 +1,4 @@
+import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, AlertTriangle, CheckCircle, Clock, Edit2, Search, ChevronDown, ChevronUp, Printer, List, Network, UserCheck, Info } from 'lucide-react';
@@ -500,42 +501,51 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (user?.is_retired) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'restricted');
       setError('الحساب في وضع الأرشيف (محال للتقاعد) — لا يمكن تقديم طلبات إجازة جديدة.');
       return;
     }
     const isLongRegular = formData.leaveType === 'long_regular';
     if ((!isLongRegular && !formData.startDate) || !formData.reason) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'required');
       setError('يرجى تعبئة جميع الحقول المطلوبة بشكل صحيح.');
       return;
     }
     
     // Validate based on type
     if (['regular', 'long_regular', 'sick', 'long_sick'].includes(formData.leaveType) && formData.daysCount <= 0) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
       setError('يرجى إدخال عدد أيام صحيح.');
       return;
     }
     
     if (!isLongRegular && formData.startDate < today) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'timing');
       setError('لا يمكن أن يكون تاريخ بدء الإجازة في الماضي.');
       return;
     }
     if (formData.leaveType === 'regular' && formData.daysCount > 9) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
       setError('لا يمكن للإجازة الاعتيادية أن تتجاوز 9 أيام. للمدد الأطول، يرجى اختيار إجازة اعتيادية طويلة.');
       return;
     }
     if (formData.leaveType === 'long_regular' && formData.daysCount < 10) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
       setError('الإجازة الاعتيادية الطويلة تبدأ من 10 أيام فما فوق (من 1 إلى 9 أيام تُقدّم كإجازة اعتيادية).');
       return;
     }
     if (formData.leaveType === 'sick' && formData.daysCount > 21) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
       setError('الإجازة المرضية يجب أن لا تتجاوز 21 يوماً. للمدد الأطول اختر مرضية طويلة.');
       return;
     }
     if (formData.leaveType === 'long_sick' && formData.daysCount <= 21) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
       setError('الإجازة المرضية الطويلة يجب أن تتجاوز 21 يوماً.');
       return;
     }
     if ((formData.leaveType === 'dispatch' || formData.leaveType === 'duty') && !formData.destination) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'required');
       setError('يرجى إدخال الجهة أو المكان.');
       return;
     }
@@ -545,6 +555,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     if (!isLongRegular && !isRosterUser) {
       const startCheck = isProhibitedDay(formData.startDate);
       if (startCheck.prohibited) {
+        blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
         setError(`لا يجوز أن يصادف يوم البداية ${startCheck.reason}.`);
         return;
       }
@@ -552,6 +563,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       if (['regular', 'sick'].includes(formData.leaveType) && endDate) {
         const endCheck = isProhibitedDay(endDate);
         if (endCheck.prohibited) {
+          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
           setError(`لا يجوز أن ينتهي آخر يوم في الإجازة بيوم عطلة (${endCheck.reason}). يمكن أن تقع العطلة في منتصف الإجازة، أما نهايتها فيجب أن تكون في يوم دوام رسمي — يرجى تعديل عدد الأيام.`);
           return;
         }
@@ -568,6 +580,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       const isRest = daySchedule?.is_rest_day ?? !hasShifts;
 
       if (isRest) {
+        blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
         setError('لا يمكن تقديم إجازة اعتيادية في يوم تعويضية في جدول المناوبة.');
         return;
       }
@@ -575,10 +588,12 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       // 1. اعتراض حالة مسائي + خفر (حالة المستخدم الأساسية)
       if (isEvening && isNight && !isMorning) {
         if (formData.daysCount === 2 && selectedShiftOptionId !== 'night_only') {
+          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
           setError('تنبيه جدول المناوبة: لديك في هذا اليوم شفت (مسائي + خفر): فإما أن تكون الإجازة يوماً واحداً لتعفى من المسائي ويبقى شفت الخفر مطلوباً منك، أو يومين لتعفى من الخفر ويبقى المسائي مطلوباً منك، أو ثلاثة أيام لتشمل المسائي والخفر معاً وتعفى من الحضور لهذا اليوم بالكامل. يرجى تحديد الشفت المطلوب بدقة.');
           return;
         }
         if (formData.daysCount !== 1 && formData.daysCount !== 2 && formData.daysCount !== 3 && formData.daysCount <= 3) {
+          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
           setError('تنبيه: مجموع شفتات هذا اليوم (مسائي + خفر) يعادل 3 أيام كحد أقصى. يرجى اختيار 1 أو 2 أو 3 أيام.');
           return;
         }
@@ -587,6 +602,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       // 2. اعتراض شفت الخفر المنفرد
       if (isNight && !isMorning && !isEvening) {
         if (formData.daysCount === 1) {
+          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
           setError('تنبيه جدول المناوبة: شفت الخفر هو نوبة ممتدة تعادل يومين قانونيين (2 يوم) ولا تتجزأ إلى يوم واحد. يجب أن تكون الإجازة يومين (2) لإعفائك من شفت الخفر.');
           return;
         }
@@ -595,6 +611,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       // 3. اعتراض شفت صباحي أو مسائي منفرد
       if ((isMorning && !isEvening && !isNight) || (isEvening && !isMorning && !isNight)) {
         if (formData.daysCount > 1 && formData.leaveType === 'regular' && formData.daysCount <= 3) {
+          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
           setError(`تنبيه جدول المناوبة: يتضمن جدولك لهذا اليوم شفت (${isMorning ? 'صباحي' : 'مسائي'}) واحد فقط وزنه يوم إجازة واحد (1 يوم).`);
           return;
         }
@@ -602,6 +619,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     }
 
     if (!formData.supervisorId) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'manager');
       setError('يرجى اختيار المسؤول المباشر لإرسال الطلب إليه.');
       return;
     }
@@ -694,6 +712,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     }
 
     if (!substitute) {
+      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'substitute');
       setError('يرجى تحديد موظف بديل من نفس المحافظة ليقوم بتغطية واجبك أثناء التمتع بالإجازة.');
       return;
     }
@@ -726,7 +745,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       }
 
       // Use RPC function instead of direct insert
-      const { data, error: rpcError } = await supabase.rpc('submit_typed_leave_request', {
+      const { data, error: rpcError } = await submitTracked(user?.id, formData.leaveType, finalStartDate, 'submit_typed_leave_request', {
         p_leave_type: formData.leaveType,
         p_start_date: finalStartDate,
         p_end_date: finalEndDate,
@@ -994,7 +1013,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, formData.leaveType, formData.startDate)} onSubmit={handleSubmit} className="space-y-5">
             {user?.is_retired && (
               <div className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-900 dark:text-amber-200 text-center space-y-2">
                 <div className="font-bold text-sm flex items-center justify-center gap-2">

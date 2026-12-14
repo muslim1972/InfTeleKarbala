@@ -1,3 +1,4 @@
+import { invalidSubmission, blockedSubmission } from '../submissionAudit';
 /**
  * CompensatoryRequestCard.tsx
  * بطاقة «نموذج طلب تعويضية» القابلة للطي داخل قسم الإجازات الاعتيادية (أقل من 9 أيام)
@@ -54,6 +55,7 @@ export const CompensatoryRequestCard: React.FC<CompensatoryRequestCardProps> = (
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ruleCheck.valid) {
+      blockedSubmission(userId, 'compensation', compDate, 'duration');
       toast.error(ruleCheck.message || 'الفرق يتجاوز 30 يوماً');
       return;
     }
@@ -61,6 +63,7 @@ export const CompensatoryRequestCard: React.FC<CompensatoryRequestCardProps> = (
     setSubmitting(true);
     try {
       await compensatoryService.requestCompensatoryDay({
+        userId,
         compensatoryDate: compDate,
         compensatedWorkDate: workDate,
         reason
@@ -101,7 +104,7 @@ export const CompensatoryRequestCard: React.FC<CompensatoryRequestCardProps> = (
 
       {expanded && (
         <div className="px-5 pb-5 pt-2 border-t border-teal-100 dark:border-slate-700/60 space-y-4 animate-in slide-in-from-top-3 duration-200">
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, userId, 'compensation', compDate)} onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5 flex items-center gap-1.5">

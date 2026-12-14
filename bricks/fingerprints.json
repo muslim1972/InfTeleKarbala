@@ -1,5 +1,5 @@
 {
- "created": "2026-12-14T15:52:34.141Z",
+ "created": "2026-12-14T16:26:24.288Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "09c8299f846784f178e38b702971f1da741911c531d21f025431774ff8ba51b6"
+   "sha": "dcd84a7a422b82195810f06be62f18c3d8ca2ae067cef979f155db4d9dbfb3a0"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -92,7 +92,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "970a722652421c89b44404d090ef7011640981e1c6a5b32efdc40808299cab0f"
+   "sha": "82031a8933860d0a0e0bac99ea391dc20a22b10ced4edef561c9c7b489041686"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -248,7 +248,7 @@
   },
   "src/components/admin/dashboard/EmployeeAudit.tsx": {
    "brick": "FE-HR-01",
-   "sha": "7e3a08a78cc8c610c4b8e3eac79b6cc03c4facd6e6ac9e09fb82d292e2fc2355"
+   "sha": "68142decb253e7bf135595b30a8335fc995b0a89dfdbeb76042a3db74b8cd77c"
   },
   "src/components/admin/dashboard/EmployeesManagementHub.tsx": {
    "brick": "FE-HR-01",
@@ -848,7 +848,7 @@
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "5734fc28149cf31aaedcefb0902f58917622ee472a46b3635611364b1674dbbc"
+   "sha": "e8b63b71cbe204732c7f7860c1dee980eed68ca47b8f32778cd38a53ad0e7f2c"
   },
   "src/features/attendance/services/geofenceService.ts": {
    "brick": "FE-ATT-01",
@@ -1196,11 +1196,11 @@
   },
   "src/features/requests/components/CompensatoryRequestCard.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "6126aa48f58ee8f92b9e6e94a30779d4eb77680a3868e438eed5a39811fe30ca"
+   "sha": "16c04c5f3859ffdac6fe0444688f2ff4cc48851488c668fc03cb64f59cb17bf1"
   },
   "src/features/requests/components/DutyRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "db5ee0720bc52b12568c105b706805a1813edddf3f19e2fd999bee1b31e4076c"
+   "sha": "65ebd193322030030dcb419ec182326c00c5c25bfe01c03becb4d49e08116130"
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
@@ -1224,7 +1224,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "df3bb3f7173d4c4d471acb81e04bda34cf7522920f50c8a3eb8ae93c543fc3fe"
+   "sha": "f35e324d93ae0ede315e8c38e703317951d959ac9432f7dcd8626e22cf8215e6"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",
@@ -1240,7 +1240,7 @@
   },
   "src/features/requests/components/MovementRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "89ae6b466a415dd7f2d671f2726a24f765e2e4338225951b1981e69fdfacba65"
+   "sha": "a6f306b890bfe8598346de69fa6d5f546935f49ce856629daf26678784ddffc4"
   },
   "src/features/requests/components/RequestsTabContent.tsx": {
    "brick": "FE-LEV-01",
@@ -1248,7 +1248,7 @@
   },
   "src/features/requests/components/ServiceContinuityRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "ae5caf9c8db85d3e373dfd8fad5070e1ad0792c1d5b0e613d6ede4c773105bc7"
+   "sha": "5f2fb8126e89e7fa84c1ac7860d74913d91184a4d05b0f40936def2142c9f6df"
   },
   "src/features/requests/components/SubstituteSelector.tsx": {
    "brick": "FE-LEV-01",
@@ -1264,7 +1264,7 @@
   },
   "src/features/requests/components/TimeOffRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "3585aa837cc1c6f6641ddc53118c1097e83006e550780b888fde9c18fa83f8ab"
+   "sha": "7570d0fe15f042ecb6a31efaa569331548e473e1dd10f599480154cd73f75e8d"
   },
   "src/features/requests/components/requestTypes.ts": {
    "brick": "FE-LEV-01",
@@ -1273,6 +1273,10 @@
   "src/features/requests/pages/LeaveRequestPage.tsx": {
    "brick": "FE-LEV-01",
    "sha": "296b62f672dcd92b36600a776a69d5c302ed7261faabfd97272930cd4dbe3012"
+  },
+  "src/features/requests/submissionAudit.ts": {
+   "brick": "FE-LEV-01",
+   "sha": "d43d847c27ba17ef68d7d4aeb4c3b82d7b3d202fb60f66224a25e20f32865ac9"
   },
   "src/features/requests/utils/rosterTimeOffRules.ts": {
    "brick": "FE-LEV-01",
@@ -2169,6 +2173,10 @@
   "supabase/migrations/20261214140000_developer_employee_audit.sql": {
    "brick": "BE-MIG-01",
    "sha": "051c70a7b434a23b4508035707a633bc1f6410bf1ac84dbf47d9d6b93df204e2"
+  },
+  "supabase/migrations/20261214193000_request_attempts.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "77e7a4b3b786fffcf49e58eb9449cad997025c57df716170dc509374c52b0e38"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -1,3 +1,4 @@
+import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Send,
@@ -209,10 +210,12 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     if (!destinationEntity.trim()) {
+      blockedSubmission(user?.id, 'continuity', null, 'required');
       toast.error('يرجى تحديد الجهة المعنون إليها الكتاب');
       return;
     }
     if (!notes.trim()) {
+      blockedSubmission(user?.id, 'continuity', null, 'required');
       toast.error('يجب وضع غرض للكتاب');
       return;
     }
@@ -226,11 +229,13 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
     }
 
     if (!destinationEntity.trim()) {
+      blockedSubmission(user?.id, 'continuity', null, 'required');
       toast.error('يرجى تحديد الجهة المعنون إليها الكتاب');
       return;
     }
 
     if (!notes.trim()) {
+      blockedSubmission(user?.id, 'continuity', null, 'required');
       toast.error('يجب وضع غرض للكتاب');
       setShowConfirmModal(false);
       return;
@@ -241,7 +246,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
 
     try {
       // Execute atomic RPC call
-      const { data: rpcData, error: rpcError } = await supabase.rpc('submit_service_continuity_request', {
+      const { data: rpcData, error: rpcError } = await submitTracked(user?.id, 'continuity', null, 'submit_service_continuity_request', {
         p_destination_entity: chosenEntity,
         p_include_nominal_salary: includeSalaryDetails,
         p_include_total_salary: includeSalaryDetails,
@@ -358,7 +363,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* ── Main Form Card ── */}
       <div className="bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm overflow-hidden">
-        <form onSubmit={handleOpenConfirm} className="p-5 sm:p-6 space-y-5">
+        <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, 'continuity')} onSubmit={handleOpenConfirm} className="p-5 sm:p-6 space-y-5">
           {/* ── Destination Entity Input with Interactive Auto-filtering Dropdown ── */}
           <div className="space-y-2 relative" ref={dropdownRef}>
             <label className="block text-sm font-bold text-slate-800 dark:text-slate-100">

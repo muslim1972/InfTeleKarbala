@@ -1,3 +1,4 @@
+import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect } from 'react';
 import { Upload, X, CheckCircle, AlertCircle, FileText, Loader2, Calendar, Hash, Image as ImageIcon } from 'lucide-react';
@@ -120,13 +121,14 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
     setError(null);
 
     if (!effectiveDate) {
+      blockedSubmission(user?.id, movementType, effectiveDate, 'required');
       setError(`يرجى تحديد ${dateFieldLabel}`);
       return;
     }
 
     setSubmitting(true);
     try {
-      const { data, error: rpcErr } = await supabase.rpc('submit_hr_movement_request', {
+      const { data, error: rpcErr } = await submitTracked(user?.id, movementType, effectiveDate, 'submit_hr_movement_request', {
         p_movement_type: movementType,
         p_effective_date: effectiveDate,
         p_leave_order_number: leaveOrderNumber.trim() || null,
@@ -202,7 +204,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-5 space-y-5">
+      <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, movementType, effectiveDate)} onSubmit={handleSubmit} className="p-5 space-y-5">
         {linkedLeaveInfo && (
           <div className={`p-4 rounded-xl border text-sm sm:text-base font-bold flex items-center justify-between ${
             isDisengagement && linkedLeaveInfo.has_disengagement

@@ -1,3 +1,4 @@
+import { monitorSubmissions } from './features/requests/submissionAudit';
 /**
  * App.tsx
  */
@@ -55,6 +56,7 @@ interface AppContentProps {
 
 const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
   const { user, loading, logout } = useAuth();
+  useEffect(() => monitorSubmissions(user?.id, user?.governorate), [user?.id, user?.governorate]);
   const { activeGovernorate, setActiveGovernorate } = useGovernorate();
   const location = useLocation();
 

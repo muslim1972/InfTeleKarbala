@@ -1,3 +1,4 @@
+import { submitTracked } from '../../requests/submissionAudit';
 /**
  * compensatoryService.ts
  * خدمة إدارة أيام التعويضيات المعتمدة وطلباتها (للموظف الصباحي والمناوب)
@@ -50,6 +51,7 @@ export function validateCompensatory30DayRule(
 export const compensatoryService = {
   /** تقديم طلب تعويضية من قبل الموظف إلى المسؤول المباشر */
   async requestCompensatoryDay(params: {
+    userId?: string;
     compensatoryDate: string;
     compensatedWorkDate: string;
     reason?: string;
@@ -57,7 +59,7 @@ export const compensatoryService = {
     const check = validateCompensatory30DayRule(params.compensatoryDate, params.compensatedWorkDate);
     if (!check.valid) throw new Error(check.message);
 
-    const { data, error } = await supabase.rpc('request_compensatory_day', {
+    const { data, error } = await submitTracked(params.userId, 'compensation', params.compensatoryDate, 'request_compensatory_day', {
       p_compensatory_date: params.compensatoryDate,
       p_compensated_work_date: params.compensatedWorkDate,
       p_reason: params.reason?.trim() || 'عن دوام إضافي'
