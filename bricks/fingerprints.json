@@ -1,5 +1,5 @@
 {
- "created": "2026-12-14T09:16:32.500Z",
+ "created": "2026-12-14T15:52:34.141Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "c52eff91df69e8c58fb6d042737b7d3adaa9d1fd19d6cc2dc484f247ff948741"
+   "sha": "09c8299f846784f178e38b702971f1da741911c531d21f025431774ff8ba51b6"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -246,9 +246,13 @@
    "brick": "FE-HR-01",
    "sha": "1b636b6276e0fe07a252bf03ee1074f05515d879453a432836be64c4641bd170"
   },
+  "src/components/admin/dashboard/EmployeeAudit.tsx": {
+   "brick": "FE-HR-01",
+   "sha": "7e3a08a78cc8c610c4b8e3eac79b6cc03c4facd6e6ac9e09fb82d292e2fc2355"
+  },
   "src/components/admin/dashboard/EmployeesManagementHub.tsx": {
    "brick": "FE-HR-01",
-   "sha": "a445dd5e462d03fadd146f855f42c3919f7f9ddeec8730ffba22400d1cf8a546"
+   "sha": "39aa03e4979c992c4796f0901c6240c27192c1cb87e92a29c1eea427bf9f3fa5"
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
@@ -2161,6 +2165,10 @@
   "supabase/migrations/20261214114500_supervisor_recovery_enrollment.sql": {
    "brick": "BE-MIG-01",
    "sha": "9c4bbb18132a68ccf6ced3b249cb0bab3d6e33d4fbe67921f872ca449a151774"
+  },
+  "supabase/migrations/20261214140000_developer_employee_audit.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "051c70a7b434a23b4508035707a633bc1f6410bf1ac84dbf47d9d6b93df204e2"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

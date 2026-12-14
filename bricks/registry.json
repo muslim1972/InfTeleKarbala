@@ -368,6 +368,7 @@
         "password_request_guard",
         "invalidate_password_assessment",
         "security_stats",
+        "developer_employee_audit",
         "account_followup",
         "track_password_change"
       ],
@@ -382,6 +383,7 @@
         "recovery_enrollment_required",
         "staff_recovery_requests",
         "account_events",
+        "employee_audit_access",
         "password_assessments",
         "password_rollout_sessions"
       ],

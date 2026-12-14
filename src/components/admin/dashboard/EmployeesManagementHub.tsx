@@ -1,4 +1,6 @@
+import { EmployeeAudit } from "./EmployeeAudit";
 import { useState, useRef, useEffect } from "react";
+import { useGovernorate } from "../../../context/GovernorateContext";
 import { useAuth } from "../../../context/AuthContext";
 import { useTheme } from "../../../context/ThemeContext";
 import { useEmployeeManager } from "../../../hooks/useEmployeeManager";
@@ -42,6 +44,10 @@ export const EmployeesManagementHub = () => {
 
     const { isHistorical, historicalSnapshot, exitHistoricalView } = useSnapshots();
 
+    const { activeGovernorate } = useGovernorate();
+    const [audit,setAudit] = useState(false);
+    const canAudit = currentUser?.admin_role === "developer" && currentUser.role === "admin" && !isHistorical;
+    const auditing = canAudit && audit && !!selectedEmployee;
     const [activeManageSubTab, setActiveManageSubTab] = useState<'main_info' | 'allowances_deductions' | 'admin_records'>('main_info');
     const [openRecordSection, setOpenRecordSection] = useState<string | null>(null);
 
@@ -53,10 +59,10 @@ export const EmployeesManagementHub = () => {
 
     // تحديث السجلات الإدارية عند التبديل لتبويبة السجلات
     useEffect(() => {
-        if (selectedEmployee && activeManageSubTab === 'admin_records') {
+        if (selectedEmployee && !auditing && activeManageSubTab === 'admin_records') {
             fetchAdminRecords();
         }
-    }, [selectedEmployee?.id, selectedAdminYear, activeManageSubTab]);
+    }, [selectedEmployee?.id, selectedAdminYear, activeManageSubTab, auditing]);
 
     // الاستماع لحدث اختيار الموظف من زر البحث العائم (المكبرة)
     useEffect(() => {
@@ -110,13 +116,13 @@ export const EmployeesManagementHub = () => {
                 {selectedEmployee && (
                     <div className="mt-3 pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-2">
                         {/* أزرار التبويبات الداخلية */}
-                        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border/40 text-xs font-bold">
+                        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border/40 text-xs font-bold">
                             <button
                                 type="button"
-                                onClick={() => setActiveManageSubTab('main_info')}
+                                onClick={() => { setAudit(false); setActiveManageSubTab('main_info'); }}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all",
-                                    activeManageSubTab === 'main_info'
+                                    !auditing && activeManageSubTab === 'main_info'
                                         ? "bg-teal-600 text-white shadow-sm"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
@@ -127,10 +133,10 @@ export const EmployeesManagementHub = () => {
 
                             <button
                                 type="button"
-                                onClick={() => setActiveManageSubTab('allowances_deductions')}
+                                onClick={() => { setAudit(false); setActiveManageSubTab('allowances_deductions'); }}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all",
-                                    activeManageSubTab === 'allowances_deductions'
+                                    !auditing && activeManageSubTab === 'allowances_deductions'
                                         ? "bg-emerald-600 text-white shadow-sm"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
@@ -141,10 +147,10 @@ export const EmployeesManagementHub = () => {
 
                             <button
                                 type="button"
-                                onClick={() => setActiveManageSubTab('admin_records')}
+                                onClick={() => { setAudit(false); setActiveManageSubTab('admin_records'); }}
                                 className={cn(
                                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all",
-                                    activeManageSubTab === 'admin_records'
+                                    !auditing && activeManageSubTab === 'admin_records'
                                         ? "bg-blue-600 text-white shadow-sm"
                                         : "text-muted-foreground hover:text-foreground"
                                 )}
@@ -152,6 +158,10 @@ export const EmployeesManagementHub = () => {
                                 <FileText className="w-3.5 h-3.5" />
                                 <span>إدارة السجلات</span>
                             </button>
+                            {canAudit && <button type="button" aria-pressed={auditing} onClick={()=>setAudit(true)}
+                                className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-lg",auditing ? "bg-indigo-700 text-white" : "text-muted-foreground hover:text-foreground")}>
+                                <Search size={14}/>تدقيق الموظف
+                            </button>}
                         </div>
 
                         {/* أزرار الحفظ وإلغاء التحديد */}
@@ -172,7 +182,7 @@ export const EmployeesManagementHub = () => {
                                         <span>العودة للحالي</span>
                                     </Button>
                                 </div>
-                            ) : (
+                            ) : auditing ? null : (
                                 <Button
                                     size="sm"
                                     onClick={handleUpdateEmployee}
@@ -200,7 +210,7 @@ export const EmployeesManagementHub = () => {
             </div>
 
             {/* محتوى إدارة الموظفين والأدوات المدمجة */}
-            <TabManageEmployees
+            {auditing && selectedEmployee ? <EmployeeAudit key={[currentUser?.id,activeGovernorate,selectedEmployee.id].join(":")} governorate={activeGovernorate} employee={selectedEmployee.id} name={selectedEmployee.full_name}/> : <TabManageEmployees
                 selectedEmployee={selectedEmployee}
                 setSelectedEmployee={setSelectedEmployee}
                 detailsRef={detailsRef}
@@ -245,7 +255,7 @@ export const EmployeesManagementHub = () => {
                 formData={formData}
                 setFormData={setFormData}
                 handleSaveEmployee={handleSaveEmployee}
-            />
+            />}
 
             {/* نوافذ إجازة الـ 5 سنوات */}
             <FiveYearLeaveDetailsModal
