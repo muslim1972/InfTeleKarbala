@@ -118,7 +118,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
             setVerifyCode('');
             await loadFactors();
         } catch (err: any) {
-            toast.error(err?.message || 'الرمز غير صحيح، يرجى المحاولة مجدداً');
+            toast.error('تعذّر تأكيد التفعيل. تأكد من اتصالك ومن ضبط وقت الهاتف تلقائياً، ثم أدخل أحدث رمز من التطبيق.');
         } finally {
             setActionLoading(false);
         }
@@ -230,7 +230,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
                     isLight ? 'bg-white border-slate-200' : 'bg-black/30 border-white/10'
                 }`}>
                     <p className={`text-xs font-bold text-center ${isLight ? 'text-slate-700' : 'text-white/80'}`}>
-                        1. امسح رمز QR بتطبيق المصادقة أو انسخ المفتاح السري يدوياً:
+                        1. افتح Google Authenticator واضغط (+). اختر «مسح رمز QR» إذا كانت هذه الشاشة على جهاز آخر، أو «إدخال مفتاح الإعداد» على الهاتف نفسه. الصق المفتاح أدناه واختر «استناداً إلى الوقت». لا تشارك الرمز أو المفتاح مع أحد.
                     </p>
                     <div className="flex justify-center">
                         <div className="bg-white p-3 rounded-2xl shadow-lg border border-slate-200">
@@ -240,7 +240,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
                     <div className={`flex items-center gap-2 border rounded-xl px-3 py-2 ${
                         isLight ? 'bg-slate-50 border-slate-200' : 'bg-black/40 border-white/10'
                     }`}>
-                        <code className={`text-xs font-mono flex-1 truncate text-center ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`} dir="ltr">
+                        <code className={`text-xs font-mono min-w-0 flex-1 break-all select-all text-center ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`} dir="ltr">
                             {enrollData.secret}
                         </code>
                         <button

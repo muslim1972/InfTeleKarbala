@@ -8,7 +8,7 @@ const feedback: Record<string,string> = {
   routed:'الطلب موجّه إلى مسؤول آخر وفق التبعية الإدارية الحالية.',
   replaced:'هذا الإشعار قديم. افتح أحدث طلب لهذا الموظف.',
   expired:'انتهت المهلة. على الموظف تقديم طلب جديد من شاشة الدخول.',
-  protected:'يتطلب هذا الحساب مراجعة إدارة النظام للتحقق من الهوية.',
+  protected:'الحساب غير متاح للاسترداد حالياً. راجع حالة الحساب مع إدارة النظام.',
   changed:'تغيّرت كلمة المرور بعد تقديم الطلب. يلزم طلب جديد عند الحاجة.',
   issued:'صدرت كلمة مؤقتة بالفعل. لا يمكن عرضها أو إصدار أخرى من هذا الطلب.',
 };
@@ -84,7 +84,7 @@ export function IssueRecoveryCode({ employee, name, request, close, refresh }: P
         <h3 className="font-bold">استرداد كلمة المرور · {person}</h3>
         {!state && !message && <p>جارٍ التحقق من الطلب…</p>}
         {state==='ready' && <>
-          <p>عند التوليد تتوقف كلمة المرور القديمة وتُنهى الجلسات. سلّم الكلمة المؤقتة للموظف مباشرة خلال 15 دقيقة.</p>
+          <p>عند التوليد تتوقف كلمة المرور القديمة وتُنهى الجلسات. سلّم الكلمة المؤقتة للموظف مباشرة خلال 15 دقيقة. يتولى صاحب الحساب وحده إعداد المصادقة على هاتفه.</p>
           <label className="flex items-center gap-2 text-right text-sm"><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>تحققت من هويته شخصياً أو باتصال مستقل موثوق.</label>
           <button type="button" disabled={!verified || busy} className="w-full rounded-xl bg-emerald-700 text-white p-3 disabled:opacity-50" onClick={issue}>{busy?'جارٍ التوليد…':'توليد كلمة مرور مؤقتة'}</button>
         </>}

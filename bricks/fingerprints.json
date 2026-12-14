@@ -1,5 +1,5 @@
 {
- "created": "2026-12-14T07:58:53.692Z",
+ "created": "2026-12-14T09:16:32.500Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "5e8bdc8be0d2b2c9d78d15ce3ba234301c16639af477cfbeb709211d4e53569d"
+   "sha": "c52eff91df69e8c58fb6d042737b7d3adaa9d1fd19d6cc2dc484f247ff948741"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -312,7 +312,7 @@
   },
   "src/components/auth/IssueRecoveryCode.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "39120091769ce7f2639435b0c2bb052d62c640207ca2577d4f3dacf6ff505ace"
+   "sha": "32420ff5d913fb198410e13c701f9648983afca8f3019bece07a0fbb006fcfe6"
   },
   "src/components/auth/PasswordGate.tsx": {
    "brick": "FE-CORE-02",
@@ -320,7 +320,7 @@
   },
   "src/components/auth/SupervisorMfaNotice.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "ece9bf5f90d8c07a491cc0cddc8718690f6f9a8cd660850bd9f1cc556c2b8c23"
+   "sha": "e0b7d7606a0164a4ce05d1ecba8f5f52daa2d9884142f10feba3031fff46da4f"
   },
   "src/components/auth/supervision.ts": {
    "brick": "FE-CORE-02",
@@ -464,7 +464,7 @@
   },
   "src/components/features/MfaSettingsCard.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "3a86f2484c96d33afd358940e5571d8b954f7033a74fba947aa11f0c36e8e19d"
+   "sha": "9413ba921eb3a4bdff863c350c285965883dcd6ff7b57b228d084f2946a98c5a"
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
@@ -2157,6 +2157,10 @@
   "supabase/migrations/20261214110000_unified_account_recovery.sql": {
    "brick": "BE-MIG-01",
    "sha": "0ab91929af50f842fefe79800786459f20964cd7c5429643c91c5bef73bdd6e3"
+  },
+  "supabase/migrations/20261214114500_supervisor_recovery_enrollment.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "9c4bbb18132a68ccf6ced3b249cb0bab3d6e33d4fbe67921f872ca449a151774"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
