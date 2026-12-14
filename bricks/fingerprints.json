@@ -1,5 +1,5 @@
 {
- "created": "2026-12-14T17:10:14.018Z",
+ "created": "2026-12-14T22:46:49.842Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "dcd84a7a422b82195810f06be62f18c3d8ca2ae067cef979f155db4d9dbfb3a0"
+   "sha": "c60e5dd63735b30ce033d80c15b1e1a05e408499b5467ddd50685c28669e6be6"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -232,7 +232,7 @@
   },
   "src/components/admin/dashboard/AccountFollowup.tsx": {
    "brick": "FE-HR-01",
-   "sha": "e6fc7eb6d0569472152337db26a33d702799ed1046e3371462051907eff048b8"
+   "sha": "44b0862581356601e935e29ad0d001b3c6d56113b49f0690d57c71feaa350ba6"
   },
   "src/components/admin/dashboard/ActiveVisitorsModal.tsx": {
    "brick": "FE-HR-01",
@@ -250,9 +250,13 @@
    "brick": "FE-HR-01",
    "sha": "e48dddbc05575b9ccac559244ddb5fd884500a3fa0ac1d2b875d0003d2aa69db"
   },
+  "src/components/admin/dashboard/EmployeeTabStrip.tsx": {
+   "brick": "FE-HR-01",
+   "sha": "0c315c16475ac64569c29e101882bb8be92721b183d1ae5d27c2ca1333139f12"
+  },
   "src/components/admin/dashboard/EmployeesManagementHub.tsx": {
    "brick": "FE-HR-01",
-   "sha": "ea14e2d31757adaa4da491b0a58f0c5b48f4810961d99b0ade22e2cd27480dfd"
+   "sha": "2144ee39b90bdcc8528c9fb720d45c149e4903374f77568288b62fcc344fa1bc"
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
@@ -272,7 +276,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "0426238824c5da2b08e78ca7a8ac92e43728914f23d400eaa282581d258d7b55"
+   "sha": "322f64f033e314168112468781d0cd45d782815bb1a38f9bd00e0ffc07e41838"
   },
   "src/components/admin/dashboard/securityReport.ts": {
    "brick": "FE-HR-01",
@@ -560,7 +564,7 @@
   },
   "src/components/shared/EmployeeSearch.tsx": {
    "brick": "FE-UI-01",
-   "sha": "3c90d628511331e32cb121993ec63fbf941fac5a6b518dd8008ea309d2d3b2d4"
+   "sha": "2c757906b5fe5a99410360b09c69ff8f027d75ab62035eff9faa9f76c4012809"
   },
   "src/components/snapshots/SnapshotBrowser.tsx": {
    "brick": "FE-FIN-01",
@@ -1136,11 +1140,15 @@
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "afd96b17a7ba14fac9f48da8ddedf4b6c6373fa6e30f3db35b071778f941ef78"
+   "sha": "3bbc14193d86d04bc772423d0da3930b6bb8971948af1d3c959623c9438123ed"
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",
    "sha": "5fb7aaa001cf4adb86b56cadcec9d395fd2e4b95b36143a4d82cc1631fc48ec0"
+  },
+  "src/features/kiosk/KioskGuestManager.tsx": {
+   "brick": "FE-ATT-02",
+   "sha": "bc8f169e16b86767e8afa28d7b4387cda38ae1a10c506cdbab673e630f8d4e0a"
   },
   "src/features/kiosk/KioskPage.tsx": {
    "brick": "FE-ATT-02",
@@ -1148,7 +1156,7 @@
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "72359a3f748a8f9b4b49d7c5118f4b0fa7c55106396816ee4b73a49ed46ee592"
+   "sha": "11f99427bb487cf503973b50287e584b72e1220598b587d6387853563e986f8e"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",
@@ -1200,7 +1208,7 @@
   },
   "src/features/requests/components/DutyRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "65ebd193322030030dcb419ec182326c00c5c25bfe01c03becb4d49e08116130"
+   "sha": "bc6e621ad8a8fe88f0661a2c9f4d709ba5d3d2acfaa06f56b01d86f41741782c"
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
@@ -1224,7 +1232,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "f35e324d93ae0ede315e8c38e703317951d959ac9432f7dcd8626e22cf8215e6"
+   "sha": "79f402d59b000acd8b489d12d1b16dfc95bcef796e29ccefc6bf0d6b9266ca46"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",
@@ -1264,11 +1272,15 @@
   },
   "src/features/requests/components/TimeOffRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "7570d0fe15f042ecb6a31efaa569331548e473e1dd10f599480154cd73f75e8d"
+   "sha": "4281e132df67d805f1c0b1b0ae165a2eaa96a1455c8262c4f634910f55038e6e"
   },
   "src/features/requests/components/requestTypes.ts": {
    "brick": "FE-LEV-01",
    "sha": "9d3e3aad97e338f43678e49a751f4227c125febc0f1458b5dc8916942b672f07"
+  },
+  "src/features/requests/notifyRequestRecipients.ts": {
+   "brick": "FE-LEV-01",
+   "sha": "84b95876dffaf891c0487cde20b834cd6f362297a7281126016adfe1b0f3231c"
   },
   "src/features/requests/pages/LeaveRequestPage.tsx": {
    "brick": "FE-LEV-01",
@@ -2181,6 +2193,14 @@
   "supabase/migrations/20261214201000_general_employee_audit.sql": {
    "brick": "BE-MIG-01",
    "sha": "fba69137a483b574a15810ddcce47559937b874dbb789ccc01f83c3ac4bfa96a"
+  },
+  "supabase/migrations/20261214210000_request_push_and_followup.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "2b7e05b48bae372a6acba2c9d7d18be95b2993e247172968d07a8737330b6808"
+  },
+  "supabase/migrations/20261215014500_kiosk_guest_employees.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "12b62146bafaec45eb133f84cb195faccf278f23e9ef29875868efbde85b193b"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

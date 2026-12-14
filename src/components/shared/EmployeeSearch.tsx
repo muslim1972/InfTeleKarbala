@@ -202,6 +202,7 @@ export function EmployeeSearch({
                                 if (onChange) onChange('');
                                 setShow(false);
                             }}
+                            aria-label="مسح البحث"
                             className={cn("p-1 hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors", labelClr)}
                         >
                             <X className="w-4 h-4" />

@@ -66,6 +66,7 @@ export interface KioskEmployee {
   unit_text: string | null;
   governorate: string | null;
   assigned_location_ids: string[];
+  is_device_guest?: boolean;
   schedule_name: string | null;
   today_start: string | null;  // 'HH:MM:SS'
   today_end: string | null;
@@ -233,6 +234,9 @@ export const verifyEmployeeLocationBinding = (
   emp: KioskEmployee,
   deviceLocations: KioskLocation[]
 ): { allowed: boolean; reason?: string } => {
+  if (emp.is_device_guest === true) {
+    return { allowed: true };
+  }
   const assigned = emp.assigned_location_ids || [];
   if (assigned.length === 0) {
     return {

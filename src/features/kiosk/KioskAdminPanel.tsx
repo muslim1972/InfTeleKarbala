@@ -17,6 +17,12 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { workLocationService } from '../attendance/services/workLocationService';
 import { useGovernorate } from '../../context/GovernorateContext';
+import {
+  KioskGuestTriggerButton,
+  KioskGuestInlinePanel,
+  KioskGuestBadgesRow,
+  type KioskGuestItem,
+} from './KioskGuestManager';
 
 interface KioskLocationRef {
   id: string;
@@ -28,6 +34,7 @@ interface KioskDevice {
   name: string;
   activation_code: string;
   locations: KioskLocationRef[];
+  guests?: KioskGuestItem[];
   governorate?: string;
   activated_by_supervisor_name?: string | null;
   activated_at?: string | null;
@@ -51,6 +58,7 @@ export const KioskAdminPanel = () => {
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
   const [newPassword, setNewPassword] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [openGuestDeviceId, setOpenGuestDeviceId] = useState<string | null>(null);
 
   const toggleLocation = (id: string) => {
     setSelectedLocationIds(prev =>
@@ -298,23 +306,48 @@ export const KioskAdminPanel = () => {
               className="border border-slate-200 dark:border-slate-700/80 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900/40 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
             >
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="font-black text-sm text-slate-900 dark:text-white">{device.name}</span>
-                  <span
-                    className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
-                      device.is_active
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
-                        : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-300 dark:border-rose-800'
-                    }`}
-                  >
-                    {device.is_active ? 'نشط' : 'موقوف'}
-                  </span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-black text-sm text-slate-900 dark:text-white">{device.name}</span>
+                    <span
+                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                        device.is_active
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
+                          : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-300 dark:border-rose-800'
+                      }`}
+                    >
+                      {device.is_active ? 'نشط' : 'موقوف'}
+                    </span>
+                  </div>
+
+                  <KioskGuestTriggerButton
+                    isOpen={openGuestDeviceId === device.id}
+                    guestsCount={(device.guests || []).length}
+                    onToggle={() =>
+                      setOpenGuestDeviceId((prev) => (prev === device.id ? null : device.id))
+                    }
+                  />
                 </div>
+
+                {openGuestDeviceId === device.id && (
+                  <KioskGuestInlinePanel
+                    deviceId={device.id}
+                    deviceName={device.name}
+                    onClose={() => setOpenGuestDeviceId(null)}
+                    onAdded={loadAll}
+                  />
+                )}
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-1.5 flex-wrap">
                   <MapPin size={13} className="shrink-0 text-emerald-500" />
                   <span>{(device.locations || []).map(loc => loc.name).join(' / ') || 'بلا مواقع محددة'}</span>
                 </div>
+
+                <KioskGuestBadgesRow
+                  deviceId={device.id}
+                  guests={device.guests || []}
+                  onChanged={loadAll}
+                />
 
                 {device.activated_by_supervisor_name && (
                   <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mt-1 flex items-center gap-1.5">

@@ -23,7 +23,7 @@ import {
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { notifyRequestRecipients } from '../notifyRequestRecipients';
 import { DateInput } from '../../../components/ui/DateInput';
 import { SubstituteSelector, type SubstituteEmployee } from './SubstituteSelector';
 import { baghdadDateStr } from '../../../lib/attendanceHelpers';
@@ -574,36 +574,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
         return next;
       });
 
-      // إشعار دفع فوري للبديل إن اختير، أو للمسؤول المباشر
-      try {
-        if (substitute) {
-          const { data: subProfile } = await supabase
-            .from('available_profiles')
-            .select('push_token')
-            .eq('id', substitute.id)
-            .single();
-          if (subProfile?.push_token) {
-            await sendPushNotification(
-              subProfile.push_token,
-              `زميلك (${user.full_name || 'موظف'}) يطلب تكليفك كبديل لتنفيذ واجب رسمي (${subtypeLabel}) إلى (${cleanDest}) بتاريخ ${dutyExecutionDate}`,
-              { title: 'طلب تغطية واجب رسمي' }
-            );
-          }
-        } else {
-          const { data: supProfile } = await supabase
-            .from('available_profiles')
-            .select('push_token')
-            .eq('id', supervisorId)
-            .single();
-          if (supProfile?.push_token) {
-            await sendPushNotification(
-              supProfile.push_token,
-              `الموظف: (${user.full_name || 'موظف'}) يطلب الخروج لتنفيذ واجب رسمي (${subtypeLabel}) إلى (${cleanDest})`,
-              { title: `طلب واجب رسمي — ${subtypeLabel}` }
-            );
-          }
-        }
-      } catch { /* push notification is non-critical */ }
+      void notifyRequestRecipients(response.request_id);
 
       setSuccess(true);
       setIsFormExpanded(false);

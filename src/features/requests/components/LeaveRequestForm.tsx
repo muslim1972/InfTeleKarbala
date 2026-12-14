@@ -7,7 +7,7 @@ import { useEmployeeData } from '../../../hooks/useEmployeeData';
 import { supabase } from '../../../lib/supabase';
 import { smoothScrollToId } from '../../../hooks/useSmoothScroll';
 
-import { sendPushNotification } from '../../../services/notifications';
+import { notifyRequestRecipients } from '../notifyRequestRecipients';
 import EditLeaveRequestForm from './EditLeaveRequestForm';
 import { DateInput } from '../../../components/ui/DateInput';
 import { type LeaveType } from './LeaveTypeSelector';
@@ -775,29 +775,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       setSuccess(true);
       setShowConfirmModal(false);
 
-      // Notification: Send push to substitute first if selected, otherwise to supervisor
-      if (substitute) {
-        const typeName = getLeaveTypeName(formData.leaveType);
-        const { data: subProf } = await supabase
-          .from('available_profiles')
-          .select('push_token')
-          .eq('id', substitute.id)
-          .single();
-        if (subProf?.push_token) {
-          sendPushNotification(
-            subProf.push_token,
-            `طلب منك الزميل ${user?.full_name} أن تكون بديلاً عنه أثناء إجازته (${typeName}) لتاريخ ${formData.startDate}`,
-            { title: '📋 طلب تكليف كبديل لموظف مجاز', url: `${window.location.origin}/requests` }
-          );
-        }
-      } else if (formData.supervisorId) {
-        const typeName = getLeaveTypeName(formData.leaveType);
-        sendPushNotification(
-            formData.supervisorId, 
-            `قام الموظف ${user?.full_name} بتقديم طلب ${typeName} جديد (${formData.startDate})`,
-            { title: `طلب ${typeName} جديد`, url: `${window.location.origin}/requests` }
-        );
-      }
+      void notifyRequestRecipients(response.request_id);
 
       // Update the cache immediately so user sees the new balance
       await invalidateCache();

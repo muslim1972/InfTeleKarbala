@@ -19,7 +19,7 @@ import { Clock, AlertCircle, CheckCircle, Network, UserCheck, Loader2, AlertTria
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { notifyRequestRecipients } from '../notifyRequestRecipients';
 import { SubstituteSelector, type SubstituteEmployee } from './SubstituteSelector';
 import { temporaryWorkHoursService, resolveEffectiveDutyWindows } from '../../../features/attendance';
 import {
@@ -772,54 +772,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         return;
       }
 
-      // Push notification
-      try {
-        if (substitute) {
-          // في حال وجود موظف بديل: يذهب الإشعار للبديل فقط حتى يوافق أولاً
-          const { data: subProf } = await supabase
-            .from('available_profiles')
-            .select('push_token')
-            .eq('id', substitute.id)
-            .single();
-          if (subProf?.push_token) {
-            await sendPushNotification(
-              subProf.push_token,
-              `طلب منك الزميل (${user.full_name || 'موظف'}) أن تكون بديلاً عنه أثناء إجازته الزمنية (${subtypeLabel}) لتاريخ ${requestDate}`,
-              { title: '📋 طلب تكليف كبديل لموظف مجاز' }
-            );
-          }
-        } else if (willConvert) {
-          // إشعار فوري للمسؤول + الموارد البشرية بالتحويل (الموظف تصله رسالة داخلية + شاشة النجاح)
-          const pushTitle = 'تحويل تلقائي إلى إجازة اعتيادية';
-          const pushBody = `${user.full_name || 'موظف'} — تحوّل الطلب الزمني (المجموع ${cumulativeMinutes} دقيقة) إلى إجازة اعتيادية معتمدة بتاريخ ${requestDate}`;
-          const tokens: string[] = [];
-          const { data: hrProfiles } = await supabase
-            .from('available_profiles')
-            .select('push_token')
-            .or('role.eq.admin,admin_role.eq.hr_supervisor');
-          (hrProfiles || []).forEach((hr: any) => { if (hr.push_token) tokens.push(hr.push_token); });
-          const { data: supProfile } = await supabase
-            .from('available_profiles')
-            .select('push_token')
-            .eq('id', supervisorId)
-            .single();
-          if (supProfile?.push_token && !tokens.includes(supProfile.push_token)) tokens.push(supProfile.push_token);
-          await Promise.all(tokens.map(t => sendPushNotification(t, pushBody, { title: pushTitle }).catch(() => {})));
-        } else {
-          const { data: supProfile } = await supabase
-            .from('available_profiles')
-            .select('push_token')
-            .eq('id', supervisorId)
-            .single();
-          if (supProfile?.push_token) {
-            await sendPushNotification(
-              supProfile.push_token,
-              `${user.full_name || 'موظف'} يطلب إجازة زمنية (${subtypeLabel}) بمدة ${durationMinutes} دقيقة`,
-              { title: `طلب إجازة زمنية — ${subtypeLabel}` }
-            );
-          }
-        }
-      } catch { /* push is non-critical */ }
+      void notifyRequestRecipients(response.request_id);
 
       setSuccessConverted(willConvert);
       setSuccess(true);

@@ -372,6 +372,7 @@
         "capture_request_receipt",
         "report_request_attempt",
         "account_followup",
+        "my_request_push_targets",
         "track_password_change"
       ],
       "tables": [
@@ -688,10 +689,13 @@
       "name": "Devices, biometrics, kiosk",
       "status": "inventoried",
       "db": [
+        "admin_add_kiosk_guest",
         "admin_create_kiosk_device",
         "admin_delete_kiosk_device",
         "admin_list_kiosk_devices",
         "admin_regenerate_kiosk_code",
+        "admin_remove_kiosk_guest",
+        "admin_search_kiosk_guest_candidates",
         "admin_set_kiosk_active",
         "admin_set_kiosk_password",
         "kiosk_activate",
@@ -714,6 +718,7 @@
         "fingerprint_templates",
         "webauthn_credentials",
         "kiosk_devices",
+        "kiosk_device_guests",
         "kiosk_device_locations"
       ],
       "contract": "bricks/ATT/BRICK.md"
