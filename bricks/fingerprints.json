@@ -1,5 +1,5 @@
 {
- "created": "2026-12-14T22:46:49.842Z",
+ "created": "2026-12-15T01:23:40.627Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -32,7 +32,7 @@
   },
   "scripts/ops/db-inventory.sql": {
    "brick": "OPS-03",
-   "sha": "3601794fc495db961a88544a085c50d407a3cae8d0ec65f2d57f01a314e790a1"
+   "sha": "bc5f104cd85c0ceea38363e584724660a298c2192a0c52be06e248662dd6afbb"
   },
   "scripts/ops/release-gate.mjs": {
    "brick": "OPS-01",
@@ -72,7 +72,7 @@
   },
   "scripts/verify-bricks.mjs": {
    "brick": "OPS-03",
-   "sha": "9382652eab3e5080c064d024bd05f23680f27d8bc0fa7e59798188e767fabb2f"
+   "sha": "da3c4050db7e780f309d41e7db1be7a6eed7e777de1df166d2ba50d1d9ba0fbe"
   },
   "scripts/verify-cyber-attacks.mjs": {
    "brick": "OPS-04",
@@ -2201,6 +2201,10 @@
   "supabase/migrations/20261215014500_kiosk_guest_employees.sql": {
    "brick": "BE-MIG-01",
    "sha": "12b62146bafaec45eb133f84cb195faccf278f23e9ef29875868efbde85b193b"
+  },
+  "supabase/migrations/20261215022500_rpc_default_deny_and_idor_lockdown.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "1b756b3cbe40da67b7d7bd60860b65a2ec4a73f66fdb91ef1cb97af8e6d05560"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

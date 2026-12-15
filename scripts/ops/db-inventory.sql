@@ -25,3 +25,28 @@ select 'B|'||id from storage.buckets;
 select 'CONTROL|' || count(*) || '|' || (select count(*) from storage.buckets where public)
 from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname in ('public','itpc') and c.relkind in ('r','p') and not c.relrowsecurity;
+
+select 'RPC_GUARD|'
+  || (
+    select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname in ('public','itpc') and p.prosecdef and has_function_privilege('anon', p.oid, 'EXECUTE')
+      and p.proname not in (
+        'authenticate_training_student','get_active_training_poll','get_login_profile',
+        'get_random_training_questions','get_server_time','kiosk_get_authorized_supervisors',
+        'redeem_staff_code','request_local_recovery','rpc_handle_forgot_password',
+        'submit_training_exam','verify_continuity_letter'
+      )
+  )
+  || '|'
+  || (
+    select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname = 'public'
+      and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+      and p.proname in (
+        'get_available_profiles','apply_due_long_leave_deductions','authenticate_user',
+        'verify_password','check_rate_limit','core_settle_request_approval',
+        'core_dispatch_request_notifications','evaluate_morning_shift_daily_attendance',
+        'process_daily_attendance','convert_cumulative_time','revoke_user_sessions',
+        'check_employee_exists_global','check_user_exists','get_promotion_lecturers'
+      )
+  );
