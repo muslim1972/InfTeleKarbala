@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.103"
-  last_updated: "2026-12-14"
+  version: "0.8.104"
+  last_updated: "2026-12-15"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4691,3 +4691,7 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - أظهر الجرد الجنائي الكامل لكتالوج `pg_proc` وجود 14 دالة داخلية/تراثية `SECURITY DEFINER` قابلة للاستدعاء عبر PostgREST (أخطرها `get_available_profiles` التي كانت تعيد كامل جدول `profiles` لـ `authenticated`، و`apply_due_long_leave_deductions` و`authenticate_user` و`verify_password` المتاحة لـ `anon`، و`core_settle_request_approval` و`revoke_user_sessions` المتاحة لـ `authenticated`)، إضافةً إلى ثغرة تصفير عداد الحظر عبر `update_rate_limit` الممنوحة لـ `anon` وأوراكل التعداد في `get_login_profile` و36 دالة أخرى تملك منح `anon` زائدة.
 - طُبّقت الهجرة `20261215022500_rpc_default_deny_and_idor_lockdown.sql` بصلاحية `supabase_admin`: تفعيل `ALTER DEFAULT PRIVILEGES ... REVOKE EXECUTE FROM PUBLIC, anon` في `public` و`itpc`، سحب التنفيذ كلياً من `PUBLIC, anon, authenticated` عن الـ 14 دالة الداخلية والتراثية، تقليص دوال `SECURITY DEFINER` القابلة للاستدعاء من `anon` في كامل النظام من 47 دالة إلى قائمة بيضاء مغلقة من 11 دالة ما قبل الدخول فقط، قصر `update_rate_limit` على `authenticated` لحسابه الشخصي حصراً، توحيد استجابة `get_login_profile` ببريد اصطناعي حتمي لمنع التعداد (`C8`)، فرض نافذة تفعيل 15 دقيقة وقفل معدل على `kiosk_get_authorized_supervisors`، وفرض فحص الهوية والدور وعزل المحافظة و`core_require_aal2_if_enrolled()` على دوال الأجهزة والإحصاءات والترفيع والتدريب.
 - ثُبّت حارس كتالوجي دائم `RPC_GUARD|0|0` داخل `scripts/ops/db-inventory.sql` و`scripts/verify-bricks.mjs` يوقف البناء والإيداع والنشر تلقائياً عند ظهور أي دالة `anon` خارج القائمة البيضاء أو انكشاف أي دالة داخلية. اجتاز الاختبار `_archive/diagnostics/test_d216_catalog_lockdown.sql` بالكامل.
+
+### 2026-12-15 — D217 مراجعة دفاعية معزولة ومصفوفة قبول
+- التقدم والحالة الحالية: مقارنة التقارير الثلاثة في docs/security/D217 وربط C1–C26 وSEC-01–07 وثلاثة ضوابط إضافية. اختبر PGlite حمايات نموذجية و17 رفضاً برمز 42501 ورفض الأدلة الناقصة. OPS-04 محلي 38/38، المراجعة المستقلة 0/57. لا اعتماد إغلاق ولا تغييرات في الإنتاج.
+- القرار والخطوة التالية: سحب EXECUTE الافتراضي ضمن المخطط وحده لا يلغي المنح العامة في قاعدة جديدة. راجع كل منشئ وتوافق وظائف الإدارة والتخزين قبل تحويل المسودات إلى ترحيلات. احتفظ بأدلة مستقلة لكل قناة ونطاق.

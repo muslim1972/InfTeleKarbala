@@ -1,0 +1,21 @@
+# Merge into existing Kong declarative configuration. Never replace the full file.
+# Confirm matching service/route names, enabled plugins and route priority in staging.
+plugins:
+  - name: request-termination
+    route: storage-s3-disabled
+    config:
+      status_code: 403
+      message: Forbidden
+  - name: response-transformer
+    service: storage
+    config:
+      remove:
+        headers: [Server, X-Powered-By]
+      replace:
+        headers: ["X-Content-Type-Options:nosniff"]
+      add:
+        headers: ["X-Content-Type-Options:nosniff"]
+# Add under the existing storage service's routes (both virtual hosts):
+# - name: storage-s3-disabled
+#   paths: ["/storage/v1/s3"]
+#   strip_path: false
