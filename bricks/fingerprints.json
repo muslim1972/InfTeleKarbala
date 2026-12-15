@@ -1,5 +1,5 @@
 {
- "created": "2026-12-15T09:29:29.393Z",
+ "created": "2026-12-15T10:23:29.595Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -1144,7 +1144,7 @@
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "10c9f86a7da6f45633c9e58ad60c51d9c3d6b8ab422e85f81b5ad78a09330a43"
+   "sha": "69ad3d8d0f29d01f8d58edbd26efba4ffb5c11afcddb01d98f28f375380c2171"
   },
   "src/features/kiosk/KioskGuestManager.tsx": {
    "brick": "FE-ATT-02",
@@ -2217,6 +2217,10 @@
   "supabase/migrations/20261215122500_d220_kiosk_supervisor_unlock_and_lifecycle.sql": {
    "brick": "BE-MIG-01",
    "sha": "563c6f03b76125f69c92f13794215f2e20994f28327d1f5b424960eba93f1f10"
+  },
+  "supabase/migrations/20261215132500_d221_scope_kiosk_employees_to_device_locations.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "ff5566033b5ab50da055e9a47f135b3f567f8cf752111677268b0760afd5f962"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -646,7 +646,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
           if (!best || best.dist > AWARENESS_DISTANCE) {
             unknownFramesRef.current += 1;
             if (unknownFramesRef.current > 12) {
-              setHint('وجه غير مسجل في النظام — راجع مسؤول البصمة');
+              setHint('وجه غير مسجل في هذه الطرفية — راجع مسؤول البصمة');
               const nowMs = Date.now();
               if (nowMs - lastUnknownAudioTimeRef.current > 7000) {
                 lastUnknownAudioTimeRef.current = nowMs;
