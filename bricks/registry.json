@@ -754,6 +754,7 @@
         "submit_time_leave_auto_converted",
         "modify_leave_request",
         "process_leave_approval",
+        "process_leave_modification_approval",
         "process_leave_cancellation",
         "process_hr_leave_cut",
         "handle_leave_state_machine",

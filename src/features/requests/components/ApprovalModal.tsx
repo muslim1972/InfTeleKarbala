@@ -82,39 +82,15 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
         let rpcResult: any = null;
 
         try {
-            if (request.modification_type === 'canceled') {
-                if (status === 'approved') {
-                    // Multi-level cancellation escalation
-                    const currentStep = request.current_approval_step ?? 1;
-                    if (request.approval_chain && Array.isArray(request.approval_chain) && currentStep < request.approval_chain.length) {
-                        const nextStep = currentStep + 1;
-                        const nextManagerId = request.approval_chain[currentStep]; // 0-based index means currentStep points to the NEXT manager
-                        updatePayload.current_approval_step = nextStep;
-                        updatePayload.supervisor_id = nextManagerId;
-                        rpcResult = { status: 'escalated', next_supervisor: nextManagerId };
-                    } else {
-                        // Fully approved by all managers, goes to HR
-                        updatePayload.cancellation_status = 'approved';
-                        updatePayload.is_read_by_employee = false;
-                        updatePayload.is_read_by_hr = false;
-                        updatePayload.status = 'canceled';
-                    }
-                } else {
-                    updatePayload.cancellation_status = 'rejected';
-                    updatePayload.modification_type = null;
-                    updatePayload.is_read_by_employee = false;
-                }
-            } else if (request.modification_type === 'cut') {
-                updatePayload.cut_status = status;
-                if (status === 'approved') {
-                    updatePayload.hr_cut_status = 'pending';
-                    // We DO NOT set is_read_by_employee to false here, because we want the notification
-                    // to only go to the employee AFTER HR processes the cut.
-                } else {
-                    // If the supervisor rejects the cut, we SHOULD notify the employee now!
-                    updatePayload.modification_type = null;
-                    updatePayload.is_read_by_employee = false;
-                }
+            if (request.modification_type === 'canceled' || request.modification_type === 'cut') {
+                const { data: rpcData, error: rpcErr } = await supabase.rpc('process_leave_modification_approval', {
+                    p_request_id: request.id,
+                    p_action: status
+                });
+                if (rpcErr) throw rpcErr;
+                if (rpcData && !rpcData.success) throw new Error(rpcData.message);
+                rpcResult = rpcData;
+                updatePayload = null;
             } else {
                 // Normally (new, or edited) - Use the new Multi-Level Approval RPC
                 const { data: rpcData, error: rpcErr } = await supabase.rpc('process_leave_approval', {
