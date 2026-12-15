@@ -112,6 +112,7 @@ if (process.argv.includes('--db')) {
       {input:'BEGIN READ ONLY;\n'+sql+'\nROLLBACK;\n',encoding:'utf8',timeout:30000,stdio:['pipe','pipe','pipe']});
     if (!out.split(/\r?\n/).includes('CONTROL|0|0')) errors.push('Missing or failing RLS/private bucket controls');
     if (!out.split(/\r?\n/).includes('RPC_GUARD|0|0')) errors.push('Failing catalog-wide RPC lockdown guard (unexpected anon DEFINER or exposed internal RPC)');
+    if (!out.split(/\r?\n/).includes('RPC_DEFAULTS|0')) errors.push('D218 missing or unsafe RPC execution defaults');
     const live = { F: new Set(), T: new Set(), B: new Set() };
     const funcMeta = new Map(); // funcName -> { owner, isSecDef }
     out.split(/\r?\n/).forEach((l) => {

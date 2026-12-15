@@ -228,6 +228,26 @@ await test('privacy.session',()=>{
   assert.doesNotMatch(source,/setItem\(\s*['"]cached_app_user/);
   assert.match(fs.readFileSync('src/utils/offlineReadCache.ts','utf8'),/face_descriptor:\s*null/);
 });
+await test('rpc.defaults',async()=>{
+  await exec(`reset role; create schema if not exists itpc;
+    alter default privileges for role postgres in schema public grant execute on functions to anon,authenticated,service_role;
+    create function public.d218_existing() returns int language sql as 'select 1';`);
+  const migration=read('20261215060000');
+  await exec(migration);
+  await exec(migration);
+  const allowed=(role,fn)=>get("has_function_privilege($1::name,$2::text,'EXECUTE')",[role,fn+'()']);
+  assert.equal(await allowed('anon','public.d218_existing'),true);
+  for(const owner of ['postgres','supabase_admin']) for(const schema of ['public','itpc']){
+    const name=schema+'.d218_'+owner;
+    await exec(`set role ${owner}; create function ${name}() returns int language sql as 'select 1'; reset role;`);
+    for(const role of ['anon','authenticated']) assert.equal(await allowed(role,name),false);
+    assert.equal(await allowed(owner,name),true);
+    if(owner==='postgres' && schema==='public') assert.equal(await allowed('service_role',name),true);
+    await exec(`grant execute on function ${name}() to authenticated`);
+    assert.equal(await allowed('authenticated',name),true);
+    assert.equal(await allowed('anon',name),false);
+  }
+});
 } finally { await db.close(); }
 const summary=decide(local,results);
 console.log(JSON.stringify({results,summary}));

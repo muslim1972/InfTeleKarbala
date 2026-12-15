@@ -50,3 +50,17 @@ select 'RPC_GUARD|'
         'check_employee_exists_global','check_user_exists','get_promotion_lecturers'
       )
   );
+
+-- D218. Include implicit PUBLIC privileges when a global default ACL is absent.
+SELECT 'RPC_DEFAULTS|' || (
+SELECT count(*) FROM (
+  SELECT c.creator, a.grantee
+  FROM (VALUES ('postgres'::regrole::oid), ('supabase_admin'::regrole::oid)) c(creator)
+  CROSS JOIN (VALUES (0::oid), ('public'::regnamespace::oid), ('itpc'::regnamespace::oid)) s(ns)
+  LEFT JOIN pg_default_acl d ON d.defaclrole=c.creator AND d.defaclobjtype='f' AND d.defaclnamespace=s.ns
+  CROSS JOIN LATERAL aclexplode(coalesce(d.defaclacl,
+    CASE WHEN s.ns=0 THEN acldefault('f',c.creator) END)) a
+  WHERE a.privilege_type='EXECUTE' AND CASE WHEN a.grantee=0 THEN true
+    ELSE pg_has_role('anon',a.grantee,'USAGE') OR pg_has_role('authenticated',a.grantee,'USAGE') END
+) grants_to_clients
+);

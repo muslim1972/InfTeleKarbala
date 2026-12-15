@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const local = [
+  'rpc.defaults',
   'lifetime.initial','lifetime.open','lifetime.newView','lifetime.closed','lifetime.untrusted',
   'notice.scope','notice.verified','notice.boundary','notice.clock','notice.session','notice.newLogin','policy.parity','session.rollout','session.unknown',
   'password.weak','mfa.required','report.totals','report.region','report.role',

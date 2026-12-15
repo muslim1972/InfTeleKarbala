@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.104"
+  version: "0.8.105"
   last_updated: "2026-12-15"
 ---
 
@@ -4695,3 +4695,7 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 ### 2026-12-15 — D217 مراجعة دفاعية معزولة ومصفوفة قبول
 - التقدم والحالة الحالية: مقارنة التقارير الثلاثة في docs/security/D217 وربط C1–C26 وSEC-01–07 وثلاثة ضوابط إضافية. اختبر PGlite حمايات نموذجية و17 رفضاً برمز 42501 ورفض الأدلة الناقصة. OPS-04 محلي 38/38، المراجعة المستقلة 0/57. لا اعتماد إغلاق ولا تغييرات في الإنتاج.
 - القرار والخطوة التالية: سحب EXECUTE الافتراضي ضمن المخطط وحده لا يلغي المنح العامة في قاعدة جديدة. راجع كل منشئ وتوافق وظائف الإدارة والتخزين قبل تحويل المسودات إلى ترحيلات. احتفظ بأدلة مستقلة لكل قناة ونطاق.
+
+### 2026-12-15 — D218 تحصين المنح الافتراضية للدوال الجديدة
+- التقدم والحالة الحالية: طُبق 20261215060000_d218_rpc_defaults.sql على VPS بعد تجربة مع ROLLBACK. تأكدت المعاملة من ثبات كتالوج الدوال القائمة. نجح OPS-04 محلياً 39/39 وفحص التشغيل للصفحة والحزمة وملف الخدمة. لم يتغير dist.
+- القرار والخطوة التالية: سحب منح التنفيذ العامة الافتراضية من منشئي الدوال postgres وsupabase_admin على مستوى القاعدة وإزالة منح العميل الإضافية في public وitpc. يراقب OPS-03 قيمة RPC_DEFAULTS|0. امنح كل دالة جديدة صلاحياتها اللازمة بالتوقيع داخل ترحيلها، وراجع أي منشئ إضافي. لم يُعتمد إغلاق كل حالات D217.
