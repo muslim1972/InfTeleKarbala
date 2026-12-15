@@ -59,10 +59,20 @@ export function computeWorkedMinutes(
 
   let totalMins = Math.max(0, differenceInMinutes(outTime, inTime));
 
-  // خصم فترات المغادرة المؤقتة (للموظف الصباحي فقط — للمناوب ولواجب وسط الدوام تُعد بصمات إثبات تواجد ولا تُخصم)
+  // خصم فترات الإجازة الزمنية الوسطية المعتمدة فقط:
+  // في حال عدم وجود إجازة زمنية وسط الدوام (أو عند وجود واجب رسمي أو مناوبة)،
+  // تُعد جميع البصمات بين الأولى والأخيرة إثبات حضور وتواجد فقط ولا تُخصم من ساعات العمل.
   const dayDuty = (record as any)._dayDuty;
   const isMidShiftDuty = Boolean(dayDuty && dayDuty.time_off_subtype === 'mid_shift');
-  if (shiftType !== 'shift' && !isMidShiftDuty) {
+  const approvedTimeLeaves: any[] = Array.isArray((record as any)._approvedTimeLeaves)
+    ? (record as any)._approvedTimeLeaves
+    : [];
+  const hasMidShiftTimeLeave = approvedTimeLeaves.some(
+    (l) =>
+      (l?.leave_type === 'time_off' || l?.leave_type === 'time_leave' || !l?.leave_type) &&
+      (!l?.time_off_subtype || l?.time_off_subtype === 'mid_shift')
+  );
+  if (shiftType !== 'shift' && !isMidShiftDuty && hasMidShiftTimeLeave) {
     // خصم فترات الإجازة الزمنية الأولى
     if (record.time_leave_out && record.time_leave_return) {
       const leaveOut = parseISO(record.time_leave_out);
@@ -102,7 +112,13 @@ export function computeWorkedMinutes(
 export function deriveLiveStatus(record: AttendanceRecord | null): LiveStatus {
   if (!record || !record.check_in) return 'not_checked_in';
   if (record.check_out) return 'checked_out';
-  if (record.time_leave_out && !record.time_leave_return) return 'on_break';
+  const approvedTimeLeaves: any[] = Array.isArray((record as any)._approvedTimeLeaves)
+    ? (record as any)._approvedTimeLeaves
+    : [];
+  const hasMidShiftTimeLeave = approvedTimeLeaves.some(
+    (l) => !l?.time_off_subtype || l?.time_off_subtype === 'mid_shift'
+  );
+  if (hasMidShiftTimeLeave && record.time_leave_out && !record.time_leave_return) return 'on_break';
   if (record.status === 'late') return 'late';
   return 'working';
 }

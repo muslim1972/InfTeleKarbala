@@ -1816,8 +1816,13 @@ export default function AttendanceCheckInOut({
         </motion.div>
       )}
 
-      {/* تذكير حي: خارج الدوام حالياً (خروج زمني) — للدوام الصباحي فقط؛ المناوب يعتبرها بصمة إثبات حضور */}
-      {dutyCtx?.shiftType !== 'shift' && todayAttendance?.time_leave_out && !todayAttendance?.time_leave_return && !todayAttendance?.time_leave_return_2 && !todayAttendance?.check_out && (
+      {/* تذكير حي: خارج الدوام حالياً (خروج زمني) — يظهر فقط عند وجود إجازة زمنية معتمدة وسط الدوام */}
+      {dutyCtx?.shiftType !== 'shift' &&
+        leaveCtx.timeLeaves.some(l => !(l as any).time_off_subtype || (l as any).time_off_subtype === 'mid_shift') &&
+        todayAttendance?.time_leave_out &&
+        !todayAttendance?.time_leave_return &&
+        !todayAttendance?.time_leave_return_2 &&
+        !todayAttendance?.check_out && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900/40 p-4 flex items-start gap-3">
           <LogIn className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
           <p className="text-sm font-bold text-amber-800 dark:text-amber-300">

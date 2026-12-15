@@ -1,5 +1,5 @@
 {
- "created": "2026-12-15T10:23:29.595Z",
+ "created": "2026-12-15T12:59:40.859Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -708,7 +708,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "4cdedcea2e699dba7e4a9175eb2abb9ace96016dade1559d30b5556b11f6ed38"
+   "sha": "a102ac74717f5b0393fd295da425fe734670a0d0b64834d2d0ef9188ae830afa"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -804,7 +804,7 @@
   },
   "src/features/attendance/engines/morningAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "7607ffedd8617399d501fb82894132beba9eb0b8af2cfb09c8a22b5917817271"
+   "sha": "7a7bf85dbeb27cb233eaae5fb32dd283e6eb1f6c60827be3d7e932b46d5b9c14"
   },
   "src/features/attendance/engines/morningAttendanceNotificationsEngine.ts": {
    "brick": "FE-ATT-01",
@@ -896,7 +896,7 @@
   },
   "src/features/attendance/utils/attendanceCalc.ts": {
    "brick": "FE-ATT-01",
-   "sha": "d2439d30b9a4d00e2d687f97abc3a3fdbf895f5f2aa8eab1fa1e322a2fb596d1"
+   "sha": "34aba42fc6939fb164a0f404ed63761753bb88da3944d04a2f678bbb08ec526e"
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
@@ -944,7 +944,7 @@
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "8c1213ea053e3715459672e2a77d60793d36bdfd89589e715b2a0b7cb438ca84"
+   "sha": "1ce5a71abde0ec916435bbc7c2d9481e812edc47629a2e25d18afc16c8ee1fd8"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -2221,6 +2221,10 @@
   "supabase/migrations/20261215132500_d221_scope_kiosk_employees_to_device_locations.sql": {
    "brick": "BE-MIG-01",
    "sha": "ff5566033b5ab50da055e9a47f135b3f567f8cf752111677268b0760afd5f962"
+  },
+  "supabase/migrations/20261215160000_att04_middle_punches_presence_proof_only.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "ba72548078b496c17ac19ccde4ed9987997790a4df6dca6ed22d81fd435232aa"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

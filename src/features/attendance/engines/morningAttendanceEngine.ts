@@ -12,7 +12,7 @@
  * 6. الانصراف قبل 14:30: مغادرة مبكرة وتوليد تبليغ استيضاح لإداري القسم.
  * 7. عند غياب الانصراف في تقييم نهاية اليوم: حقن بصمة افتراضية حمراء عند الساعة 15:00.
  * 8. البصمات داخل الإجازة الزمنية المعتمدة: الأولى خروج والأخيرة عودة، وإلغاء ما بينهما.
- * 9. البصمات الوسطى بدون زمنية: وسمها خروج غير مبرر، مع دمج الإشعارين عند وجود مغادرتين.
+ * 9. البصمات الوسطى بدون إجازة زمنية أو واجب وسط الدوام: تُعد إثبات حضور وتواجد فقط دون ترتيب أي مغادرة أو مخالفة أو خصم عليها.
  * 10. تخطي عطلات نهاية الأسبوع (الجمعة والسبت) والعطل الرسمية.
  * 11. نزع أي سلطة للتطبيق في كتابة أو إصدار إجازات إجبارية في جداول الإجازات.
  */
@@ -245,13 +245,13 @@ export function evaluateMorningAttendance(
     notesList.push(`تأخير صباحي (${timeText})`);
   }
 
-  // 3. فحص الإجازة الزمنية المعتمدة لليوم (إن وجدت)
+  // 3. فحص الإجازة الزمنية المعتمدة وسط الدوام لليوم (إن وجدت)
   const timeLeave = approvedLeaves.find(
     l => l.status === 'approved' &&
+         (l.leave_type === 'time_off' || l.leave_type === 'time_leave') &&
          (!l.time_off_subtype || l.time_off_subtype === 'mid_shift') &&
          l.leave_start_time &&
-         l.leave_end_time &&
-         (l.leave_type === 'time_off' || l.leave_type === 'time_leave' || (l.time_duration_minutes || 0) > 0)
+         l.leave_end_time
   );
 
   let tlStartMinutes = 0;
@@ -389,61 +389,13 @@ export function evaluateMorningAttendance(
         }
       }
     } else {
-      // ─── الحالة الثانية: لا توجد إجازة زمنية معتمدة ───
-      // كل زوج وسطي هو (خروج غير مبرر + عودة)
-      const unjustifiedExits: Array<{ outTime: string; returnTime?: string }> = [];
-
-      if (middlePunches.length >= 1) {
-        // البصمة 2: خروج غير مبرر أول
-        slots.time_leave_out = middlePunches[0].time;
-        const outParts = getBaghdadTimeParts(middlePunches[0].time);
-        unjustifiedExits.push({ outTime: outParts.timeStr });
-
-        if (middlePunches.length >= 2) {
-          // البصمة 3: عودة
-          slots.time_leave_return = middlePunches[1].time;
-          unjustifiedExits[0].returnTime = getBaghdadTimeParts(middlePunches[1].time).timeStr;
-        }
-
-        if (middlePunches.length >= 3) {
-          // البصمة 4: خروج غير مبرر ثانٍ
-          slots.time_leave_out_2 = middlePunches[2].time;
-          const out2Parts = getBaghdadTimeParts(middlePunches[2].time);
-          unjustifiedExits.push({ outTime: out2Parts.timeStr });
-
-          if (middlePunches.length >= 4) {
-            // البصمة 5: عودة ثانية
-            slots.time_leave_return_2 = middlePunches[3].time;
-            unjustifiedExits[1].returnTime = getBaghdadTimeParts(middlePunches[3].time).timeStr;
-          }
-        }
-      }
-
-      // صياغة ودمج إشعارات المغادرة غير المبررة (فقط في أيام الدوام الرسمي الاعتيادي)
-      if (!isOffDay) {
-        if (unjustifiedExits.length === 1) {
-          violations.push({
-            type: 'unjustified_exit',
-            punchTime: unjustifiedExits[0].outTime,
-            text: `لديك مغادرة غير مبررة عند الساعة ${unjustifiedExits[0].outTime} ليوم ${dateStr}`
-          });
-          consolidatedNotifications.push(
-            `لديك مغادرة غير مبررة عند الساعة ${unjustifiedExits[0].outTime} ليوم ${dateStr}، وسيصلك استيضاح ورقي من قبل الإدارة، يرجى التوجه لإداري القسم للإجابة عليه بأسرع وقت.`
-          );
-          notesList.push(`مغادرة غير مبررة (${unjustifiedExits[0].outTime})`);
-        } else if (unjustifiedExits.length >= 2) {
-          violations.push({
-            type: 'unjustified_exit',
-            punchTime: unjustifiedExits[0].outTime,
-            text: `لديك مغادرتان غير مبررتان ليوم ${dateStr}`
-          });
-          // دمج الخروجين في إشعار واحد كما أمرت الإدارة
-          consolidatedNotifications.push(
-            `لديك مغادرتان غير مبررتان ليوم ${dateStr}، وسيصلك استيضاح ورقي من قبل الإدارة، يرجى التوجه لإداري القسم للإجابة عليه بأسرع وقت.`
-          );
-          notesList.push('مغادرتان غير مبررتان');
-        }
-      }
+      // ─── الحالة الثانية: لا توجد إجازة زمنية وسط الدوام ───
+      // جميع البصمات بين البصمة الأولى (الدخول) والبصمة الأخيرة (الانصراف) هي إثبات حضور وتواجد فقط،
+      // تُسكّن توثيقياً في خانات الإثبات دون ترتيب أي مغادرة أو مخالفة أو ملاحظة سلبية عليها.
+      if (middlePunches.length >= 1) slots.time_leave_out = middlePunches[0].time;
+      if (middlePunches.length >= 2) slots.time_leave_return = middlePunches[1].time;
+      if (middlePunches.length >= 3) slots.time_leave_out_2 = middlePunches[2].time;
+      if (middlePunches.length >= 4) slots.time_leave_return_2 = middlePunches[3].time;
     }
   }
 
