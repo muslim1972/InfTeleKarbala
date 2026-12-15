@@ -1,5 +1,5 @@
 {
- "created": "2026-12-15T02:10:32.823Z",
+ "created": "2026-12-15T08:56:11.675Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -32,7 +32,7 @@
   },
   "scripts/ops/db-inventory.sql": {
    "brick": "OPS-03",
-   "sha": "4f2ce7c310784d1c111aae1dd009ffbba03a79367ec57d966bd783a54b9bb5df"
+   "sha": "4f11370aa163659f0be20ddcb4e987fa624993c5a1ac0c1a8150317070546219"
   },
   "scripts/ops/release-gate.mjs": {
    "brick": "OPS-01",
@@ -72,7 +72,7 @@
   },
   "scripts/verify-bricks.mjs": {
    "brick": "OPS-03",
-   "sha": "c1965754cd7a3ce4719f5cbc05894c42411732a0cacba86563bc70acfb8c8802"
+   "sha": "559387fe8e61e23188bce8c745fdaa8a9bd9ff6d7cc67a5b60fe6d98b88b6734"
   },
   "scripts/verify-cyber-attacks.mjs": {
    "brick": "OPS-04",
@@ -2209,6 +2209,10 @@
   "supabase/migrations/20261215060000_d218_rpc_defaults.sql": {
    "brick": "BE-MIG-01",
    "sha": "9738495375b2f13c8ddcbb15f9537ea9749cb119143d0a6a55e5307ec280b4c4"
+  },
+  "supabase/migrations/20261215115500_d219_restore_anon_pre_request_guard.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "66f8c5d33fe734639325c8e72e854a36c1fa3345834651624498b28200761e34"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -33,8 +33,8 @@ select 'RPC_GUARD|'
       and p.proname not in (
         'authenticate_training_student','get_active_training_poll','get_login_profile',
         'get_random_training_questions','get_server_time','kiosk_get_authorized_supervisors',
-        'redeem_staff_code','request_local_recovery','rpc_handle_forgot_password',
-        'submit_training_exam','verify_continuity_letter'
+        'password_request_guard','redeem_staff_code','request_local_recovery',
+        'rpc_handle_forgot_password','submit_training_exam','verify_continuity_letter'
       )
   )
   || '|'
@@ -63,4 +63,20 @@ SELECT count(*) FROM (
   WHERE a.privilege_type='EXECUTE' AND CASE WHEN a.grantee=0 THEN true
     ELSE pg_has_role('anon',a.grantee,'USAGE') OR pg_has_role('authenticated',a.grantee,'USAGE') END
 ) grants_to_clients
+);
+
+-- D219. Ensure PostgREST pgrst.db_pre_request hook remains executable by both anon and authenticated.
+SELECT 'PRE_REQUEST_HOOK|' || (
+  SELECT count(*)
+  FROM pg_db_role_setting rs
+  JOIN pg_roles r ON r.oid = rs.setrole
+  CROSS JOIN LATERAL unnest(rs.setconfig) cfg
+  CROSS JOIN LATERAL (SELECT split_part(cfg, '=', 2) AS fn_name) h
+  WHERE r.rolname = 'authenticator'
+    AND cfg LIKE 'pgrst.db_pre_request=%'
+    AND (
+      to_regprocedure(h.fn_name || '()') IS NULL
+      OR NOT has_function_privilege('anon', to_regprocedure(h.fn_name || '()'), 'EXECUTE')
+      OR NOT has_function_privilege('authenticated', to_regprocedure(h.fn_name || '()'), 'EXECUTE')
+    )
 );
