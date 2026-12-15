@@ -16,7 +16,7 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   LogOut, CheckCircle2, AlertTriangle, Loader2, CameraOff, Clock3,
   MapPin, ShieldAlert, Sparkles, Building2, UserX, Volume2, Settings,
-  RotateCcw, ShieldCheck, X, Navigation
+  RotateCcw, ShieldCheck, X, Navigation, KeyRound
 } from 'lucide-react';
 import { useCamera } from '../attendance/hooks/useCamera';
 import { useFaceDetection } from '../attendance/hooks/useFaceDetection';
@@ -27,7 +27,8 @@ import type { AttendanceRecord } from '../attendance/types';
 import {
   toDescriptorArrays, playKioskAudio, evaluateKioskGeofence,
   verifyEmployeeLocationBinding, kioskRegisterPunch,
-  formatRemainingCooldown,
+  formatRemainingCooldown, signInKioskAccount,
+  checkMainAppKioskSupervisor, verifyKioskServicePassword,
   type KioskActivation, type KioskEmployee, fetchKioskEmployees,
   fetchAuthorizedSupervisors, type KioskSupervisor
 } from './kioskService';
@@ -127,6 +128,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   const { loadModels, detectFaceInFrame, modelsLoaded } = useFaceDetection();
 
   const [employees, setEmployees] = useState<KioskEmployee[]>([]);
+  const [isSyncingEmployees, setIsSyncingEmployees] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('searching');
   const [hint, setHint] = useState('ضع وجهك بهدوء داخل الإطار البيضاوي');
@@ -139,6 +141,13 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   const [showSupervisorModal, setShowSupervisorModal] = useState(false);
   const [supervisorVerified, setSupervisorVerified] = useState(false);
   const [supervisorMessage, setSupervisorMessage] = useState<string | null>(null);
+  const [showModalPasswordFallback, setShowModalPasswordFallback] = useState(false);
+  const [modalServicePassword, setModalServicePassword] = useState('');
+  const [verifyingModalPassword, setVerifyingModalPassword] = useState(false);
+  const [mainAppSupervisor, setMainAppSupervisor] = useState<{ isSupervisor: boolean; fullName: string | null }>({
+    isSupervisor: false,
+    fullName: null
+  });
 
   // ── حالة السياج الجغرافي للطرفية (Terminal GPS Geofencing) ──
   const [geoStatus, setGeoStatus] = useState<'locating' | 'inside' | 'outside' | 'error' | 'no_coords'>('locating');
@@ -174,8 +183,20 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
     })).filter(item => item.descriptors.length > 0);
   };
 
-  // ── جلب موظفي البصمة دورياً ──
+  // ── التعرف التلقائي على جلسة المشرف في التطبيق الرئيسي إن فُتحت الطرفية من هاتفه ──
+  useEffect(() => {
+    let cancelled = false;
+    checkMainAppKioskSupervisor(activation.device.governorate).then((res) => {
+      if (!cancelled) setMainAppSupervisor(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activation.device.governorate]);
+
+  // ── جلب موظفي البصمة دورياً مع تجديد الجلسة الصامت للطرفيات الجدارية ──
   const refreshEmployees = useCallback(async () => {
+    setIsSyncingEmployees(true);
     try {
       const list = await fetchKioskEmployees(activation.code);
       const flattened = prepareFlattenedEmployees(list);
@@ -184,11 +205,31 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
       setLoadError(null);
     } catch (err: any) {
       const msg = err?.message || 'خطأ غير معروف';
-      if (/JWT|session|log ?in|رمز التفعيل|موقوف/i.test(msg)) {
+      if (/رمز التفعيل غير صالح|الجهاز موقوف|الجهاز غير موجود/i.test(msg)) {
         onDeactivate();
         return;
       }
+      if (/JWT|session|log ?in|401|Authentication required/i.test(msg)) {
+        try {
+          await signInKioskAccount({ code: activation.code, mode: 'refresh' });
+          const retried = await fetchKioskEmployees(activation.code);
+          flattenedEmployeesRef.current = prepareFlattenedEmployees(retried);
+          setEmployees(retried);
+          setLoadError(null);
+          return;
+        } catch (refreshErr: any) {
+          const rMsg = refreshErr?.message || '';
+          if (/رمز التفعيل|موقوف|غير مفعّل/i.test(rMsg)) {
+            onDeactivate();
+            return;
+          }
+          setLoadError(rMsg || msg);
+          return;
+        }
+      }
       setLoadError(msg);
+    } finally {
+      setIsSyncingEmployees(false);
     }
   }, [activation.code, onDeactivate]);
 
@@ -691,9 +732,38 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   // ── نافذة قفل المشرف للتحكم بالكشك ──
   const handleOpenSupervisorSettings = async () => {
     setShowSupervisorModal(true);
+    setShowModalPasswordFallback(false);
+    setModalServicePassword('');
+    if (mainAppSupervisor.isSupervisor) {
+      setSupervisorVerified(true);
+      setSupervisorMessage(`تم التحقق تلقائياً من جلسة المشرف النشطة: ${mainAppSupervisor.fullName}`);
+      return;
+    }
     setSupervisorVerified(false);
-    setSupervisorMessage('يرجى وقوف المشرف المخوّل أمام الكاميرا لفتح الإعدادات');
+    setSupervisorMessage('يرجى وقوف المشرف المخوّل أمام الكاميرا لفتح الإعدادات أو استخدام كلمة سر الخدمة');
     playKioskAudio('align_face');
+  };
+
+  const handleVerifyModalServicePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalServicePassword.trim()) {
+      setSupervisorMessage('يرجى إدخال كلمة سر خدمة الطرفيات');
+      return;
+    }
+    setVerifyingModalPassword(true);
+    try {
+      await verifyKioskServicePassword(activation.code, modalServicePassword);
+      setSupervisorVerified(true);
+      setShowModalPasswordFallback(false);
+      setModalServicePassword('');
+      setSupervisorMessage('تم التحقق من كلمة سر خدمة الطرفيات بنجاح');
+      playKioskAudio('supervisor_approved');
+    } catch (err: any) {
+      setSupervisorMessage(err?.message || 'كلمة سر الخدمة غير صحيحة');
+      playKioskAudio('supervisor_unauthorized');
+    } finally {
+      setVerifyingModalPassword(false);
+    }
   };
 
   const verifySupervisorFace = async () => {
@@ -861,12 +931,41 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
               <h3 className="text-base sm:text-lg font-black text-rose-300 leading-tight">
                 {geoStatus === 'outside' ? 'الطرفية خارج حرم موقع العمل' : 'تعذر فحص الموقع الجغرافي للطرفية'}
               </h3>
+              <p className="text-[11px] text-slate-400 font-bold">
+                مربوطة حالياً بـ: <span className="text-white">{activation.device.name}</span>
+              </p>
               <p className="text-xs text-slate-300 leading-relaxed font-semibold max-w-xs">
                 {geoMessage}
               </p>
               <p className="text-[11px] text-amber-300 bg-amber-950/60 border border-amber-600/40 rounded-xl px-3 py-1.5 font-bold">
                 🔒 تم إيقاف استقبال البصمات لحين التواجد داخل الموقع المصرح به
               </p>
+
+              {mainAppSupervisor.isSupervisor ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeactivate();
+                  }}
+                  className="mt-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer"
+                >
+                  <LogOut size={14} />
+                  <span>تبديل الطرفية / إدخال رمز جديد (مشرف)</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenSupervisorSettings();
+                  }}
+                  className="mt-1 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Settings size={14} />
+                  <span>إعدادات المشرف / تبديل الطرفية</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1055,14 +1154,60 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
             </div>
 
             {!supervisorVerified ? (
-              <div className="space-y-2 pt-1">
+              <div className="space-y-3 pt-1">
+                {/* معاينة حية مصغرة لوجه المشرف حتى عند تغطية الشاشة الرئيسية بلافتة الموقع */}
+                <div className="relative w-32 h-40 mx-auto rounded-3xl overflow-hidden border-2 border-emerald-500/70 bg-slate-950 shadow-inner">
+                  <video
+                    ref={(el) => {
+                      const stream = videoRef.current?.srcObject;
+                      if (el && stream && el.srcObject !== stream) {
+                        el.srcObject = stream;
+                      }
+                    }}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover scale-x-[-1]"
+                  />
+                </div>
+
                 <button
                   onClick={verifySupervisorFace}
-                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Sparkles size={14} />
-                  التحقق من وجه المشرف
+                  التحقق البيومتري من وجه المشرف
                 </button>
+
+                {!showModalPasswordFallback ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowModalPasswordFallback(true)}
+                    className="w-full py-1.5 text-amber-400 hover:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 underline cursor-pointer"
+                  >
+                    <KeyRound size={12} />
+                    <span>أو الفتح بكلمة سر خدمة الطرفيات</span>
+                  </button>
+                ) : (
+                  <form onSubmit={handleVerifyModalServicePassword} className="space-y-2 pt-1 border-t border-slate-800">
+                    <input
+                      dir="ltr"
+                      type="password"
+                      value={modalServicePassword}
+                      onChange={(e) => setModalServicePassword(e.target.value)}
+                      placeholder="كلمة سر خدمة الطرفيات"
+                      className="w-full bg-slate-800 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-center text-xs font-bold text-white focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={verifyingModalPassword}
+                      className="w-full py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {verifyingModalPassword ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
+                      <span>تحقق من كلمة سر الخدمة</span>
+                    </button>
+                  </form>
+                )}
               </div>
             ) : (
               <div className="space-y-2 pt-1">
@@ -1071,7 +1216,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
                     refreshEmployees();
                     setShowSupervisorModal(false);
                   }}
-                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <RotateCcw size={13} />
                   تحديث فوري لقائمة الموظفين
@@ -1081,7 +1226,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
                   onClick={() => {
                     playKioskAudio('punch_success');
                   }}
-                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Volume2 size={13} />
                   فحص الصوت العراقي
@@ -1089,14 +1234,14 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
 
                 <button
                   onClick={() => {
-                    if (window.confirm('هل أنت متأكد من إلغاء تفعيل هذه الطرفية العامة وإعادتها لشاشة التفعيل؟')) {
+                    if (window.confirm('هل أنت متأكد من إلغاء ربط هذه الطرفية على هذا الجهاز والعودة لشاشة إدخال رمز تفعيل جديد؟')) {
                       onDeactivate();
                     }
                   }}
-                  className="w-full py-2 bg-rose-600/80 hover:bg-rose-600 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2.5 bg-rose-600/90 hover:bg-rose-600 text-white rounded-xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <LogOut size={13} />
-                  إلغاء تفعيل الطرفية (Deactivate)
+                  إلغاء ربط هذه الطرفية وإدخال رمز جديد
                 </button>
               </div>
             )}
@@ -1106,7 +1251,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
 
       {/* شريط تشخيص سفلي صامت */}
       <footer className="fixed bottom-1 left-2 z-[60] text-[9px] text-slate-600 pointer-events-none" dir="ltr">
-        Biometric Terminal · {employees.length} enrolled
+        Biometric Terminal · {isSyncingEmployees && employees.length === 0 ? 'syncing...' : `${employees.length} enrolled`}
       </footer>
     </div>
   );

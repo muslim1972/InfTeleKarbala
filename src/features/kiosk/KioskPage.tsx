@@ -21,7 +21,8 @@ import { KioskCapture } from './KioskCapture';
 import {
   getStoredActivation, clearStoredActivation, activateKiosk,
   fetchAuthorizedSupervisors, playKioskAudio, toDescriptorArrays,
-  signInKioskAccount, type KioskActivation, type KioskSupervisor
+  signInKioskAccount, checkMainAppKioskSupervisor,
+  type KioskActivation, type KioskSupervisor
 } from './kioskService';
 
 const euclidean = (a: Float32Array, b: Float32Array): number => {
@@ -33,11 +34,17 @@ const euclidean = (a: Float32Array, b: Float32Array): number => {
   return Math.sqrt(sum);
 };
 
-const KioskActivationScreen = ({ onActivated }: { onActivated: (a: KioskActivation) => void }) => {
+const KioskActivationScreen = ({
+  onActivated,
+  initialCode = ''
+}: {
+  onActivated: (a: KioskActivation) => void;
+  initialCode?: string;
+}) => {
   const { videoRef, startCamera, stopCamera } = useCamera();
   const { loadModels, detectFaceInFrame, modelsLoaded } = useFaceDetection();
 
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode);
   const [step, setStep] = useState<'code' | 'supervisor_scan' | 'manual_fallback'>('code');
   const [supervisors, setSupervisors] = useState<KioskSupervisor[]>([]);
   const [busy, setBusy] = useState(false);
@@ -349,16 +356,43 @@ const KioskActivationScreen = ({ onActivated }: { onActivated: (a: KioskActivati
 };
 
 export const KioskPage = () => {
+  const [requestedCode] = useState<string>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = (params.get('code') || '').trim().toUpperCase();
+      if (raw) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+      return raw;
+    } catch {
+      return '';
+    }
+  });
   const [activation, setActivation] = useState<KioskActivation | null>(() => getStoredActivation());
   const [checking, setChecking] = useState(true);
 
-  // التحقق من صحة الجلسة المحلية أو استعادتها تلقائياً لحساب خدمة الكيوسك
+  // التحقق من صحة الجلسة المحلية أو التبديل الآمن لرمز جديد إن كان الفتح من جلسة مشرف معتمد
   useEffect(() => {
-    if (!activation) {
-      setChecking(false);
-      return;
-    }
+    let cancelled = false;
     (async () => {
+      if (activation && requestedCode && requestedCode !== activation.code) {
+        const sup = await checkMainAppKioskSupervisor(activation.device.governorate);
+        if (sup.isSupervisor) {
+          clearStoredActivation();
+          kioskSupabase.auth.signOut().catch(() => {});
+          if (!cancelled) {
+            setActivation(null);
+            setChecking(false);
+          }
+          return;
+        }
+      }
+
+      if (!activation) {
+        if (!cancelled) setChecking(false);
+        return;
+      }
+
       try {
         const { data } = await kioskSupabase.auth.getSession();
         if (!data?.session) {
@@ -367,17 +401,21 @@ export const KioskPage = () => {
             await signInKioskAccount({ code: activation.code, mode: 'refresh' });
           } catch {
             clearStoredActivation();
-            setActivation(null);
+            if (!cancelled) setActivation(null);
           }
         }
       } catch {
         clearStoredActivation();
-        setActivation(null);
+        if (!cancelled) setActivation(null);
       } finally {
-        setChecking(false);
+        if (!cancelled) setChecking(false);
       }
     })();
-  }, [activation?.code]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activation?.code, requestedCode]);
 
   const handleDeactivate = useCallback(() => {
     clearStoredActivation();
@@ -393,7 +431,7 @@ export const KioskPage = () => {
     );
   }
 
-  if (!activation) return <KioskActivationScreen onActivated={setActivation} />;
+  if (!activation) return <KioskActivationScreen onActivated={setActivation} initialCode={requestedCode} />;
 
   return <KioskCapture activation={activation} onDeactivate={handleDeactivate} />;
 };

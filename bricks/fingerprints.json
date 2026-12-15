@@ -1,5 +1,5 @@
 {
- "created": "2026-12-15T08:56:11.675Z",
+ "created": "2026-12-15T09:29:29.393Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -1140,11 +1140,11 @@
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "3bbc14193d86d04bc772423d0da3930b6bb8971948af1d3c959623c9438123ed"
+   "sha": "cc2e4dd3b8f115a58b60aa57a2cf07cadddc19c8ccc7a9ca03ea4bcc19de0738"
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "5fb7aaa001cf4adb86b56cadcec9d395fd2e4b95b36143a4d82cc1631fc48ec0"
+   "sha": "10c9f86a7da6f45633c9e58ad60c51d9c3d6b8ab422e85f81b5ad78a09330a43"
   },
   "src/features/kiosk/KioskGuestManager.tsx": {
    "brick": "FE-ATT-02",
@@ -1152,11 +1152,11 @@
   },
   "src/features/kiosk/KioskPage.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "47b407186b80ba2919979067c2e58e4fd2ae2e47c09ca2016aae05256a61a294"
+   "sha": "c0becf821d8355dcfcc4da3416a9989996b718efa8fe9ee6ea8a61725dfc85e8"
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "11f99427bb487cf503973b50287e584b72e1220598b587d6387853563e986f8e"
+   "sha": "fe328e676e65fe05a1dd8933db78ce5103bbbba48b3549f6fd16dfdf48b34a08"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",
@@ -2213,6 +2213,10 @@
   "supabase/migrations/20261215115500_d219_restore_anon_pre_request_guard.sql": {
    "brick": "BE-MIG-01",
    "sha": "66f8c5d33fe734639325c8e72e854a36c1fa3345834651624498b28200761e34"
+  },
+  "supabase/migrations/20261215122500_d220_kiosk_supervisor_unlock_and_lifecycle.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "563c6f03b76125f69c92f13794215f2e20994f28327d1f5b424960eba93f1f10"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

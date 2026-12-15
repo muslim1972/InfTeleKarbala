@@ -11,7 +11,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Tablet, Plus, RefreshCw, Power, KeyRound, Copy, Loader2,
-  MapPin, Check, UserCheck, Trash2, AlertTriangle
+  MapPin, Check, UserCheck, Trash2, AlertTriangle, ExternalLink
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
@@ -372,13 +372,26 @@ export const KioskAdminPanel = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   onClick={() => copyCode(device.activation_code)}
-                  className="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-mono font-bold tracking-wider flex items-center gap-2 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm"
+                  className="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-mono font-bold tracking-wider flex items-center gap-2 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm cursor-pointer"
                   title="نسخ رمز تفعيل الطرفية العامة"
                   dir="ltr"
                 >
                   <Copy size={13} />
                   <span>{device.activation_code}</span>
                 </button>
+
+                {device.is_active && (
+                  <a
+                    href={`/kiosk?code=${encodeURIComponent(device.activation_code)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-600 hover:text-white rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+                    title="فتح شاشة هذه الطرفية مباشرة لتفعيلها أو اختبارها على هذا الجهاز"
+                  >
+                    <ExternalLink size={14} />
+                    <span>فتح</span>
+                  </a>
+                )}
 
                 <button
                   onClick={() => handleRegenerate(device)}

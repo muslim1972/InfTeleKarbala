@@ -12,7 +12,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { supabaseUrl, supabaseAnonKey } from '../../lib/supabase';
+import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabase';
 import { getServerNow } from '../attendance/services/serverTimeService';
 import { categorizePunches, type RawPunch } from '../attendance/utils/punchCategorizer';
 import { temporaryWorkHoursService } from '../attendance/services/temporaryWorkHoursService';
@@ -347,6 +347,50 @@ export const fetchKioskEmployees = async (code: string): Promise<KioskEmployee[]
   const res = data as any;
   if (!res?.success) throw new Error(res?.message || 'فشل جلب الموظفين');
   return (res.employees || []) as KioskEmployee[];
+};
+
+/**
+ * فحص ما إذا كان المتصفح الحالي يحمل جلسة نشطة لمشرف مخوّل بإدارة الطرفيات في التطبيق الرئيسي
+ * (يتيح للمشرف تبديل/فك ربط طرفية قديمة عالقة على هاتفه الشخصي دون المساس بعزل الطرفيات الجدارية)
+ */
+export const checkMainAppKioskSupervisor = async (
+  deviceGovernorate?: string
+): Promise<{ isSupervisor: boolean; fullName: string | null }> => {
+  try {
+    const { data: sessData } = await supabase.auth.getSession();
+    if (!sessData?.session?.user) {
+      return { isSupervisor: false, fullName: null };
+    }
+    const { data: prof, error } = await supabase.rpc('get_own_profile').maybeSingle();
+    if (error || !prof) {
+      return { isSupervisor: false, fullName: null };
+    }
+    const p = prof as any;
+    const allowedRole =
+      p.role === 'admin' ||
+      ['developer', 'general', 'biometric'].includes(p.admin_role) ||
+      p.has_kiosk_access === true;
+    const allowedGov =
+      !deviceGovernorate ||
+      p.governorate === deviceGovernorate ||
+      p.admin_role === 'developer';
+
+    if (allowedRole && allowedGov) {
+      return { isSupervisor: true, fullName: p.full_name || 'مشرف معتمد' };
+    }
+    return { isSupervisor: false, fullName: null };
+  } catch {
+    return { isSupervisor: false, fullName: null };
+  }
+};
+
+/** التحقق الخادمي من كلمة سر خدمة الطرفيات لفتح قفل إعدادات المشرف عند الطوارئ */
+export const verifyKioskServicePassword = async (code: string, manualPassword: string): Promise<void> => {
+  await signInKioskAccount({
+    code: code.trim().toUpperCase(),
+    manualPassword,
+    mode: 'activate',
+  });
 };
 
 /** نص موقع البصمة للكيوسك */
