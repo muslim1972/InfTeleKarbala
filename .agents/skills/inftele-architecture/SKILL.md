@@ -4751,3 +4751,17 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   2. `WorkScheduleForm.tsx`: إضافة قالب جاهز «صباحي مناوب (08:30 - 14:30)» بـ 7 أيام عمل وبلا سماحية، وزر «تعميم على الأيام السبعة (شامل الجمعة والسبت)»، وإصلاح `??` للسماحية و`detectPreset()` وحماية تفرد `is_default`.
   3. `shiftScheduleUtils.ts`, `rosterAttendanceEngine.ts`, `dutyScheduleValidator.ts`, `EmployeeRosterModal.tsx`: فصل `rosterMorningStart/End` (`08:30 – 14:30` بلا سماحية، مع تزحيف تلقائي عند وجود تعديل ساعات دوام مؤقت) عن الصباحي الافتراضي (`08:00 – 15:00` بسماحية 30 دقيقة).
   4. `supabase/migrations/20261216233000_att04_roster_morning_shift_0830.sql`: تحديث `public.roster_evaluate_day` لاعتماد `08:30` (مزحفاً مع `get_effective_work_hours`) لشفت الصباحي للمناوبين، وإصلاح أوقات جدول الخفر العام (`20:00 – 08:00`) إذا تضررت.
+
+
+### 2026-12-16 — D227 إغلاق حلقة الترابط الكاملة بين جداول العمل العامة وشاشة تخصيص المناوبة ومحركات التقارير وقاعدة البيانات
+- **التشخيص (مداولة اللجنة الخماسية بجولتين):** رغم تعديل قالب «صباحي مناوب» إلى `08:30–14:30` و«مسائي مناوبين» إلى `14:30–20:00` في جداول العمل العامة، بقيت حلقات منفصلة تقرأ أوقاتاً قديمة مكتوبة نصياً:
+  1. `EmployeeRosterModal.tsx`: تسميات أزرار الشفتات (`صباحي (08:00 - 14:30)`، `مسائي (14:00 - 20:00)`، وصف المسائي) وتفعيل اليوم من استراحة (`08:00 - 15:00`) لم تكن تقرأ من القوالب العامة في `work_schedules`.
+  2. `timesheetPunchProjector.ts` و`Timesheets.tsx` و`SupervisedEmployeeReportModal.tsx`: كانت تحسب تأخير صباحي المناوب قياساً إلى `8 * 60` (`08:00`) والمسائي قياساً إلى `14 * 60` (`14:00`) مما أظهر الحضور قبل `08:30` كتأخير في التقارير.
+  3. `shiftScheduleUtils.ts` و`rosterTimeOffRules.ts`: كان الافتراضي للمسائي `14:00` ولصباحي المناوب في الإجازات الزمنية `08:00`.
+  4. قاعدة البيانات: `184` سجل يوم مناوبة في `work_schedule_days` (منها `53` سجل صباحي مناوب على `08:00–15:00`)، و`roster_evaluate_day` كانت تعتمد قيماً ثابتة (`08:00`/`15:00`)، و`19` سجل حضور وُسمت خطأً بـ `late` عند الحضور قبل `08:30`.
+- **التنفيذ العابر للطبقات (`FE-ATT-01` + `FE-LEV-01` + `BE-ATT-01` + `BE-ATT-04`):**
+  1. `shiftScheduleUtils.ts`: استحداث `extractGeneralShiftTemplates` و`computeRosterDayTimeRange` كمصدر حقيقة وحيد يقرأ القوالب العامة من `work_schedules`، وتمريرها لـ `resolveEffectiveDutyWindows(override, templates)` مع تصحيح افتراضي المسائي إلى `14:30`.
+  2. `EmployeeRosterModal.tsx` و`WorkScheduleForm.tsx`: ربط كافة التسميات والأوصاف وحساب البداية/النهاية والحفظ بالقوالب العامة الحية، واستدعاء `sync_roster_days_from_general_templates()` تلقائياً عند حفظ أي تعديل في القوالب العامة.
+  3. `timesheetPunchProjector.ts`, `Timesheets.tsx`, `SupervisedEmployeeReportModal.tsx`, `rosterTimeOffRules.ts`: استبدال جميع القيم الثابتة (`8*60`, `14*60`, `20*60`, `'08:00'`, `'14:00'`) بدوال `dutyWindows` الديناميكية المقروءة من القوالب العامة، وحصر عدّاد التأخير للمناوب بنتائج `projection.audit`.
+  4. `supabase/migrations/20261217000000_att04_sync_roster_with_general_templates.sql` + `bricks/registry.json` (`BE-ATT-01`): دالة سيادية محمية بـ `core_require_role` (`sync_roster_days_from_general_templates`) زامنت `184` يوم مناوبة فوراً، وتحديث `roster_evaluate_day` لقراءة القوالب العامة الحية، وتصحيح `19` سجل حضور متضرراً.
+- **النشر والتحقق:** اجتياز OPS-03 (`src 390/390`, `db 255/255`, `tables 112/112`, `buckets 10/10`)، OPS-04 (`39/39`)، OPS-05 (`5 PASS / 0 CRITICAL`)، `tsc` (صفر أخطاء جديدة)، النشر إلى VPS (`SAME=384, DIFF=0, MISSING=0`, `HTTP=200`).

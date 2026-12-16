@@ -4,7 +4,7 @@ import { supabase } from '../../../lib/supabase';
 import { useGovernorate } from '../../../context/GovernorateContext';
 import { computeWorkedMinutes, formatDurationDot, computeDeficitMinutes, computeOvertimeMinutes } from '../utils/attendanceCalc';
 import { temporaryWorkHoursService } from '../services/temporaryWorkHoursService';
-import { resolveEffectiveDutyWindows, minutesToHHMM, parseTimeToMinutes, type EffectiveWorkHours } from '../utils/shiftScheduleUtils';
+import { resolveEffectiveDutyWindows, extractGeneralShiftTemplates, minutesToHHMM, parseTimeToMinutes, type EffectiveWorkHours } from '../utils/shiftScheduleUtils';
 import { Calendar, ChevronDown, ChevronUp, FileSpreadsheet, X, RefreshCw } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { arSA } from 'date-fns/locale';
@@ -353,25 +353,26 @@ export default function Timesheets() {
     const matchingOverride = !isSpecial
       ? monthOverrides.find((o) => dateOnlyStr >= o.start_date && dateOnlyStr <= o.end_date)
       : undefined;
-    const dw = resolveEffectiveDutyWindows(matchingOverride);
+    const generalTemplates = extractGeneralShiftTemplates(workSchedules);
+    const dw = resolveEffectiveDutyWindows(matchingOverride, generalTemplates);
 
-    // Expected check-in & check-out times (تتزحف مع أمر تعديل ساعات الدوام المؤقت)
+    // Expected check-in & check-out times (تقرأ من القوالب العامة في جداول العمل وتتزحف مع التعديل المؤقت)
     let expectedIn = dw.morningStart;
     let expectedOut = minutesToHHMM(dw.morningEarlyLeaveLimitMinutes);
-    let graceMinutes = isRoster ? 0 : 30;
+    let graceMinutes = isRoster ? 0 : (generalTemplates.fixedMorningGrace ?? 30);
     let earlyLeaveEnd = expectedOut;
 
     if (isRoster) {
       if (isMorning && isEvening && isNight) {
-        expectedIn = dw.morningStart;
+        expectedIn = dw.rosterMorningStart;
         expectedOut = dw.nightEnd;
         earlyLeaveEnd = dw.nightEnd;
       } else if (isMorning && isNight) {
-        expectedIn = dw.morningStart;
+        expectedIn = dw.rosterMorningStart;
         expectedOut = dw.nightEnd;
         earlyLeaveEnd = dw.nightEnd;
       } else if (isMorning && isEvening) {
-        expectedIn = dw.morningStart;
+        expectedIn = dw.rosterMorningStart;
         expectedOut = dw.eveningEnd;
         earlyLeaveEnd = dw.eveningEnd;
       } else if (isEvening && isNight) {
@@ -379,9 +380,9 @@ export default function Timesheets() {
         expectedOut = dw.nightEnd;
         earlyLeaveEnd = dw.nightEnd;
       } else if (isMorning) {
-        expectedIn = dw.morningStart;
-        expectedOut = minutesToHHMM(dw.morningEarlyLeaveLimitMinutes);
-        earlyLeaveEnd = expectedOut;
+        expectedIn = dw.rosterMorningStart;
+        expectedOut = dw.rosterMorningEnd;
+        earlyLeaveEnd = dw.rosterMorningEnd;
       } else if (isEvening) {
         expectedIn = dw.eveningStart;
         expectedOut = dw.eveningEnd;
@@ -439,6 +440,7 @@ export default function Timesheets() {
       expectedOut,
       graceMinutes,
       earlyLeaveEnd,
+      dutyWindows: dw,
       hasExemption: Boolean(hasExemption)
     };
   }, [workSchedules, monthExemptions, monthOverrides]);
@@ -604,7 +606,8 @@ export default function Timesheets() {
                  baseRecord: baseRec,
                  compensatoryDay: compDay,
                  hasApprovedFullDayLeave: Boolean(dayLeave && !dayLeave.is_mandatory),
-                 approvedDuty: dayDuty
+                 approvedDuty: dayDuty,
+                 dutyWindows: shiftInfo.dutyWindows
                });
 
                if (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut) {
@@ -648,7 +651,14 @@ export default function Timesheets() {
                    group.totalOvertime += ovtMins;
                    if (projection.audit.allScheduledShiftsAbsent) {
                      group.absenceCount++;
-                   } else if ((rec.status === 'late' || projection.audit.morningLateMins > 0 || projection.audit.eveningLateMins > 0 || projection.audit.nightLateMins > 0) && !isRestOrHoliday && !dayLeave?.is_mandatory && !projection.audit.isDocumentaryOnly) {
+                   } else if (
+                     (projection.audit.isRosterAudit
+                       ? (projection.audit.morningLateMins > 0 || projection.audit.eveningLateMins > 0 || projection.audit.nightLateMins > 0)
+                       : rec.status === 'late') &&
+                     !isRestOrHoliday &&
+                     !dayLeave?.is_mandatory &&
+                     !projection.audit.isDocumentaryOnly
+                   ) {
                      group.lateCount++;
                    }
                } else {

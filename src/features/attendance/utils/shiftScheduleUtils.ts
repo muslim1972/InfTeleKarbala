@@ -84,27 +84,150 @@ export function minutesToHHMMSS(totalMinutes: number): string {
   return `${minutesToHHMM(totalMinutes)}:00`;
 }
 
+export interface GeneralShiftTemplates {
+  fixedMorningStart: string;  // الصباحي الافتراضي (مثال: 08:00)
+  fixedMorningEnd: string;    // الصباحي الافتراضي (مثال: 15:00)
+  fixedMorningGrace: number;  // فترة السماح للصباحي الافتراضي (مثال: 30)
+  rosterMorningStart: string; // صباحي مناوب (مثال: 08:30)
+  rosterMorningEnd: string;   // صباحي مناوب (مثال: 14:30)
+  eveningStart: string;       // مسائي مناوبين (مثال: 14:30)
+  eveningEnd: string;         // مسائي مناوبين (مثال: 20:00)
+  nightStart: string;         // الخفر (مثال: 20:00)
+  nightEnd: string;           // الخفر (مثال: 08:00)
+}
+
+export const DEFAULT_GENERAL_SHIFT_TEMPLATES: GeneralShiftTemplates = {
+  fixedMorningStart: '08:00',
+  fixedMorningEnd: '15:00',
+  fixedMorningGrace: 30,
+  rosterMorningStart: '08:30',
+  rosterMorningEnd: '14:30',
+  eveningStart: '14:30',
+  eveningEnd: '20:00',
+  nightStart: '20:00',
+  nightEnd: '08:00',
+};
+
+/**
+ * استخراج أوقات القوالب العامة الأربعة (الصباحي الافتراضي، صباحي مناوب، مسائي مناوبين، الخفر)
+ * من جدول work_schedules كـ «مصدر حقيقة وحيد» لكل الشاشات والمحركات.
+ */
+export function extractGeneralShiftTemplates(schedules?: any[] | null): GeneralShiftTemplates {
+  const result: GeneralShiftTemplates = { ...DEFAULT_GENERAL_SHIFT_TEMPLATES };
+  if (!Array.isArray(schedules) || schedules.length === 0) return result;
+
+  const generalOnly = schedules.filter(
+    (s) =>
+      s &&
+      s.type !== 'roster' &&
+      s.type !== 'special' &&
+      !s.employee_id &&
+      !String(s.name || '').includes('دوام خاص')
+  );
+
+  for (const sch of generalOnly) {
+    const nameLower = String(sch.name || '').toLowerCase();
+    const days: any[] = Array.isArray(sch.days) ? sch.days : [];
+    const firstWorkDay = days.find((d) => d && !d.is_rest_day && d.start_time && d.end_time) || days.find((d) => d && !d.is_rest_day);
+    if (!firstWorkDay) continue;
+
+    const startHHMM = normalizeHHMM(firstWorkDay.start_time, '');
+    const endHHMM = normalizeHHMM(firstWorkDay.end_time, '');
+    if (!startHHMM || !endHHMM) continue;
+
+    const graceMins = typeof sch.grace_period_minutes === 'number' ? sch.grace_period_minutes : 0;
+    const isNight =
+      nameLower.includes('خفر') ||
+      days.some((d) => d?.is_night || String(d?.start_time || '').startsWith('20'));
+    const isEvening =
+      !isNight &&
+      (nameLower.includes('مسائي') ||
+        days.some((d) => d?.is_evening || String(d?.start_time || '').startsWith('14')));
+    const isRosterMorning =
+      !isNight &&
+      !isEvening &&
+      !sch.is_default &&
+      (nameLower.includes('مناوب') || graceMins === 0);
+
+    if (isNight) {
+      result.nightStart = startHHMM;
+      result.nightEnd = endHHMM;
+    } else if (isEvening) {
+      result.eveningStart = startHHMM;
+      result.eveningEnd = endHHMM;
+    } else if (isRosterMorning) {
+      result.rosterMorningStart = startHHMM;
+      result.rosterMorningEnd = endHHMM;
+    } else if (sch.is_default) {
+      result.fixedMorningStart = startHHMM;
+      result.fixedMorningEnd = endHHMM;
+      result.fixedMorningGrace = graceMins;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * حساب وقت البداية والنهاية ليوم مناوبة بناءً على الشفتات المفعّلة والقوالب العامة الحية.
+ */
+export function computeRosterDayTimeRange(
+  flags: { is_morning?: boolean; is_evening?: boolean; is_night?: boolean; is_rest_day?: boolean },
+  templates: GeneralShiftTemplates = DEFAULT_GENERAL_SHIFT_TEMPLATES
+): { start_time: string | null; end_time: string | null } {
+  if (flags.is_rest_day || (!flags.is_morning && !flags.is_evening && !flags.is_night)) {
+    return { start_time: null, end_time: null };
+  }
+  if (flags.is_morning && flags.is_evening && flags.is_night) {
+    return { start_time: templates.rosterMorningStart, end_time: templates.nightEnd };
+  }
+  if (flags.is_morning && flags.is_evening) {
+    return { start_time: templates.rosterMorningStart, end_time: templates.eveningEnd };
+  }
+  if (flags.is_evening && flags.is_night) {
+    return { start_time: templates.eveningStart, end_time: templates.nightEnd };
+  }
+  if (flags.is_morning && flags.is_night) {
+    return { start_time: templates.rosterMorningStart, end_time: templates.nightEnd };
+  }
+  if (flags.is_morning) {
+    return { start_time: templates.rosterMorningStart, end_time: templates.rosterMorningEnd };
+  }
+  if (flags.is_evening) {
+    return { start_time: templates.eveningStart, end_time: templates.eveningEnd };
+  }
+  if (flags.is_night) {
+    return { start_time: templates.nightStart, end_time: templates.nightEnd };
+  }
+  return { start_time: null, end_time: null };
+}
+
 /**
  * استخراج كافة نوافذ وحدود الدوام والبصمة المزحفة لليوم بناءً على الأمر المؤقت إن وجد،
- * أو القيم القياسية المعتمدة للنظام عند عدم وجود أمر.
+ * أو القوالب العامة المعتمدة في جداول العمل (work_schedules) عند عدم وجود أمر.
  */
-export function resolveEffectiveDutyWindows(override?: EffectiveWorkHours | null): ResolvedDutyWindows {
-  const morningStart = normalizeHHMM(override?.morning_start, '08:00');
-  const morningEnd = normalizeHHMM(override?.morning_end, '15:00');
-  const eveningStart = normalizeHHMM(override?.evening_start, '14:00');
-  const eveningEnd = normalizeHHMM(override?.evening_end, '20:00');
-  const nightStart = normalizeHHMM(override?.night_start, '20:00');
-  const nightEnd = normalizeHHMM(override?.night_end, '08:00');
+export function resolveEffectiveDutyWindows(
+  override?: EffectiveWorkHours | null,
+  templates?: GeneralShiftTemplates | null
+): ResolvedDutyWindows {
+  const tpl = templates || DEFAULT_GENERAL_SHIFT_TEMPLATES;
+  const morningStart = normalizeHHMM(override?.morning_start, tpl.fixedMorningStart);
+  const morningEnd = normalizeHHMM(override?.morning_end, tpl.fixedMorningEnd);
+  const eveningStart = normalizeHHMM(override?.evening_start, tpl.eveningStart);
+  const eveningEnd = normalizeHHMM(override?.evening_end, tpl.eveningEnd);
+  const nightStart = normalizeHHMM(override?.night_start, tpl.nightStart);
+  const nightEnd = normalizeHHMM(override?.night_end, tpl.nightEnd);
 
   const morningStartMinutes = parseTimeToMinutes(morningStart, 8 * 60);
   const morningEndMinutes = parseTimeToMinutes(morningEnd, 15 * 60);
-  const eveningStartMinutes = parseTimeToMinutes(eveningStart, 14 * 60);
+  const eveningStartMinutes = parseTimeToMinutes(eveningStart, 14 * 60 + 30);
   const eveningEndMinutes = parseTimeToMinutes(eveningEnd, 20 * 60);
   const nightStartMinutes = parseTimeToMinutes(nightStart, 20 * 60);
   const nightEndMinutes = parseTimeToMinutes(nightEnd, 8 * 60);
 
-  // الصباحي يتزحف مع السماحية المعتمدة: (+30د بداية) و(-30د نهاية)
-  const morningOnTimeLimitMinutes = morningStartMinutes + 30;
+  // الصباحي الثابت يتزحف مع السماحية المعتمدة: (+30د بداية) و(-30د نهاية)
+  const fixedGrace = tpl.fixedMorningGrace ?? 30;
+  const morningOnTimeLimitMinutes = morningStartMinutes + fixedGrace;
   const morningEarlyPunchMinMinutes = Math.max(0, morningStartMinutes - 120);
   const morningCheckInWindowStartMinutes = Math.max(0, morningStartMinutes - 30);
   const morningEarlyLeaveLimitMinutes = Math.max(morningStartMinutes, morningEndMinutes - 30);
@@ -114,9 +237,14 @@ export function resolveEffectiveDutyWindows(override?: EffectiveWorkHours | null
   const morningBridgeStartMinutes = morningEarlyLeaveLimitMinutes;
   const morningBridgeEndMinutes = Math.max(morningEndMinutes + 30, eveningStartMinutes + 60);
 
-  // شفت الصباحي للمناوبين: 08:30 إلى 14:30 بدون سماحية (يتزحف تلقائياً مع التعديل المؤقت لساعات الدوام)
-  const rosterMorningStartMinutes = morningStartMinutes + 30;
-  const rosterMorningEndMinutes = Math.max(rosterMorningStartMinutes, morningEndMinutes - 30);
+  // شفت الصباحي للمناوبين: يُقرأ من قالب «صباحي مناوب» في جداول العمل (08:30 إلى 14:30 بدون سماحية)،
+  // ويتزحف تلقائياً عند وجود أمر تعديل مؤقت لساعات الدوام.
+  const rosterMorningStartMinutes = override
+    ? morningStartMinutes + 30
+    : parseTimeToMinutes(tpl.rosterMorningStart, 8 * 60 + 30);
+  const rosterMorningEndMinutes = override
+    ? Math.max(rosterMorningStartMinutes, morningEndMinutes - 30)
+    : parseTimeToMinutes(tpl.rosterMorningEnd, 14 * 60 + 30);
   const rosterMorningStart = minutesToHHMM(rosterMorningStartMinutes);
   const rosterMorningEnd = minutesToHHMM(rosterMorningEndMinutes);
 

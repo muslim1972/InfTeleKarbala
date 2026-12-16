@@ -8,6 +8,12 @@ import { toast } from 'react-hot-toast';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { CompensatoryDayModal } from './CompensatoryDayModal';
 import { compensatoryService, type CompensatoryDayRecord } from '../services/compensatoryService';
+import {
+  extractGeneralShiftTemplates,
+  computeRosterDayTimeRange,
+  DEFAULT_GENERAL_SHIFT_TEMPLATES,
+  type GeneralShiftTemplates
+} from '../utils/shiftScheduleUtils';
 
 interface EmployeeRosterModalProps {
   employee: any;
@@ -88,6 +94,7 @@ export default function EmployeeRosterModal({
   const [scheduleId, setScheduleId] = useState<string | null>(null);
   const [compModalDate, setCompModalDate] = useState<string | null>(null);
   const [empCompDays, setEmpCompDays] = useState<CompensatoryDayRecord[]>([]);
+  const [templates, setTemplates] = useState<GeneralShiftTemplates>(DEFAULT_GENERAL_SHIFT_TEMPLATES);
 
   const loadEmpCompDays = async () => {
     if (!employee?.id) return;
@@ -119,6 +126,20 @@ export default function EmployeeRosterModal({
   const loadEmployeeSchedule = async () => {
     setLoadingSchedule(true);
     try {
+      // جلب القوالب العامة من جداول العمل (صباحي مناوب / مسائي مناوبين / الخفر) كمصدر حقيقة وحيد
+      let liveTemplates = DEFAULT_GENERAL_SHIFT_TEMPLATES;
+      const { data: generalSchedules } = await supabase
+        .from('work_schedules')
+        .select('id, name, type, is_default, grace_period_minutes, employee_id, days:work_schedule_days(*)')
+        .neq('type', 'roster')
+        .neq('type', 'special')
+        .is('employee_id', null);
+
+      if (generalSchedules && generalSchedules.length > 0) {
+        liveTemplates = extractGeneralShiftTemplates(generalSchedules);
+        setTemplates(liveTemplates);
+      }
+
       if (employee.work_schedule_id) {
         const { data: sch, error: schErr } = await supabase
           .from('work_schedules')
@@ -153,14 +174,19 @@ export default function EmployeeRosterModal({
               const isEvening = found.is_evening ?? (found.start_time?.startsWith('14') || found.end_time?.startsWith('20'));
               const isNight = found.is_night ?? (found.start_time?.startsWith('20') || found.end_time?.startsWith('08'));
               const hasShifts = isMorning || isEvening || isNight;
+              const isRest = found.is_rest_day ?? !hasShifts;
+              const range = computeRosterDayTimeRange(
+                { is_rest_day: isRest, is_morning: isMorning, is_evening: isEvening, is_night: isNight },
+                liveTemplates
+              );
               return {
                 day_of_week: i,
-                is_rest_day: found.is_rest_day ?? !hasShifts,
+                is_rest_day: isRest,
                 is_morning: isMorning,
                 is_evening: isEvening,
                 is_night: isNight,
-                start_time: found.start_time?.substring(0, 5) || null,
-                end_time: found.end_time?.substring(0, 5) || null
+                start_time: range.start_time,
+                end_time: range.end_time
               };
             }
             return {
@@ -201,12 +227,13 @@ export default function EmployeeRosterModal({
       current.start_time = null;
       current.end_time = null;
     } else {
-      // Default to morning if no shift was selected
+      // Default to roster morning from live general templates if no shift was selected
       if (!current.is_morning && !current.is_evening && !current.is_night) {
         current.is_morning = true;
-        current.start_time = '08:00';
-        current.end_time = '15:00';
       }
+      const range = computeRosterDayTimeRange(current, templates);
+      current.start_time = range.start_time;
+      current.end_time = range.end_time;
     }
 
     updated[dayIndex] = current;
@@ -224,38 +251,9 @@ export default function EmployeeRosterModal({
     const hasAnyShift = current.is_morning || current.is_evening || current.is_night;
     current.is_rest_day = !hasAnyShift;
 
-    if (!hasAnyShift) {
-      current.start_time = null;
-      current.end_time = null;
-    } else {
-      // Flexible shifts combinations:
-      if (current.is_morning && current.is_evening && current.is_night) {
-        // Full 24 hours duty (e.g. million visits / remote staff)
-        current.start_time = '08:00';
-        current.end_time = '08:00';
-      } else if (current.is_morning && current.is_evening) {
-        // Morning + Evening (08:30 to 20:00)
-        current.start_time = '08:30';
-        current.end_time = '20:00';
-      } else if (current.is_evening && current.is_night) {
-        // Evening + Khafr (14:30 to 08:00 next day)
-        current.start_time = '14:30';
-        current.end_time = '08:00';
-      } else if (current.is_morning && current.is_night) {
-        // Morning + Night
-        current.start_time = '08:30';
-        current.end_time = '08:00';
-      } else if (current.is_morning) {
-        current.start_time = '08:30';
-        current.end_time = '14:30';
-      } else if (current.is_evening) {
-        current.start_time = '14:30';
-        current.end_time = '20:00';
-      } else if (current.is_night) {
-        current.start_time = '20:00';
-        current.end_time = '08:00';
-      }
-    }
+    const range = computeRosterDayTimeRange(current, templates);
+    current.start_time = range.start_time;
+    current.end_time = range.end_time;
 
     updated[dayIndex] = current;
     setDays(updated);
@@ -263,13 +261,14 @@ export default function EmployeeRosterModal({
 
   const getShiftDescription = (d: any) => {
     if (d.is_rest_day) return 'استراحة';
-    if (d.is_morning && d.is_evening && d.is_night) return 'نوبة كاملة 24 ساعة (08:00 إلى 08:00 ص)';
-    if (d.is_morning && d.is_evening) return 'صباحي + مسائي (08:30 إلى 20:00)';
-    if (d.is_evening && d.is_night) return 'مسائي + خفر (14:00 إلى 08:00 ص)';
-    if (d.is_morning && d.is_night) return 'صباحي + خفر (08:30 إلى 08:00 ص)';
-    if (d.is_morning) return 'صباحي مناوب (08:30 إلى 14:30)';
-    if (d.is_evening) return 'مسائي (14:00 إلى 20:00)';
-    if (d.is_night) return 'خفر (20:00 إلى 08:00 ص)';
+    const { rosterMorningStart, rosterMorningEnd, eveningStart, eveningEnd, nightStart, nightEnd } = templates;
+    if (d.is_morning && d.is_evening && d.is_night) return `نوبة كاملة 24 ساعة (${rosterMorningStart} إلى ${nightEnd} ص)`;
+    if (d.is_morning && d.is_evening) return `صباحي + مسائي (${rosterMorningStart} إلى ${eveningEnd})`;
+    if (d.is_evening && d.is_night) return `مسائي + خفر (${eveningStart} إلى ${nightEnd} ص)`;
+    if (d.is_morning && d.is_night) return `صباحي + خفر (${rosterMorningStart} إلى ${nightEnd} ص)`;
+    if (d.is_morning) return `صباحي مناوب (${rosterMorningStart} إلى ${rosterMorningEnd})`;
+    if (d.is_evening) return `مسائي (${eveningStart} إلى ${eveningEnd})`;
+    if (d.is_night) return `خفر (${nightStart} إلى ${nightEnd} ص)`;
     return 'استراحة';
   };
 
@@ -408,16 +407,19 @@ export default function EmployeeRosterModal({
         .delete()
         .eq('schedule_id', targetScheduleId);
 
-      const daysToInsert = days.map(d => ({
-        schedule_id: targetScheduleId,
-        day_of_week: d.day_of_week,
-        is_rest_day: d.is_rest_day,
-        is_morning: d.is_morning,
-        is_evening: d.is_evening,
-        is_night: d.is_night,
-        start_time: d.is_rest_day ? null : d.start_time,
-        end_time: d.is_rest_day ? null : d.end_time
-      }));
+      const daysToInsert = days.map(d => {
+        const range = computeRosterDayTimeRange(d, templates);
+        return {
+          schedule_id: targetScheduleId,
+          day_of_week: d.day_of_week,
+          is_rest_day: d.is_rest_day,
+          is_morning: d.is_morning,
+          is_evening: d.is_evening,
+          is_night: d.is_night,
+          start_time: range.start_time,
+          end_time: range.end_time
+        };
+      });
 
       const { error: daysErr } = await supabase
         .from('work_schedule_days')
@@ -814,7 +816,7 @@ export default function EmployeeRosterModal({
                                   className="w-3.5 h-3.5 text-amber-600 rounded focus:ring-amber-500 border-slate-300"
                                 />
                                 <Sun className="w-3.5 h-3.5 text-amber-500" />
-                                <span>صباحي (08:00 - 14:30)</span>
+                                <span>صباحي ({templates.rosterMorningStart} - {templates.rosterMorningEnd})</span>
                               </label>
 
                               {/* Evening */}
@@ -830,7 +832,7 @@ export default function EmployeeRosterModal({
                                   className="w-3.5 h-3.5 text-orange-600 rounded focus:ring-orange-500 border-slate-300"
                                 />
                                 <Sunset className="w-3.5 h-3.5 text-orange-500" />
-                                <span>مسائي (14:00 - 20:00)</span>
+                                <span>مسائي ({templates.eveningStart} - {templates.eveningEnd})</span>
                               </label>
 
                               {/* Night */}
@@ -846,7 +848,7 @@ export default function EmployeeRosterModal({
                                   className="w-3.5 h-3.5 text-indigo-600 rounded focus:ring-indigo-500 border-slate-300"
                                 />
                                 <Moon className="w-3.5 h-3.5 text-indigo-500" />
-                                <span>خفر (20:00 - 08:00ص)</span>
+                                <span>خفر ({templates.nightStart} - {templates.nightEnd}ص)</span>
                               </label>
 
                               {/* Smart Description Pill */}

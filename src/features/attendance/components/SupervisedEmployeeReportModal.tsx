@@ -24,7 +24,7 @@ import {
   getBaghdadDateParts
 } from '../utils/timesheetPunchProjector';
 import { compensatoryService, type CompensatoryDayRecord } from '../services/compensatoryService';
-import { resolveEffectiveDutyWindows, minutesToHHMM, parseTimeToMinutes } from '../utils/shiftScheduleUtils';
+import { resolveEffectiveDutyWindows, extractGeneralShiftTemplates, minutesToHHMM, parseTimeToMinutes } from '../utils/shiftScheduleUtils';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
 
 interface SupervisedEmployeeReportModalProps {
@@ -173,24 +173,25 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           const matchingOverride = !isSpecial
             ? overrides.find(o => dateOnlyStr >= o.start_date && dateOnlyStr <= o.end_date)
             : undefined;
-          const dw = resolveEffectiveDutyWindows(matchingOverride);
+          const generalTemplates = extractGeneralShiftTemplates(workSchedules);
+          const dw = resolveEffectiveDutyWindows(matchingOverride, generalTemplates);
 
           let expectedIn = dw.morningStart;
           let expectedOut = minutesToHHMM(dw.morningEarlyLeaveLimitMinutes);
-          let graceMinutes = isRoster ? 0 : 30;
+          let graceMinutes = isRoster ? 0 : (generalTemplates.fixedMorningGrace ?? 30);
           let earlyLeaveEnd = expectedOut;
 
           if (isRoster) {
             if (isMorning && isEvening && isNight) {
-              expectedIn = dw.morningStart; expectedOut = dw.nightEnd; earlyLeaveEnd = dw.nightEnd;
+              expectedIn = dw.rosterMorningStart; expectedOut = dw.nightEnd; earlyLeaveEnd = dw.nightEnd;
             } else if (isMorning && isNight) {
-              expectedIn = dw.morningStart; expectedOut = dw.nightEnd; earlyLeaveEnd = dw.nightEnd;
+              expectedIn = dw.rosterMorningStart; expectedOut = dw.nightEnd; earlyLeaveEnd = dw.nightEnd;
             } else if (isMorning && isEvening) {
-              expectedIn = dw.morningStart; expectedOut = dw.eveningEnd; earlyLeaveEnd = dw.eveningEnd;
+              expectedIn = dw.rosterMorningStart; expectedOut = dw.eveningEnd; earlyLeaveEnd = dw.eveningEnd;
             } else if (isEvening && isNight) {
               expectedIn = dw.eveningStart; expectedOut = dw.nightEnd; earlyLeaveEnd = dw.nightEnd;
             } else if (isMorning) {
-              expectedIn = dw.morningStart; expectedOut = minutesToHHMM(dw.morningEarlyLeaveLimitMinutes); earlyLeaveEnd = expectedOut;
+              expectedIn = dw.rosterMorningStart; expectedOut = dw.rosterMorningEnd; earlyLeaveEnd = dw.rosterMorningEnd;
             } else if (isEvening) {
               expectedIn = dw.eveningStart; expectedOut = dw.eveningEnd; earlyLeaveEnd = dw.eveningEnd;
             } else if (isNight) {
@@ -203,7 +204,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             graceMinutes = 0;
           }
 
-          return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, isRest, isRoster, isMorning, isEvening, isNight, hasExemption };
+          return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, dutyWindows: dw, isRest, isRoster, isMorning, isEvening, isNight, hasExemption };
         };
 
         const getDayTypeStr = (dateObj: Date, schedule: any) => {
@@ -262,7 +263,8 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             punchesByDate,
             baseRecord: baseRec,
             compensatoryDay: compDay,
-            hasApprovedFullDayLeave: Boolean(dayLeaveItem && !dayLeaveItem.is_mandatory)
+            hasApprovedFullDayLeave: Boolean(dayLeaveItem && !dayLeaveItem.is_mandatory),
+            dutyWindows: shiftInfo.dutyWindows
           });
           const rec = (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut)
             ? buildProjectedRecord(baseRec, projection, dKey)

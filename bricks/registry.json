@@ -624,7 +624,8 @@
         "respond_temporary_work_hour_override",
         "get_supervised_department_employees",
         "get_special_work_presets",
-        "is_department_supervisor"
+        "is_department_supervisor",
+        "sync_roster_days_from_general_templates"
       ],
       "tables": [
         "employee_weekly_exemptions",

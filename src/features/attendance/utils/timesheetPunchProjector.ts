@@ -19,6 +19,7 @@
 
 import { format, parseISO, isValid } from 'date-fns';
 import type { CompensatoryDayRecord } from '../services/compensatoryService';
+import { resolveEffectiveDutyWindows, type ResolvedDutyWindows } from './shiftScheduleUtils';
 
 export interface ProjectedPunch {
   time: string;
@@ -235,29 +236,36 @@ export function bucketEmployeeRealPunchesByBaghdadDate(empRecords: any[]): Map<s
 function checkPrevNightAttendanceProven(
   prevShiftInfo: any,
   prevDayPunches: ProjectedPunch[],
-  todayPunches: ProjectedPunch[]
+  todayPunches: ProjectedPunch[],
+  dw: ResolvedDutyWindows
 ): boolean {
   if (!prevShiftInfo?.isRoster || !prevShiftInfo?.isNight) return false;
   const hasTodayMidnight = todayPunches.some((p) => p.baghdadMinutes <= 30);
   if (hasTodayMidnight) return true;
 
-  // حضور شفت الخفر (18:00..23:59)
-  const hasNightWindowPunch = prevDayPunches.some((p) => p.baghdadMinutes >= 18 * 60);
+  const ngWinMin = Math.max(0, dw.nightStartMinutes - 120);
+  const evWinMin = Math.max(0, dw.eveningStartMinutes - 120);
+  const evWinMax = dw.eveningStartMinutes + 120;
+  const rmWinMin = Math.max(0, dw.rosterMorningStartMinutes - 120);
+  const rmWinMax = dw.rosterMorningStartMinutes + 120;
+
+  // حضور شفت الخفر (nightStart - 2س .. 23:59)
+  const hasNightWindowPunch = prevDayPunches.some((p) => p.baghdadMinutes >= ngWinMin);
   if (hasNightWindowPunch) return true;
 
-  // إن كان مسبوقاً بمسائي: حضور المسائي (12:00..16:00) يُثبت الاستمرار في الخفر
+  // إن كان مسبوقاً بمسائي: حضور المسائي (eveningStart ± 2س) يُثبت الاستمرار في الخفر
   if (prevShiftInfo.isEvening) {
     const hasEveningWindowPunch = prevDayPunches.some(
-      (p) => p.baghdadMinutes >= 12 * 60 && p.baghdadMinutes <= 16 * 60
+      (p) => p.baghdadMinutes >= evWinMin && p.baghdadMinutes <= evWinMax
     );
     if (hasEveningWindowPunch) return true;
   }
 
   // فقط شفت 24 ساعة متصلة (صباحي + مسائي + خفر): حضور الصباحي يُثبت الاستمرار عبر المسائي للخفر
-  // أما «صباحي + خفر» بدون مسائي فهما شفتان منفصلان بينهما فجوة 5.5 ساعات ولا يُثبت الصباحي حضور الخفر!
+  // أما «صباحي + خفر» بدون مسائي فهما شفتان منفصلان بينهما فجوة ولا يُثبت الصباحي حضور الخفر!
   if (prevShiftInfo.isMorning && prevShiftInfo.isEvening) {
     const hasMorningWindowPunch = prevDayPunches.some(
-      (p) => p.baghdadMinutes >= 6 * 60 && p.baghdadMinutes <= 10 * 60
+      (p) => p.baghdadMinutes >= rmWinMin && p.baghdadMinutes <= rmWinMax
     );
     if (hasMorningWindowPunch) return true;
   }
@@ -307,6 +315,7 @@ export function projectDayPunches(params: {
     leave_start_time?: string | null;
     leave_end_time?: string | null;
   } | null;
+  dutyWindows?: ResolvedDutyWindows;
 }): DayPunchProjection {
   const {
     dateStrKey,
@@ -320,6 +329,20 @@ export function projectDayPunches(params: {
     hasApprovedFullDayLeave = false,
     approvedDuty = null,
   } = params;
+
+  const dw: ResolvedDutyWindows = params.dutyWindows || shiftInfo?.dutyWindows || resolveEffectiveDutyWindows();
+  const rmStart = dw.rosterMorningStartMinutes; // مثال: 510 (08:30)
+  const rmWinMin = Math.max(0, rmStart - 120);
+  const rmWinMax = rmStart + 120;
+  const evStart = dw.eveningStartMinutes; // مثال: 870 (14:30)
+  const evWinMin = Math.max(0, evStart - 120);
+  const evWinMax = evStart + 120;
+  const ngStart = dw.nightStartMinutes; // مثال: 1200 (20:00)
+  const ngWinMin = Math.max(0, ngStart - 120);
+  const ngWinMax = ngStart + 120;
+  const ngEnd = dw.nightEndMinutes; // مثال: 480 (08:00)
+  const ngEndStr = dw.nightEnd; // مثال: '08:00'
+  const ngHandoverMax = ngEnd + 120; // مثال: 10:00
 
   const isShiftEndDuty = Boolean(approvedDuty && approvedDuty.time_off_subtype !== 'mid_shift');
 
@@ -335,7 +358,7 @@ export function projectDayPunches(params: {
   const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة') || dayType === 'تفرغ';
   const isRoster = Boolean(shiftInfo?.isRoster);
   const prevHadNight = Boolean(prevShiftInfo?.isRoster && prevShiftInfo?.isNight);
-  const prevNightAttendanceProven = checkPrevNightAttendanceProven(prevShiftInfo, prevDayPunches, realPunches);
+  const prevNightAttendanceProven = checkPrevNightAttendanceProven(prevShiftInfo, prevDayPunches, realPunches, dw);
 
   const audit = emptyAuditFlags();
   audit.prevNightAttendanceProven = prevNightAttendanceProven;
@@ -443,18 +466,18 @@ export function projectDayPunches(params: {
 
     // استراحة مسبوقة بخفر يوم أمس ثبت حضوره فعلاً (مثل السبت 5/12 بعد خفر الجمعة!)
     audit.isRosterAudit = true;
-    // بصمة إغلاق خفر الأمس صباحاً (بعد 00:30 وحتى 10:00)
+    // بصمة إغلاق خفر الأمس صباحاً (بعد 00:30 وحتى نهاية الخفر + ساعتين)
     const morningHandoverPunches = realPunches.filter(
-      (p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= 10 * 60
+      (p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= ngHandoverMax
     );
-    const laterRestPunches = realPunches.filter((p) => p.baghdadMinutes > 10 * 60);
+    const laterRestPunches = realPunches.filter((p) => p.baghdadMinutes > ngHandoverMax);
 
     if (morningHandoverPunches.length > 0) {
       const lastHandover = morningHandoverPunches[morningHandoverPunches.length - 1];
-      if (lastHandover.baghdadMinutes < 8 * 60) {
-        audit.handoverEarlyMins = 8 * 60 - lastHandover.baghdadMinutes;
+      if (lastHandover.baghdadMinutes < ngEnd) {
+        audit.handoverEarlyMins = ngEnd - lastHandover.baghdadMinutes;
       } else {
-        // 08:00 حتى 10:00: إغلاق سليم 100% بدون أي ملاحظة خطأ!
+        // نهاية الخفر حتى +2س: إغلاق سليم 100% بدون أي ملاحظة خطأ!
         audit.handoverValid = true;
       }
       // إن كانت بصمة تسليم الخفر هي البصمة الوحيدة في يوم الاستراحة -> تُعرض مرة واحدة فقط في خانة «خروج»
@@ -468,16 +491,16 @@ export function projectDayPunches(params: {
         audit.isDocumentaryOnly = true;
       }
     } else if (n > 0) {
-      // مثلاً بصمة منتصف ليل 00:01 بدون تسليم 08:00 أو بصمة مسائية في الاستراحة
+      // مثلاً بصمة منتصف ليل 00:01 بدون تسليم الخفر أو بصمة مسائية في الاستراحة
       const onlyMidnightPunches = realPunches.every((p) => p.baghdadMinutes <= 30);
       if (isPastDay) {
-        // لم يُغلق خفر الأمس صباحاً -> حفظ كل البصمات الحقيقية تصاعدياً وحقن 08:00 افتراضية لإغلاق الخفر
+        // لم يُغلق خفر الأمس صباحاً -> حفظ كل البصمات الحقيقية تصاعدياً وحقن نهاية الخفر افتراضياً
         checkInIso = realPunches[0].time;
         proof1Iso = realPunches[1]?.time || null;
         proof2Iso = realPunches[2]?.time || null;
         proof3Iso = realPunches[3]?.time || null;
         proof4Iso = realPunches[4]?.time || null;
-        checkOutIso = buildBaghdadIso(dateStrKey, '08:00');
+        checkOutIso = buildBaghdadIso(dateStrKey, ngEndStr);
         isVirtualCheckout = true;
         audit.isVirtualHandoverOut = true;
         audit.effectiveWorkedMins = 0;
@@ -495,8 +518,8 @@ export function projectDayPunches(params: {
         }
       }
     } else if (isPastDay) {
-      // لم يبصم أي شيء في يوم الاستراحة رغم ثبوت حضوره خفر الأمس -> حقن 08:00 افتراضية لإغلاق الخفر
-      checkOutIso = buildBaghdadIso(dateStrKey, '08:00');
+      // لم يبصم أي شيء في يوم الاستراحة رغم ثبوت حضوره خفر الأمس -> حقن نهاية الخفر افتراضياً
+      checkOutIso = buildBaghdadIso(dateStrKey, ngEndStr);
       isVirtualCheckout = true;
       audit.isVirtualHandoverOut = true;
     }
@@ -543,7 +566,7 @@ export function projectDayPunches(params: {
       }
       // نفحص فقط إن كان مطالباً بإغلاق خفر أمس الثابت حضوره
       if (requiresPrevNightHandover && isPastDay) {
-        checkOutIso = buildBaghdadIso(dateStrKey, '08:00');
+        checkOutIso = buildBaghdadIso(dateStrKey, ngEndStr);
         isVirtualCheckout = true;
         audit.isVirtualHandoverOut = true;
       }
@@ -567,13 +590,13 @@ export function projectDayPunches(params: {
       };
     }
 
-    // أ) فحص إغلاق خفر الأمس صباحاً (08:00) — حصراً إذا ثبت حضوره في خفر الأمس!
+    // أ) فحص إغلاق خفر الأمس صباحاً (نهاية الخفر) — حصراً إذا ثبت حضوره في خفر الأمس!
     if (requiresPrevNightHandover) {
-      const handoverPunches = realPunches.filter((p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= 10 * 60);
+      const handoverPunches = realPunches.filter((p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= ngHandoverMax);
       if (handoverPunches.length > 0) {
         const lastH = handoverPunches[handoverPunches.length - 1];
-        if (lastH.baghdadMinutes < 8 * 60) {
-          audit.handoverEarlyMins = 8 * 60 - lastH.baghdadMinutes;
+        if (lastH.baghdadMinutes < ngEnd) {
+          audit.handoverEarlyMins = ngEnd - lastH.baghdadMinutes;
         } else {
           audit.handoverValid = true;
         }
@@ -582,58 +605,58 @@ export function projectDayPunches(params: {
       }
     }
 
-    // ب) فحص الشفت الصباحي للمناوب (08:00 ± 2 ساعة = 06:00..10:00)
+    // ب) فحص الشفت الصباحي للمناوب (من قالب «صباحي مناوب» في جداول العمل، مثال: 08:30 ± 2 ساعة = 06:30..10:30)
     let morningAttended = false;
     let morningStartPunch: ProjectedPunch | undefined;
     if (hasMorningShift) {
       if (prevNightAttendanceProven) {
         // استمرار مباشر من خفر الأمس المثبت حضوره للصباحي -> لا يُعد متأخراً على الصباحي
         morningAttended = true;
-        morningStartPunch = realPunches.find((p) => p.baghdadMinutes >= 6 * 60 && p.baghdadMinutes <= 10 * 60);
+        morningStartPunch = realPunches.find((p) => p.baghdadMinutes >= rmWinMin && p.baghdadMinutes <= rmWinMax);
       } else {
-        morningStartPunch = realPunches.find((p) => p.baghdadMinutes >= 6 * 60 && p.baghdadMinutes <= 10 * 60);
+        morningStartPunch = realPunches.find((p) => p.baghdadMinutes >= rmWinMin && p.baghdadMinutes <= rmWinMax);
         if (morningStartPunch) {
           morningAttended = true;
-          if (morningStartPunch.baghdadMinutes > 8 * 60) {
-            audit.morningLateMins = morningStartPunch.baghdadMinutes - 8 * 60;
+          if (morningStartPunch.baghdadMinutes > rmStart) {
+            audit.morningLateMins = morningStartPunch.baghdadMinutes - rmStart;
           }
-        } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > 10 * 60)) {
+        } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > rmWinMax)) {
           audit.morningAbsent = true;
         }
       }
     } else if (!requiresPrevNightHandover) {
-      // ليس لديه شفت صباحي ولا يترتب عليه إغلاق خفر أمس -> أي بصمة صباحية (00:31..11:59) شاردة بلا تكليف وتُهمل كلياً!
-      const strayMorning = realPunches.some((p) => p.baghdadMinutes > 30 && p.baghdadMinutes < 12 * 60);
+      // ليس لديه شفت صباحي ولا يترتب عليه إغلاق خفر أمس -> أي بصمة صباحية شاردة بلا تكليف وتُهمل كلياً!
+      const strayMorning = realPunches.some((p) => p.baghdadMinutes > 30 && p.baghdadMinutes < evWinMin);
       if (strayMorning) audit.unscheduledMorningPunch = true;
     }
 
-    // ج) فحص الشفت المسائي للمناوب (14:00 ± 2 ساعة = 12:00..16:00)
+    // ج) فحص الشفت المسائي للمناوب (من قالب «مسائي مناوبين» في جداول العمل، مثال: 14:30 ± 2 ساعة = 12:30..16:30)
     let eveningAttended = false;
     let eveningStartPunch: ProjectedPunch | undefined;
     if (hasEveningShift) {
       if (hasMorningShift && morningAttended) {
-        // شفت صباحي متصل بمسائي -> الموظف حاضر ومستمر، فلا تُحسب بصمة إثبات 14:21 كتأخير مسائي!
+        // شفت صباحي متصل بمسائي -> الموظف حاضر ومستمر، فلا تُحسب بصمة الإثبات كتأخير مسائي!
         eveningAttended = true;
       } else {
-        eveningStartPunch = realPunches.find((p) => p.baghdadMinutes >= 12 * 60 && p.baghdadMinutes <= 16 * 60);
+        eveningStartPunch = realPunches.find((p) => p.baghdadMinutes >= evWinMin && p.baghdadMinutes <= evWinMax);
         if (eveningStartPunch) {
           eveningAttended = true;
-          if (eveningStartPunch.baghdadMinutes > 14 * 60) {
-            audit.eveningLateMins = eveningStartPunch.baghdadMinutes - 14 * 60;
+          if (eveningStartPunch.baghdadMinutes > evStart) {
+            audit.eveningLateMins = eveningStartPunch.baghdadMinutes - evStart;
           }
-        } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > 16 * 60)) {
+        } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > evWinMax)) {
           audit.eveningAbsent = true;
         }
       }
     } else {
-      // ليس لديه شفت مسائي -> أي بصمة في نطاق المسائي (12:00..17:59) بلا صباحي حاضر = «حضور شفت مسائي بلا تكليف»
+      // ليس لديه شفت مسائي -> أي بصمة في نطاق المسائي بلا صباحي حاضر = «حضور شفت مسائي بلا تكليف»
       if (!(hasMorningShift && morningAttended)) {
-        const strayEvening = realPunches.some((p) => p.baghdadMinutes >= 12 * 60 && p.baghdadMinutes < 18 * 60);
+        const strayEvening = realPunches.some((p) => p.baghdadMinutes >= evWinMin && p.baghdadMinutes < ngWinMin);
         if (strayEvening) audit.unscheduledEveningPunch = true;
       }
     }
 
-    // د) فحص شفت الخفر (20:00 ± 2 ساعة = 18:00..22:00 + استثناء 22:01..00:30 = نقص بصمة حضور للخفر)
+    // د) فحص شفت الخفر (من قالب «الخفر» في جداول العمل، مثال: 20:00 ± 2 ساعة = 18:00..22:00 + استثناء 22:01..00:30 = نقص بصمة حضور للخفر)
     let nightAttended = false;
     let nightStartPunch: ProjectedPunch | undefined;
     if (hasNightShift) {
@@ -643,31 +666,31 @@ export function projectDayPunches(params: {
       midnightVerifiedOnNextDay = !hasDay1Midnight && hasDay2Midnight;
 
       if (hasEveningShift && eveningAttended) {
-        // خفر متصل بمسائي حضره الموظف -> يُعد حاضراً بالاستمرار ولا يحتاج بصمة بداية منفصلة عند 20:00
+        // خفر متصل بمسائي حضره الموظف -> يُعد حاضراً بالاستمرار ولا يحتاج بصمة بداية منفصلة عند بداية الخفر
         nightAttended = true;
       } else {
         // خفر وحيد (أو صباحي+خفر منفصلان، أو غاب عن المسائي قبله)
-        nightStartPunch = realPunches.find((p) => p.baghdadMinutes >= 18 * 60 && p.baghdadMinutes <= 22 * 60);
+        nightStartPunch = realPunches.find((p) => p.baghdadMinutes >= ngWinMin && p.baghdadMinutes <= ngWinMax);
         if (nightStartPunch) {
           nightAttended = true;
-          if (nightStartPunch.baghdadMinutes > 20 * 60) {
-            audit.nightLateMins = nightStartPunch.baghdadMinutes - 20 * 60;
+          if (nightStartPunch.baghdadMinutes > ngStart) {
+            audit.nightLateMins = nightStartPunch.baghdadMinutes - ngStart;
           }
         } else {
-          // الاستثناء المعتمد: أي بصمة بعد 22:00 حتى منتصف الليل (أو 00:00..00:30 التالي) = حاضر لكن نقص بصمة حضور للخفر
+          // الاستثناء المعتمد: أي بصمة بعد نافذة الخفر حتى منتصف الليل (أو 00:00..00:30 التالي) = حاضر لكن نقص بصمة حضور للخفر
           const lateNightPresence =
-            realPunches.some((p) => p.baghdadMinutes > 22 * 60) || hasDay2Midnight;
+            realPunches.some((p) => p.baghdadMinutes > ngWinMax) || hasDay2Midnight;
           if (lateNightPresence) {
             nightAttended = true;
             audit.nightMissingStartPunch = true;
-          } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > 22 * 60)) {
+          } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > ngWinMax)) {
             audit.nightAbsent = true;
           }
         }
       }
     } else if (!eveningAttended && !morningAttended) {
-      // ليس لديه خفر ولم يحضر صباحياً/مسائياً -> أي بصمة في نطاق الخفر (18:00..23:59) = «حضور شفت خفر بلا تكليف»
-      const strayNight = realPunches.some((p) => p.baghdadMinutes >= 18 * 60);
+      // ليس لديه خفر ولم يحضر صباحياً/مسائياً -> أي بصمة في نطاق الخفر = «حضور شفت خفر بلا تكليف»
+      const strayNight = realPunches.some((p) => p.baghdadMinutes >= ngWinMin);
       if (strayNight) audit.unscheduledNightPunch = true;
     }
 
@@ -696,7 +719,7 @@ export function projectDayPunches(params: {
       placeRealPunchesOnly(realPunches);
       audit.effectiveWorkedMins = 0;
       if (audit.isVirtualHandoverOut && !checkOutIso) {
-        checkOutIso = buildBaghdadIso(dateStrKey, '08:00');
+        checkOutIso = buildBaghdadIso(dateStrKey, ngEndStr);
         isVirtualCheckout = true;
       }
     } else if (hasNightShift && nightAttended) {
@@ -708,14 +731,14 @@ export function projectDayPunches(params: {
       // تحديد دقيقة بدء أول شفت حاضر فعلياً في اليوم (لاستبعاد البصمات الشاردة/التسليم من الصافي)
       let firstShiftStartMins: number | null = null;
       if (morningAttended) {
-        firstShiftStartMins = morningStartPunch ? morningStartPunch.baghdadMinutes : 8 * 60;
+        firstShiftStartMins = morningStartPunch ? morningStartPunch.baghdadMinutes : rmStart;
       } else if (eveningAttended) {
-        firstShiftStartMins = eveningStartPunch ? eveningStartPunch.baghdadMinutes : 14 * 60;
+        firstShiftStartMins = eveningStartPunch ? eveningStartPunch.baghdadMinutes : evStart;
       } else if (nightAttended) {
-        const lateNightFirst = realPunches.find((p) => p.baghdadMinutes > 22 * 60);
+        const lateNightFirst = realPunches.find((p) => p.baghdadMinutes > ngWinMax);
         firstShiftStartMins = nightStartPunch
           ? nightStartPunch.baghdadMinutes
-          : (lateNightFirst ? lateNightFirst.baghdadMinutes : 20 * 60);
+          : (lateNightFirst ? lateNightFirst.baghdadMinutes : ngStart);
       }
 
       if (hasDay1Midnight) {
@@ -757,15 +780,15 @@ export function projectDayPunches(params: {
       // شفت صباحي أو مسائي أو صباحي+مسائي للمناوب (أو صباحي+خفر وغاب عن الخفر!)
       // نحدد بدقة بداية ونهاية الشفت الحاضر الفعلي (منفصلاً تماماً عن أي بصمة شاردة مثل 06:08 أو تسليم خفر الأمس!)
       const activeShiftStartMins = morningAttended
-        ? (morningStartPunch ? morningStartPunch.baghdadMinutes : 8 * 60)
-        : (eveningStartPunch ? eveningStartPunch.baghdadMinutes : 14 * 60);
+        ? (morningStartPunch ? morningStartPunch.baghdadMinutes : rmStart)
+        : (eveningStartPunch ? eveningStartPunch.baghdadMinutes : evStart);
 
-      // آخر شفت غير خفري حُضر فعلاً يحدد وقت النهاية المعتمد (لا نأخذ 08:00 الخاص بالخفر لو غاب عن الخفر!)
+      // آخر شفت غير خفري حُضر فعلاً يحدد وقت النهاية المعتمد (لا نأخذ نهاية الخفر لو غاب عن الخفر!)
       const activeShiftExpectedOutStr = eveningAttended
-        ? '20:00'
-        : (!hasNightShift && shiftInfo?.expectedOut && shiftInfo.expectedOut !== '08:00'
+        ? dw.eveningEnd
+        : (!hasNightShift && shiftInfo?.expectedOut && shiftInfo.expectedOut !== ngEndStr
             ? shiftInfo.expectedOut
-            : '14:30');
+            : dw.rosterMorningEnd);
       const [outHH, outMM] = activeShiftExpectedOutStr.split(':').map(Number);
       const activeShiftExpectedOutMins =
         (Number.isFinite(outHH) ? outHH : 14) * 60 + (Number.isFinite(outMM) ? outMM : 30);

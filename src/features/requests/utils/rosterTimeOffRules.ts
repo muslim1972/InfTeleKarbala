@@ -58,13 +58,13 @@ export interface TimeOffScheduleEvaluation {
 }
 
 export const DEFAULT_DUTY_WINDOWS: DutyTimeWindows = {
-  rosterMorningStart: '08:00',
+  rosterMorningStart: '08:30',
   rosterMorningEnd: '14:30',
   fixedMorningStart: '08:00',
   fixedMorningEnd: '15:00',
   fixedMorningGraceStart: '08:30',
   fixedMorningGraceEnd: '14:30',
-  eveningStart: '14:00',
+  eveningStart: '14:30',
   eveningEnd: '20:00',
   nightStart: '20:00',
   nightEnd: '08:00',
@@ -114,6 +114,8 @@ export function getPrevDateStr(dateStr: string): string {
 export function buildDutyTimeWindows(resolved?: {
   morningStart?: string;
   morningEnd?: string;
+  rosterMorningStart?: string;
+  rosterMorningEnd?: string;
   morningOnTimeLimitMinutes?: number;
   morningEarlyLeaveLimitMinutes?: number;
   eveningStart?: string;
@@ -124,22 +126,24 @@ export function buildDutyTimeWindows(resolved?: {
   if (!resolved) return DEFAULT_DUTY_WINDOWS;
   const morningStart = resolved.morningStart || '08:00';
   const morningEnd = resolved.morningEnd || '15:00';
+  const rosterMorningStart = resolved.rosterMorningStart || '08:30';
   const rosterMorningEnd =
-    typeof resolved.morningEarlyLeaveLimitMinutes === 'number'
+    resolved.rosterMorningEnd ||
+    (typeof resolved.morningEarlyLeaveLimitMinutes === 'number'
       ? minutesToHHMM(resolved.morningEarlyLeaveLimitMinutes)
-      : '14:30';
+      : '14:30');
   const fixedMorningGraceStart =
     typeof resolved.morningOnTimeLimitMinutes === 'number'
       ? minutesToHHMM(resolved.morningOnTimeLimitMinutes)
       : '08:30';
   return {
-    rosterMorningStart: morningStart,
+    rosterMorningStart,
     rosterMorningEnd,
     fixedMorningStart: morningStart,
     fixedMorningEnd: morningEnd,
     fixedMorningGraceStart,
     fixedMorningGraceEnd: rosterMorningEnd,
-    eveningStart: resolved.eveningStart || '14:00',
+    eveningStart: resolved.eveningStart || '14:30',
     eveningEnd: resolved.eveningEnd || '20:00',
     nightStart: resolved.nightStart || '20:00',
     nightEnd: resolved.nightEnd || '08:00',

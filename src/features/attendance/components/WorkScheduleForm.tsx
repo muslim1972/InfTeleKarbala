@@ -217,6 +217,14 @@ export default function WorkScheduleForm({ schedule, onClose, onSave }: WorkSche
         if (daysError) throw daysError;
       }
 
+      // مزامنة جداول المناوبة القائمة مع أي تعديل في القوالب العامة (صباحي مناوب / مسائي مناوبين / الخفر)
+      if (preset === 'roster_morning' || preset === 'evening' || preset === 'night') {
+        const { error: syncErr } = await supabase.rpc('sync_roster_days_from_general_templates');
+        if (syncErr) {
+          console.warn('sync_roster_days_from_general_templates warning:', syncErr);
+        }
+      }
+
       toast.success(isEditing ? 'تم تحديث الجدول بنجاح' : 'تم إنشاء الشفت الجديد بنجاح');
       onSave();
     } catch (err: any) {
