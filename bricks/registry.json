@@ -31,7 +31,8 @@
         "src/utils/permissions.ts",
         "src/utils/formatRoles.ts",
         "src/utils/deviceFingerprint.ts",
-        "src/utils/antiSpoofing.ts"
+        "src/utils/antiSpoofing.ts",
+        "src/utils/networkErrorClassifier.ts"
       ],
       "contract": "bricks/FE-CORE/BRICK.md"
     },

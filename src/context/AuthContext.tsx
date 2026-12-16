@@ -1,4 +1,10 @@
 import { useSessionLifetime } from '../components/auth/useSessionLifetime';
+import {
+  classifyAuthError,
+  formatDiagnosticError,
+  refineNetworkClassification,
+  runWithTransientRetry,
+} from '../utils/networkErrorClassifier';
 import { lazy, Suspense } from 'react';
 import { enrollmentDeadline, isSupervisor } from '../components/auth/supervision';
 import { PasswordGate } from "../components/auth/PasswordGate";
@@ -69,7 +75,7 @@ interface AuthContextType {
   isOfflineMode: boolean;
   offlineCachedAt: number | null;
   enterOfflineReadMode: () => Promise<boolean>;
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean; factorId?: string }>;
+  login: (username: string, password: string, onStatus?: (status: string) => void) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean; factorId?: string }>;
   completeMfaLogin: (factorId: string, code: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (updates: Partial<AppUser>) => Promise<{ success: boolean; error?: string }>;
@@ -356,7 +362,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  const login = async (username: string, password: string) => {
+  const login = async (username: string, password: string, onStatus?: (status: string) => void) => {
     try {
       const trimmedUsername = username.trim();
       const trimmedPassword = password.trim();
@@ -375,68 +381,61 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           window.setTimeout(() => reject(new Error(msg)), ms)
         );
 
-      // 1. Resolve Username -> Profile (via secure RPC) مع مهلة 12 ثانية
-      let profileResult: { data: any; error: any };
-      try {
-        profileResult = await Promise.race([
-          supabase.rpc('get_login_profile', { 
-            p_username: trimmedUsername,
-            p_password: trimmedPassword 
-          }).maybeSingle(),
-          timeoutPromise(12000, 'استغرق التحقق من الحساب وقتاً أطول من المعتاد. يرجى إعادة المحاولة.')
-        ]) as { data: any; error: any };
-      } catch (toErr: any) {
-        return { success: false, error: toErr.message || 'تعذر الاتصال بالخادم، يرجى المحاولة ثانية' };
+      // 1. Resolve Username -> Profile (via secure RPC) مع تعافي صامت وتصنيف دقيق
+      const profileStep = await runWithTransientRetry(
+        () =>
+          Promise.race([
+            supabase.rpc('get_login_profile', {
+              p_username: trimmedUsername,
+              p_password: trimmedPassword
+            }).maybeSingle(),
+            timeoutPromise(12000, 'timeout: استغرق التحقق من الحساب وقتاً أطول من المعتاد.')
+          ]) as Promise<{ data: any; error: any }>,
+        (res, thrown) => {
+          if (thrown) return classifyAuthError(thrown, 'profile');
+          if (res?.error) return classifyAuthError(res.error, 'profile');
+          return null;
+        },
+        onStatus
+      );
+
+      if (profileStep.error) {
+        const refined = await refineNetworkClassification(profileStep.error);
+        return { success: false, error: formatDiagnosticError(refined) };
       }
 
-      const { data: profile, error: profileErr } = profileResult;
-
-      if (profileErr) {
-        const pMsg = String(profileErr.message || '');
-        if (pMsg.includes('Blocked')) {
-          return { success: false, error: 'استنفذت عدد المحاولات المسموح بها. يرجى العودة بعد 15 دقيقة.' };
-        }
-        if (pMsg.includes('Failed to fetch') || pMsg.includes('Network') || pMsg.includes('JSON') || pMsg.includes('Unexpected token') || pMsg.includes('timeout')) {
-          return { success: false, error: 'تعذر الاتصال بالخادم (ضعف في الشبكة أو انقطاع مؤقت). يرجى المحاولة بعد قليل.' };
-        }
-        return { success: false, error: 'تعذر التحقق من الخادم حالياً. يرجى المحاولة مرة أخرى.' };
-      }
+      const profile = profileStep.result?.data;
 
       if (!profile) {
-        return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
+        return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة [AUTH-CRED]' };
       }
 
       // 2. Use the email returned by the RPC (the generated email for login)
       const loginEmail = profile.email;
 
-      // 3. Authenticate with Supabase Auth مع مهلة 12 ثانية
-      let authResult: { data: any; error: any };
-      try {
-        authResult = await Promise.race([
-          supabase.auth.signInWithPassword({
-            email: loginEmail,
-            password: trimmedPassword
-          }),
-          timeoutPromise(12000, 'استغرقت جلسة المصادقة وقتاً طويلاً. يرجى التحقق من اتصال الإنترنت.')
-        ]) as { data: any; error: any };
-      } catch (authToErr: any) {
-        return { success: false, error: authToErr.message || 'تعذر استكمال المصادقة' };
-      }
+      // 3. Authenticate with Supabase Auth مع تعافي صامت وتصنيف دقيق
+      const authStep = await runWithTransientRetry(
+        () =>
+          Promise.race([
+            supabase.auth.signInWithPassword({
+              email: loginEmail,
+              password: trimmedPassword
+            }),
+            timeoutPromise(12000, 'timeout: استغرقت جلسة المصادقة وقتاً طويلاً.')
+          ]) as Promise<{ data: any; error: any }>,
+        (res, thrown) => {
+          if (thrown) return classifyAuthError(thrown, 'auth');
+          if (res?.error) return classifyAuthError(res.error, 'auth');
+          if (!res?.data?.user) return classifyAuthError(new Error('تعذر استكمال المصادقة'), 'auth');
+          return null;
+        },
+        onStatus
+      );
 
-      const { data: authData, error: authError } = authResult;
-
-      if (authError || !authData?.user) {
-        const aMsg = String(authError?.message || '');
-        if (authError && authError.status === 500) {
-          return { success: false, error: 'حدث خطأ في قاعدة بيانات المصادقة (500). يرجى مراجعة الدعم الفني.' };
-        }
-        if (aMsg.includes('Failed to fetch') || aMsg.includes('Network') || aMsg.includes('JSON') || aMsg.includes('Unexpected token') || authError?.status === 502 || authError?.status === 503 || authError?.status === 504) {
-          return { success: false, error: 'تعذر الاتصال بالخادم (ضعف في الشبكة أو انقطاع مؤقت). يرجى المحاولة بعد قليل.' };
-        }
-        if (aMsg.includes('Invalid login credentials')) {
-          return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
-        }
-        return { success: false, error: aMsg || 'تعذر إتمام تسجيل الدخول، يرجى المحاولة مرة أخرى' };
+      if (authStep.error || !authStep.result?.data?.user) {
+        const baseErr = authStep.error || classifyAuthError(new Error('تعذر إتمام تسجيل الدخول'), 'auth');
+        const refined = await refineNetworkClassification(baseErr);
+        return { success: false, error: formatDiagnosticError(refined) };
       }
 
       // Clear rate limit on success (non-blocking)

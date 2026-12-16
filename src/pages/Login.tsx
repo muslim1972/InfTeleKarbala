@@ -32,6 +32,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [retryStatus, setRetryStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -61,11 +62,12 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setRetryStatus(null);
     setError(null);
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setNetworkUnavailable(true);
-      setError("أنت غير متصل بالإنترنت حالياً؛ يتعذر التحقق من كلمة المرور.");
+      setError("جهازك غير متصل بالإنترنت حالياً. يرجى تفعيل الواي فاي أو بيانات الهاتف ثم إعادة المحاولة. [NET-OFFLINE]");
       setLoading(false);
       return;
     }
@@ -102,7 +104,8 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
       finally { setLoading(false); }
       return;
     }
-    const result = await login(username, password);
+    const result = await login(username, password, (statusText) => setRetryStatus(statusText));
+    setRetryStatus(null);
 
     if (result.mfaRequired && result.factorId) {
       setMfaChallenge({ factorId: result.factorId });
@@ -114,7 +117,7 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
 
     if (!result.success) {
       const errText = String(result.error || '');
-      const isNetFail = errText.includes('Failed to fetch') || errText.includes('Network') || errText.includes('انتهت') || errText.includes('الاتصال') || errText.includes('أطول من المعتاد') || errText.includes('وقتاً طويلاً') || errText.includes('الشبكة');
+      const isNetFail = errText.includes('[NET-') || errText.includes('[WAF-') || errText.includes('[API-') || errText.includes('[HTTP-502]') || errText.includes('[HTTP-503]') || errText.includes('[HTTP-504]') || errText.includes('[HTTP-499]') || errText.includes('الاتصال') || errText.includes('الشبكة');
       if (isNetFail) {
         setNetworkUnavailable(true);
         setError(errText || "تعذر الاتصال بالخادم حالياً.");
@@ -393,7 +396,12 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
               disabled={loading}
               className="w-full bg-gradient-to-r from-green-600 to-brand-green hover:from-brand-green hover:to-green-400 text-white font-bold py-4 px-6 rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(34,197,94,0.3)] hover:shadow-[0_0_30px_rgba(34,197,94,0.5)] active:scale-[0.98] border border-white/10"
             >
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <>
+              {loading ? (
+                <span className="flex items-center justify-center gap-2 text-sm">
+                  <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                  <span>{retryStatus || 'جارٍ تسجيل الدخول…'}</span>
+                </span>
+              ) : <>
                 <span>تسجيل الدخول</span>
                 <LogIn className="w-5 h-5" />
               </>}

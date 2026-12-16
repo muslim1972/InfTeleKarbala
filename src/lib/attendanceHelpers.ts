@@ -145,8 +145,12 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       .eq('status', 'approved')
       .lte('start_date', dateStr)
       .gte('end_date', dateStr),
-    supabase.from('departments').select('id, name'),
-    supabase.from('work_schedules').select('id, type, name'),
+    getOrFetchStaticCache('att:departments:id_name', 10 * 60 * 1000, async () =>
+      supabase.from('departments').select('id, name')
+    ),
+    getOrFetchStaticCache('att:work_schedules:id_type_name', 10 * 60 * 1000, async () =>
+      supabase.from('work_schedules').select('id, type, name')
+    ),
     supabase
       .from('work_schedule_days')
       .select('schedule_id, day_of_week, is_rest_day, is_morning, is_evening, is_night, start_time, end_time')
@@ -161,7 +165,9 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       .select('employee_id, compensated_work_date, reason')
       .eq('status', 'approved')
       .eq('compensatory_date', dateStr),
-    supabase.from('attendance_settings').select('weekend_days').limit(1).single(),
+    getOrFetchStaticCache('att:attendance_settings:weekend_days', 10 * 60 * 1000, async () =>
+      supabase.from('attendance_settings').select('weekend_days').limit(1).single()
+    ),
     supabase
       .from('official_holidays')
       .select('name, start_date, end_date')
@@ -580,7 +586,9 @@ export async function fetchDayType(dateStr: string): Promise<{ isHolidayOrWeeken
     const dayNamesEng = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const dayNamesArabic = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const [settingsRes, holidaysRes] = await Promise.all([
-      supabase.from('attendance_settings').select('weekend_days').limit(1).single(),
+      getOrFetchStaticCache('att:attendance_settings:weekend_days', 10 * 60 * 1000, async () =>
+      supabase.from('attendance_settings').select('weekend_days').limit(1).single()
+    ),
       supabase.from('official_holidays').select('name').lte('start_date', dateStr).gte('end_date', dateStr).limit(1),
     ]);
     const weekendDays: string[] = settingsRes.data?.weekend_days || ['Friday', 'Saturday'];

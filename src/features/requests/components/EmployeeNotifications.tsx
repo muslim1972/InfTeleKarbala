@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Bell, X, CheckCircle } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
+import { getOrFetchStaticCache, invalidateStaticCache } from '../../../utils/staticDataCache';
 
 export const EmployeeNotifications = () => {
     const { user } = useAuth();
@@ -9,16 +10,22 @@ export const EmployeeNotifications = () => {
     const [unreadRequests, setUnreadRequests] = useState<any[]>([]);
     const [showModal, setShowModal] = useState(false);
 
-    const fetchNotifications = async () => {
+    const fetchNotifications = async (forceRefresh = false) => {
         if (!user || user.id === 'visitor-id') return;
+        const cacheKey = `emp_leave_notif:${user.id}`;
+        if (forceRefresh) invalidateStaticCache(cacheKey);
 
-        // Fetch requests where user_id matches current user AND status is rejected/approved AND is_read_by_employee is false
-        const { data, count, error } = await supabase
-            .from('leave_requests')
-            .select('*', { count: 'exact' })
-            .eq('user_id', user.id)
-            .in('status', ['rejected', 'approved'])
-            .eq('is_read_by_employee', false);
+        const result = await getOrFetchStaticCache(cacheKey, 60 * 1000, async () => {
+            const { data, count, error } = await supabase
+                .from('leave_requests')
+                .select('*', { count: 'exact' })
+                .eq('user_id', user.id)
+                .in('status', ['rejected', 'approved'])
+                .eq('is_read_by_employee', false);
+            return { data, count, error };
+        });
+
+        const { data, count, error } = result;
 
         if (error) {
             console.error('EmployeeNotifications: Error fetching:', error);
@@ -69,14 +76,14 @@ export const EmployeeNotifications = () => {
                 table: 'leave_requests',
                 filter: `user_id=eq.${user?.id}`
             }, () => {
-                fetchNotifications();
+                fetchNotifications(true);
             })
             .subscribe();
 
         return () => {
             supabase.removeChannel(subscription).catch(() => {});
         };
-    }, [user]);
+    }, [user?.id]);
 
     const handleNotificationClick = () => {
         if (unreadRequests.length > 0) {

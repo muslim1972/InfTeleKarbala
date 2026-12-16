@@ -7,6 +7,7 @@
  * - delete_monthly_snapshot      : حذف نسخة (للمطور)
  */
 import { supabase } from '../lib/supabase';
+import { getOrFetchStaticCache, invalidateStaticCache } from './staticDataCache';
 
 export interface MonthlySnapshot {
     id: string;
@@ -97,34 +98,41 @@ export function detectSnapshotNameFromFileName(fileName: string): string | null 
     return null;
 }
 
-/** جلب كل النسخ (الأحدث أولاً) — لمحافظة محددة أو الكل */
+/** جلب كل النسخ (الأحدث أولاً) — لمحافظة محددة أو الكل (مع كاش محلي 5 دقائق) */
 export async function listMonthlySnapshots(governorate?: string): Promise<MonthlySnapshot[]> {
-    let query = supabase
-        .from('monthly_snapshots')
-        .select('*')
-        .order('created_at', { ascending: false });
-    if (governorate) query = query.eq('governorate', governorate);
-    const { data, error } = await query;
-    if (error) throw error;
-    return (data || []) as MonthlySnapshot[];
+    const cacheKey = `monthly_snapshots:list:${governorate || 'all'}`;
+    return getOrFetchStaticCache(cacheKey, 5 * 60 * 1000, async () => {
+        let query = supabase
+            .from('monthly_snapshots')
+            .select('*')
+            .order('created_at', { ascending: false });
+        if (governorate) query = query.eq('governorate', governorate);
+        const { data, error } = await query;
+        if (error) throw error;
+        return (data || []) as MonthlySnapshot[];
+    });
 }
 
-/** جلب النسخة المعروضة حالياً لمحافظة محددة */
+/** جلب النسخة المعروضة حالياً لمحافظة محددة (مع كاش محلي 10 دقائق) */
 export async function fetchActiveSnapshot(governorate: string = 'karbala'): Promise<MonthlySnapshot | null> {
-    const { data, error } = await supabase
-        .from('monthly_snapshots')
-        .select('*')
-        .eq('is_active', true)
-        .eq('governorate', governorate)
-        .maybeSingle();
-    if (error) throw error;
-    return (data as MonthlySnapshot) || null;
+    const cacheKey = `monthly_snapshots:active:${governorate}`;
+    return getOrFetchStaticCache(cacheKey, 10 * 60 * 1000, async () => {
+        const { data, error } = await supabase
+            .from('monthly_snapshots')
+            .select('*')
+            .eq('is_active', true)
+            .eq('governorate', governorate)
+            .maybeSingle();
+        if (error) throw error;
+        return (data as MonthlySnapshot) || null;
+    });
 }
 
 /** مزامنة النسخة المعروضة مع الحالة الحالية (يُستدعى قبل أي حقن بيانات جديد) */
 export async function syncActiveSnapshot(governorate: string = 'karbala'): Promise<void> {
     const { error } = await supabase.rpc('sync_active_monthly_snapshot', { p_governorate: governorate });
     if (error) throw error;
+    invalidateStaticCache('monthly_snapshots:');
 }
 
 /**
@@ -148,6 +156,7 @@ export async function commitMonthlySnapshot(
         p_sync_current: false
     });
     if (error) throw error;
+    invalidateStaticCache('monthly_snapshots:');
     return data as string;
 }
 
