@@ -260,7 +260,7 @@
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
-   "sha": "bb6fe8977acb072d6ec31ea601519c4bdfd4b681ea0ff37ab1e318a080396c47"
+   "sha": "9d3909bf54943d8c8b512d31b9da7d9412b715deadc938a722d62d9d54496d4d"
   },
   "src/components/admin/dashboard/TabAddEmployee.tsx": {
    "brick": "FE-HR-01",
@@ -272,7 +272,7 @@
   },
   "src/components/admin/dashboard/TabAdminStats.tsx": {
    "brick": "FE-HR-01",
-   "sha": "d32d7c3f9a1a139938a7c1c10dd72a70d04ad0b16cbdbd1a82f17f22f10dc564"
+   "sha": "38bef5419ce2f35f72fbd8a616e02f556ec38a9c8eb7deb211595474849c12dc"
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",

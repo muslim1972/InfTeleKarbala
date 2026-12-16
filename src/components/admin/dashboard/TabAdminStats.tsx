@@ -2,13 +2,9 @@ import { StatsStrip } from './StatsStrip';
 import { useState, useEffect } from 'react';
 import { 
     Users, 
-    Activity, 
-    TrendingUp, 
     Loader2,
     AlertCircle,
-    CalendarDays,
     Printer,
-    Award
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { cn } from '../../../lib/utils';
@@ -236,56 +232,28 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
     const femalePct = totalEmployees > 0 ? (femaleCount / totalEmployees) * 100 : 0;
     const unspecifiedPct = totalEmployees > 0 ? (unspecifiedCount / totalEmployees) * 100 : 0;
 
-    return (
-        <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-1 sm:pt-2 pb-6 space-y-4 sm:space-y-6 animate-in fade-in duration-500">
-            {/* Snapshot Header */}
-            <StatsStrip key={currentGov} gov={currentGov} scope={govNameAr} theme={theme}>
-                <StatSummaryCard 
-                    title="الموظفون بالخدمة" 
-                    value={totalEmployees} 
-                    icon={Users} 
-                    color="blue"
-                    theme={theme}
-                />
-                <StatSummaryCard 
-                    title="سجل المتقاعدين" 
-                    value={stats?.retired_count || 0} 
-                    icon={Award} 
-                    color="amber"
-                    theme={theme}
-                />
-                <StatSummaryCard 
-                    title="نشاط اليوم" 
-                    value={`${todayLogins} دخول`} 
-                    icon={Activity} 
-                    color="green"
-                    theme={theme}
-                    clickable
-                    onClick={() => setShowVisitorsModal(true)}
-                />
-                <StatSummaryCard 
-                    title="مواليد هذا العام" 
-                    value={stats?.birth_year_dist?.[new Date().getFullYear().toString()] || 0} 
-                    icon={CalendarDays} 
-                    color="purple"
-                    theme={theme}
-                />
-                <div className="col-span-2 lg:col-span-1">
-                    <StatSummaryCard 
-                        title="التعيينات الجديدة" 
-                        value={stats?.appointment_year_dist?.[new Date().getFullYear().toString()] || 0} 
-                        icon={TrendingUp} 
-                        color="amber"
-                        theme={theme}
-                    />
-                </div>
-            </StatsStrip>
+    const year = String(new Date().getFullYear());
+    const summary = [
+        ['الموظفون بالخدمة', totalEmployees],
+        ['سجل المتقاعدين', stats?.retired_count ?? 0],
+        ['مواليد هذا العام', stats?.birth_year_dist?.[year] ?? 0],
+        ['التعيينات الجديدة', stats?.appointment_year_dist?.[year] ?? 0],
+    ] as const;
 
-            {/* Main Charts Grid */}
+    return (
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-1 sm:pt-2 pb-6 space-y-3 animate-in fade-in duration-500">
+            <StatsStrip
+                key={currentGov}
+                gov={currentGov}
+                theme={theme}
+                todayLogins={todayLogins}
+                onActivity={() => setShowVisitorsModal(true)}
+            />
+
             <div className="grid grid-cols-1 gap-4">
                 {/* Gender Distribution Card */}
                 <GlassCard className="p-3.5 sm:p-4">
-                    <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center justify-between gap-1 sm:gap-4">
                         {/* اليمين: العنوان وتحته الإحصاءات الثلاثة عمودياً */}
                         <div className="flex-1 min-w-0 space-y-2.5">
                             <div className="flex items-center gap-2">
@@ -295,9 +263,9 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                                 </h3>
                             </div>
 
-                            <div className="flex flex-col items-start gap-1.5 text-xs font-bold">
+                            <div className="grid w-fit gap-1.5 text-xs font-bold">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                    <span className="text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 flex-1 text-center px-1 sm:px-2.5 py-0.5 rounded-full whitespace-nowrap">
                                         ذكور {malePct.toFixed(0)}% = {maleCount}
                                     </span>
                                     <button
@@ -310,7 +278,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                                     </button>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <span className="text-pink-600 dark:text-pink-400 bg-pink-500/10 border border-pink-500/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                    <span className="text-pink-600 dark:text-pink-400 bg-pink-500/10 border border-pink-500/20 flex-1 text-center px-1 sm:px-2.5 py-0.5 rounded-full whitespace-nowrap">
                                         إناث {femalePct.toFixed(0)}% = {femaleCount}
                                     </span>
                                     <button
@@ -323,7 +291,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                                     </button>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <span className="text-gray-600 dark:text-gray-300 bg-gray-500/10 border border-gray-500/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                    <span className="text-gray-600 dark:text-gray-300 bg-gray-500/10 border border-gray-500/20 flex-1 text-center px-1 sm:px-2.5 py-0.5 rounded-full whitespace-nowrap">
                                         غير محدد {unspecifiedPct.toFixed(0)}% = {unspecifiedCount}
                                     </span>
                                     <button
@@ -343,7 +311,6 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                             </div>
                         </div>
 
-                        {/* الركن الأيسر الأعلى: الدائرة الإحصائية مصغّرة */}
                         <div className="shrink-0">
                             <DonutChart
                                 data={[
@@ -359,7 +326,19 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                 </GlassCard>
             </div>
 
-                        {/* Active Visitors Modal */}
+            <GlassCard className="px-3.5 sm:px-4">
+                <dl className={cn("divide-y text-sm font-bold", theme === 'light'
+                    ? "divide-slate-200 text-slate-900" : "divide-white/10 text-white")}>
+                    {summary.map(([label, count]) => (
+                        <div key={label} className="flex items-center justify-between py-2">
+                            <dt>{label}</dt>
+                            <dd className="font-black tabular-nums">{count}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </GlassCard>
+
+            {/* Active Visitors Modal */}
             <ActiveVisitorsModal
                 isOpen={showVisitorsModal}
                 onClose={() => setShowVisitorsModal(false)}
@@ -370,54 +349,10 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
     );
 };
 
-interface StatSummaryCardProps {
-    title: string;
-    value: string | number;
-    icon: any;
-    color: 'blue' | 'green' | 'purple' | 'amber';
-    theme: 'light' | 'dark';
-    clickable?: boolean;
-    onClick?: () => void;
-}
-
-const StatSummaryCard = ({ 
-    title, 
-    value, 
-    theme, 
-    clickable, 
-    onClick 
-}: StatSummaryCardProps) => {
-    return (
-        <GlassCard 
-            onClick={clickable ? onClick : undefined}
-            className={cn(
-                "px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center transition-all duration-200 select-none",
-                clickable && "cursor-pointer hover:scale-[1.02] active:scale-[0.98] hover:border-green-500/40 hover:shadow-md"
-            )}
-        >
-            <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-1">
-                    <p className={cn("text-[11px] font-bold truncate", theme === 'light' ? "text-slate-900" : "text-white")}>
-                        {title}
-                    </p>
-                    {clickable && (
-                        <span className="text-[8px] sm:text-[9px] font-bold text-green-600 dark:text-green-400 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded-full shrink-0">
-                            تصفية
-                        </span>
-                    )}
-                </div>
-                <p className={cn("text-base sm:text-xl font-black truncate mt-0.5", theme === 'light' ? "text-slate-900" : "text-white")}>
-                    {value}
-                </p>
-            </div>
-        </GlassCard>
-    );
-};
-
 const DonutChart = ({ data, total, theme }: any) => {
     let currentAngle = 0;
     return (
-        <div className="relative w-20 h-20">
+        <div className="relative size-[clamp(80px,23vw,108px)]">
             <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
                 {data.map((item: any, i: number) => {
                     const percentage = total > 0 ? (item.value / total) * 100 : 0;
@@ -439,7 +374,7 @@ const DonutChart = ({ data, total, theme }: any) => {
                 })}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={cn("text-sm font-black", theme === 'light' ? "text-gray-900" : "text-white")}>
+                <span className={cn("text-base font-black", theme === 'light' ? "text-gray-900" : "text-white")}>
                     {total}
                 </span>
             </div>
