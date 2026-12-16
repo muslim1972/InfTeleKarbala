@@ -54,7 +54,7 @@ function isVirtualCheckoutRecord(rec: any): boolean {
   );
 }
 
-function computeWallClockNetLateMins(params: {
+export function computeWallClockNetLateMins(params: {
   rec: any;
   shiftInfo?: any;
   hasApprovedDayLeave: boolean;
@@ -468,7 +468,7 @@ export function getTimesheetDayStatus(params: {
           style: 'color: #b45309; font-weight: bold;'
         };
       }
-      if (rec.status === 'late' || startLateMins > 0) {
+      if (startLateMins > 0) {
         return {
           text: 'متأخر',
           badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',
@@ -544,7 +544,7 @@ export function getTimesheetDayStatus(params: {
     };
   }
 
-  if (rec.status === 'late' || dynamicLateMins > 0) {
+  if (dynamicLateMins > 0) {
     return {
       text: 'متأخر',
       badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 font-bold',

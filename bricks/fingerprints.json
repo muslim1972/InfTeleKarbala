@@ -1,5 +1,5 @@
 {
- "created": "2026-12-16T21:03:24.446Z",
+ "created": "2026-12-16T21:25:21.172Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -796,11 +796,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "364f0a7a561ee75618899352e8d31c10a194df038ab0351b29d86f9b7ae72a10"
+   "sha": "e6081018d93e3a77b7fbbb183d07f6e847ef2fe29677e28471b6f01bcf28e0d2"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "647600aab4be22de4dd32ddf4e7f79c97ffc6e68f1097d0adeb877534d4340dc"
+   "sha": "35cbb128b458b92ac909737bbbfeb77431f373fbc9383acf38a1876e296af516"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -868,7 +868,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "149d08d29291737ae10c3d2c8d95f6881e1a5e901cc703eacd12ac295ec568b6"
+   "sha": "a1ce054f1e3c5c7e9aed21d3388501e3f1e372ede3b79aff4570ac1234e8c1ae"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -964,7 +964,7 @@
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1ce5a71abde0ec916435bbc7c2d9481e812edc47629a2e25d18afc16c8ee1fd8"
+   "sha": "1e48c984d953749ff6f2be8a821a17dc87a63308369e9185ef3c03d2bdf9b1b0"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1176,7 +1176,7 @@
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "fe328e676e65fe05a1dd8933db78ce5103bbbba48b3549f6fd16dfdf48b34a08"
+   "sha": "87e94180951949b841c583b2d3f29443173f30cabf903c1435213a93ba2711f3"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",
@@ -2273,6 +2273,10 @@
   "supabase/migrations/20261217000000_att04_sync_roster_with_general_templates.sql": {
    "brick": "BE-MIG-01",
    "sha": "84a8489625a969455adc7e69e24faf46d32b31489d1aef6c623674251dfe85e9"
+  },
+  "supabase/migrations/20261217010000_d228_special_and_exemptions_source_of_truth.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "7156c592de7fa6be9004d8119d6f0375192f234550d7812fc88c2f834f60268c"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

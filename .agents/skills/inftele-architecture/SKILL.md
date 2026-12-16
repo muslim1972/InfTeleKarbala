@@ -4765,3 +4765,18 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   3. `timesheetPunchProjector.ts`, `Timesheets.tsx`, `SupervisedEmployeeReportModal.tsx`, `rosterTimeOffRules.ts`: استبدال جميع القيم الثابتة (`8*60`, `14*60`, `20*60`, `'08:00'`, `'14:00'`) بدوال `dutyWindows` الديناميكية المقروءة من القوالب العامة، وحصر عدّاد التأخير للمناوب بنتائج `projection.audit`.
   4. `supabase/migrations/20261217000000_att04_sync_roster_with_general_templates.sql` + `bricks/registry.json` (`BE-ATT-01`): دالة سيادية محمية بـ `core_require_role` (`sync_roster_days_from_general_templates`) زامنت `184` يوم مناوبة فوراً، وتحديث `roster_evaluate_day` لقراءة القوالب العامة الحية، وتصحيح `19` سجل حضور متضرراً.
 - **النشر والتحقق:** اجتياز OPS-03 (`src 390/390`, `db 255/255`, `tables 112/112`, `buckets 10/10`)، OPS-04 (`39/39`)، OPS-05 (`5 PASS / 0 CRITICAL`)، `tsc` (صفر أخطاء جديدة)، النشر إلى VPS (`SAME=384, DIFF=0, MISSING=0`, `HTTP=200`).
+
+
+### 2026-12-17 — D228 جعل قسم «جداول العمل» بالكامل (الجداول العامة + التفرغ + الدوام الخاص) مصدر حقيقة موحد عبر الكيوسك والتطبيق والتقارير وقاعدة البيانات
+- **التشخيص الحي:** كشف التدقيق أن تبويبتَي «2. التفرغ» و«3. دوام خاص» كانتا معزولتين جزئياً عن 5 مسارات:
+  1. `kioskService.ts` يتجاهل `today_start / today_end / schedule_type` لموظفي الدوام الخاص ويقيّمهم على `08:00–15:00`.
+  2. `timesheetStatusHelper.ts` و`Timesheets.tsx` يعتمدان على `rec.status === 'late'` المخزن تاريخياً حتى مع تساوي دقائق التأخير الفعلية بالصفر حسب الجدول الخاص.
+  3. `SupervisedEmployeeReportModal.tsx` لا يضبط `dayType = 'تفرغ'` عند وجود تفرغ أسبوعي (`hasExemption`).
+  4. `attendanceService.ts` لا يفحص `employee_weekly_exemptions` عند حفظ البصمة.
+  5. دالتا DB (`evaluate_morning_shift_daily_attendance` و`roster_evaluate_day`) لا تستبعدان أيام التفرغ الأسبوعي، فتعتبران الموظف غائباً عند `23:59`.
+- **التنفيذ العابر للطبقات (`FE-ATT-01` + `BE-ATT-04` + `BE-ATT-06`):**
+  1. `kioskService.ts`: تفعيل `resolveMorningDuty` و`evaluateMorningAttendance` لموظفي الدوام الخاص وأيام التفرغ والاستراحة لتطابق بصمة الكيوسك بصمة الهاتف 100%.
+  2. `attendanceService.ts`: إضافة فحص `employee_weekly_exemptions` لليوم الحالي ووسمه `isRestDay = true / تفرغ رسمي`.
+  3. `timesheetStatusHelper.ts` و`Timesheets.tsx` و`SupervisedEmployeeReportModal.tsx`: تصدير `computeWallClockNetLateMins` والاعتماد الحصري على الحساب الديناميكي من جدول الموظف الفعلي، وضبط `dayType = 'تفرغ'` في تقرير الإشراف.
+  4. `supabase/migrations/20261217010000_d228_special_and_exemptions_source_of_truth.sql`: تحديث `kiosk_get_employees` (`schedule_type`, `today_is_morning`, `is_exempt_today`) و`evaluate_morning_shift_daily_attendance` و`roster_evaluate_day` (استبعاد التفرغ والتعويضيات)، وتنظيف **`56` سجل مغادرة مبكرة خاطئ** و**`1` سجل تأخير خاطئ** لموظفي الدوام الخاص منذ 2026-12-01.
+- **النشر والتحقق:** اجتياز OPS-03 (`src 390/390`, `db 255/255`, `tables 112/112`, `buckets 10/10`, `573` بصمة)، OPS-04 (`39/39`)، OPS-05 (`5 PASS / 0 CRITICAL`)، `tsc` (صفر أخطاء جديدة)، النشر إلى VPS (`SAME=385, DIFF=0, MISSING=0`, `HTTP=200`).

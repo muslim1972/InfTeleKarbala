@@ -771,6 +771,26 @@ export const attendanceRecordService = {
     let isOfficialHoliday = false;
     let isCompensatory = false;
 
+    // فحص التفرغ الأسبوعي المعتمد في جداول العمل (2. التفرغ — مصدر حقيقة أولويته مطلقة)
+    try {
+      const todayDow = new Date(`${today}T12:00:00`).getDay();
+      const { data: exemptionRow } = await supabase
+        .from('employee_weekly_exemptions')
+        .select('id, order_number, valid_until')
+        .eq('employee_id', employeeId)
+        .eq('day_of_week', todayDow)
+        .or(`valid_until.is.null,valid_until.gte.${today}`)
+        .limit(1)
+        .maybeSingle();
+
+      if (exemptionRow) {
+        isRestDay = true;
+        dayTypeLabel = 'تفرغ رسمي';
+      }
+    } catch {
+      // عدم تعطيل البصمة إن تعذّر فحص التفرغ
+    }
+
     // فحص وجود يوم تعويضية معتمدة (للصباحي والمناوب — يعفي من البصمة لهذا التاريخ فقط دون تعديل الجدول)
     try {
       const { data: compRow } = await supabase

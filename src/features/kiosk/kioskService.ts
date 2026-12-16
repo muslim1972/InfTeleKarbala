@@ -17,6 +17,7 @@ import { getServerNow } from '../attendance/services/serverTimeService';
 import { categorizePunches, type RawPunch } from '../attendance/utils/punchCategorizer';
 import { temporaryWorkHoursService } from '../attendance/services/temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows } from '../attendance/utils/shiftScheduleUtils';
+import { resolveMorningDuty } from '../attendance/utils/morningDutyPolicy';
 import type { AttendanceRecord } from '../attendance/types';
 
 /**
@@ -68,6 +69,8 @@ export interface KioskEmployee {
   assigned_location_ids: string[];
   is_device_guest?: boolean;
   schedule_name: string | null;
+  schedule_type?: string | null;
+  is_exempt_today?: boolean;
   today_start: string | null;  // 'HH:MM:SS'
   today_end: string | null;
   today_rest: boolean;
@@ -529,15 +532,25 @@ export const kioskRegisterPunch = async (
 
   rawPunches.push(newPunch);
 
-  // 3. تصنيف البصمات وفق محرك الصباحي أو محرك المناوبين المعزول (توحيداً مع التطبيق)
-  const isRosterShift = Boolean(emp.today_is_night || emp.today_is_evening || emp.schedule_name?.includes('مناوب') || emp.schedule_name?.includes('خفر'));
+  // 3. تصنيف البصمات وفق محرك الصباحي أو محرك المناوبين أو الدوام الخاص والتفرغ (توحيداً كاملاً مع التطبيق)
+  const isSpecialSchedule = Boolean(emp.schedule_type === 'special' || emp.schedule_name?.includes('دوام خاص'));
+  const isExemptToday = Boolean(emp.is_exempt_today);
+  const isRosterShift = !isSpecialSchedule && Boolean(emp.today_is_night || emp.today_is_evening || emp.schedule_name?.includes('مناوب') || emp.schedule_name?.includes('خفر'));
   const shiftType = isRosterShift ? 'shift' : 'morning';
-  const effectiveHours = await temporaryWorkHoursService.getEffectiveWorkHoursForDate(
-    today,
-    (emp as any).governorate || device.governorate || 'karbala',
-    kioskSupabase as any
-  );
+  const effectiveHours = isSpecialSchedule
+    ? null
+    : await temporaryWorkHoursService.getEffectiveWorkHoursForDate(
+        today,
+        (emp as any).governorate || device.governorate || 'karbala',
+        kioskSupabase as any
+      );
   const dutyWindows = resolveEffectiveDutyWindows(effectiveHours);
+  const evalDutyWindows =
+    resolveMorningDuty(dutyWindows, isSpecialSchedule, {
+      start_time: emp.today_start,
+      end_time: emp.today_end,
+      is_rest_day: Boolean(emp.today_rest)
+    }) ?? dutyWindows;
 
   let updates: Partial<AttendanceRecord>;
   if (shiftType === 'shift') {
@@ -549,7 +562,7 @@ export const kioskRegisterPunch = async (
         is_morning: Boolean((emp as any).today_is_morning),
         is_evening: Boolean(emp.today_is_evening),
         is_night: Boolean(emp.today_is_night),
-        is_rest_day: Boolean((emp as any).today_rest)
+        is_rest_day: Boolean((emp as any).today_rest) || isExemptToday
       },
       { is_night: false },
       [],
@@ -563,8 +576,29 @@ export const kioskRegisterPunch = async (
       status: rosterRes.status,
       notes: rosterRes.notes || undefined
     };
+  } else if (isSpecialSchedule || isExemptToday || Boolean(emp.today_rest)) {
+    const { evaluateMorningAttendance } = await import('../attendance/engines/morningAttendanceEngine');
+    const morningRes = evaluateMorningAttendance(
+      rawPunches,
+      today,
+      [],
+      {
+        isRestDay: isExemptToday || Boolean(emp.today_rest),
+        isOfficialHoliday: false,
+        isCompensatory: false,
+        label: isExemptToday ? 'تفرغ رسمي' : (emp.today_rest ? 'استراحة دوام خاص' : 'دوام خاص')
+      },
+      false,
+      evalDutyWindows
+    );
+    updates = {
+      raw_punches: morningRes.rawPunches,
+      ...(morningRes.slots as any),
+      status: morningRes.status,
+      notes: morningRes.notes || undefined
+    };
   } else {
-    updates = categorizePunches(rawPunches, null, today, shiftType, false, false, dutyWindows);
+    updates = categorizePunches(rawPunches, null, today, shiftType, false, false, evalDutyWindows);
   }
   if (!updates.raw_punches || updates.raw_punches.length === 0) {
     updates.raw_punches = rawPunches;
@@ -574,7 +608,9 @@ export const kioskRegisterPunch = async (
   if (!prevRecord) {
     updates.employee_id = emp.id;
     updates.department_id = (emp as any).department_id || null;
-    updates.status = 'present';
+    if (!updates.status) {
+      updates.status = 'present';
+    }
   }
 
   // 4. حفظ البصمة في السيرفر عبر دالة RPC المحصنة مع إرفاق رمز الطرفية للتحقق

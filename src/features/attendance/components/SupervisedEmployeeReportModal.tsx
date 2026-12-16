@@ -248,7 +248,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
           const shiftInfo = getShiftInfo(dKey + 'T12:00:00');
           const prevShiftInfo = getShiftInfo(prevKey + 'T12:00:00');
-          const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
+          const dayType = shiftInfo.hasExemption ? 'تفرغ' : getDayTypeStr(dateObj, shiftInfo.schedule);
           const dayLeaveItem = dayLeaves.find(l => coversDate(l, dKey));
           const dayTimeLeaves = timeLeaves.filter(l => coversDate(l, dKey));
 

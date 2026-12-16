@@ -26,7 +26,7 @@ import {
   isShiftEndDuty,
   type LeaveRequestLite
 } from '../services/leaveIntegrationService';
-import { getTimesheetDayStatus, getTimesheetSmartNotes } from '../utils/timesheetStatusHelper';
+import { getTimesheetDayStatus, getTimesheetSmartNotes, computeWallClockNetLateMins } from '../utils/timesheetStatusHelper';
 import {
   bucketEmployeeRealPunchesByBaghdadDate,
   projectDayPunches,
@@ -654,7 +654,13 @@ export default function Timesheets() {
                    } else if (
                      (projection.audit.isRosterAudit
                        ? (projection.audit.morningLateMins > 0 || projection.audit.eveningLateMins > 0 || projection.audit.nightLateMins > 0)
-                       : rec.status === 'late') &&
+                       : computeWallClockNetLateMins({
+                           rec,
+                           shiftInfo,
+                           hasApprovedDayLeave: Boolean(dayLeave),
+                           isMandatoryLeave: Boolean(dayLeave?.is_mandatory),
+                           isRestOrHoliday
+                         }) > 0) &&
                      !isRestOrHoliday &&
                      !dayLeave?.is_mandatory &&
                      !projection.audit.isDocumentaryOnly
