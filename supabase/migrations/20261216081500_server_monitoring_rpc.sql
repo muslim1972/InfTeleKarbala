@@ -21,8 +21,8 @@ DECLARE
     v_failed_rows jsonb := '[]'::jsonb;
 BEGIN
     PERFORM public.core_require_aal2_if_enrolled();
-    me := public.core_require_role(ARRAY['developer','it_supervisor','general']);
-    IF me.admin_role IS NULL OR me.admin_role NOT IN ('developer','it_supervisor','general')
+    SELECT * INTO me FROM public.profiles WHERE id = auth.uid();
+    IF NOT FOUND OR me.admin_role IS NULL OR me.admin_role NOT IN ('developer','it_supervisor','general')
        OR (me.admin_role = 'general' AND me.governorate IS DISTINCT FROM p_governorate) THEN
         RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
     END IF;
@@ -125,7 +125,10 @@ DECLARE
     v_deleted int := 0;
 BEGIN
     PERFORM public.core_require_aal2_if_enrolled();
-    me := public.core_require_role(ARRAY['developer','it_supervisor','general']);
+    SELECT * INTO me FROM public.profiles WHERE id = auth.uid();
+    IF NOT FOUND OR me.admin_role IS NULL OR me.admin_role NOT IN ('developer','it_supervisor','general') THEN
+        RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+    END IF;
     SELECT * INTO target FROM public.profiles WHERE id = p_user_id;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'الموظف غير موجود.');
