@@ -248,8 +248,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                 theme={theme}
                 todayLogins={todayLogins}
                 onActivity={() => setShowVisitorsModal(true)}
-            />
-
+            >
             <div className="grid grid-cols-1 gap-4">
                 {/* Gender Distribution Card */}
                 <GlassCard className="p-3.5 sm:p-4">
@@ -337,6 +336,8 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                     ))}
                 </dl>
             </GlassCard>
+
+            </StatsStrip>
 
             {/* Active Visitors Modal */}
             <ActiveVisitorsModal

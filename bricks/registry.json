@@ -369,6 +369,9 @@
         "invalidate_password_assessment",
         "security_stats",
         "get_server_monitoring_stats",
+        "monitor_minutes",
+        "monitor_terminals",
+        "monitor_transfer",
         "admin_reset_user_rate_limit",
         "developer_employee_audit",
         "capture_request_receipt",
@@ -989,7 +992,7 @@
       "id": "OPS-05",
       "name": "Traffic governance and live metrics",
       "status": "tested",
-      "owns": ["scripts/verify-traffic-governance.mjs"]
+      "owns": ["scripts/verify-traffic-governance.mjs", "scripts/ops/monitor-traffic.py"]
     }
   ]
 }
