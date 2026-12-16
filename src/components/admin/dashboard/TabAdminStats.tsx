@@ -1,6 +1,5 @@
 import { StatsStrip } from './StatsStrip';
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { 
     Users, 
     Activity, 
@@ -283,42 +282,70 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
             </StatsStrip>
 
             {/* Main Charts Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-4">
                 {/* Gender Distribution Card */}
-                <GlassCard className="p-4 sm:p-6">
-                    <div className="flex justify-between items-center mb-4">
-                        <div className="flex items-center gap-2">
-                            <Users className="w-5 h-5 text-blue-500 opacity-70" />
-                            <h3 className={cn("font-bold text-base sm:text-lg", theme === 'light' ? "text-gray-900" : "text-white")}>
-                                توزيع النوع الاجتماعي
-                            </h3>
+                <GlassCard className="p-3.5 sm:p-4">
+                    <div className="flex items-start justify-between gap-4">
+                        {/* اليمين: العنوان وتحته الإحصاءات الثلاثة عمودياً */}
+                        <div className="flex-1 min-w-0 space-y-2.5">
+                            <div className="flex items-center gap-2">
+                                <Users className="w-4 h-4 text-blue-500 opacity-80 shrink-0" />
+                                <h3 className={cn("font-bold text-sm sm:text-base", theme === 'light' ? "text-gray-900" : "text-white")}>
+                                    توزيع النوع الاجتماعي
+                                </h3>
+                            </div>
+
+                            <div className="flex flex-col items-start gap-1.5 text-xs font-bold">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                        ذكور {malePct.toFixed(0)}% = {maleCount}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => window.print()}
+                                        title="طباعة"
+                                        className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-white/10 transition-colors"
+                                    >
+                                        <Printer className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-pink-600 dark:text-pink-400 bg-pink-500/10 border border-pink-500/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                        إناث {femalePct.toFixed(0)}% = {femaleCount}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => window.print()}
+                                        title="طباعة"
+                                        className="p-1 rounded-md text-slate-500 hover:text-pink-600 hover:bg-pink-50 dark:hover:bg-white/10 transition-colors"
+                                    >
+                                        <Printer className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-gray-600 dark:text-gray-300 bg-gray-500/10 border border-gray-500/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                        غير محدد {unspecifiedPct.toFixed(0)}% = {unspecifiedCount}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handlePrintUnspecified}
+                                        disabled={printingUnspecified}
+                                        title="طباعة قائمة الموظفين غير محددي الجنس"
+                                        className="p-1 rounded-md text-slate-500 hover:text-slate-800 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+                                    >
+                                        {printingUnspecified ? (
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500" />
+                                        ) : (
+                                            <Printer className="w-3.5 h-3.5" />
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
-                        {/* زر طباعة غير المحدد في الركن الأيسر الأعلى */}
-                        <button
-                            onClick={handlePrintUnspecified}
-                            disabled={printingUnspecified}
-                            title="طباعة قائمة الموظفين غير محددي الجنس لإحالتها إلى الموارد البشرية"
-                            className={cn(
-                                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all shadow-sm active:scale-95",
-                                theme === 'light'
-                                    ? "bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300"
-                                    : "bg-white/10 hover:bg-white/15 text-white/90 border-white/10"
-                            )}
-                        >
-                            {printingUnspecified ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500" />
-                            ) : (
-                                <Printer className="w-3.5 h-3.5 text-blue-500" />
-                            )}
-                            <span>طباعة غير المحدد ({unspecifiedCount})</span>
-                        </button>
-                    </div>
-
-                    <div className="flex flex-col items-center justify-center py-2">
-                        {/* Interactive Dynamic Donut Chart */}
-                        <div className="relative flex flex-col items-center">
-                            <DonutChart 
+                        {/* الركن الأيسر الأعلى: الدائرة الإحصائية مصغّرة */}
+                        <div className="shrink-0">
+                            <DonutChart
                                 data={[
                                     { label: 'ذكور', value: maleCount, color: '#3B82F6', percentage: malePct },
                                     { label: 'إناث', value: femaleCount, color: '#EC4899', percentage: femalePct },
@@ -327,51 +354,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                                 total={totalEmployees}
                                 theme={theme}
                             />
-                            {/* Badges showing percentages and counts in a single compact row */}
-                            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-4 text-xs font-bold">
-                                <span className="text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-full whitespace-nowrap shadow-sm">
-                                    ذكور {malePct.toFixed(0)}% = {maleCount}
-                                </span>
-                                <span className="text-pink-500 bg-pink-500/10 border border-pink-500/20 px-2.5 py-1 rounded-full whitespace-nowrap shadow-sm">
-                                    إناث {femalePct.toFixed(0)}% = {femaleCount}
-                                </span>
-                                <span className="text-gray-500 bg-gray-500/10 border border-gray-500/20 px-2.5 py-1 rounded-full whitespace-nowrap shadow-sm">
-                                    غير محدد {unspecifiedPct.toFixed(0)}% = {unspecifiedCount}
-                                </span>
-                            </div>
                         </div>
-                    </div>
-                </GlassCard>
-
-                {/* Appointment Years */}
-                <GlassCard className="p-4 sm:p-6">
-                    <div className="flex justify-between items-center mb-4">
-                        <div className="flex items-center gap-2">
-                            <TrendingUp className="w-5 h-5 text-amber-500 opacity-70" />
-                            <h3 className={cn("font-bold text-base sm:text-lg", theme === 'light' ? "text-gray-900" : "text-white")}>
-                                توزيع التعيينات حسب السنوات
-                            </h3>
-                        </div>
-                    </div>
-                    <div className="space-y-4">
-                        {Object.entries(stats?.appointment_year_dist || {})
-                            .sort((a, b) => b[0].localeCompare(a[0]))
-                            .slice(0, 5)
-                            .map(([year, count]) => (
-                                <div key={year} className="space-y-1">
-                                    <div className="flex justify-between text-xs">
-                                        <span className={theme === 'light' ? "text-gray-600" : "text-white/60"}>{year}</span>
-                                        <span className="font-bold text-amber-500">{count} موظف</span>
-                                    </div>
-                                    <div className="h-2 w-full bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden">
-                                        <motion.div 
-                                            initial={{ width: 0 }}
-                                            animate={{ width: `${(count / Math.max(...Object.values(stats?.appointment_year_dist || {}), 1)) * 100}%` }}
-                                            className="h-full bg-amber-500 rounded-full"
-                                        />
-                                    </div>
-                                </div>
-                            ))}
                     </div>
                 </GlassCard>
             </div>
@@ -400,33 +383,21 @@ interface StatSummaryCardProps {
 const StatSummaryCard = ({ 
     title, 
     value, 
-    icon: Icon, 
-    color, 
     theme, 
     clickable, 
     onClick 
 }: StatSummaryCardProps) => {
-    const colors = {
-        blue: "text-blue-500 bg-blue-500/10 border-blue-500/20",
-        green: "text-green-500 bg-green-500/10 border-green-500/20",
-        purple: "text-purple-500 bg-purple-500/10 border-purple-500/20",
-        amber: "text-amber-500 bg-amber-500/10 border-amber-500/20"
-    };
-
     return (
         <GlassCard 
             onClick={clickable ? onClick : undefined}
             className={cn(
-                "p-3 sm:p-4 flex items-center gap-2.5 sm:gap-4 transition-all duration-200 select-none",
-                clickable && "cursor-pointer hover:scale-[1.02] active:scale-[0.98] hover:border-green-500/40 hover:shadow-lg"
+                "px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center transition-all duration-200 select-none",
+                clickable && "cursor-pointer hover:scale-[1.02] active:scale-[0.98] hover:border-green-500/40 hover:shadow-md"
             )}
         >
-            <div className={cn("w-9 h-9 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 border", colors[color])}>
-                <Icon className="w-4 h-4 sm:w-6 sm:h-6" />
-            </div>
             <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
-                    <p className={cn("text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider opacity-60 truncate", theme === 'light' ? "text-gray-900" : "text-white")}>
+                    <p className={cn("text-[11px] font-bold truncate", theme === 'light' ? "text-slate-900" : "text-white")}>
                         {title}
                     </p>
                     {clickable && (
@@ -435,7 +406,7 @@ const StatSummaryCard = ({
                         </span>
                     )}
                 </div>
-                <p className={cn("text-lg sm:text-2xl font-black truncate", theme === 'light' ? "text-gray-900" : "text-white")}>
+                <p className={cn("text-base sm:text-xl font-black truncate mt-0.5", theme === 'light' ? "text-slate-900" : "text-white")}>
                     {value}
                 </p>
             </div>
@@ -446,7 +417,7 @@ const StatSummaryCard = ({
 const DonutChart = ({ data, total, theme }: any) => {
     let currentAngle = 0;
     return (
-        <div className="relative w-36 h-36">
+        <div className="relative w-20 h-20">
             <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
                 {data.map((item: any, i: number) => {
                     const percentage = total > 0 ? (item.value / total) * 100 : 0;
@@ -459,7 +430,7 @@ const DonutChart = ({ data, total, theme }: any) => {
                             cx="18" cy="18" r="15.915"
                             fill="transparent"
                             stroke={item.color}
-                            strokeWidth="3.8"
+                            strokeWidth="4.2"
                             strokeDasharray={strokeDasharray}
                             strokeDashoffset={strokeDashoffset}
                             className="transition-all duration-1000 ease-out"
@@ -468,11 +439,8 @@ const DonutChart = ({ data, total, theme }: any) => {
                 })}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className={cn("text-2xl font-black", theme === 'light' ? "text-gray-900" : "text-white")}>
+                <span className={cn("text-sm font-black", theme === 'light' ? "text-gray-900" : "text-white")}>
                     {total}
-                </span>
-                <span className="text-[9px] opacity-60 uppercase font-bold tracking-wider">
-                    إجمالي
                 </span>
             </div>
         </div>

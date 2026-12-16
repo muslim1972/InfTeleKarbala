@@ -368,6 +368,7 @@
         "password_request_guard",
         "invalidate_password_assessment",
         "security_stats",
+        "get_server_monitoring_stats",
         "developer_employee_audit",
         "capture_request_receipt",
         "report_request_attempt",
