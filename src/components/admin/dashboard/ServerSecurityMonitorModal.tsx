@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity, ArrowDown, ArrowUp, Clock, Database, RefreshCw,
-  ShieldAlert, ShieldCheck, Users, X, Gauge
+  ShieldAlert, ShieldCheck, Users, X, Gauge, Search, RotateCcw
 } from 'lucide-react';
 import { supabase, supabaseAnonKey, supabaseUrl } from '../../../lib/supabase';
 import { cn } from '../../../lib/utils';
+import { IssueRecoveryCode } from '../../auth/IssueRecoveryCode';
 
 type FailedRow = {
   endpoint: string;
@@ -55,6 +56,13 @@ export function ServerSecurityMonitorModal({
   const [reqHour, setReqHour] = useState<string>('');
   const [accHour, setAccHour] = useState<string>('');
   const [showFailedModal, setShowFailedModal] = useState(false);
+
+  // البحث عن موظف ومتابعة الأمان + تصفير المحاولات + استرداد الحساب
+  const [empQuery, setEmpQuery] = useState('');
+  const [empRows, setEmpRows] = useState<any[]>([]);
+  const [empLoading, setEmpLoading] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [recoveryTarget, setRecoveryTarget] = useState<{ id: string; name: string } | null>(null);
 
   // قياس سرعة الاتصال بالـ VPS (Ping / Download / Upload)
   const [speed, setSpeed] = useState<{ ping: number | null; downMbps: number | null; upMbps: number | null; testing: boolean }>({
@@ -163,8 +171,41 @@ export function ServerSecurityMonitorModal({
   };
 
   useEffect(() => {
-    if (isOpen) void runSpeedTest();
+    if (!isOpen) return;
+    void runSpeedTest();
+    const id = window.setInterval(() => {
+      void runSpeedTest();
+    }, 5000);
+    return () => window.clearInterval(id);
   }, [isOpen]);
+
+  // جلب قائمة الموظفين للبحث والمتابعة
+  useEffect(() => {
+    if (!isOpen) return;
+    setEmpLoading(true);
+    void Promise.resolve(supabase.rpc('account_followup_list', { p_governorate: gov }))
+      .then(({ data: rows }) => {
+        if (Array.isArray(rows)) setEmpRows(rows);
+      })
+      .finally(() => setEmpLoading(false));
+  }, [isOpen, gov]);
+
+  const filteredEmps = empQuery.trim()
+    ? empRows.filter((r) =>
+        (r.full_name || '').includes(empQuery.trim()) ||
+        (r.department || '').includes(empQuery.trim())
+      ).slice(0, 8)
+    : [];
+
+  const handleResetRateLimit = async (userId: string, fullName: string) => {
+    setResetMsg(null);
+    const { data: res, error } = await supabase.rpc('admin_reset_user_rate_limit', { p_user_id: userId });
+    if (error || !res?.success) {
+      setResetMsg(`تعذّر تصفير المحاولات لـ ${fullName}`);
+    } else {
+      setResetMsg(`تم تصفير عداد المحاولات بنجاح لـ ${fullName} — يمكنه البصمة/الدخول الآن.`);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -311,7 +352,75 @@ export function ServerSecurityMonitorModal({
             <span className="text-[10px] text-slate-500">اتصال نشط حالياً</span>
           </div>
         </div>
+
+        {/* 4. البحث عن موظف: آخر دخول + MFA + تصفير عداد المحاولات + استرداد الحساب */}
+        <div className={cn('p-3.5 rounded-xl border space-y-2.5', light ? 'bg-slate-50 border-slate-200' : 'bg-slate-800/60 border-slate-700')}>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold flex items-center gap-1.5">
+              <Search className="w-4 h-4 text-emerald-500" />
+              البحث عن موظف (المتابعة وتصفير المحاولات)
+            </span>
+            {empLoading && <span className="text-[10px] text-slate-400">جاري التحميل...</span>}
+          </div>
+          <input
+            type="search"
+            value={empQuery}
+            onChange={(e) => { setEmpQuery(e.target.value); setResetMsg(null); }}
+            placeholder="اكتب اسم الموظف أو القسم..."
+            className={cn(
+              'w-full rounded-lg border px-3 py-1.5 text-xs outline-none focus:ring-2 ring-emerald-500/40',
+              light ? 'bg-white border-slate-300 text-slate-900' : 'bg-slate-900 border-slate-600 text-white'
+            )}
+          />
+          {resetMsg && (
+            <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-1.5">
+              {resetMsg}
+            </div>
+          )}
+          {filteredEmps.length > 0 && (
+            <div className="space-y-2 max-h-56 overflow-y-auto">
+              {filteredEmps.map((emp) => (
+                <div key={emp.user_id} className={cn('p-2.5 rounded-lg border text-xs space-y-1.5', light ? 'bg-white border-slate-200' : 'bg-slate-900/70 border-slate-700')}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{emp.full_name}</span>
+                    <span className="text-[10px] text-slate-500">{emp.department}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                    <span>آخر دخول: {emp.last_sign_in_at ? new Date(emp.last_sign_in_at).toLocaleString('ar-IQ') : '—'}</span>
+                    <span>المصادقة الثنائية: {emp.mfa_enabled ? 'مفعّلة' : 'غير مفعّلة'}</span>
+                    <span>محاولات فاشلة (15د): {emp.recent_failures ?? 0}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleResetRateLimit(emp.user_id, emp.full_name)}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[11px] hover:bg-amber-500/25"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      تصفير عداد المحاولات
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRecoveryTarget({ id: emp.user_id, name: emp.full_name })}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] hover:bg-emerald-700"
+                    >
+                      استرداد الحساب (كلمة مؤقتة)
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {recoveryTarget && (
+        <IssueRecoveryCode
+          employee={recoveryTarget.id}
+          name={recoveryTarget.name}
+          close={() => setRecoveryTarget(null)}
+        />
+      )}
 
       {/* نافذة عائمة لتفاصيل الطلبات الفاشلة */}
       {showFailedModal && (

@@ -64,8 +64,8 @@ BEGIN
     -- 3. مؤشر الأمان: المحاولات الفاشلة / المحظورة في rate_limits
     SELECT COALESCE(sum(r.attempts), 0) INTO v_failed_count
     FROM public.rate_limits r
-    WHERE r.last_attempt_at >= v_window_start
-      AND r.last_attempt_at < v_window_end
+    WHERE r.last_attempt >= v_window_start
+      AND r.last_attempt < v_window_end
       AND r.attempts > 0;
 
     SELECT COALESCE(
@@ -74,20 +74,20 @@ BEGIN
                 'endpoint', r.endpoint,
                 'identifier', left(r.identifier, 32),
                 'attempts', r.attempts,
-                'last_attempt_at', r.last_attempt_at,
+                'last_attempt_at', r.last_attempt,
                 'blocked_until', r.blocked_until
             )
-            ORDER BY r.last_attempt_at DESC
+            ORDER BY r.last_attempt DESC
         ),
         '[]'::jsonb
     ) INTO v_failed_rows
     FROM (
-        SELECT endpoint, identifier, attempts, last_attempt_at, blocked_until
+        SELECT endpoint, identifier, attempts, last_attempt, blocked_until
         FROM public.rate_limits
-        WHERE last_attempt_at >= v_window_start
-          AND last_attempt_at < v_window_end
+        WHERE last_attempt >= v_window_start
+          AND last_attempt < v_window_end
           AND attempts > 0
-        ORDER BY last_attempt_at DESC
+        ORDER BY last_attempt DESC
         LIMIT 25
     ) r;
 
@@ -111,3 +111,36 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_server_monitoring_stats(text, timestamptz) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_server_monitoring_stats(text, timestamptz) TO authenticated;
+
+-- دالة تصفير عداد المحاولات الفاشلة لموظف معين من قِبل المشرف
+CREATE OR REPLACE FUNCTION public.admin_reset_user_rate_limit(p_user_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog, public'
+AS $function$
+DECLARE
+    me public.profiles;
+    target public.profiles;
+    v_deleted int := 0;
+BEGIN
+    PERFORM public.core_require_aal2_if_enrolled();
+    me := public.core_require_role(ARRAY['developer','it_supervisor','general']);
+    SELECT * INTO target FROM public.profiles WHERE id = p_user_id;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'الموظف غير موجود.');
+    END IF;
+    IF me.admin_role = 'general' AND me.governorate IS DISTINCT FROM target.governorate THEN
+        RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+    END IF;
+
+    DELETE FROM public.rate_limits
+    WHERE identifier IN (target.username, target.job_number, target.full_name, target.id::text);
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+
+    RETURN jsonb_build_object('success', true, 'cleared', v_deleted);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_reset_user_rate_limit(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_reset_user_rate_limit(uuid) TO authenticated;
