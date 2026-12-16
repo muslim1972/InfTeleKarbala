@@ -59,7 +59,7 @@ export function MonitorSpeed({ gov }: { gov: string }) {
       const timer = window.setTimeout(() => stageCtrl.abort(), 8_000);
       try {
         const start = performance.now();
-        const res = await fetch(`/manifest.webmanifest?sp=${Date.now()}_${i}`, {
+        const res = await fetch(`/manifest.json?sp=${Date.now()}_${i}`, {
           method: 'HEAD',
           cache: 'no-store',
           signal: stageCtrl.signal,

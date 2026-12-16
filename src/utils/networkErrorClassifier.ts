@@ -217,7 +217,7 @@ export async function refineNetworkClassification(base: ClassifiedAuthError): Pr
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 2500);
   try {
-    const res = await fetch('/manifest.webmanifest', {
+    const res = await fetch('/manifest.json', {
       method: 'HEAD',
       cache: 'no-store',
       signal: controller.signal,

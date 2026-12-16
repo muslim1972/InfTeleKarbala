@@ -1,5 +1,5 @@
 {
- "created": "2026-12-16T14:34:39.263Z",
+ "created": "2026-12-16T15:18:23.988Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -268,7 +268,7 @@
   },
   "src/components/admin/dashboard/MonitorSpeed.tsx": {
    "brick": "FE-HR-01",
-   "sha": "cf94f0c80c4a570b48c8f0044506cec30c52db3f653c3dde25aba2e0bbb5e03a"
+   "sha": "170c99b96643621b54e8e3d728e0457a47dbd5d60ee32f499beab35a3907e9d0"
   },
   "src/components/admin/dashboard/ServerSecurityMonitorModal.tsx": {
    "brick": "FE-HR-01",
@@ -1584,7 +1584,7 @@
   },
   "src/utils/networkErrorClassifier.ts": {
    "brick": "FE-CORE-02",
-   "sha": "3bee0fbb451d7da2905a044249d6de4c5b57e04a1316d218ba58ecdf7f2f2361"
+   "sha": "637c04d8dc2639183b98743ccd0732e3cec690df32ce9ce30ad0ab35e44a241b"
   },
   "src/utils/offlineReadCache.ts": {
    "brick": "FE-CORE-04",
