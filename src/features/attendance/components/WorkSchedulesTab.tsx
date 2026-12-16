@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
-import { Calendar, Clock, Edit2, FileText } from 'lucide-react';
+import { Calendar, Clock, Edit2, FileText, Plus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import WorkScheduleForm from './WorkScheduleForm';
 import WeeklyExemptionsSection from './WeeklyExemptionsSection';
@@ -99,6 +99,24 @@ export default function WorkSchedulesTab() {
       {/* ── Tab Content ── */}
       {activeSubTab === 'general' && (
         <div className="space-y-3">
+          {/* شريط علوي لإضافة شفت خاص جديد */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">قوالب الشفتات العامة المعتمدة</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                الصباحي الافتراضي، صباحي المناوبين، المسائي، والخفر — يمكنك تعديلها أو إنشاء شفت خاص جديد
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setEditingSchedule(null); setIsFormOpen(true); }}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] shadow-xs transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>إنشاء شفت خاص</span>
+            </button>
+          </div>
+
           {loading ? (
             <div className="flex justify-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -106,37 +124,38 @@ export default function WorkSchedulesTab() {
           ) : (
             <div className="grid grid-cols-1 gap-3">
               {schedules
-                .filter(s => 
-                  s.type !== 'roster' && 
-                  s.type !== 'special' && 
-                  !s.employee_id && 
-                  !s.name?.startsWith('مناوب') && 
-                  !s.name?.includes('مناوب') &&
+                .filter(s =>
+                  s.type !== 'roster' &&
+                  s.type !== 'special' &&
+                  !s.employee_id &&
                   !s.name?.includes('دوام خاص')
                 )
                 .map((schedule) => {
-                  const isRoster = schedule.type === 'roster';
                   const nameLower = (schedule.name || '').toLowerCase();
-                  const isEvening = nameLower.includes('مسائي') || schedule.days?.some((d: any) => d.is_evening || d.start_time?.startsWith('14'));
+                  const firstWorkDay = schedule.days?.find((d: any) => !d.is_rest_day);
+                  const startHHMM = firstWorkDay?.start_time?.substring(0, 5);
+                  const endHHMM = firstWorkDay?.end_time?.substring(0, 5);
+                  const graceMins = schedule.grace_period_minutes ?? 0;
+
                   const isNight = nameLower.includes('خفر') || schedule.days?.some((d: any) => d.is_night || d.start_time?.startsWith('20'));
+                  const isEvening = !isNight && (nameLower.includes('مسائي') || schedule.days?.some((d: any) => d.is_evening || d.start_time?.startsWith('14')));
+                  const isRosterMorning = !isNight && !isEvening && !schedule.is_default && (nameLower.includes('مناوب') || graceMins === 0);
 
-                  let typeBadgeText = 'دوام صباحي (08:00 - 15:00)';
+                  let typeBadgeText = `دوام صباحي (${startHHMM || '08:00'} - ${endHHMM || '15:00'})`;
                   let typeBadgeClass = 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
-                  let showGrace = true;
 
-                  if (isRoster) {
-                    typeBadgeText = 'دوام مناوب (شفتات)';
-                    typeBadgeClass = 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 font-bold';
-                    showGrace = false;
+                  if (isRosterMorning) {
+                    typeBadgeText = `صباحي مناوب (${startHHMM || '08:30'} - ${endHHMM || '14:30'})`;
+                    typeBadgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold';
                   } else if (isEvening) {
-                    typeBadgeText = 'دوام مسائي (14:30 - 20:00)';
+                    typeBadgeText = `دوام مسائي (${startHHMM || '14:30'} - ${endHHMM || '20:00'})`;
                     typeBadgeClass = 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 font-bold';
-                    showGrace = false;
                   } else if (isNight) {
-                    typeBadgeText = 'دوام خفر (20:00 - 08:00ص)';
+                    typeBadgeText = `دوام خفر (${startHHMM || '20:00'} - ${endHHMM || '08:00'}ص)`;
                     typeBadgeClass = 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 font-bold';
-                    showGrace = false;
                   }
+
+                  const showGrace = !isEvening && !isNight && !isRosterMorning && graceMins > 0;
 
                   return (
                     <div key={schedule.id} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 overflow-hidden shadow-xs">

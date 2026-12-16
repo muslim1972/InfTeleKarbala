@@ -234,8 +234,8 @@ export default function EmployeeRosterModal({
         current.start_time = '08:00';
         current.end_time = '08:00';
       } else if (current.is_morning && current.is_evening) {
-        // Morning + Evening (08:00 to 20:00)
-        current.start_time = '08:00';
+        // Morning + Evening (08:30 to 20:00)
+        current.start_time = '08:30';
         current.end_time = '20:00';
       } else if (current.is_evening && current.is_night) {
         // Evening + Khafr (14:30 to 08:00 next day)
@@ -243,11 +243,11 @@ export default function EmployeeRosterModal({
         current.end_time = '08:00';
       } else if (current.is_morning && current.is_night) {
         // Morning + Night
-        current.start_time = '08:00';
+        current.start_time = '08:30';
         current.end_time = '08:00';
       } else if (current.is_morning) {
-        current.start_time = '08:00';
-        current.end_time = '15:00';
+        current.start_time = '08:30';
+        current.end_time = '14:30';
       } else if (current.is_evening) {
         current.start_time = '14:30';
         current.end_time = '20:00';
@@ -264,10 +264,10 @@ export default function EmployeeRosterModal({
   const getShiftDescription = (d: any) => {
     if (d.is_rest_day) return 'استراحة';
     if (d.is_morning && d.is_evening && d.is_night) return 'نوبة كاملة 24 ساعة (08:00 إلى 08:00 ص)';
-    if (d.is_morning && d.is_evening) return 'صباحي + مسائي (08:00 إلى 20:00)';
+    if (d.is_morning && d.is_evening) return 'صباحي + مسائي (08:30 إلى 20:00)';
     if (d.is_evening && d.is_night) return 'مسائي + خفر (14:00 إلى 08:00 ص)';
-    if (d.is_morning && d.is_night) return 'صباحي + خفر (08:00 إلى 08:00 ص)';
-    if (d.is_morning) return 'صباحي (08:00 إلى 14:30)';
+    if (d.is_morning && d.is_night) return 'صباحي + خفر (08:30 إلى 08:00 ص)';
+    if (d.is_morning) return 'صباحي مناوب (08:30 إلى 14:30)';
     if (d.is_evening) return 'مسائي (14:00 إلى 20:00)';
     if (d.is_night) return 'خفر (20:00 إلى 08:00 ص)';
     return 'استراحة';

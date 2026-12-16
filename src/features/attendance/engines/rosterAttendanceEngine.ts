@@ -247,8 +247,8 @@ export function evaluateRosterAttendance(
 
   switch (shiftType) {
     case 'morning':
-      checkOutWindowStartMins = 14 * 60 + 30; // 14:30 فما فوق
-      checkOutWindowEndMins = 16 * 60;
+      checkOutWindowStartMins = windows.rosterMorningEndMinutes; // 14:30 فما فوق (صباحي مناوب)
+      checkOutWindowEndMins = windows.rosterMorningEndMinutes + 90;
       break;
     case 'evening':
     case 'connected_morning_evening':
@@ -262,8 +262,8 @@ export function evaluateRosterAttendance(
       break;
     case 'connected_night_morning':
       // استكمال خفر الأمس المتصل بصباحي اليوم: يستمر الشفت حتى 14:30
-      checkOutWindowStartMins = 14 * 60 + 30;
-      checkOutWindowEndMins = 16 * 60;
+      checkOutWindowStartMins = windows.rosterMorningEndMinutes;
+      checkOutWindowEndMins = windows.rosterMorningEndMinutes + 90;
       break;
     case 'connected_night_evening':
       // خفر الأمس ينتهي 08:00، ثم يبدأ المسائي 14:00 وينتهي 20:00 (أو يمتد إذا اتصل بخفر)
@@ -518,7 +518,7 @@ export function evaluateRosterAttendance(
       : { totalMinutes: 0 };
     let shiftExpectedStartMins = 0;
     if (shiftType === 'morning' || shiftType === 'connected_morning_evening') {
-      shiftExpectedStartMins = windows.morningStartMinutes; // 08:00
+      shiftExpectedStartMins = windows.rosterMorningStartMinutes; // 08:30 (صباحي مناوب بدون سماحية)
     } else if (shiftType === 'evening' || shiftType === 'connected_evening_night' || shiftType === 'connected_night_evening') {
       shiftExpectedStartMins = windows.eveningStartMinutes; // 14:00
     } else if (shiftType === 'night') {

@@ -350,14 +350,14 @@ export function evaluateOfficialDutyStatus(
     };
   }
 
-  // فحص توافق الساعة الحالية مع أي شفت مخصص لليوم (المناوب: الصباحي 08:00-14:30، المسائي 14:00-20:00، الخفر 20:00-08:00)
+  // فحص توافق الساعة الحالية مع أي شفت مخصص لليوم (المناوب: الصباحي 08:30-14:30 بدون سماحية، المسائي 14:00-20:00، الخفر 20:00-08:00)
   let isCurrentTimeInShift = false;
   let activeShiftLabel = '';
 
-  // 1. شفت صباحي للمناوب (قبول مبكر 30د من 07:30، ونهاية 14:30 + 60د للخروج)
+  // 1. شفت صباحي للمناوب (بداية 08:30 بدون سماحية — قبول مبكر 30د من 08:00، ونهاية 14:30 + 60د للخروج)
   if (isMorning) {
-    const startM = Math.max(0, w.morningStartMinutes - 30);
-    const endM = isEvening ? w.eveningEndMinutes : (14 * 60 + 30 + 60);
+    const startM = Math.max(0, w.rosterMorningStartMinutes - 30);
+    const endM = isEvening ? w.eveningEndMinutes : (w.rosterMorningEndMinutes + 60);
     if (currentMinutes >= startM && currentMinutes <= endM) {
       isCurrentTimeInShift = true;
       activeShiftLabel = isEvening ? 'مناوبة صباحي + مسائي' : 'مناوبة صباحية';
@@ -396,7 +396,7 @@ export function evaluateOfficialDutyStatus(
 
   // إن كان مناوباً اليوم ولكن الساعة الحالية خارج الشفت
   const scheduledShiftsList: string[] = [];
-  if (isMorning) scheduledShiftsList.push(`صباحي (${w.morningStart} - 14:30)`);
+  if (isMorning) scheduledShiftsList.push(`صباحي (${w.rosterMorningStart} - ${w.rosterMorningEnd})`);
   if (isEvening) scheduledShiftsList.push(`مسائي (${w.eveningStart} - ${w.eveningEnd})`);
   if (isNight) scheduledShiftsList.push(`خفر ليلي (${w.nightStart} - ${w.nightEnd})`);
 

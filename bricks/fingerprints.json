@@ -1,5 +1,5 @@
 {
- "created": "2026-12-16T15:18:23.988Z",
+ "created": "2026-12-16T20:28:41.942Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -760,7 +760,7 @@
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "c025fd3a143c35b0269149a88e3217f11fe9a52be76fbc0cded427638aba5ebe"
+   "sha": "671984da187f80a11415d96cc58822fcdc2416fd6c4112b06e44fbf8739cc1c6"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -816,11 +816,11 @@
   },
   "src/features/attendance/components/WorkScheduleForm.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "ca3841826ebd9143c0e486a3562f953c3d78ed47ecf109f04cd2b9877b206a36"
+   "sha": "5cb4a46fd023617f8485a5c05b46cee69c6ce38225e6f69af37d15b637164bd1"
   },
   "src/features/attendance/components/WorkSchedulesTab.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "1b22a6625a045f0a288944fdbcee1a35f45c2a736bf0cd4ce67cbeb96f72cc5c"
+   "sha": "63283fe9d48ebd02a799e1229aeab608190d73e34346d8a9799496b3481a2dc5"
   },
   "src/features/attendance/engines/morningAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
@@ -832,7 +832,7 @@
   },
   "src/features/attendance/engines/rosterAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "abd74d72a6b93a13be0f48e35a484cd51b8cef5ee307204ce01b528193d5876c"
+   "sha": "242f83851168519f66260c2ff6bf61cdb40b9d5ffd7e17433167a03dadfb6e2b"
   },
   "src/features/attendance/hooks/useAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -920,7 +920,7 @@
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
-   "sha": "61ca8f1e1d731f9b0d4a803faa7f40b85ea691b5356ec20005f97272022a0cc7"
+   "sha": "1ab09ee9cf752ca8e0bd582420212c14c56e10e5b8cc483d194709bd5465efd3"
   },
   "src/features/attendance/utils/imageEnhancement.ts": {
    "brick": "FE-ATT-01",
@@ -952,7 +952,7 @@
   },
   "src/features/attendance/utils/shiftScheduleUtils.ts": {
    "brick": "FE-ATT-01",
-   "sha": "0f80dda5c5ffd8a5db628a8e4d56704ab20052f990548e47e1fb08e46020cdb5"
+   "sha": "466d36e0cc6e61e75f1f7f60753786709bd6a8408b8e981e0fdb04dcceda7f9e"
   },
   "src/features/attendance/utils/snapshotStorage.ts": {
    "brick": "FE-ATT-01",
@@ -2265,6 +2265,10 @@
   "supabase/migrations/20261216180000_d225_cumulative_presence_and_kiosk.sql": {
    "brick": "BE-MIG-01",
    "sha": "5a44bc7edcca1033736683a6a7e8ef3d33b85bf814472e517a39183e0c9eb463"
+  },
+  "supabase/migrations/20261216233000_att04_roster_morning_shift_0830.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "ae5f4dd0b6d688012b95bce8fd55bde2c31e120f37990efb927560552016ff25"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

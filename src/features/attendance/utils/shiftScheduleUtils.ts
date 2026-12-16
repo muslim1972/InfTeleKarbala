@@ -34,6 +34,10 @@ export interface ResolvedDutyWindows {
   morningCheckoutMaxMinutes: number; // نهاية نافذة قبول الانصراف (+15د، مثال: 15:15)
   morningBridgeStartMinutes: number; // بداية نافذة الجسر بين الصباحي والمسائي
   morningBridgeEndMinutes: number;   // نهاية نافذة الجسر بين الصباحي والمسائي
+  rosterMorningStart: string;        // HH:mm بداية شفت الصباحي للمناوبين (08:30 بدون سماحية)
+  rosterMorningEnd: string;          // HH:mm نهاية شفت الصباحي للمناوبين (14:30 بدون سماحية)
+  rosterMorningStartMinutes: number; // دقائق بداية صباحي المناوبين (510 = 08:30)
+  rosterMorningEndMinutes: number;   // دقائق نهاية صباحي المناوبين (870 = 14:30)
   eveningStart: string;           // HH:mm (مثال: 14:30)
   eveningEnd: string;             // HH:mm (مثال: 20:00)
   eveningStartMinutes: number;
@@ -110,6 +114,12 @@ export function resolveEffectiveDutyWindows(override?: EffectiveWorkHours | null
   const morningBridgeStartMinutes = morningEarlyLeaveLimitMinutes;
   const morningBridgeEndMinutes = Math.max(morningEndMinutes + 30, eveningStartMinutes + 60);
 
+  // شفت الصباحي للمناوبين: 08:30 إلى 14:30 بدون سماحية (يتزحف تلقائياً مع التعديل المؤقت لساعات الدوام)
+  const rosterMorningStartMinutes = morningStartMinutes + 30;
+  const rosterMorningEndMinutes = Math.max(rosterMorningStartMinutes, morningEndMinutes - 30);
+  const rosterMorningStart = minutesToHHMM(rosterMorningStartMinutes);
+  const rosterMorningEnd = minutesToHHMM(rosterMorningEndMinutes);
+
   return {
     isOverridden: Boolean(override),
     morningStart,
@@ -123,6 +133,10 @@ export function resolveEffectiveDutyWindows(override?: EffectiveWorkHours | null
     morningCheckoutMaxMinutes,
     morningBridgeStartMinutes,
     morningBridgeEndMinutes,
+    rosterMorningStart,
+    rosterMorningEnd,
+    rosterMorningStartMinutes,
+    rosterMorningEndMinutes,
     eveningStart,
     eveningEnd,
     eveningStartMinutes,
