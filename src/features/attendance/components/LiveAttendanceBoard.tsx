@@ -651,14 +651,18 @@ export default function LiveAttendanceBoard() {
                             <ShieldAlert className="w-3.5 h-3.5 shrink-0 print:hidden" />
                             جهاز غير معتمد (معلق)
                           </span>
-                        ) : emp.leaveInfo ? (
+                        ) : (emp.liveStatus === 'on_leave' || emp.liveStatus === 'on_duty') && emp.leaveInfo ? (
                           <span className="text-blue-700 dark:text-blue-300 font-bold flex items-center gap-1 truncate print:whitespace-normal print:leading-tight" title={emp.leaveInfo.reason || ''}>
                             <FileCheck className="w-3.5 h-3.5 shrink-0 text-blue-500 print:hidden" />
                             {emp.liveStatusLabel}
                             {emp.leaveInfo.destination ? ` (${emp.leaveInfo.destination})` : ''}
                           </span>
                         ) : emp.notes ? (
-                          <span className="text-slate-500 dark:text-slate-400 truncate block max-w-[200px] print:max-w-none print:whitespace-normal print:leading-tight" title={emp.notes}>
+                          <span className={`truncate block max-w-[200px] print:max-w-none print:whitespace-normal print:leading-tight ${
+                            emp.notes === 'دوام مكتمل' || emp.notes === 'منتظم'
+                              ? 'text-emerald-700 dark:text-emerald-400 font-semibold print:text-slate-700'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`} title={emp.notes}>
                             {emp.notes}
                           </span>
                         ) : emp.liveStatus === 'on_rest' ? (
@@ -674,7 +678,9 @@ export default function LiveAttendanceBoard() {
                             تخلف عن الحضور
                           </span>
                         ) : (
-                          <span className="text-slate-300 dark:text-slate-600 text-[11px] print:text-[10px]">منتظم</span>
+                          <span className="text-emerald-700 dark:text-emerald-400 text-[11px] print:text-[10px] font-semibold">
+                            {emp.liveStatus === 'checked_out' ? 'دوام مكتمل' : 'منتظم'}
+                          </span>
                         )}
                       </td>
                     </tr>

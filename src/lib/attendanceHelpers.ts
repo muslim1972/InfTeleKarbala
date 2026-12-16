@@ -1,8 +1,39 @@
 import { supabase } from './supabase';
 import { getOrFetchStaticCache } from '../utils/staticDataCache';
 import { temporaryWorkHoursService } from '../features/attendance/services/temporaryWorkHoursService';
-import { resolveEffectiveDutyWindows } from '../features/attendance/utils/shiftScheduleUtils';
+import {
+  resolveEffectiveDutyWindows,
+  extractGeneralShiftTemplates,
+  reportLeaveLimits,
+  parseTimeToMinutes,
+  minutesToHHMM
+} from '../features/attendance/utils/shiftScheduleUtils';
 import { isEmployeeDetached } from '../utils/employeeStatusHelpers';
+
+/** تنسيق مدة التأخير/المغادرة بصيغة عربية موحدة */
+function formatLiveDurationAr(totalMins: number): string {
+  const mins = Math.max(0, Math.round(totalMins));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h} ساعة و ${m} دقيقة`;
+  if (h > 0) return `${h} ساعة و 0 دقيقة`;
+  return `${m} دقيقة`;
+}
+
+/** استخراج دقائق اليوم بتوقيت بغداد (0..1439) وتاريخ بغداد من ISO */
+function getBaghdadClockParts(iso?: string | null): { dateStr: string; mins: number } | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const bd = new Date(d.getTime() + 3 * 3600 * 1000);
+  const y = bd.getUTCFullYear();
+  const m = String(bd.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(bd.getUTCDate()).padStart(2, '0');
+  return {
+    dateStr: `${y}-${m}-${day}`,
+    mins: bd.getUTCHours() * 60 + bd.getUTCMinutes()
+  };
+}
 
 // ─── توقيت بغداد المعتمد (UTC+3 ثابت بلا توقيت صيفي) ───
 // كل منطق «أي يوم نحن فيه» في البصمة يجب أن يمر عبر هذه المساعدات
@@ -141,7 +172,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       .lte('created_at', endIso),
     supabase
       .from('leave_requests')
-      .select('id, user_id, leave_type, time_off_subtype, destination, notes, start_date, end_date')
+      .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status')
       .eq('status', 'approved')
       .lte('start_date', dateStr)
       .gte('end_date', dateStr),
@@ -149,7 +180,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       supabase.from('departments').select('id, name')
     ),
     getOrFetchStaticCache('att:work_schedules:id_type_name', 10 * 60 * 1000, async () =>
-      supabase.from('work_schedules').select('id, type, name')
+      supabase.from('work_schedules').select('id, type, name, is_default, grace_period_minutes, employee_id')
     ),
     supabase
       .from('work_schedule_days')
@@ -176,14 +207,29 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     temporaryWorkHoursService.getEffectiveWorkHoursForDate(dateStr, gov === 'all' ? 'karbala' : gov)
   ]);
 
-  const dutyWindows = resolveEffectiveDutyWindows(effectiveHours);
+  const scheduleDaysMap = new Map<string, any>();
+  (scheduleDaysRes.data || []).forEach((sd: any) => {
+    scheduleDaysMap.set(sd.schedule_id, sd);
+  });
+
+  const schedulesWithToday = (workSchedulesRes.data || []).map((ws: any) => {
+    const todayDay = scheduleDaysMap.get(ws.id);
+    return { ...ws, days: todayDay ? [todayDay] : [] };
+  });
+  const generalTemplates = extractGeneralShiftTemplates(schedulesWithToday);
+  const dutyWindows = resolveEffectiveDutyWindows(effectiveHours, generalTemplates);
   const todayBaghdadStr = baghdadDateStr();
   const isTodayDate = dateStr === todayBaghdadStr;
   const isPastDate = dateStr < todayBaghdadStr;
 
-  const workScheduleMetaMap = new Map<string, { type: string; name: string }>();
+  const workScheduleMetaMap = new Map<string, { type: string; name: string; grace_period_minutes?: number | null; is_default?: boolean }>();
   (workSchedulesRes.data || []).forEach((ws: any) => {
-    workScheduleMetaMap.set(ws.id, { type: ws.type || 'fixed', name: ws.name || '' });
+    workScheduleMetaMap.set(ws.id, {
+      type: ws.type || 'fixed',
+      name: ws.name || '',
+      grace_period_minutes: ws.grace_period_minutes,
+      is_default: ws.is_default
+    });
   });
 
   const exemptionsSet = new Set<string>();
@@ -213,11 +259,6 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     dayTypeLabel = `عطلة نهاية الأسبوع (${todayAr})`;
   }
 
-  const scheduleDaysMap = new Map<string, any>();
-  (scheduleDaysRes.data || []).forEach((sd: any) => {
-    scheduleDaysMap.set(sd.schedule_id, sd);
-  });
-
   const deptMap = new Map<string, string>();
   const departmentsList: Array<{ id: string; name: string }> = [];
   (departmentsRes.data || []).forEach((d: any) => {
@@ -235,7 +276,9 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     restReasonLabel?: string;
     specialStart?: string;
     specialEnd?: string;
+    isSpecial?: boolean;
     isRoster?: boolean;
+    isFixedRosterTemplate?: boolean;
   }> = [];
 
   for (const p of allProfiles) {
@@ -317,7 +360,9 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         departmentId: p.department_id,
         specialStart: isSpecial ? daySched?.start_time?.substring(0, 5) : undefined,
         specialEnd: isSpecial ? daySched?.end_time?.substring(0, 5) : undefined,
-        isRoster
+        isSpecial,
+        isRoster,
+        isFixedRosterTemplate: !isRoster && !isSpecial && Boolean(schedMeta && !schedMeta.is_default && (schedMeta.name?.includes('مناوب') || schedMeta.grace_period_minutes === 0))
       });
     }
   }
@@ -354,8 +399,14 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   });
 
   const leavesMap = new Map<string, any>();
+  const leavesByUser = new Map<string, any[]>();
   (leavesRes.data || []).forEach((l: any) => {
-    leavesMap.set(l.user_id, l);
+    if (!leavesMap.has(l.user_id) || (l.leave_type !== 'time_off' && leavesMap.get(l.user_id)?.leave_type === 'time_off')) {
+      leavesMap.set(l.user_id, l);
+    }
+    const arr = leavesByUser.get(l.user_id) || [];
+    arr.push(l);
+    leavesByUser.set(l.user_id, arr);
   });
 
   const allEmployees: ScheduledEmployeeLiveInfo[] = [];
@@ -375,6 +426,12 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   for (const emp of scheduledEmployees) {
     const rec = recordsMap.get(emp.id);
     const leave = leavesMap.get(emp.id);
+    const empLeaves = leavesByUser.get(emp.id) || [];
+    const empTimeLeaves = empLeaves.filter((l: any) => l.leave_type === 'time_off' || l.leave_type === 'time_leave');
+    const empDuty = empLeaves.find((l: any) => l.leave_type === 'duty' || l.leave_type === 'dispatch') || null;
+    const isShiftEndDuty = Boolean(empDuty && empDuty.leave_type === 'duty' && empDuty.time_off_subtype !== 'mid_shift');
+    const isMidShiftTimeLeave = empTimeLeaves.some((l: any) => !l.time_off_subtype || l.time_off_subtype === 'mid_shift');
+    const isDispatchDay = Boolean(empDuty && empDuty.leave_type === 'dispatch');
     const hasExemption = exemptionsSet.has(emp.id);
     const compDay = compensatoryMap.get(emp.id);
     const deptName = deptMap.get(emp.departmentId || '') || 'بدون قسم';
@@ -383,56 +440,86 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     let liveStatusLabel = 'غائب غير مبرر';
     let workedMinutes = 0;
 
-    let expStart = emp.specialStart || dutyWindows.morningStart;
-    let expEnd = emp.specialEnd || dutyWindows.morningEnd;
-    const parseHHMM = (hhmm: string, fallback: number) => {
-      const [h, m] = hhmm.split(':').map(Number);
-      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : fallback;
-    };
-    let startMin = parseHHMM(expStart, dutyWindows.morningStartMinutes);
-    let cutoffMin = parseHHMM(expEnd, dutyWindows.morningEndMinutes) + 30;
+    let expStart = emp.specialStart || ((emp.isRoster || emp.isFixedRosterTemplate) ? dutyWindows.rosterMorningStart : dutyWindows.morningStart);
+    let expEnd = emp.specialEnd || ((emp.isRoster || emp.isFixedRosterTemplate) ? dutyWindows.rosterMorningEnd : dutyWindows.morningEnd);
+    let earlyLeaveEndStr = emp.specialEnd || ((emp.isRoster || emp.isFixedRosterTemplate) ? dutyWindows.rosterMorningEnd : minutesToHHMM(dutyWindows.morningEarlyLeaveLimitMinutes));
+    let graceMins = (emp.isSpecial || emp.isRoster || emp.isFixedRosterTemplate) ? 0 : (generalTemplates.fixedMorningGrace ?? 30);
+
+    let startMin = parseTimeToMinutes(expStart, dutyWindows.morningStartMinutes);
+    let cutoffMin = parseTimeToMinutes(expEnd, dutyWindows.morningEndMinutes) + 30;
+    let isOvernightShift = false;
+    let latePrefix = 'تأخير صباحي';
 
     if (emp.shiftLabel === 'مسائي') {
       expStart = dutyWindows.eveningStart;
       expEnd = dutyWindows.eveningEnd;
+      earlyLeaveEndStr = dutyWindows.eveningEnd;
+      graceMins = 0;
       startMin = dutyWindows.eveningStartMinutes;
       cutoffMin = dutyWindows.eveningEndMinutes + 30;
+      latePrefix = 'تأخير مسائي';
     } else if (emp.shiftLabel === 'خفر / ليلي') {
       expStart = dutyWindows.nightStart;
       expEnd = dutyWindows.nightEnd;
+      earlyLeaveEndStr = dutyWindows.nightEnd;
+      graceMins = 0;
       startMin = dutyWindows.nightStartMinutes;
       cutoffMin = dutyWindows.nightEndMinutes + 30;
+      isOvernightShift = true;
+      latePrefix = 'تأخير خفر';
     } else if (emp.shiftLabel === 'نوبة كاملة 24 س') {
-      expStart = dutyWindows.morningStart;
+      expStart = dutyWindows.rosterMorningStart;
       expEnd = dutyWindows.nightEnd;
-      startMin = dutyWindows.morningStartMinutes;
+      earlyLeaveEndStr = dutyWindows.nightEnd;
+      graceMins = 0;
+      startMin = dutyWindows.rosterMorningStartMinutes;
       cutoffMin = dutyWindows.nightEndMinutes + 30;
+      isOvernightShift = true;
+      latePrefix = 'تأخير صباحي';
     } else if (emp.shiftLabel === 'صباحي + مسائي') {
-      expStart = dutyWindows.morningStart;
+      expStart = dutyWindows.rosterMorningStart;
       expEnd = dutyWindows.eveningEnd;
-      startMin = dutyWindows.morningStartMinutes;
+      earlyLeaveEndStr = dutyWindows.eveningEnd;
+      graceMins = 0;
+      startMin = dutyWindows.rosterMorningStartMinutes;
       cutoffMin = dutyWindows.eveningEndMinutes + 30;
+      latePrefix = 'تأخير صباحي';
     } else if (emp.shiftLabel === 'مسائي + خفر') {
       expStart = dutyWindows.eveningStart;
       expEnd = dutyWindows.nightEnd;
+      earlyLeaveEndStr = dutyWindows.nightEnd;
+      graceMins = 0;
       startMin = dutyWindows.eveningStartMinutes;
       cutoffMin = dutyWindows.nightEndMinutes + 30;
+      isOvernightShift = true;
+      latePrefix = 'تأخير مسائي';
     } else if (emp.shiftLabel === 'صباحي + خفر') {
-      expStart = dutyWindows.morningStart;
+      expStart = dutyWindows.rosterMorningStart;
       expEnd = dutyWindows.nightEnd;
-      startMin = dutyWindows.morningStartMinutes;
+      earlyLeaveEndStr = dutyWindows.nightEnd;
+      graceMins = 0;
+      startMin = dutyWindows.rosterMorningStartMinutes;
       cutoffMin = dutyWindows.nightEndMinutes + 30;
+      isOvernightShift = true;
+      latePrefix = 'تأخير صباحي';
     }
+
+    let dynamicNotes: string | undefined = undefined;
 
     if (rec) {
       totalPresent++;
-      if (rec.status === 'late') lateCount++;
+
+      const inParts = getBaghdadClockParts(rec.check_in);
+      const outParts = getBaghdadClockParts(rec.check_out);
+      const isVirtualOut = Boolean(rec.check_out_is_virtual || rec.notes?.includes('افتراضي'));
+      const isNightConnectedMorning = Boolean(emp.isRoster && inParts && inParts.mins <= 30 && emp.shiftLabel === 'صباحي');
 
       if (rec.check_in) {
         const inDate = new Date(rec.check_in);
         const outDate = rec.check_out ? new Date(rec.check_out) : (isTodayDate ? baghdadNow : inDate);
         let mins = Math.max(0, Math.floor((outDate.getTime() - inDate.getTime()) / 60000));
-        if (rec.time_leave_out && rec.time_leave_return) {
+        // D222: لا تُخصم فترات الخروج الوسطية إلا عند وجود إجازة زمنية وسطية معتمدة
+        if (isMidShiftTimeLeave && rec.time_leave_out && rec.time_leave_return) {
           const lOut = new Date(rec.time_leave_out);
           const lRet = new Date(rec.time_leave_return);
           mins = Math.max(0, mins - Math.floor((lRet.getTime() - lOut.getTime()) / 60000));
@@ -440,21 +527,66 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         workedMinutes = mins;
       }
 
-      if (rec.check_out) {
+      // ─── الحساب الديناميكي الحتمي للتأخير والمغادرة المبكرة من الجدول الفعلي ───
+      const limits = reportLeaveLimits(expStart, earlyLeaveEndStr, graceMins, empTimeLeaves);
+      let computedLateMins = 0;
+      let computedEarlyMins = 0;
+
+      if (!emp.isScheduledRest && !hasExemption && !compDay && !isDispatchDay && !isNightConnectedMorning) {
+        if (inParts) {
+          const rawLate = inParts.mins - limits.arrival;
+          if (rawLate > 0) computedLateMins = rawLate;
+        }
+        if (outParts && !isVirtualOut && !isShiftEndDuty) {
+          const sameDayOut = !inParts || outParts.dateStr === inParts.dateStr;
+          if (!(isOvernightShift && sameDayOut)) {
+            const rawEarly = limits.departure - outParts.mins;
+            if (rawEarly > 0) computedEarlyMins = rawEarly;
+          }
+        }
+      }
+
+      if (computedLateMins > 0) lateCount++;
+
+      const noteParts: string[] = [];
+      if (emp.isScheduledRest && !rec.check_in && rec.check_out) {
+        noteParts.push(`استكمال خفارة (حتى ${dutyWindows.nightEnd})`);
+      } else if (isNightConnectedMorning) {
+        noteParts.push(`استكمال خفارة متصل بصباحي (حتى ${dutyWindows.rosterMorningEnd})`);
+      } else {
+        if (computedLateMins > 0) {
+          noteParts.push(`${latePrefix} (${formatLiveDurationAr(computedLateMins)})`);
+        }
+        if (computedEarlyMins > 0) {
+          noteParts.push(`مغادرة مبكرة (${formatLiveDurationAr(computedEarlyMins)})`);
+        }
+        if (empDuty) {
+          const dLabel = empDuty.leave_type === 'dispatch' ? 'إيفاد رسمي' : 'واجب رسمي';
+          noteParts.push(empDuty.destination ? `${dLabel} (${empDuty.destination})` : dLabel);
+        }
+        if (empTimeLeaves.length > 0) {
+          const totalToMins = empTimeLeaves.reduce((s: number, l: any) => s + (l.time_duration_minutes || 0), 0);
+          if (totalToMins > 0) noteParts.push(`إجازة زمنية (${totalToMins} دقيقة)`);
+        }
+      }
+
+      if (rec.check_out || isShiftEndDuty) {
         liveStatus = 'checked_out';
-        liveStatusLabel = emp.isScheduledRest ? 'دوام في استراحة (انصرف)' : 'أكمل دوامه وانصرف';
+        liveStatusLabel = emp.isScheduledRest ? 'دوام في استراحة (انصرف)' : 'دوام مكتمل';
         completedDuty++;
-      } else if (rec.time_leave_out && !rec.time_leave_return && isTodayDate) {
+        dynamicNotes = noteParts.length > 0 ? noteParts.join(' | ') : 'دوام مكتمل';
+      } else if (isMidShiftTimeLeave && rec.time_leave_out && !rec.time_leave_return && isTodayDate) {
         liveStatus = 'on_break';
         liveStatusLabel = 'في استراحة / زمنية';
         onBreak++;
         activeNow++;
+        dynamicNotes = noteParts.length > 0 ? noteParts.join(' | ') : 'في إجازة زمنية';
       } else {
         const isPastShiftEnd = isPastDate
           ? true
           : (emp.shiftLabel === 'مسائي')
             ? (currentTotalMins >= cutoffMin)
-            : (emp.shiftLabel === 'خفر / ليلي' || emp.shiftLabel === 'نوبة كاملة 24 س' || emp.shiftLabel === 'مسائي + خفر' || emp.shiftLabel === 'صباحي + خفر')
+            : isOvernightShift
               ? false
               : (currentTotalMins >= cutoffMin);
 
@@ -462,14 +594,18 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
           liveStatus = 'missing_checkout';
           liveStatusLabel = 'معلق (لم يسجل انصراف)';
           missingCheckout++;
-        } else if (rec.status === 'late') {
+          noteParts.push('انتهت ساعات الدوام الرسمي دون تسجيل بصمة انصراف');
+          dynamicNotes = noteParts.join(' | ');
+        } else if (computedLateMins > 0) {
           liveStatus = 'late';
           liveStatusLabel = 'متأخر (على رأس العمل)';
           activeNow++;
+          dynamicNotes = noteParts.join(' | ');
         } else {
           liveStatus = 'working';
           liveStatusLabel = 'على رأس العمل الآن';
           activeNow++;
+          dynamicNotes = noteParts.length > 0 ? noteParts.join(' | ') : 'منتظم';
         }
       }
     } else if (leave) {
@@ -542,7 +678,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         destination: leave.destination,
         reason: leave.notes
       } : null,
-      notes: rec?.notes || (liveStatus === 'missing_checkout' ? 'انتهت ساعات الدوام الرسمي دون تسجيل بصمة انصراف' : undefined)
+      notes: dynamicNotes
     });
   }
 
