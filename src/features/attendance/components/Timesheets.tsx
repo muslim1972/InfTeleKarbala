@@ -224,7 +224,7 @@ export default function Timesheets() {
 
   const loadFilters = useCallback(async () => {
     try {
-      const [deps, schedules, emps, settingsRes, holidaysRes] = await Promise.all([
+      const [depsRes, schedulesRes, empsRes, settingsRes, holidaysRes] = await Promise.allSettled([
         timesheetService.getDepartments(activeGovernorate),
         timesheetService.getWorkSchedules(),
         timesheetService.getEmployees(undefined, activeGovernorate),
@@ -232,11 +232,16 @@ export default function Timesheets() {
         supabase.from('official_holidays').select('*')
       ]);
 
-      setDepartments(deps);
-      setWorkSchedules(schedules);
-      setAllEmployees(emps);
-      if (settingsRes.data) setGlobalSettings(settingsRes.data);
-      if (holidaysRes.data) setGlobalHolidays(holidaysRes.data);
+      if (depsRes.status === 'fulfilled') setDepartments(depsRes.value);
+      if (schedulesRes.status === 'fulfilled') {
+        setWorkSchedules(schedulesRes.value);
+      } else {
+        console.error('Failed to load work schedules', schedulesRes.reason);
+        toast.error('تعذّر تحميل جداول الدوام — يرجى تحديث الصفحة قبل تصدير PDF');
+      }
+      if (empsRes.status === 'fulfilled') setAllEmployees(empsRes.value);
+      if (settingsRes.status === 'fulfilled' && settingsRes.value.data) setGlobalSettings(settingsRes.value.data);
+      if (holidaysRes.status === 'fulfilled' && holidaysRes.value.data) setGlobalHolidays(holidaysRes.value.data);
     } catch (err) {
       console.error('Failed to load filters', err);
     }
@@ -738,6 +743,11 @@ export default function Timesheets() {
 
   const exportToPDF = async () => {
     if (groupedData.length === 0) return toast.error('لا يوجد بيانات للتصدير');
+    if (workSchedules.length === 0) {
+      toast.error('جداول الدوام غير محمّلة بعد — جاري إعادة التحميل، يرجى المحاولة بعد ثوانٍ');
+      loadFilters();
+      return;
+    }
     
     const toastId = toast.loading('جاري تجهيز الملف وتصديره كـ PDF... يرجى الانتظار');
     try {
@@ -823,7 +833,7 @@ export default function Timesheets() {
             : (rec.check_in || rec.check_out || new Date(year, month - 1, 1).toISOString());
           const dateObj = parseISO(dateStrRaw);
           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
-          const scheduleId = rec.work_schedule_id || group.employee?.work_schedule_id;
+          const scheduleId = group.employee?.work_schedule_id || rec.work_schedule_id;
           const shiftInfo = getShiftInfo(scheduleId, dateStrRaw, group.employee?.id);
           const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
           
@@ -1224,6 +1234,11 @@ export default function Timesheets() {
   // الصور تبقى حصرية لعرض الشاشة في واجهة المشرف (جدول التقارير المتقدمة + المعرض المطوي).
   const exportSingleEmployee = async (e: React.MouseEvent, targetGroup: any) => {
     e.stopPropagation();
+    if (workSchedules.length === 0) {
+      toast.error('جداول الدوام غير محمّلة بعد — جاري إعادة التحميل، يرجى المحاولة بعد ثوانٍ');
+      loadFilters();
+      return;
+    }
     const toastId = toast.loading('جاري تجهيز التقرير كـ PDF... يرجى الانتظار');
 
     try {
@@ -1279,7 +1294,7 @@ export default function Timesheets() {
           : (rec.check_in || rec.check_out || new Date(year, month - 1, j + 1).toISOString());
         const dateObj = parseISO(dateStrRaw);
         const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
-        const scheduleId = rec.work_schedule_id || group.employee?.work_schedule_id;
+        const scheduleId = group.employee?.work_schedule_id || rec.work_schedule_id;
         const shiftInfo = getShiftInfo(scheduleId, dateStrRaw, group.employee?.id);
         const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
 
@@ -1681,7 +1696,7 @@ export default function Timesheets() {
             : (rec.check_in || rec.check_out || new Date(year, month - 1, 1).toISOString());
                           const dateObj = parseISO(dateStrRaw);
                           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
-                          const scheduleId = rec.work_schedule_id || group.employee?.work_schedule_id;
+                          const scheduleId = group.employee?.work_schedule_id || rec.work_schedule_id;
                           const shiftInfo = getShiftInfo(scheduleId, dateStrRaw, group.employee?.id);
                           const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
                           

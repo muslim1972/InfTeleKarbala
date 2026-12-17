@@ -1,5 +1,5 @@
 {
- "created": "2026-12-17T18:55:42.411Z",
+ "created": "2026-12-17T19:48:34.436Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -800,7 +800,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a9ecc43d18a1e55420d8b27ca311caf504230968387dcd27a553042e3733aa4d"
+   "sha": "0fa4b5c25e6d0fde9f4c9997969334a072cebe9f9120df031bd843840ce4faf8"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -2305,6 +2305,10 @@
   "supabase/migrations/20261218000200_d234_hr_deputy.sql": {
    "brick": "BE-MIG-01",
    "sha": "f65223ad5380794a1bf7ea9ff019fd9d829f75f4257f1e9628c1ea1032251521"
+  },
+  "supabase/migrations/20261218010000_d235_print_title_and_shared_read.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "56f614dff6077a7bc64240225f0665e5615f647e6aad4a1c18f8a4616c03ba43"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
