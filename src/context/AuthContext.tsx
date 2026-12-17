@@ -61,7 +61,7 @@ export interface AppUser {
   is_retired?: boolean;
   retirement_date?: string;
   retirement_note?: string;
-  administrative_status?: 'secondment' | 'five_year_leave' | 'caregiver_leave' | null;
+  administrative_status?: import('../utils/employeeStatusHelpers').AdministrativeStatusType | null;
   admin_status_entity?: string | null;
   admin_status_order_number?: string | null;
   admin_status_order_date?: string | null;

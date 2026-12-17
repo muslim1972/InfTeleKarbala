@@ -541,7 +541,7 @@ export const attendanceRecordService = {
   async getByEmployeeId(employeeId: string, startDate?: string, endDate?: string) {
     let query = supabase
       .from('attendance_records')
-      .select('*')
+      .select('*, statusProfile:profiles!attendance_records_employee_id_fkey(administrative_status, admin_status_detachment_date)')
       .eq('employee_id', employeeId)
       .order('created_at', { ascending: false });
 
@@ -554,7 +554,9 @@ export const attendanceRecordService = {
 
     const { data, error } = await query;
     if (error) throw error;
-    return data as AttendanceRecord[];
+    return (data || [])
+      .filter((row: any) => row.status !== 'absent' || !isEmployeeDetached(row.statusProfile, getBaghdadDateStr(new Date(row.created_at))))
+      .map(({ statusProfile: _profile, ...record }) => record) as AttendanceRecord[];
   },
 
   async timeLeaveOut(employeeId: string, _location?: string, _deviceId?: string, _verifiedByBiometric: boolean = false) {

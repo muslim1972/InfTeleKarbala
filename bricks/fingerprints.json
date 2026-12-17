@@ -1,5 +1,5 @@
 {
- "created": "2026-12-17T08:54:01.201Z",
+ "created": "2026-12-17T16:16:31.304Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "a6a0b099152320cd4cde5021284d0881a890bcd5c6683b48ce459c7bdd7b2fe4"
+   "sha": "b8be5f33cf8cd89b9f09d2e9a2e0d337eb9d4941f6e632eeb9ae7f651eb1c1d8"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -292,7 +292,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "322f64f033e314168112468781d0cd45d782815bb1a38f9bd00e0ffc07e41838"
+   "sha": "fd1899b31f53eaf1c0e15ea250cbb6a40733f94163910e14bbd51c964b0dba98"
   },
   "src/components/admin/dashboard/securityReport.ts": {
    "brick": "FE-HR-01",
@@ -452,7 +452,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "698741e0480ce5d83457721d45fbc7d735cf0b8916e28ad8688c26b432ea064a"
+   "sha": "dae37241900ce0fcd9ff919c3d547da87d1162b41412c9dab91e8e68de2971fe"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -688,7 +688,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "c9aaf9650ec3b4062274008aa5aeffdabdcaca4b30beab3884a3e047cb0cd036"
+   "sha": "3aeef4412d821e41d7b1b7bb4f8b140c00042c60810f49e1859d57ed15253123"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -796,11 +796,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "e6081018d93e3a77b7fbbb183d07f6e847ef2fe29677e28471b6f01bcf28e0d2"
+   "sha": "297bf943e414ff95e50708f182cce8da3b0d0ac836901739e703d35d692cc324"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "5ba2351597f1940e1cad6f514d5faf8a26404490818550bd756e875e3beb25f7"
+   "sha": "c0b6c01ebf4bdd559d4b8706619141ff27022ef1b1576604030cfd841130cf13"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -848,7 +848,7 @@
   },
   "src/features/attendance/hooks/useLiveAttendance.ts": {
    "brick": "FE-ATT-01",
-   "sha": "74848ed1152103e1b70b1f6aa4e260cd388e836610946ae21e9628d9c25db94e"
+   "sha": "b0835d122feb213cdd6c93753d8c54f3fb06e97c24b8079cac2534c945314a17"
   },
   "src/features/attendance/hooks/useServerTime.ts": {
    "brick": "FE-ATT-01",
@@ -868,7 +868,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "a1ce054f1e3c5c7e9aed21d3388501e3f1e372ede3b79aff4570ac1234e8c1ae"
+   "sha": "88db8c95c31090bbda4031da58d2e2e66514ab53a8245e5c201d33efd00c60ed"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -1136,11 +1136,11 @@
   },
   "src/features/hr/components/PublicContinuityVerifyPage.tsx": {
    "brick": "FE-HR-01",
-   "sha": "9dcea797dd8a47a3866ef1f70157f7c55b5e2feea6c91d918704b317b07c1cd3"
+   "sha": "c6097ad62207439532d50e3c79a81edf38d1a2bc3aaf4c44c0854f5741ab5b8f"
   },
   "src/features/hr/components/ServiceContinuityProcessModal.tsx": {
    "brick": "FE-HR-01",
-   "sha": "94dbd0f1b3b901c94ad2e8028dce3601c2061cf94f17b6bb7e4f74de966c580a"
+   "sha": "6a5ce777e2866b548369163800d91e936e3ec5ca56a160ce1dab072649fb0715"
   },
   "src/features/hr/types.ts": {
    "brick": "FE-HR-01",
@@ -1156,7 +1156,7 @@
   },
   "src/features/hr/utils/printContinuityDirect.ts": {
    "brick": "FE-HR-01",
-   "sha": "8189701fe767cccc3ad4ee34336c963b8dc6a9961a2dbe4d964c0902ec6a3779"
+   "sha": "31c20172a247a3963b891483fd81af22c7c8cb0e0f5e5ba982cee1999bdf4016"
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
@@ -1272,11 +1272,11 @@
   },
   "src/features/requests/components/RequestsTabContent.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "e645c7edbfe303842fe8bb893251bc3696825611d82ba130a11222d992ad024d"
+   "sha": "4f5665633396165f4979d99c08a5f0e22e297a021e5693ec0a15f00a456a9e12"
   },
   "src/features/requests/components/ServiceContinuityRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "5f2fb8126e89e7fa84c1ac7860d74913d91184a4d05b0f40936def2142c9f6df"
+   "sha": "752a74ed4d48c3abd646e3bf534ce1feb4eeeb9af98478a21ce4ef39698849a5"
   },
   "src/features/requests/components/SubstituteSelector.tsx": {
    "brick": "FE-LEV-01",
@@ -1392,7 +1392,7 @@
   },
   "src/hooks/useEmployeeManager.ts": {
    "brick": "FE-HR-01",
-   "sha": "dca1e530dc1c8f6a73d2f3b321b640c0ac71d11e380be6316167def407d9d2da"
+   "sha": "d26035a90dcee1a1ac28d2e7ec426eaa2bef0763c2c0c947ce508617a3f23489"
   },
   "src/hooks/useEmployeeSearch.ts": {
    "brick": "FE-UI-01",
@@ -1560,7 +1560,7 @@
   },
   "src/utils/employeeStatusHelpers.ts": {
    "brick": "FE-HR-01",
-   "sha": "78cc07fb7b60255915c8cb2aebe44a6676376638bf243ace277c19f883eb1d39"
+   "sha": "2aa798fb887c0387b87277ce5ac9fc75b33877ce6c6808a25ad54ab0a6a8b96f"
   },
   "src/utils/errorMessageFormatter.ts": {
    "brick": "FE-CORE-04",
@@ -2285,6 +2285,10 @@
   "supabase/migrations/20261217123000_att06_kiosk_activation_window_rpc.sql": {
    "brick": "BE-MIG-01",
    "sha": "f8c1b88f281c4458c21d3967f05938e77aa4040802d7264d450cebc4aacce239"
+  },
+  "supabase/migrations/20261217232000_d232_attendance_marriage.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "3d8bad00b7afa73edfc190338987ea1f6a687e3c187da87b159996c63679a380"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

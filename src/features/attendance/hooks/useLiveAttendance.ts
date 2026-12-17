@@ -1,3 +1,4 @@
+import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { fetchDailyAttendanceStats, baghdadDateStr, baghdadDayRange, type DailyAttendanceStats } from '../../../lib/attendanceHelpers';
@@ -39,7 +40,7 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
       // 1. Fetch attendance records for the selected date
       const recordsRes = await supabase
         .from('attendance_records')
-        .select('*, employee:profiles!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, governorate), department:departments(name)')
+        .select('*, employee:profiles!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, governorate, administrative_status, admin_status_detachment_date), department:departments(name)')
         .gte('created_at', startIso)
         .lte('created_at', endIso);
 
@@ -50,7 +51,7 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
         ? (recordsRes.data || []).filter((r: any) => r.employee?.governorate === gov)
         : (recordsRes.data || []);
 
-      setRecords(filteredRecords);
+      setRecords(filteredRecords.filter((r: any) => r.status !== 'absent' || !isEmployeeDetached(r.employee, dateStr)));
 
       // 2. Fetch active profiles count for current governorate (excluding retired/detached/kiosk)
       let pQuery = supabase
@@ -65,7 +66,7 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
       const countRes = await pQuery;
       const activeProfilesCount = (countRes.data || []).filter((p: any) => {
         if (p.is_retired && (!p.retirement_date || dateStr >= p.retirement_date)) return false;
-        if (p.administrative_status && (!p.admin_status_detachment_date || dateStr >= p.admin_status_detachment_date)) return false;
+        if (isEmployeeDetached(p, dateStr)) return false;
         return true;
       }).length;
       setTotalEmployees(activeProfilesCount);

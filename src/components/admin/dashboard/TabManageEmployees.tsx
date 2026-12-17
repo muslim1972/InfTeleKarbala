@@ -1,3 +1,4 @@
+import { getAdministrativeStatusLabel, isAttendanceOnlyLeave } from '../../../utils/employeeStatusHelpers';
 import React from "react";
 import { 
     User, 
@@ -159,6 +160,7 @@ export const TabManageEmployees = ({
     const [showSnapshots, setShowSnapshots] = React.useState(false);
 
     // حالة التحقق بخطوتين (2FA) للموظف المحدد وإعادة تعيينها للمشرفين المخوّلين
+    const canEditStatus = isRoleEditable || (currentUser?.role === 'admin' && currentUser.admin_role === 'hr');
     const canManageMfa = ['developer', 'it_supervisor', 'general'].includes(currentUser?.admin_role || '');
     const [mfaStatus, setMfaStatus] = React.useState<{ loading: boolean; hasMfa: boolean; canReset: boolean; error: string | null }>({
         loading: false,
@@ -592,7 +594,9 @@ export const TabManageEmployees = ({
                                                 {[
                                                     { id: 'secondment', label: 'منسب', activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm', ringCls: 'border-indigo-300 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30' },
                                                     { id: 'five_year_leave', label: 'مجاز 5 سنوات', activeCls: 'bg-purple-600 text-white border-purple-600 shadow-sm', ringCls: 'border-purple-300 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30' },
-                                                    { id: 'caregiver_leave', label: 'إجازة معيل', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30' }
+                                                    { id: 'caregiver_leave', label: 'إجازة معيل', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30' },
+                                                    { id: 'childbirth_leave', label: 'إجازة وضع', activeCls: 'bg-cyan-600 text-white border-cyan-600 shadow-sm', ringCls: 'border-cyan-300 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/30' },
+                                                    { id: 'maternity_leave', label: 'إجازة أمومة', activeCls: 'bg-sky-600 text-white border-sky-600 shadow-sm', ringCls: 'border-sky-300 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/30' }
                                                 ].map((opt) => {
                                                     const isChecked = selectedEmployee.administrative_status === opt.id;
                                                     return (
@@ -601,13 +605,13 @@ export const TabManageEmployees = ({
                                                             className={cn(
                                                                 "flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none",
                                                                 isChecked ? opt.activeCls : `bg-background ${opt.ringCls}`,
-                                                                !isRoleEditable && "opacity-60 cursor-not-allowed"
+                                                                !canEditStatus && "opacity-60 cursor-not-allowed"
                                                             )}
                                                         >
                                                             <input
                                                                 type="checkbox"
                                                                 checked={isChecked}
-                                                                disabled={!isRoleEditable}
+                                                                disabled={!canEditStatus}
                                                                 onChange={() => {
                                                                     if (isChecked) {
                                                                         setSelectedEmployee({
@@ -622,6 +626,9 @@ export const TabManageEmployees = ({
                                                                         setSelectedEmployee({
                                                                             ...selectedEmployee,
                                                                             administrative_status: opt.id,
+                                                                            admin_status_order_number: null,
+                                                                            admin_status_order_date: null,
+                                                                            admin_status_detachment_date: null,
                                                                             admin_status_entity: opt.id === 'secondment' ? (selectedEmployee.admin_status_entity || '') : null
                                                                         });
                                                                     }
@@ -653,10 +660,10 @@ export const TabManageEmployees = ({
                                                         ? 'بيانات التنسيب'
                                                         : selectedEmployee.administrative_status === 'five_year_leave'
                                                             ? 'بيانات إجازة الـ 5 سنوات'
-                                                            : 'بيانات إجازة المعيل'}
+                                                            : 'بيانات ' + getAdministrativeStatusLabel(selectedEmployee.administrative_status)}
                                                 </span>
                                                 <span className="text-[11px] font-normal text-muted-foreground">
-                                                    (يُحجب من البصمة والتقارير والإشعارات والطلبات اعتباراً من تاريخ الانفكاك)
+                                                    {isAttendanceOnlyLeave(selectedEmployee.administrative_status) ? 'يبدأ الإعفاء من البصمة والغياب من تاريخ الانفكاك المطلوب' : '(يُحجب من البصمة والتقارير والإشعارات والطلبات اعتباراً من تاريخ الانفكاك)'}
                                                 </span>
                                             </div>
 
@@ -672,7 +679,7 @@ export const TabManageEmployees = ({
                                                             value={selectedEmployee.admin_status_entity || ""}
                                                             onChange={(e) => setSelectedEmployee({ ...selectedEmployee, admin_status_entity: e.target.value })}
                                                             placeholder="أدخل اسم الجهة / الدائرة المنسب إليها..."
-                                                            disabled={!isRoleEditable}
+                                                            disabled={!canEditStatus}
                                                             className="flex-1 text-right"
                                                         />
                                                     </div>
@@ -696,7 +703,7 @@ export const TabManageEmployees = ({
                                                         value={selectedEmployee.admin_status_order_number || ""}
                                                         onChange={(e) => setSelectedEmployee({ ...selectedEmployee, admin_status_order_number: e.target.value })}
                                                         placeholder="أدخل رقم الكتاب أو الأمر الإداري..."
-                                                        disabled={!isRoleEditable}
+                                                        disabled={!canEditStatus}
                                                         className="flex-1 text-right"
                                                     />
                                                 </div>
@@ -713,7 +720,7 @@ export const TabManageEmployees = ({
                                                             value={selectedEmployee.admin_status_order_date || ""}
                                                             onChange={(val: string) => setSelectedEmployee({ ...selectedEmployee, admin_status_order_date: val })}
                                                             placeholder="dd/mm/yyyy"
-                                                            disabled={!isRoleEditable}
+                                                            disabled={!canEditStatus}
                                                             className="text-center font-mono"
                                                         />
                                                     </div>
@@ -731,7 +738,7 @@ export const TabManageEmployees = ({
                                                             value={selectedEmployee.admin_status_detachment_date || ""}
                                                             onChange={(val: string) => setSelectedEmployee({ ...selectedEmployee, admin_status_detachment_date: val })}
                                                             placeholder="dd/mm/yyyy"
-                                                            disabled={!isRoleEditable}
+                                                            disabled={!canEditStatus}
                                                             className="text-center font-mono"
                                                         />
                                                     </div>

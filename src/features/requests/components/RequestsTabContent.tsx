@@ -22,7 +22,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
 import { REQUEST_TYPE_OPTIONS } from './requestTypes';
 import { useAuth } from '../../../context/AuthContext';
-import { isEmployeeDetached, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
+import { isAttendanceOnlyLeave, isEmployeeDetached, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 
 // ── Lazy-loaded forms (bundle-dynamic-imports) ────────────────────────────────
 const TimeOffRequestForm  = lazy(() => import('./TimeOffRequestForm'));
@@ -82,7 +82,7 @@ function SelectedForm({ typeId, leaveType, label, onSuccess }: {
 // ── Main component ────────────────────────────────────────────────────────────
 export const RequestsTabContent = () => {
   const { user } = useAuth();
-  const isDetached = isEmployeeDetached(user);
+  const isDetached = !isAttendanceOnlyLeave(user?.administrative_status) && isEmployeeDetached(user);
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialType = (location.state as any)?.openSubtype || searchParams.get('request_type');

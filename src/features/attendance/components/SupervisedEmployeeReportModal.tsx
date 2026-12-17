@@ -1,3 +1,4 @@
+import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 /**
  * SupervisedEmployeeReportModal.tsx
  * نافذة معاينة وطباعة تقرير البصمة الشهري لموظف واحد ضمن تشكيل المسؤول
@@ -243,6 +244,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           if (dateObj > today) break;
 
           const dKey = format(dateObj, 'yyyy-MM-dd');
+          if (isEmployeeDetached(emp, dKey)) continue;
           const prevDateObj = new Date(year, month - 1, d - 1, 12, 0, 0);
           const prevKey = format(prevDateObj, 'yyyy-MM-dd');
           const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });

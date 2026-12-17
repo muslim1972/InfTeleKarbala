@@ -1,3 +1,4 @@
+import { continuityPurpose } from '../utils/printContinuityDirect';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -80,6 +81,7 @@ export const PublicContinuityVerifyPage: React.FC = () => {
         verifyLetter();
     }, [id]);
 
+    const purpose = continuityPurpose(letterData?.notes, letterData?.gender, letterData?.employee_name);
     return (
         <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans p-3 sm:p-6 flex flex-col items-center justify-start antialiased selection:bg-cyan-500 selection:text-white">
             {/* Top Verification Header Bar */}
@@ -186,7 +188,7 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                                     <h5 className="font-bold text-[11px] text-slate-800">الشركة العامة للاتصالات والمعلوماتية</h5>
                                     <h5 className="font-extrabold text-[11px] text-slate-950">مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
                                     <p className="text-[10px] font-bold text-slate-700">القسم المالي والاداري</p>
-                                    <p className="text-[10px] font-bold text-slate-700">شعبة الموارد البشرية</p>
+                                    <p className="text-[10px] font-bold text-slate-700">{purpose.division}</p>
                                 </div>
                                 <div className="flex justify-center items-center py-1">
                                     <img
@@ -200,7 +202,7 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                                     <h5 className="font-semibold text-slate-800">Informatics & Telecommunications Public Company</h5>
                                     <h5 className="font-bold text-slate-950">Karbala Telecom & Informatics Directorate</h5>
                                     <p className="font-medium text-slate-700">Financial & Administrative Department</p>
-                                    <p className="font-medium text-slate-700">Human Resources Division</p>
+                                    <p className="font-medium text-slate-700">{purpose.englishDivision}</p>
                                 </div>
                             </div>
 
@@ -228,8 +230,8 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                             {/* Official Body */}
                             <div className="text-justify leading-loose text-xs sm:text-sm space-y-3 font-sans">
                                 <p className="leading-loose text-justify text-slate-900 text-[13.5px]">
-                                    نؤيد لكم بأن {getHonorific(letterData.gender, letterData.employee_name)} ( <b>{letterData.employee_name}</b> ) أحد منتسبي هذه المديرية على الملاك الدائم وما زال مستمراً بالخدمة في الوقت الحاضر وبناءً على طلبه زُوّد بهذا التأييد
-                                    {letterData.notes ? (
+                                    نؤيد لكم بأن {getHonorific(letterData.gender, letterData.employee_name)} ( <b>{letterData.employee_name}</b> ) أحد منتسبي هذه المديرية على الملاك الدائم وما زال مستمراً بالخدمة في الوقت الحاضر {purpose.closing}
+                                    {!purpose.marriage && letterData.notes ? (
                                         <span>
                                             {' '}وذلك لغرض (<b>{letterData.notes}</b>)
                                         </span>

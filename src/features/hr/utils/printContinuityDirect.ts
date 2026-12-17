@@ -70,6 +70,33 @@ export const getHonorific = (gender: number | string | undefined | null, fullNam
     return 'السيد';
 };
 
+// Stored in notes so existing issue, print and verification RPCs carry the same text.
+const marriagePrefix = '[marriage]';
+export function encodePurpose(value: string, marriage: boolean) {
+    return (marriage ? marriagePrefix : '') + value.trim();
+}
+
+export function continuityPurpose(notes?: string | null, gender?: string | number | null, name = '') {
+    const raw = notes?.trim() || '';
+    const marriage = raw.startsWith(marriagePrefix);
+    const value = marriage ? raw.slice(marriagePrefix.length).trim() : raw;
+    const female = getHonorific(gender, name) === 'السيدة';
+    const label = !marriage ? 'الغرض' : !gender ? 'اسم الزوج/ة' : female ? 'اسم الزوج' : 'اسم الزوجة';
+    const division = marriage ? 'شعبة الشؤون المالية' : 'شعبة الموارد البشرية';
+    const englishDivision = marriage ? 'Financial Affairs Division' : 'Human Resources Division';
+    const spouse = value || label;
+    const closing = !marriage ? 'وبناءً على طلبه زُوّد بهذا التأييد'
+        : !gender
+            ? `ولا تُصرف لمقدّم الطلب مخصصات الزوجية والأطفال. علماً أن الطرف الآخر في عقد الزواج (${spouse}) من منتسبيكم. وبناءً على الطلب صدر هذا التأييد.`
+        : female
+            ? `ولا تتقاضى مخصصات الزوجية والأطفال. علماً أن زوجها (${spouse}) هو أحد منتسبيكم. وبناءً على طلبها زُوّدت بهذا التأييد.`
+            : `ولا يتقاضى مخصصات الزوجية والأطفال. علماً أن زوجته (${spouse}) هي إحدى منتسباتكم. وبناءً على طلبه زُوّد بهذا التأييد.`;
+    return { marriage, label, value, division, englishDivision, closing };
+}
+
+export const escapeLetterText = (text: string) =>
+    text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
 export const getCcActionPhrase = (entityName: string): string => {
     const text = entityName.trim().toLowerCase();
     if (/إضبارة|اضبارة|أضبارة|اضباره|إضباره|ملف شخصي|الملف الشخصي|أرشيف|ارشيف/.test(text)) {
@@ -104,6 +131,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
         const letterNumber = req.official_letter_number || `ت/${new Date().getFullYear()}/${Math.floor(Math.random() * 800 + 100)}`;
 
         // تنقية الغرض من الزوائد
+        const purpose = continuityPurpose(req.notes, req.employee?.gender, employeeName);
         const cleanedPurpose = req.notes?.trim()
             ? req.notes.trim().replace(/^(لأغراض|لاغراض|لغرض|بغرض|غرض)\s+/i, '').trim()
             : '';
@@ -159,7 +187,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
                 <ul class="cc-list">
                     ${cleanCcList.map((cc) => `
                         <li>
-                            <span class="cc-name">• ${cc}</span>
+                            <span class="cc-name">• ${escapeLetterText(cc)}</span>
                             <span class="cc-action">${getCcActionPhrase(cc)}</span>
                         </li>
                     `).join('')}
@@ -521,7 +549,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
                                 <h4>الشركة العامة للاتصالات والمعلوماتية</h4>
                                 <h5>مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
                                 <p>القسم المالي والاداري</p>
-                                <p>شعبة الموارد البشرية</p>
+                                <p>${purpose.division}</p>
                             </div>
                             <div class="header-center">
                                 <img src="${ITPC_HEADER_BASE64}" alt="شعار الشركة العامة للاتصالات والمعلوماتية" class="emblem-img" />
@@ -531,7 +559,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
                                 <h4>Informatics & Telecommunications Public Company</h4>
                                 <h5>Karbala Telecom & Informatics Directorate</h5>
                                 <p>Financial & Administrative Department</p>
-                                <p>Human Resources Division</p>
+                                <p>${purpose.englishDivision}</p>
                             </div>
                         </div>
 
@@ -543,7 +571,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
 
                         <!-- Recipient (Right) -->
                         <div class="destination-box">
-                            <span class="destination-text">إلى / ${req.destination_entity}</span>
+                            <span class="destination-text">إلى / ${escapeLetterText(req.destination_entity)}</span>
                         </div>
 
                         <!-- Subject (Center) -->
@@ -553,7 +581,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
 
                         <!-- Official Body Text -->
                         <div class="body-paragraph">
-                            نؤيد لكم بأن ${honorific} ( <b>${employeeName}</b> ) أحد منتسبي هذه المديرية ${cadrePhrase} وما زال مستمراً بالخدمة في الوقت الحاضر وبناءً على طلبه زُوّد بهذا التأييد${purposeClause}
+                            نؤيد لكم بأن ${honorific} ( <b>${escapeLetterText(employeeName)}</b> ) أحد منتسبي هذه المديرية ${cadrePhrase} وما زال مستمراً بالخدمة في الوقت الحاضر ${escapeLetterText(purpose.closing + (purpose.marriage ? "" : purposeClause))}
                         </div>
 
                         <!-- Appreciation -->

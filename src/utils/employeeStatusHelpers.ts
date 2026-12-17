@@ -1,4 +1,12 @@
-export type AdministrativeStatusType = 'secondment' | 'five_year_leave' | 'caregiver_leave';
+export const administrativeStatusLabels = {
+  secondment: 'منسب',
+  five_year_leave: 'مجاز 5 سنوات',
+  caregiver_leave: 'إجازة معيل',
+  childbirth_leave: 'إجازة وضع',
+  maternity_leave: 'إجازة أمومة',
+} as const;
+
+export type AdministrativeStatusType = keyof typeof administrativeStatusLabels;
 
 export interface AdministrativeStatusRecord {
   administrative_status?: AdministrativeStatusType | string | null;
@@ -19,36 +27,26 @@ export function getBaghdadTodayStr(): string {
 
 /**
  * يتحقق مما إذا كان الموظف منفكاً حالياً (أو بتاريخ معين) بسبب:
- * منسب / مجاز 5 سنوات / إجازة معيل، اعتباراً من تاريخ الانفكاك فصاعداً.
+ * تنسيب أو إجازة إدارية، اعتباراً من تاريخ الانفكاك فصاعداً.
  */
 export function isEmployeeDetached(
   emp?: AdministrativeStatusRecord | null,
   dateStr?: string
 ): boolean {
-  if (!emp?.administrative_status) return false;
-  if (
-    emp.administrative_status !== 'secondment' &&
-    emp.administrative_status !== 'five_year_leave' &&
-    emp.administrative_status !== 'caregiver_leave'
-  ) {
-    return false;
-  }
+  if (!getAdministrativeStatusLabel(emp?.administrative_status) || !emp) return false;
   const targetDate = dateStr || getBaghdadTodayStr();
-  if (!emp.admin_status_detachment_date) return true;
+  if (!emp.admin_status_detachment_date) return !isAttendanceOnlyLeave(emp.administrative_status);
   return targetDate >= emp.admin_status_detachment_date;
 }
 
 export function getAdministrativeStatusLabel(status?: string | null): string {
-  switch (status) {
-    case 'secondment':
-      return 'منسب';
-    case 'five_year_leave':
-      return 'مجاز 5 سنوات';
-    case 'caregiver_leave':
-      return 'إجازة معيل';
-    default:
-      return '';
-  }
+  return status && Object.prototype.hasOwnProperty.call(administrativeStatusLabels, status)
+    ? administrativeStatusLabels[status as AdministrativeStatusType]
+    : '';
+}
+
+export function isAttendanceOnlyLeave(status?: string | null): boolean {
+  return status === 'childbirth_leave' || status === 'maternity_leave';
 }
 
 export function formatAdministrativeStatusBadge(emp?: AdministrativeStatusRecord | null): string {
@@ -84,6 +82,9 @@ export function getDetachedBlockMessage(emp?: AdministrativeStatusRecord | null)
   }
   if (emp.administrative_status === 'five_year_leave') {
     return `عذراً، هذا الحساب في إجازة (5 سنوات)${orderStr}${detachStr}، ولا يُطالب بالبصمة ولا يمكنه تقديم أي طلب.`;
+  }
+  if (isAttendanceOnlyLeave(emp.administrative_status)) {
+    return `الحساب في ${getAdministrativeStatusLabel(emp.administrative_status)}${orderStr}${detachStr}، ولا يُطالب بالبصمة.`;
   }
   if (emp.administrative_status === 'caregiver_leave') {
     return `عذراً، هذا الحساب في إجازة معيل${orderStr}${detachStr}، ولا يُطالب بالبصمة ولا يمكنه تقديم أي طلب.`;

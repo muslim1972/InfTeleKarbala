@@ -1,3 +1,4 @@
+import { isAttendanceOnlyLeave } from '../utils/employeeStatusHelpers';
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../lib/supabase";
 import { toast } from "react-hot-toast";
@@ -339,6 +340,12 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
 
         if (!full_name || !job_number || !username) {
             toast.error("تأكد من ملء الحقول الأساسية");
+            return;
+        }
+
+        if (!selectedEmployee.is_retired && isAttendanceOnlyLeave(selectedEmployee.administrative_status)
+            && !selectedEmployee.admin_status_detachment_date) {
+            toast.error("أدخل تاريخ الانفكاك لتحديد بداية الإعفاء من البصمة");
             return;
         }
 

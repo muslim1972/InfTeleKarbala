@@ -1,3 +1,4 @@
+import { continuityPurpose, encodePurpose, getHonorific } from '../../hr/utils/printContinuityDirect';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
@@ -69,7 +70,11 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
   // Form State
   const [destinationEntity, setDestinationEntity] = useState('');
   const [includeSalaryDetails, setIncludeSalaryDetails] = useState(false);
+  const [marriage, setMarriage] = useState(false);
   const [notes, setNotes] = useState('');
+
+  const purpose = continuityPurpose(encodePurpose(notes, marriage), user?.gender, user?.full_name);
+  const invalidPurpose = !notes.trim() || (!marriage && purpose.marriage);
 
   // Dropdown & Search State
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -214,9 +219,9 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
       toast.error('يرجى تحديد الجهة المعنون إليها الكتاب');
       return;
     }
-    if (!notes.trim()) {
+    if (invalidPurpose) {
       blockedSubmission(user?.id, 'continuity', null, 'required');
-      toast.error('يجب وضع غرض للكتاب');
+      toast.error(marriage ? `يرجى إدخال ${purpose.label}` : 'يرجى إدخال غرض صحيح للكتاب');
       return;
     }
     setShowConfirmModal(true);
@@ -234,9 +239,9 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
       return;
     }
 
-    if (!notes.trim()) {
+    if (invalidPurpose) {
       blockedSubmission(user?.id, 'continuity', null, 'required');
-      toast.error('يجب وضع غرض للكتاب');
+      toast.error(marriage ? `يرجى إدخال ${purpose.label}` : 'يرجى إدخال غرض صحيح للكتاب');
       setShowConfirmModal(false);
       return;
     }
@@ -250,7 +255,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
         p_destination_entity: chosenEntity,
         p_include_nominal_salary: includeSalaryDetails,
         p_include_total_salary: includeSalaryDetails,
-        p_notes: notes.trim(),
+        p_notes: encodePurpose(notes, marriage),
       });
 
       if (rpcError) throw rpcError;
@@ -276,6 +281,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
       setDestinationEntity('');
       setIncludeSalaryDetails(false);
       setNotes('');
+      setMarriage(false);
       setShowConfirmModal(false);
       loadRequests();
       onSuccess?.();
@@ -364,6 +370,11 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
       {/* ── Main Form Card ── */}
       <div className="bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm overflow-hidden">
         <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, 'continuity')} onSubmit={handleOpenConfirm} className="p-5 sm:p-6 space-y-5">
+          <label className="flex items-center gap-2 text-sm font-bold cursor-pointer">
+            <input type="checkbox" checked={marriage} className="accent-cyan-700 w-4 h-4"
+              onChange={e => { setMarriage(e.target.checked); setNotes(''); }} />
+            مخصصات الزوجية
+          </label>
           {/* ── Destination Entity Input with Interactive Auto-filtering Dropdown ── */}
           <div className="space-y-2 relative" ref={dropdownRef}>
             <label className="block text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -451,7 +462,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap flex items-center gap-1.5">
-                <span>الغرض من الكتاب</span>
+                <span>{marriage ? purpose.label : 'الغرض من الكتاب'}</span>
                 <span className="text-rose-500 font-extrabold">*</span>
                 <span className="text-[11px] font-semibold text-rose-500 dark:text-rose-400">(إجباري)</span>
               </label>
@@ -463,7 +474,8 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
-              placeholder="مثال: كفالة السيد محمد علي، شراء وحدة سكنية، التقديم على دراسات عليا..."
+              required
+              placeholder={marriage ? purpose.label : 'مثال: كفالة السيد محمد علي، شراء وحدة سكنية، التقديم على دراسات عليا...'}
               className={`w-full px-3.5 py-2.5 rounded-xl border bg-white dark:bg-gray-700/60 text-gray-900 dark:text-gray-100 text-xs sm:text-sm focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-500 transition-all resize-none placeholder:text-slate-400 font-medium ${
                 !notes.trim() ? 'border-amber-300 dark:border-amber-600/60' : 'border-gray-300 dark:border-gray-600'
               }`}
@@ -493,6 +505,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
                 <div>التاريخ: {new Date().toLocaleDateString('ar-EG')}</div>
               </div>
 
+              {marriage && <div className="text-xs font-bold">{purpose.division}</div>}
               {/* Destination */}
               <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 pt-1">
                 إلى / {destinationEntity.trim() || 'الجهة المعنية'}
@@ -500,17 +513,20 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
 
               {/* Subject */}
               <div className="font-bold text-xs sm:text-sm text-center text-cyan-800 dark:text-cyan-400 underline decoration-cyan-400/50 underline-offset-4">
-                م / تأييد استمرارية بالخدمة
+                {marriage ? 'م / تأييد' : 'م / تأييد استمرارية بالخدمة'}
               </div>
 
               {/* Body */}
               <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-loose text-justify font-medium">
-                نؤيد لكم ان السيد/السيدة{' '}
+                {marriage ? `نؤيد لكم بأن ${getHonorific(user?.gender, employeeName)} (` : 'نؤيد لكم ان السيد/السيدة'}{' '}
                 <span className="font-bold text-slate-950 dark:text-white underline decoration-dotted">
                   {employeeName || 'الموظف'}
                 </span>{' '}
-                احد منتسبي هذه المديرية على الملاك الدائم ومستمر بالخدمة في الوقت الحاضر وبناءً على طلبه زُوّد بهذا التأييد
-                {cleanedPurpose ? ` وذلك لغرض (${cleanedPurpose}).` : '.'}
+                {marriage
+                  ? ') أحد منتسبي هذه المديرية على الملاك الدائم وما زال مستمراً بالخدمة في الوقت الحاضر'
+                  : 'احد منتسبي هذه المديرية على الملاك الدائم ومستمر بالخدمة في الوقت الحاضر'}{' '}
+                {purpose.closing}
+                {marriage ? null : cleanedPurpose ? ` وذلك لغرض (${cleanedPurpose}).` : '.'}
               </div>
 
               {/* ... مع التقدير ... (في الوسط بولد في سطر منعزل) */}
@@ -625,9 +641,9 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
               </div>
               {cleanedPurpose && (
                 <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <span className="text-slate-600 dark:text-slate-400 block mb-0.5">الغرض المطلوب:</span>
+                  <span className="text-slate-600 dark:text-slate-400 block mb-0.5">{purpose.label}:</span>
                   <span className="font-semibold text-slate-900 dark:text-slate-200">
-                    لاغراض {cleanedPurpose}
+                    {marriage ? purpose.value : `لاغراض ${cleanedPurpose}`}
                   </span>
                 </div>
               )}
@@ -721,7 +737,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
                   )}
                   {req.notes && (
                     <span className="text-slate-700 dark:text-slate-200">
-                      الغرض: {req.notes}
+                      {continuityPurpose(req.notes, user?.gender, employeeName).label}: {continuityPurpose(req.notes).value}
                     </span>
                   )}
                 </div>

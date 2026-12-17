@@ -622,6 +622,7 @@ export default function Timesheets() {
                const currentDateObj = new Date(year, month - 1, day);
                const prevDateObj = new Date(year, month - 1, day - 1);
                const dateStrKey = format(currentDateObj, 'yyyy-MM-dd');
+               if (isEmployeeDetached(group.employee, dateStrKey)) continue;
                const shiftInfo = getShiftInfo(empScheduleId, currentDateObj.toISOString(), group.employee?.id);
                const prevShiftInfo = getShiftInfo(empScheduleId, prevDateObj.toISOString(), group.employee?.id);
                const isExemption = shiftInfo.hasExemption;

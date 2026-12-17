@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.107"
+  version: "0.8.108"
   last_updated: "2026-12-17"
 ---
 
@@ -4812,3 +4812,9 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   1. `supabase/migrations/20261217123000_att06_kiosk_activation_window_rpc.sql`: إضافة عمود `activation_window_until` على `kiosk_devices`، وإنشاء الدالة السيادية المحمية `admin_open_kiosk_activation_window(uuid, int)` (AAL2 + فحص الدور والمحافظة)، وتحديث `kiosk_get_authorized_supervisors` لاحترام المهلة الجديدة دون تغيير `activation_code` أو تعطيل الأجهزة القائمة.
   2. `bricks/registry.json`: تسجيل `admin_open_kiosk_activation_window` في النواة `BE-ATT-06`.
   3. `src/features/kiosk/KioskAdminPanel.tsx`: إضافة زر **«مهلة جديدة»** مجاور لرمز التفعيل لكل طرفية نشطة يفتح مهلة 15 دقيقة فورية.
+
+### 2026-12-17 — D232 إعفاءات الحضور وتأييد مخصصات الزوجية
+- فصل is_attendance_exempt عن منع الطلبات، مع إلزام تاريخ الانفكاك للوضع والأمومة وتطبيقه في الصباح والمناوبات والتقارير. تبقى الحالة الحالية فقط عند الاستبدال. لا تغيير مالي.
+- تنقل notes بادئة [marriage] والاسم عبر مسار التأييد القائم. تتحقق القاعدة من وجود الاسم، ويستلم المسؤول employee_gender للتصحيح قبل الطباعة. الصياغة محايدة عند غياب الجنس.
+- طُبّق الترحيل بعد اختبار المعاملة الملغاة للحالات الخمس، ونجح tsc و39/39 محلياً. الخطوة التالية التحقق من البناء والنشر.
+- اجتاز D232 بوابتي النشر وحقق SAME=385 DIFF=0 MISSING=0 وHTTP 200 وتطابق المحتوى. تحذير تخزين OPS-05، بلا أخطاء حرجة. لم يُنشأ طلب حقيقي للاختبار.

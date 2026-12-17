@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useGovernorate } from '../../context/GovernorateContext';
 import { ApprovalModal } from '../../features/requests/components/ApprovalModal';
 import { NotificationHistoryModal } from '../notifications/NotificationHistoryModal';
-import { printContinuityLetterDirect } from '../../features/hr/utils/printContinuityDirect';
+import { continuityPurpose, encodePurpose, printContinuityLetterDirect } from '../../features/hr/utils/printContinuityDirect';
 import { printAdministrativeOrderDirect, printLongLeaveOrderDirect } from '../../features/hr/utils/printAdministrativeOrderDirect';
 import { approveLeaveConflict } from '../../features/attendance/services/attendanceRequestEngine';
 import { temporaryWorkHoursService } from '../../features/attendance/services/temporaryWorkHoursService';
@@ -743,7 +743,11 @@ export const AppNotifications = () => {
         }
     };
 
-    const handleFinanceContinuityEdit = async (notificationId: string, requestId: string) => {
+    const handleFinanceContinuityEdit = async (notificationId: string, requestId: string, marriage: boolean) => {
+        if (marriage ? !financeEditNotes.trim() : continuityPurpose(financeEditNotes).marriage) {
+            toast.error(marriage ? 'يرجى إدخال اسم الزوج/ة' : 'يرجى تصحيح الغرض');
+            return;
+        }
         if (!financeEditDestination.trim()) {
             toast.error('يرجى تحديد الجهة المعنون إليها الكتاب');
             return;
@@ -755,7 +759,7 @@ export const AppNotifications = () => {
             const { data, error } = await supabase.rpc('update_and_approve_continuity_by_finance', {
                 p_request_id: requestId,
                 p_destination_entity: financeEditDestination.trim(),
-                p_notes: financeEditNotes.trim() || null,
+                p_notes: encodePurpose(financeEditNotes, marriage) || null,
                 p_cadre_type: cadreType,
                 p_cc_recipients: ccRecipients.length > 0 ? ccRecipients : null,
                 p_include_salary: financeEditIncludeSalary
@@ -1386,6 +1390,7 @@ export const AppNotifications = () => {
                                                 // إشعار مسؤول القسم المالي والإداري وبديله لطلب تأييد الاستمرارية بالخدمة
                                                 const isFinanceContinuity = notification.type === 'service_continuity_finance' || (notification.type === 'service_continuity_request' && meta.continuity_step === 'finance');
                                                 if (isFinanceContinuity) {
+                                                    const purpose = continuityPurpose(meta.notes, meta.employee_gender);
                                                     const reqId = meta.request_id;
                                                     const isLoadingThis = smartActionLoading?.startsWith('finance-') && smartActionLoading?.includes(notification.id);
                                                     const isRejecting = rejectingFinanceNotifId === notification.id;
@@ -1399,8 +1404,8 @@ export const AppNotifications = () => {
                                                             {/* عرض الغرض أو الملاحظات إن وُجدت */}
                                                             {meta?.notes && (
                                                                 <div className="flex items-start gap-1.5 p-2 rounded-lg bg-cyan-50/80 dark:bg-cyan-950/40 border border-cyan-200/80 dark:border-cyan-800/60 text-xs text-slate-800 dark:text-slate-200">
-                                                                    <span className="font-bold text-cyan-950 dark:text-cyan-200 shrink-0">الغرض:</span>
-                                                                    <span className="font-semibold">{meta.notes}</span>
+                                                                    <span className="font-bold text-cyan-950 dark:text-cyan-200 shrink-0">{purpose.label}:</span>
+                                                                    <span className="font-semibold">{purpose.value}</span>
                                                                 </div>
                                                             )}
 
@@ -1523,7 +1528,7 @@ export const AppNotifications = () => {
                                                                             setRejectingFinanceNotifId(null);
                                                                             setEditingFinanceNotifId(notification.id);
                                                                             setFinanceEditDestination(meta.destination_entity || '');
-                                                                            setFinanceEditNotes(meta.notes || '');
+                                                                            setFinanceEditNotes(purpose.value);
                                                                             setFinanceEditIncludeSalary(Boolean(meta.has_salary ?? meta.include_salary_details ?? meta.include_nominal_salary ?? meta.include_total_salary));
                                                                         }}
                                                                         className="py-2 px-3.5 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-xl text-xs font-bold transition disabled:opacity-60 flex items-center gap-1"
@@ -1601,13 +1606,14 @@ export const AppNotifications = () => {
                                                                     </div>
                                                                     <div className="flex flex-col gap-1">
                                                                         <label className="text-[11px] font-bold text-sky-950 dark:text-sky-200">
-                                                                            ملاحظات إضافية أو الغرض (اختياري):
+                                                                            {purpose.marriage ? purpose.label + ' *' : 'ملاحظات إضافية أو الغرض (اختياري)'}:
                                                                         </label>
                                                                         <input
                                                                             type="text"
                                                                             value={financeEditNotes}
                                                                             onChange={(e) => setFinanceEditNotes(e.target.value)}
-                                                                            placeholder="مثال: كفالة السيد محمد علي..."
+                                                                            required={purpose.marriage}
+                                                                            placeholder={purpose.marriage ? purpose.label : 'مثال: كفالة السيد محمد علي...'}
                                                                             className="w-full p-1.5 text-xs rounded border border-sky-200 dark:border-sky-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-sky-500"
                                                                         />
                                                                     </div>
@@ -1628,7 +1634,7 @@ export const AppNotifications = () => {
                                                                     <div className="flex gap-1.5 justify-end">
                                                                         <button
                                                                             disabled={isLoadingThis}
-                                                                            onClick={() => handleFinanceContinuityEdit(notification.id, reqId)}
+                                                                            onClick={() => handleFinanceContinuityEdit(notification.id, reqId, purpose.marriage)}
                                                                             className="py-1 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded text-xs font-bold transition flex items-center gap-1 disabled:opacity-60"
                                                                         >
                                                                             <CheckCircle size={13} />
@@ -1899,6 +1905,7 @@ export const AppNotifications = () => {
 
                                                 {/* إشعار موظف الطابعة الجاهز للطباعة المباشرة */}
                                                 if (notification.type === 'service_continuity_print') {
+                                                    const purpose = continuityPurpose(meta.notes, meta.employee_gender);
                                                     const reqId = meta.request_id;
                                                     const isLoadingThis = smartActionLoading === `finance-print-${notification.id}`;
                                                     return (
@@ -1906,8 +1913,8 @@ export const AppNotifications = () => {
                                                             {/* عرض الغرض أو الملاحظات إن وُجدت */}
                                                             {meta?.notes && (
                                                                 <div className="flex items-start gap-1.5 p-2 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 text-xs text-slate-800 dark:text-slate-200">
-                                                                    <span className="font-bold text-indigo-950 dark:text-indigo-200 shrink-0">الغرض:</span>
-                                                                    <span className="font-semibold">{meta.notes}</span>
+                                                                    <span className="font-bold text-indigo-950 dark:text-indigo-200 shrink-0">{purpose.label}:</span>
+                                                                    <span className="font-semibold">{purpose.value}</span>
                                                                 </div>
                                                             )}
                                                             <button

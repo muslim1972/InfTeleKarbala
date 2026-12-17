@@ -17,7 +17,7 @@ import { supabase } from '../../../lib/supabase';
 import { useTheme } from '../../../context/ThemeContext';
 import { cn } from '../../../lib/utils';
 import { toast } from 'react-hot-toast';
-import { getLowestOrgUnit, getHonorific } from '../utils/printContinuityDirect';
+import { continuityPurpose, escapeLetterText, getLowestOrgUnit, getHonorific } from '../utils/printContinuityDirect';
 export { getHonorific };
 
 export interface ContinuityRequestItem {
@@ -215,7 +215,7 @@ export const ServiceContinuityProcessModal = ({
                 <ul class="cc-list">
                     ${cleanCcList.map(cc => `
                         <li>
-                            <span class="cc-name">• ${cc}</span>
+                            <span class="cc-name">• ${escapeLetterText(cc)}</span>
                             <span class="cc-action">${getCcActionPhrase(cc)}</span>
                         </li>
                     `).join('')}
@@ -586,7 +586,7 @@ export const ServiceContinuityProcessModal = ({
                                 <h4>الشركة العامة للاتصالات والمعلوماتية</h4>
                                 <h5>مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
                                 <p>القسم المالي والاداري</p>
-                                <p>شعبة الموارد البشرية</p>
+                                <p>${purpose.division}</p>
                             </div>
                             <div class="header-center">
                                 <img src="/itpc-official-header.png" alt="شعار الشركة العامة للاتصالات والمعلوماتية" class="emblem-img" />
@@ -596,7 +596,7 @@ export const ServiceContinuityProcessModal = ({
                                 <h4>Informatics & Telecommunications Public Company</h4>
                                 <h5>Karbala Telecom & Informatics Directorate</h5>
                                 <p>Financial & Administrative Department</p>
-                                <p>Human Resources Division</p>
+                                <p>${purpose.englishDivision}</p>
                             </div>
                         </div>
 
@@ -608,7 +608,7 @@ export const ServiceContinuityProcessModal = ({
 
                         <!-- Recipient (Right) -->
                         <div class="destination-box">
-                            <span class="destination-text">إلى / ${request.destination_entity}</span>
+                            <span class="destination-text">إلى / ${escapeLetterText(request.destination_entity)}</span>
                         </div>
 
                         <!-- Subject (Center) -->
@@ -618,7 +618,7 @@ export const ServiceContinuityProcessModal = ({
 
                         <!-- Official Body Text -->
                         <div class="body-paragraph">
-                            نؤيد لكم بأن ${honorific} ( <b>${employeeName}</b> ) أحد منتسبي هذه المديرية ${cadrePhrase} وما زال مستمراً بالخدمة في الوقت الحاضر وبناءً على طلبه زُوّد بهذا التأييد${purposeClause}
+                            نؤيد لكم بأن ${honorific} ( <b>${escapeLetterText(employeeName)}</b> ) أحد منتسبي هذه المديرية ${cadrePhrase} وما زال مستمراً بالخدمة في الوقت الحاضر ${escapeLetterText(purpose.closing + (purpose.marriage ? "" : purposeClause))}
                         </div>
 
                         <!-- Appreciation -->
@@ -742,6 +742,7 @@ export const ServiceContinuityProcessModal = ({
 
     const employeeName = getTripartiteName(request.employee?.full_name) || 'الموظف';
     const employeeGender = request.employee?.gender;
+    const purpose = continuityPurpose(request.notes, employeeGender, employeeName);
     const honorific = getHonorific(employeeGender, employeeName);
     const department = request.employee?.dept_text || request.employee?.department || 'مديرية اتصالات ومعلوماتية كربلاء';
     const lowestOrgUnit = getLowestOrgUnit(request.employee);
@@ -766,7 +767,7 @@ export const ServiceContinuityProcessModal = ({
                                     : 'معالجة وإصدار كتاب تأييد استمرارية بالخدمة'}
                             </h3>
                             <p className="text-[11px] text-muted-foreground">
-                                شعبة الموارد البشرية • الإدارة الموحدة
+                                {purpose.division} • الإدارة الموحدة
                             </p>
                         </div>
                     </div>
@@ -824,7 +825,7 @@ export const ServiceContinuityProcessModal = ({
                             <p className="font-bold text-sm text-foreground">{request.destination_entity}</p>
                             {cleanedPurpose && (
                                 <p className="text-[11px] text-muted-foreground mt-1 pt-1 border-t border-border">
-                                    الغرض المطلوب: <b className="text-foreground">لاغراض {cleanedPurpose}</b>
+                                    {purpose.label}: <b className="text-foreground">{purpose.marriage ? purpose.value : `لاغراض ${cleanedPurpose}`}</b>
                                 </p>
                             )}
                         </div>
@@ -1110,7 +1111,7 @@ export const ServiceContinuityProcessModal = ({
                                     <h5 className="font-bold text-[11px] text-slate-800">الشركة العامة للاتصالات والمعلوماتية</h5>
                                     <h5 className="font-extrabold text-[11px] text-slate-950">مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
                                     <p className="text-[10px] font-bold text-slate-700">القسم المالي والاداري</p>
-                                    <p className="text-[10px] font-bold text-slate-700">شعبة الموارد البشرية</p>
+                                    <p className="text-[10px] font-bold text-slate-700">{purpose.division}</p>
                                 </div>
                                 <div className="flex justify-center items-center py-1">
                                     <img
@@ -1124,7 +1125,7 @@ export const ServiceContinuityProcessModal = ({
                                     <h5 className="font-semibold text-slate-800 whitespace-nowrap text-[9.5px]">Informatics & Telecommunications Public Company</h5>
                                     <h5 className="font-bold text-slate-950">Karbala Telecom & Informatics Directorate</h5>
                                     <p className="font-medium text-slate-700">Financial & Administrative Department</p>
-                                    <p className="font-medium text-slate-700">Human Resources Division</p>
+                                    <p className="font-medium text-slate-700">{purpose.englishDivision}</p>
                                 </div>
                             </div>
 
@@ -1152,8 +1153,8 @@ export const ServiceContinuityProcessModal = ({
                             {/* Body - Streamlined according to official instructions */}
                             <div className="text-justify leading-relaxed text-xs space-y-3 font-tajawal">
                                 <p className="leading-loose text-[13.5px] text-justify text-slate-900">
-                                    نؤيد لكم بأن {honorific} ( <b>{employeeName}</b> ) أحد منتسبي هذه المديرية {cadrePhrase} وما زال مستمراً بالخدمة في الوقت الحاضر وبناءً على طلبه زُوّد بهذا التأييد
-                                    {cleanedPurpose ? (
+                                    نؤيد لكم بأن {honorific} ( <b>{employeeName}</b> ) أحد منتسبي هذه المديرية {cadrePhrase} وما زال مستمراً بالخدمة في الوقت الحاضر {purpose.closing}
+                                    {!purpose.marriage && cleanedPurpose ? (
                                         <span>
                                             {' '}وذلك لغرض (<b>{cleanedPurpose}</b>)
                                         </span>
