@@ -11,7 +11,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Tablet, Plus, RefreshCw, Power, KeyRound, Copy, Loader2,
-  MapPin, Check, UserCheck, Trash2, AlertTriangle, ExternalLink
+  MapPin, Check, UserCheck, Trash2, AlertTriangle, ExternalLink, Clock
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
@@ -128,6 +128,24 @@ export const KioskAdminPanel = () => {
       await loadAll();
     } catch (err: any) {
       toast.error(err?.message || 'فشل التغيير');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleOpenActivationWindow = async (device: KioskDevice) => {
+    setBusyId(device.id);
+    try {
+      const { data, error } = await supabase.rpc('admin_open_kiosk_activation_window', {
+        p_device_id: device.id,
+        p_minutes: 15
+      });
+      if (error) throw error;
+      const res = data as any;
+      if (!res?.success) throw new Error(res?.message || 'تعذر فتح المهلة');
+      toast.success(res.message || 'تم فتح مهلة 15 دقيقة لإضافة جهاز جديد بنفس الرمز');
+    } catch (err: any) {
+      toast.error(err?.message || 'تعذر فتح مهلة التفعيل');
     } finally {
       setBusyId(null);
     }
@@ -379,6 +397,18 @@ export const KioskAdminPanel = () => {
                   <Copy size={13} />
                   <span>{device.activation_code}</span>
                 </button>
+
+                {device.is_active && (
+                  <button
+                    onClick={() => handleOpenActivationWindow(device)}
+                    disabled={busyId === device.id}
+                    className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-600 hover:text-white disabled:opacity-60 rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+                    title="منح مهلة 15 دقيقة لتفعيل جهاز إضافي بنفس الرمز دون إيقاف الأجهزة الحالية"
+                  >
+                    <Clock size={14} />
+                    <span>مهلة جديدة</span>
+                  </button>
+                )}
 
                 {device.is_active && (
                   <a

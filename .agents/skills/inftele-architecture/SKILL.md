@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.106"
+  version: "0.8.107"
   last_updated: "2026-12-17"
 ---
 
@@ -4804,3 +4804,11 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   2. `src/features/attendance/components/FaceEnrollment.tsx`: إضافة فحص الاتساق البيومتري (`minDistToPrev > 0.52`) لمنع تسجيل لقطة لوجه مختلف أو مشوش مستقبلاً.
   3. `src/features/attendance/components/Timesheets.tsx`: إضافة `resolvePunchSource` لعرض شارة واضحة **«من الطرفية»** أو **«من الهاتف الشخصي»** في رأس وأسفل نافذة تكبير الصورة ومعرض اللقطات المتعددة.
   4. `supabase/migrations/20261217120000_hr01_restore_continuity_printer_notifications.sql`: استعادة حلقة إشعارات `service_continuity_print` داخل `approve_continuity_by_finance` مع الحفاظ التام على فحص الصلاحية C23، وتنفيذ Backfill فوري عوّض **14 إشعاراً** (7 طلبات × مسؤولي الطباعة سمير ومحمد).
+
+
+### 2026-12-17 — D231 إضافة ميزة «مهلة جديدة (15 دقيقة)» لإضافة أجهزة طرفية متعددة بنفس الرمز مع الحفاظ على ضابط الأمان C6
+- **المشكلة:** بعد تطبيق ضابط الأمان C6 (D216/D220) الذي يغلق نافذة استرجاع بصمات المشرفين لـ `anon` بعد 15 دقيقة من أول تفعيل (`activated_at`)، تعذّر تفعيل جهاز ثانٍ بنفس رمز الطرفية بعد مرور 15 دقيقة دون «تجديد الرمز» الذي يبطل الأجهزة المفعّلة مسبقاً.
+- **التنفيذ (`FE-ATT-01` + `BE-ATT-06`):**
+  1. `supabase/migrations/20261217123000_att06_kiosk_activation_window_rpc.sql`: إضافة عمود `activation_window_until` على `kiosk_devices`، وإنشاء الدالة السيادية المحمية `admin_open_kiosk_activation_window(uuid, int)` (AAL2 + فحص الدور والمحافظة)، وتحديث `kiosk_get_authorized_supervisors` لاحترام المهلة الجديدة دون تغيير `activation_code` أو تعطيل الأجهزة القائمة.
+  2. `bricks/registry.json`: تسجيل `admin_open_kiosk_activation_window` في النواة `BE-ATT-06`.
+  3. `src/features/kiosk/KioskAdminPanel.tsx`: إضافة زر **«مهلة جديدة»** مجاور لرمز التفعيل لكل طرفية نشطة يفتح مهلة 15 دقيقة فورية.

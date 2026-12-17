@@ -1,5 +1,5 @@
 {
- "created": "2026-12-17T08:28:12.607Z",
+ "created": "2026-12-17T08:54:01.201Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "d606af2e03e6af56558a24ef9a7a2e15fcce50c2cc190c18c05062b75fe87e1e"
+   "sha": "a6a0b099152320cd4cde5021284d0881a890bcd5c6683b48ce459c7bdd7b2fe4"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -1160,7 +1160,7 @@
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "cc2e4dd3b8f115a58b60aa57a2cf07cadddc19c8ccc7a9ca03ea4bcc19de0738"
+   "sha": "006ed53912ad893e58a3da54aaecdaf7a373aa2bbaa663d49a7b382e991773e7"
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",
@@ -2281,6 +2281,10 @@
   "supabase/migrations/20261217120000_hr01_restore_continuity_printer_notifications.sql": {
    "brick": "BE-MIG-01",
    "sha": "1b2b26b2707887aa31d142c4155b385855ae5112a79dc24b8fe25dfa6fd4f1b2"
+  },
+  "supabase/migrations/20261217123000_att06_kiosk_activation_window_rpc.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "f8c1b88f281c4458c21d3967f05938e77aa4040802d7264d450cebc4aacce239"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -700,6 +700,7 @@
         "admin_create_kiosk_device",
         "admin_delete_kiosk_device",
         "admin_list_kiosk_devices",
+        "admin_open_kiosk_activation_window",
         "admin_regenerate_kiosk_code",
         "admin_remove_kiosk_guest",
         "admin_search_kiosk_guest_candidates",
