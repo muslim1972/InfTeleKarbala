@@ -541,7 +541,7 @@ export const attendanceRecordService = {
   async getByEmployeeId(employeeId: string, startDate?: string, endDate?: string) {
     let query = supabase
       .from('attendance_records')
-      .select('*, statusProfile:profiles!attendance_records_employee_id_fkey(administrative_status, admin_status_detachment_date)')
+      .select('*, statusProfile:profiles!attendance_records_employee_id_fkey(administrative_status, admin_status_detachment_date, admin_status_history)')
       .eq('employee_id', employeeId)
       .order('created_at', { ascending: false });
 
@@ -653,12 +653,14 @@ export const attendanceRecordService = {
     const range = localDayRangeUTC(date);
     const { data, error } = await supabase
       .from('attendance_records')
-      .select('*')
+      .select('*, statusProfile:profiles!attendance_records_employee_id_fkey(administrative_status, admin_status_detachment_date, admin_status_history)')
       .gte('created_at', range.start)
       .lte('created_at', range.end)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return data as AttendanceRecord[];
+    return (data || [])
+      .filter((row: any) => row.status !== 'absent' || !isEmployeeDetached(row.statusProfile, date))
+      .map(({ statusProfile: _profile, ...record }) => record) as AttendanceRecord[];
   },
 
   async getTodayByEmployeeId(employeeId: string) {

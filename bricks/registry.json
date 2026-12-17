@@ -545,6 +545,8 @@
         "process_hr_movement_finance",
         "is_employee_detached",
         "is_attendance_exempt",
+        "archive_administrative_status",
+        "was_administratively_detached",
         "block_detached_employee_requests",
         "get_hr_movement_request_for_print",
         "mark_hr_movement_printed",

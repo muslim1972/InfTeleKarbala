@@ -144,7 +144,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   // 1. Fetch active profiles for governorate (شمول الموظفين والمشرفين مع استبعاد حساب خدمة الكيوسك فقط)
   let profilesQuery = supabase
     .from('profiles')
-    .select('id, full_name, job_number, work_schedule_id, governorate, department_id, is_retired, retirement_date, administrative_status, admin_status_detachment_date')
+    .select('id, full_name, job_number, work_schedule_id, governorate, department_id, is_retired, retirement_date, administrative_status, admin_status_detachment_date, admin_status_history')
     .in('role', ['user', 'admin']);
 
   if (gov && gov !== 'all') {

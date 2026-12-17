@@ -277,7 +277,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
         } catch {}
       }
 
-      toast.success(res?.message || 'تم إرسال طلب تأييد الاستمرارية بنجاح، وأُحيل إلى مسؤول القسم المالي والإداري وبديله للاعتماد');
+      toast.success(res?.message || 'تم إرسال طلب التأييد إلى مسؤول القسم المالي والإداري وبديله للاعتماد');
       setDestinationEntity('');
       setIncludeSalaryDetails(false);
       setNotes('');

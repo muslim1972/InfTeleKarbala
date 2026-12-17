@@ -8,7 +8,14 @@ export const administrativeStatusLabels = {
 
 export type AdministrativeStatusType = keyof typeof administrativeStatusLabels;
 
+export interface ClosedAdministrativeStatus {
+  administrative_status: string;
+  admin_status_detachment_date: string | null;
+  return_date: string;
+}
+
 export interface AdministrativeStatusRecord {
+  admin_status_history?: ClosedAdministrativeStatus[] | null;
   administrative_status?: AdministrativeStatusType | string | null;
   admin_status_entity?: string | null;
   admin_status_order_number?: string | null;
@@ -33,10 +40,26 @@ export function isEmployeeDetached(
   emp?: AdministrativeStatusRecord | null,
   dateStr?: string
 ): boolean {
-  if (!getAdministrativeStatusLabel(emp?.administrative_status) || !emp) return false;
-  const targetDate = dateStr || getBaghdadTodayStr();
-  if (!emp.admin_status_detachment_date) return !isAttendanceOnlyLeave(emp.administrative_status);
-  return targetDate >= emp.admin_status_detachment_date;
+  return Boolean(detachedStatusAt(emp, dateStr || getBaghdadTodayStr()));
+}
+
+// يوم الانفكاك مشمول ويوم المباشرة أول يوم يُطالب فيه الموظف بالبصمة.
+export function detachedStatusAt(
+  emp: AdministrativeStatusRecord | null | undefined,
+  targetDate: string
+): AdministrativeStatusRecord | undefined {
+  if (!emp) return;
+  if (getAdministrativeStatusLabel(emp.administrative_status) &&
+      (emp.admin_status_detachment_date
+        ? targetDate >= emp.admin_status_detachment_date
+        : !isAttendanceOnlyLeave(emp.administrative_status))) return emp;
+
+  if (!Array.isArray(emp.admin_status_history)) return;
+  return emp.admin_status_history.find(period =>
+    getAdministrativeStatusLabel(period?.administrative_status) &&
+    (period.admin_status_detachment_date === null || period.admin_status_detachment_date <= targetDate) &&
+    targetDate < period.return_date
+  );
 }
 
 export function getAdministrativeStatusLabel(status?: string | null): string {

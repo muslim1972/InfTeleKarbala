@@ -1,6 +1,6 @@
 /**
  * دالة الطباعة الفورية المباشرة لكتاب تأييد الاستمرارية بالخدمة (A4)
- * تقوم بحقن المستند مباشرة في iframe مخفي وإطلاق نافذة حفظ/طباعة الـ PDF فورياً
+ * تجهّز المستند في جذر ظل معزول داخل الصفحة وإطلاق نافذة حفظ/طباعة الـ PDF فورياً
  * دون فتح أي نوافذ وسيطة أو شاشات إعداد لموظف الطابعة.
  */
 
@@ -108,27 +108,76 @@ export const getCcActionPhrase = (entityName: string): string => {
     return ' / للتفضل بالاطلاع مع التقدير .';
 };
 
-export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Promise<boolean> => {
-    return new Promise((resolve) => {
-        const printIframe = document.createElement('iframe');
-        printIframe.style.position = 'fixed';
-        printIframe.style.right = '0';
-        printIframe.style.bottom = '0';
-        printIframe.style.width = '0';
-        printIframe.style.height = '0';
-        printIframe.style.border = '0';
-        document.body.appendChild(printIframe);
-
-        const iframeDoc = printIframe.contentWindow?.document;
-        if (!iframeDoc) {
-            printIframe.remove();
-            resolve(false);
-            return;
+// Android may print the top document even when print() targets a subframe.
+// Keep the letter in the top document, isolated from application styles.
+export async function printContinuityDocument(html: string): Promise<boolean> {
+    const hostId = 'continuity-print-host';
+    if (document.getElementById(hostId)) throw new Error('طباعة كتاب تأييد قيد التنفيذ');
+    const host = document.createElement('section');
+    host.id = hostId;
+    host.setAttribute('aria-hidden', 'true');
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = html;
+    const rules = document.createElement('style');
+    rules.textContent = `
+        #continuity-print-host {
+            all: initial; display: block; position: fixed; left: -10000px; top: 0;
+            width: 186mm; visibility: hidden; pointer-events: none;
         }
+        @media print {
+            @page { size: A4 portrait; margin: 8mm 12mm; }
+            html, body {
+                display: block !important; position: static !important;
+                width: auto !important; height: auto !important; min-height: 0 !important;
+                padding: 0 !important; margin: 0 !important; overflow: visible !important;
+                background: white !important; transform: none !important;
+            }
+            body > :not(#continuity-print-host), body::before, body::after {
+                display: none !important;
+            }
+            body > #continuity-print-host {
+                display: block !important; position: static !important;
+                width: 100% !important; visibility: visible !important;
+            }
+        }
+    `;
+    const cleanUp = () => {
+        host.remove();
+        rules.remove();
+    };
+    try {
+        document.head.appendChild(rules);
+        document.body.appendChild(host);
+        const page = shadow.querySelector<HTMLElement>('.page-container');
+        if (!page) throw new Error('تعذر تجهيز مستند التأييد');
+        const images = Array.from(shadow.querySelectorAll('img'));
+        await Promise.all([document.fonts.ready, ...images.map(img => img.decode())]);
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        if (!page.offsetWidth || !page.offsetHeight || !page.textContent?.trim()) {
+            throw new Error('صفحة التأييد فارغة، تعذرت الطباعة');
+        }
+        return await new Promise<boolean>((resolve, reject) => {
+            const finish = () => {
+                cleanUp();
+                resolve(true);
+            };
+            window.addEventListener('afterprint', finish, { once: true });
+            try {
+                window.print();
+            } catch (error) {
+                window.removeEventListener('afterprint', finish);
+                reject(error);
+            }
+        });
+    } catch (error) {
+        cleanUp();
+        throw error;
+    }
+}
 
+export const printContinuityLetterDirect = async (req: DirectPrintContinuityData): Promise<boolean> => {
         const employeeName = getTripartiteName(req.employee?.full_name) || 'الموظف';
         const honorific = getHonorific(req.employee?.gender, employeeName);
-        const letterNumber = req.official_letter_number || `ت/${new Date().getFullYear()}/${Math.floor(Math.random() * 800 + 100)}`;
 
         // تنقية الغرض من الزوائد
         const purpose = continuityPurpose(req.notes, req.employee?.gender, employeeName);
@@ -169,10 +218,10 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
         const approverAndOrgHtml = (approverTripartite || lowestOrg) ? `
             <div class="footer-pre-divider-row">
                 <div class="approver-box">
-                    ${approverTripartite ? `<span class="approver-name">${approverTripartite}</span>` : ''}
+                    ${approverTripartite ? `<span class="approver-name">${escapeLetterText(approverTripartite)}</span>` : ''}
                 </div>
                 <div class="org-unit-box">
-                    ${lowestOrg ? `<span class="org-unit-name">${lowestOrg}</span>` : ''}
+                    ${lowestOrg ? `<span class="org-unit-name">${escapeLetterText(lowestOrg)}</span>` : ''}
                 </div>
             </div>
         ` : '';
@@ -196,22 +245,13 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
         ` : '';
 
         const htmlContent = `
-            <!DOCTYPE html>
-            <html dir="rtl" lang="ar">
-            <head>
-                <meta charset="utf-8">
-                <title>تأييد استمرارية بالخدمة - ${letterNumber}</title>
-                <style>
-                    @page {
-                        size: A4 portrait;
-                        margin: 8mm 12mm 8mm 12mm;
-                    }
+            <style>
                     * {
                         box-sizing: border-box;
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
-                    html, body {
+                    .letter-document {
                         margin: 0;
                         padding: 0;
                         background: #ffffff;
@@ -533,8 +573,7 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
                         width: 100%;
                     }
                 </style>
-            </head>
-            <body>
+            <div class="letter-document" dir="rtl" lang="ar">
                 <div class="page-container">
                     <!-- Subtle watermark -->
                     <div class="watermark-overlay">
@@ -619,43 +658,8 @@ export const printContinuityLetterDirect = (req: DirectPrintContinuityData): Pro
                         </div>
                     </div>
                 </div>
-            </body>
-            </html>
+            </div>
         `;
 
-        iframeDoc.open();
-        iframeDoc.write(htmlContent);
-        iframeDoc.close();
-
-        const triggerPrint = () => {
-            printIframe.contentWindow?.addEventListener('afterprint', () => {
-                printIframe.remove();
-                resolve(true);
-            });
-            printIframe.contentWindow?.focus();
-            printIframe.contentWindow?.print();
-        };
-
-        // انتظار اكتمال تحميل جميع صور المستند في الـ iframe لضمان ظهور الشعار والعلامة المائية
-        const images = Array.from(iframeDoc.images);
-        if (images.length === 0) {
-            triggerPrint();
-        } else {
-            let loadedCount = 0;
-            const onImgFinish = () => {
-                loadedCount++;
-                if (loadedCount >= images.length) {
-                    triggerPrint();
-                }
-            };
-            images.forEach((img) => {
-                if (img.complete) {
-                    onImgFinish();
-                } else {
-                    img.addEventListener('load', onImgFinish, { once: true });
-                    img.addEventListener('error', onImgFinish, { once: true });
-                }
-            });
-        }
-    });
+        return printContinuityDocument(htmlContent);
 };

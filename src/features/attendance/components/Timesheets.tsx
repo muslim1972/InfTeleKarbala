@@ -540,7 +540,6 @@ export default function Timesheets() {
         return false;
       }
       if (emp.is_retired && (!emp.retirement_date || monthStartStr >= emp.retirement_date)) return false;
-      if (isEmployeeDetached(emp, monthStartStr)) return false;
       if (departmentId !== 'all' && emp.department_id !== departmentId) return false;
       if (employeeId !== 'all' && emp.id !== employeeId) return false;
       return true;
@@ -568,9 +567,6 @@ export default function Timesheets() {
           return; // استبعاد قطعي لأي سجل من محافظة أخرى
         }
         if (rec.employee?.is_retired && (!rec.employee?.retirement_date || monthStartStr >= rec.employee.retirement_date)) {
-          return;
-        }
-        if (isEmployeeDetached(rec.employee, monthStartStr)) {
           return;
         }
         if (departmentId !== 'all' && rec.department_id !== departmentId && rec.employee?.department_id !== departmentId) {
@@ -622,7 +618,10 @@ export default function Timesheets() {
                const currentDateObj = new Date(year, month - 1, day);
                const prevDateObj = new Date(year, month - 1, day - 1);
                const dateStrKey = format(currentDateObj, 'yyyy-MM-dd');
-               if (isEmployeeDetached(group.employee, dateStrKey)) continue;
+               if (isEmployeeDetached(group.employee, dateStrKey)) {
+                   newRecords.push({ _isPadding: true });
+                   continue;
+               }
                const shiftInfo = getShiftInfo(empScheduleId, currentDateObj.toISOString(), group.employee?.id);
                const prevShiftInfo = getShiftInfo(empScheduleId, prevDateObj.toISOString(), group.employee?.id);
                const isExemption = shiftInfo.hasExemption;
@@ -734,7 +733,7 @@ export default function Timesheets() {
        group.records = newRecords;
     });
 
-    return result;
+    return result.filter(group => group.records.some(record => !record._isPadding));
   }, [records, allEmployees, departmentId, employeeId, getShiftInfo, getDayTypeStr, year, month, dayLeavesByEmp, timeLeavesByEmp, dutiesByEmp, monthCompensatory]);
 
   const exportToPDF = async () => {

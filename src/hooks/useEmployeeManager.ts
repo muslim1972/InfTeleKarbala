@@ -1,4 +1,5 @@
-import { isAttendanceOnlyLeave } from '../utils/employeeStatusHelpers';
+import { getBaghdadTodayStr } from '../utils/employeeStatusHelpers';
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../lib/supabase";
 import { toast } from "react-hot-toast";
@@ -7,6 +8,26 @@ import { cleanText, cleanCertificate } from "../utils/profileUtils";
 import { isDeveloperLevel } from "../utils/permissions";
 import { validateStrongPassword } from "../utils/passwordPolicy";
 import { useSnapshots } from "../context/SnapshotContext";
+
+function withSavedStatus(employee: any) {
+    return {
+        ...employee,
+        savedStatus: employee.administrative_status,
+        savedDetachment: employee.admin_status_detachment_date,
+        admin_status_return_date: null,
+    };
+}
+
+export function statusTransition(employee: any) {
+    const today = getBaghdadTodayStr();
+    const next = employee?.is_retired ? null : employee?.administrative_status;
+    const closing = !!employee?.savedStatus && next !== employee.savedStatus
+        && (!employee.savedDetachment || employee.savedDetachment <= today);
+    const returnDate = closing
+        ? (next ? employee.admin_status_detachment_date : employee.admin_status_return_date)
+        : null;
+    return { next, closing, returnDate, today };
+}
 
 export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string) => void, detailsRef?: React.RefObject<HTMLDivElement>) => {
     const { isHistorical, historicalSnapshot, getHistoricalData } = useSnapshots();
@@ -231,7 +252,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             if (seq !== loadSeqRef.current) return;
 
             // التزام ذري كامل للحالة دفعة واحدة لمنع اختلاط سجل مالي لموظف مع ملف موظف آخر
-            setSelectedEmployee(fullUserData);
+            setSelectedEmployee(withSavedStatus(fullUserData));
             setSearchExpanded(false);
             setFinancialData(nextFinancial);
 
@@ -343,9 +364,16 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             return;
         }
 
-        if (!selectedEmployee.is_retired && isAttendanceOnlyLeave(selectedEmployee.administrative_status)
+        const { next, closing, returnDate, today } = statusTransition(selectedEmployee);
+        if (next && (next !== selectedEmployee.savedStatus || selectedEmployee.savedDetachment)
             && !selectedEmployee.admin_status_detachment_date) {
             toast.error("أدخل تاريخ الانفكاك لتحديد بداية الإعفاء من البصمة");
+            return;
+        }
+
+        if (closing && (!returnDate || returnDate > today ||
+            (selectedEmployee.savedDetachment && returnDate <= selectedEmployee.savedDetachment))) {
+            toast.error("أدخل تاريخ المباشرة بعد تاريخ الانفكاك وبما لا يتجاوز اليوم");
             return;
         }
 
@@ -398,7 +426,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                 return;
             }
 
-            const { error: userError } = await supabase
+            const { data: savedProfile, error: userError } = await supabase
                 .from('profiles')
                 .update({
                     full_name, job_number, username,
@@ -427,6 +455,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                     retirement_date: selectedEmployee.retirement_date || null,
                     retirement_note: selectedEmployee.retirement_note || null,
                     administrative_status: selectedEmployee.is_retired ? null : (selectedEmployee.administrative_status || null),
+                    admin_status_return_date: returnDate || null,
                     admin_status_entity: (selectedEmployee.is_retired || selectedEmployee.administrative_status !== 'secondment') ? null : (selectedEmployee.admin_status_entity || null),
                     admin_status_order_number: (selectedEmployee.is_retired || !selectedEmployee.administrative_status) ? null : (selectedEmployee.admin_status_order_number || null),
                     admin_status_order_date: (selectedEmployee.is_retired || !selectedEmployee.administrative_status) ? null : (selectedEmployee.admin_status_order_date || null),
@@ -436,8 +465,13 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                     last_modified_by_name: currentUser.full_name,
                     last_modified_at: new Date().toISOString()
                 })
-                .eq('id', selectedEmployee.id);
+                .eq('id', selectedEmployee.id)
+                .select('administrative_status, admin_status_detachment_date, admin_status_history')
+                .single();
             if (userError) throw userError;
+            setSelectedEmployee((current: any) => current?.id === selectedEmployee.id
+                ? withSavedStatus({ ...current, ...savedProfile, password: '' })
+                : current);
 
             // حذف id دائماً عند الحفظ بـ onConflict:'user_id' حتى لا يحاول Postgres تحديث المفتاح الأساسي id فيصطدم بـ financial_records_pkey
             const { id: _finId, created_at: _finCreatedAt, risk_percentage: _risk_percentage, ...financialPayload } = financialData;
@@ -485,8 +519,6 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                 if (yError) throw yError;
             }
 
-            // Clear password field in UI
-            setSelectedEmployee({ ...selectedEmployee, password: "" });
             toast.success("تم حفظ التعديلات بنجاح");
         } catch (error: any) {
             const rawMsg = String(error?.message || '');

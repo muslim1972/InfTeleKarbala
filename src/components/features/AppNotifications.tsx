@@ -1232,7 +1232,7 @@ export const AppNotifications = () => {
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <h5 className="font-black text-sm text-slate-950 dark:text-white">
-                                                        {notification.title}
+                                                        {notification.type === 'service_continuity_finance' ? 'طلب تأييد' : notification.title}
                                                     </h5>
                                                     <p className="text-xs text-slate-900 dark:text-slate-100 font-bold mt-1 whitespace-pre-wrap leading-relaxed">
                                                         {notification.type === 'forgot_password' && !notification.metadata?.staff_request && notification.metadata?.flow !== 'D209'

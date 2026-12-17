@@ -1,4 +1,4 @@
-import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
+import { detachedStatusAt, formatAdministrativeStatusBadge } from '../../../utils/employeeStatusHelpers';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { fetchDailyAttendanceStats, baghdadDateStr, baghdadDayRange, type DailyAttendanceStats } from '../../../lib/attendanceHelpers';
@@ -7,6 +7,7 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [detachedBadges, setDetachedBadges] = useState(new Map<string, string>());
   const [totalEmployees, setTotalEmployees] = useState(0);
   const [trueAbsentCount, setTrueAbsentCount] = useState(0);
   const [dutyInfo, setDutyInfo] = useState<DailyAttendanceStats | null>(null);
@@ -40,7 +41,7 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
       // 1. Fetch attendance records for the selected date
       const recordsRes = await supabase
         .from('attendance_records')
-        .select('*, employee:profiles!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, governorate, administrative_status, admin_status_detachment_date), department:departments(name)')
+        .select('*, employee:profiles!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, governorate), department:departments(name)')
         .gte('created_at', startIso)
         .lte('created_at', endIso);
 
@@ -51,12 +52,11 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
         ? (recordsRes.data || []).filter((r: any) => r.employee?.governorate === gov)
         : (recordsRes.data || []);
 
-      setRecords(filteredRecords.filter((r: any) => r.status !== 'absent' || !isEmployeeDetached(r.employee, dateStr)));
 
       // 2. Fetch active profiles count for current governorate (excluding retired/detached/kiosk)
       let pQuery = supabase
         .from('profiles')
-        .select('id, is_retired, retirement_date, administrative_status, admin_status_detachment_date')
+        .select('id, is_retired, retirement_date, administrative_status, admin_status_detachment_date, admin_status_history')
         .in('role', ['user', 'admin']);
 
       if (gov && gov !== 'all') {
@@ -64,11 +64,19 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
       }
 
       const countRes = await pQuery;
+      if (countRes.error) throw countRes.error;
+      const badges = new Map<string, string>();
       const activeProfilesCount = (countRes.data || []).filter((p: any) => {
         if (p.is_retired && (!p.retirement_date || dateStr >= p.retirement_date)) return false;
-        if (isEmployeeDetached(p, dateStr)) return false;
+        const detached = detachedStatusAt(p, dateStr);
+        if (detached) {
+          badges.set(p.id, formatAdministrativeStatusBadge(detached));
+          return false;
+        }
         return true;
       }).length;
+      setDetachedBadges(badges);
+      setRecords(filteredRecords.filter((r: any) => r.status !== 'absent' || !badges.has(r.employee_id)));
       setTotalEmployees(activeProfilesCount);
 
       // 3. Compute accurate daily attendance stats (with holiday & shift worker schedule)
@@ -108,6 +116,7 @@ export function useLiveAttendance(selectedGov?: string, customDateStr?: string) 
     error, 
     refetch: fetchInitialData, 
     totalEmployees, 
+    detachedBadges,
     trueAbsentCount,
     dutyInfo,
     isLive,

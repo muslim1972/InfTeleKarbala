@@ -18,7 +18,6 @@ import {
 import type { ScheduledEmployeeLiveInfo, LiveEmployeeStatus } from '../../../lib/attendanceHelpers';
 import { baghdadDateStr } from '../../../lib/attendanceHelpers';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
-import { isEmployeeDetached, formatAdministrativeStatusBadge } from '../../../utils/employeeStatusHelpers';
 
 // A simple timer component that ticks every minute to update the "worked duration" visually
 const LiveDurationBadge = ({ employee, isLive = true }: { employee: ScheduledEmployeeLiveInfo; isLive?: boolean }) => {
@@ -89,6 +88,7 @@ export default function LiveAttendanceBoard() {
     loading, 
     error, 
     refetch, 
+    detachedBadges,
     dutyInfo 
   } = useLiveAttendance(activeGovernorate, selectedDate);
 
@@ -362,10 +362,10 @@ export default function LiveAttendanceBoard() {
             placeholder="البحث بالاسم، الرقم الوظيفي، أو القسم..."
             inputClassName="!py-2 !text-xs sm:!text-sm !rounded-xl"
           />
-          {selectedSearchEmp && isEmployeeDetached(selectedSearchEmp, selectedDate) && (
+          {selectedSearchEmp && detachedBadges.has(selectedSearchEmp.id) && (
             <div className="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-800 dark:text-indigo-200 flex flex-wrap items-center justify-between gap-2">
               <span>
-                {getTripartiteName(selectedSearchEmp.full_name)}: {formatAdministrativeStatusBadge(selectedSearchEmp)} (محجوب من التقارير والبصمة)
+                {getTripartiteName(selectedSearchEmp.full_name)}: {detachedBadges.get(selectedSearchEmp.id)} (محجوب من التقارير والبصمة)
               </span>
             </div>
           )}

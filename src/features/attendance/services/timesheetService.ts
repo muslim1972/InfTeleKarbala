@@ -23,7 +23,7 @@ export const timesheetService = {
         .from('attendance_records')
         .select(`
           *,
-          employee:profiles!inner!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date),
+          employee:profiles!inner!attendance_records_employee_id_fkey(id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date, admin_status_history),
           department:departments(name, governorate)
         `)
         .or(`and(check_in.gte.${start},check_in.lte.${end}),and(check_in.is.null,created_at.gte.${start},created_at.lte.${end})`)
@@ -67,7 +67,7 @@ export const timesheetService = {
   async getEmployees(departmentId?: string, governorate?: string) {
     let query = supabase
       .from('profiles')
-      .select('id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date')
+      .select('id, full_name, job_number, department_id, work_schedule_id, governorate, is_retired, retirement_date, administrative_status, admin_status_entity, admin_status_order_number, admin_status_order_date, admin_status_detachment_date, admin_status_history')
       .order('full_name');
     if (departmentId && departmentId !== 'all') {
       query = query.eq('department_id', departmentId);

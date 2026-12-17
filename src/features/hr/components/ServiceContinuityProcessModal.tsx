@@ -17,7 +17,8 @@ import { supabase } from '../../../lib/supabase';
 import { useTheme } from '../../../context/ThemeContext';
 import { cn } from '../../../lib/utils';
 import { toast } from 'react-hot-toast';
-import { continuityPurpose, escapeLetterText, getLowestOrgUnit, getHonorific } from '../utils/printContinuityDirect';
+import { ITPC_HEADER_BASE64, ITPC_WATERMARK_BASE64 } from '../utils/continuityPrintAssets';
+import { printContinuityDocument, continuityPurpose, escapeLetterText, getLowestOrgUnit, getHonorific } from '../utils/printContinuityDirect';
 export { getHonorific };
 
 export interface ContinuityRequestItem {
@@ -166,18 +167,6 @@ export const ServiceContinuityProcessModal = ({
 
     // Isolated A4 Single-Page Official Print Engine
     const handlePrintLetter = () => {
-        const printIframe = document.createElement('iframe');
-        printIframe.style.position = 'fixed';
-        printIframe.style.right = '0';
-        printIframe.style.bottom = '0';
-        printIframe.style.width = '0';
-        printIframe.style.height = '0';
-        printIframe.style.border = '0';
-        document.body.appendChild(printIframe);
-
-        const iframeDoc = printIframe.contentWindow?.document;
-        if (!iframeDoc) return;
-
         const purposeClause = cleanedPurpose
             ? ` وذلك لغرض (${cleanedPurpose})`
             : '';
@@ -205,7 +194,7 @@ export const ServiceContinuityProcessModal = ({
         const approverTripartiteName = getTripartiteName(request.approved_by_name);
         const approverHtml = approverTripartiteName ? `
             <div class="approved-by-box">
-                <div class="approved-by-name">تدقيق واعتماد: ${approverTripartiteName}</div>
+                <div class="approved-by-name">تدقيق واعتماد: ${escapeLetterText(approverTripartiteName)}</div>
             </div>
         ` : '';
 
@@ -224,22 +213,13 @@ export const ServiceContinuityProcessModal = ({
         ` : '';
 
         const htmlContent = `
-            <!DOCTYPE html>
-            <html dir="rtl" lang="ar">
-            <head>
-                <meta charset="utf-8">
-                <title>تأييد استمرارية بالخدمة - ${letterNumber}</title>
-                <style>
-                    @page {
-                        size: A4 portrait;
-                        margin: 8mm 12mm 8mm 12mm;
-                    }
+            <style>
                     * {
                         box-sizing: border-box;
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
-                    html, body {
+                    .letter-document {
                         margin: 0;
                         padding: 0;
                         background: #ffffff;
@@ -570,12 +550,11 @@ export const ServiceContinuityProcessModal = ({
                         font-weight: 800;
                     }
                 </style>
-            </head>
-            <body>
+            <div class="letter-document" dir="rtl" lang="ar">
                 <div class="page-container">
                     <!-- Subtle watermark -->
                     <div class="watermark-overlay">
-                        <img src="/itpc-watermark-gray.png" alt="ITPC" />
+                        <img src="${ITPC_WATERMARK_BASE64}" alt="ITPC" />
                     </div>
 
                     <div class="letter-content">
@@ -589,7 +568,7 @@ export const ServiceContinuityProcessModal = ({
                                 <p>${purpose.division}</p>
                             </div>
                             <div class="header-center">
-                                <img src="/itpc-official-header.png" alt="شعار الشركة العامة للاتصالات والمعلوماتية" class="emblem-img" />
+                                <img src="${ITPC_HEADER_BASE64}" alt="شعار الشركة العامة للاتصالات والمعلوماتية" class="emblem-img" />
                             </div>
                             <div class="header-left">
                                 <h3>Ministry of Communications</h3>
@@ -656,20 +635,10 @@ export const ServiceContinuityProcessModal = ({
                         </div>
                     </div>
                 </div>
-            </body>
-            </html>
+            </div>
         `;
 
-        iframeDoc.open();
-        iframeDoc.write(htmlContent);
-        iframeDoc.close();
-
-        printIframe.contentWindow?.addEventListener('afterprint', () => {
-            printIframe.remove();
-        });
-
-        printIframe.contentWindow?.focus();
-        printIframe.contentWindow?.print();
+        void printContinuityDocument(htmlContent).catch(() => toast.error('تعذر تجهيز كتاب التأييد للطباعة'));
     };
 
     const handleIssue = async () => {

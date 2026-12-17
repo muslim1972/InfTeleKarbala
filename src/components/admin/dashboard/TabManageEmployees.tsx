@@ -1,4 +1,5 @@
 import { getAdministrativeStatusLabel, isAttendanceOnlyLeave } from '../../../utils/employeeStatusHelpers';
+import { statusTransition } from '../../../hooks/useEmployeeManager';
 import React from "react";
 import { 
     User, 
@@ -161,6 +162,7 @@ export const TabManageEmployees = ({
 
     // حالة التحقق بخطوتين (2FA) للموظف المحدد وإعادة تعيينها للمشرفين المخوّلين
     const canEditStatus = isRoleEditable || (currentUser?.role === 'admin' && currentUser.admin_role === 'hr');
+    const transition = statusTransition(selectedEmployee);
     const canManageMfa = ['developer', 'it_supervisor', 'general'].includes(currentUser?.admin_role || '');
     const [mfaStatus, setMfaStatus] = React.useState<{ loading: boolean; hasMfa: boolean; canReset: boolean; error: string | null }>({
         loading: false,
@@ -749,7 +751,41 @@ export const TabManageEmployees = ({
                                 </div>
                             )}
 
-                            {/* Removed IBAN */}
+                            {canEditStatus && transition.closing && (
+                                <div className="rounded-xl border border-amber-400/60 bg-amber-500/5 p-3 space-y-2 text-xs">
+                                    <p className="font-bold">إنهاء حالة {getAdministrativeStatusLabel(selectedEmployee.savedStatus)}</p>
+                                    {transition.next ? (
+                                        <p>ينتهي الإعفاء السابق عند بدء الحالة الجديدة في تاريخ الانفكاك المحدد أعلاه.</p>
+                                    ) : (
+                                        <>
+                                            <p>تاريخ المباشرة إلزامي. يُحفظ الإعفاء حتى نهاية اليوم السابق للمباشرة.</p>
+                                            <DateInput
+                                                value={selectedEmployee.admin_status_return_date || ""}
+                                                required
+                                                onChange={(value: string) => setSelectedEmployee({ ...selectedEmployee, admin_status_return_date: value })}
+                                                placeholder="dd/mm/yyyy"
+                                                className="text-center font-mono"
+                                            />
+                                        </>
+                                    )}
+                                </div>
+                            )}
+                            {canEditStatus && selectedEmployee.admin_status_history?.length > 0 && (
+                                <details className="rounded-xl border p-3 text-xs">
+                                    <summary className="cursor-pointer font-bold">سجل الحالات الإدارية السابقة ({selectedEmployee.admin_status_history.length})</summary>
+                                    {[...selectedEmployee.admin_status_history].reverse().map((item, index) => (
+                                        <div key={index} className="mt-2 border-t pt-2 space-y-1">
+                                            <b>{getAdministrativeStatusLabel(item.administrative_status)} {item.admin_status_entity}</b>
+                                            <div className="flex flex-wrap gap-x-5 gap-y-1">
+                                                <span>الانفكاك <bdi>{item.admin_status_detachment_date || 'غير مسجل'}</bdi></span>
+                                                <span>المباشرة <bdi>{item.return_date}</bdi></span>
+                                                {item.admin_status_order_number && <span>الأمر <bdi>{item.admin_status_order_number}</bdi></span>}
+                                                {item.admin_status_order_date && <span>تاريخه <bdi>{item.admin_status_order_date}</bdi></span>}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </details>
+                            )}
 
                             {/* Auth Info */}
                             <div className="grid grid-cols-[132px_1fr] items-center gap-2">

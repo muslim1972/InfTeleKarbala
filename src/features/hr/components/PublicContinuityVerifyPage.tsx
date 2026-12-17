@@ -83,7 +83,24 @@ export const PublicContinuityVerifyPage: React.FC = () => {
 
     const purpose = continuityPurpose(letterData?.notes, letterData?.gender, letterData?.employee_name);
     return (
-        <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans p-3 sm:p-6 flex flex-col items-center justify-start antialiased selection:bg-cyan-500 selection:text-white">
+        <div className="min-h-screen print:min-h-0 print:p-0 bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans p-3 sm:p-6 flex flex-col items-center justify-start antialiased selection:bg-cyan-500 selection:text-white">
+            <style>{`
+                @media print {
+                    @page { size: A4 portrait; margin: 10mm; }
+                    #verified-continuity-letter, #verified-continuity-letter * {
+                        visibility: visible !important;
+                    }
+                    #verified-continuity-letter {
+                        position: absolute;
+                        inset: 0 0 auto;
+                        margin: 0;
+                        padding: 0;
+                        border: 0;
+                        box-shadow: none;
+                        overflow: visible;
+                    }
+                }
+            `}</style>
             {/* Top Verification Header Bar */}
             <div className="w-full max-w-3xl mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -174,7 +191,7 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                     </div>
 
                     {/* Official Letter Paper Representation */}
-                    <div className="relative p-6 sm:p-10 rounded-2xl bg-white text-slate-950 font-serif border border-slate-200 shadow-xl space-y-4 overflow-hidden">
+                    <div id="verified-continuity-letter" className="relative p-6 sm:p-10 rounded-2xl bg-white text-slate-950 font-serif border border-slate-200 shadow-xl space-y-4 overflow-hidden">
                         {/* Subtle background watermark */}
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 pointer-events-none opacity-10 select-none z-0">
                             <img src="/itpc-watermark-gray.png" alt="ITPC Watermark" className="w-full h-auto block" />
