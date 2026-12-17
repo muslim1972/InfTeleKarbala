@@ -146,6 +146,28 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
                 return;
             }
 
+            // فحص الاتساق البيومتري مع اللقطات السابقة لمنع خلط وجه شخص آخر أو لقطة مشوشة
+            if (descriptors.length > 0) {
+                const candidateVec = descriptorArray as number[];
+                let minDistToPrev = Infinity;
+                for (const prevVec of descriptors) {
+                    if (prevVec.length === candidateVec.length) {
+                        let sum = 0;
+                        for (let i = 0; i < prevVec.length; i++) {
+                            const diff = prevVec[i] - candidateVec[i];
+                            sum += diff * diff;
+                        }
+                        const d = Math.sqrt(sum);
+                        if (d < minDistToPrev) minDistToPrev = d;
+                    }
+                }
+                if (minDistToPrev > 0.52) {
+                    toast.error("هذه اللقطة لا تطابق نفس الوجه السابق — تأكد من وقوف نفس الموظف أمام الكاميرا وأعد الالتقاط.");
+                    setStep('camera');
+                    return;
+                }
+            }
+
             const newDescriptors: number[][] = [...descriptors, descriptorArray as number[]];
             setDescriptors(newDescriptors);
             setCapturedCount(newDescriptors.length);

@@ -70,6 +70,45 @@ const euclidean = (a: Float32Array, b: Float32Array): number => {
   return Math.sqrt(sum);
 };
 
+/**
+ * تنقية متجهات الوجه من أي لقطة شاذة/مغلوطة أثناء التسجيل (Outlier Descriptor Filtering):
+ * إذا وُجدت 3 متجهات وكان أحدها يبعد > 0.50 عن كلا المتجهين الآخرين بينما الآخران متقاربان (< 0.42)،
+ * فهذا يعني هندسياً أن المتجه الشاذ يخص وجهاً آخر أو إطاراً تالفاً فيُستبعد في الذاكرة لمنع التطابق الخاطئ 1:N.
+ */
+const sanitizeEmployeeDescriptors = (raw: Float32Array[]): Float32Array[] => {
+  if (raw.length !== 3) return raw;
+  const d01 = euclidean(raw[0], raw[1]);
+  const d02 = euclidean(raw[0], raw[2]);
+  const d12 = euclidean(raw[1], raw[2]);
+  if (d01 > 0.50 && d02 > 0.50 && d12 < 0.42) return [raw[1], raw[2]];
+  if (d01 > 0.50 && d12 > 0.50 && d02 < 0.42) return [raw[0], raw[2]];
+  if (d02 > 0.50 && d12 > 0.50 && d01 < 0.42) return [raw[0], raw[1]];
+  return raw;
+};
+
+/**
+ * تقييم توافقي للمسافة البيومترية (Multi-Reference Consensus):
+ * يمنع الاعتماد على متجه واحد شاذ عند وجود متجهين أو أكثر للموظف:
+ * إذا كان ثاني أقرب متجه يبعد > 0.50 عن الوجه الحي يُرفض التطابق الفردي الشاذ.
+ */
+const scoreDescriptorAgainstEmployee = (live: Float32Array, refs: Float32Array[]): number => {
+  const len = refs.length;
+  if (len === 0) return 999;
+  if (len === 1) return euclidean(live, refs[0]);
+  let min1 = 999;
+  let min2 = 999;
+  for (let i = 0; i < len; i++) {
+    const d = euclidean(live, refs[i]);
+    if (d < min1) {
+      min2 = min1;
+      min1 = d;
+    } else if (d < min2) {
+      min2 = d;
+    }
+  }
+  return min2 > 0.50 ? min2 : min1;
+};
+
 const computeEAR = (landmarks: any): number => {
   const earOf = (eye: any[]) => {
     const v1 = Math.hypot(eye[1].x - eye[5].x, eye[1].y - eye[5].y);
@@ -159,6 +198,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   const modeRef = useRef<Mode>('searching');
   const flattenedEmployeesRef = useRef<FlattenedEmployee[]>([]);
   const candidateRef = useRef<KioskEmployee | null>(null);
+  const candidateDescriptorsRef = useRef<Float32Array[]>([]);
   const matchedFramesRef = useRef(0);
   const perfectFramesRef = useRef(0);
   const blinkedRef = useRef(false);
@@ -175,11 +215,11 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
     setMode(m);
   };
 
-  // ── تحويل بصمات الموظفين مسبقاً لمصفوفات Float32Array ──
+  // ── تحويل بصمات الموظفين مسبقاً لمصفوفات Float32Array مع تنقية المتجهات الشاذة ──
   const prepareFlattenedEmployees = (list: KioskEmployee[]): FlattenedEmployee[] => {
     return list.map(emp => ({
       emp,
-      descriptors: toDescriptorArrays(emp.face_descriptor)
+      descriptors: sanitizeEmployeeDescriptors(toDescriptorArrays(emp.face_descriptor))
     })).filter(item => item.descriptors.length > 0);
   };
 
@@ -371,6 +411,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
     setObjection(null);
     setObjectionType('general');
     candidateRef.current = null;
+    candidateDescriptorsRef.current = [];
     matchedFramesRef.current = 0;
     perfectFramesRef.current = 0;
     blinkedRef.current = false;
@@ -604,6 +645,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
         if (!detection) {
           if (modeRef.current === 'verifying') {
             candidateRef.current = null;
+    candidateDescriptorsRef.current = [];
             matchedFramesRef.current = 0;
             perfectFramesRef.current = 0;
             blinkedRef.current = false;
@@ -617,27 +659,21 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
         const descriptor: Float32Array = detection.descriptor;
         const ear = computeEAR(detection.landmarks);
 
-        let best: { emp: KioskEmployee; dist: number } | null = null;
-        let secondBest: { emp: KioskEmployee; dist: number } | null = null;
+        let best: { emp: KioskEmployee; descriptors: Float32Array[]; dist: number } | null = null;
+        let secondBest: { emp: KioskEmployee; descriptors: Float32Array[]; dist: number } | null = null;
 
         const flattened = flattenedEmployeesRef.current;
         const count = flattened.length;
 
         for (let i = 0; i < count; i++) {
           const item = flattened[i];
-          let minDist = 999;
-          const descs = item.descriptors;
-          const dLen = descs.length;
-          for (let j = 0; j < dLen; j++) {
-            const d = euclidean(descriptor, descs[j]);
-            if (d < minDist) minDist = d;
-          }
+          const minDist = scoreDescriptorAgainstEmployee(descriptor, item.descriptors);
 
           if (!best || minDist < best.dist) {
             secondBest = best;
-            best = { emp: item.emp, dist: minDist };
+            best = { emp: item.emp, descriptors: item.descriptors, dist: minDist };
           } else if (!secondBest || minDist < secondBest.dist) {
-            secondBest = { emp: item.emp, dist: minDist };
+            secondBest = { emp: item.emp, descriptors: item.descriptors, dist: minDist };
           }
         }
 
@@ -661,6 +697,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
           } else {
             unknownFramesRef.current = 0;
             candidateRef.current = best.emp;
+            candidateDescriptorsRef.current = best.descriptors;
             matchedFramesRef.current = 1;
             perfectFramesRef.current = best.dist <= PERFECT_DISTANCE ? 1 : 0;
             blinkedRef.current = ear < EAR_BLINK_THRESHOLD;
@@ -682,15 +719,14 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
             return;
           }
 
-          let dist = 999;
-          const cRefs = toDescriptorArrays(candidate.face_descriptor);
-          for (let k = 0; k < cRefs.length; k++) {
-            const d = euclidean(descriptor, cRefs[k]);
-            if (d < dist) dist = d;
-          }
+          const cRefs = candidateDescriptorsRef.current.length > 0
+            ? candidateDescriptorsRef.current
+            : sanitizeEmployeeDescriptors(toDescriptorArrays(candidate.face_descriptor));
+          const dist = scoreDescriptorAgainstEmployee(descriptor, cRefs);
 
           if (dist > AWARENESS_DISTANCE + 0.05) {
             candidateRef.current = null;
+    candidateDescriptorsRef.current = [];
             matchedFramesRef.current = 0;
             perfectFramesRef.current = 0;
             blinkedRef.current = false;

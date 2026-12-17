@@ -5,7 +5,7 @@ import { useGovernorate } from '../../../context/GovernorateContext';
 import { computeWorkedMinutes, formatDurationDot, computeDeficitMinutes, computeOvertimeMinutes } from '../utils/attendanceCalc';
 import { temporaryWorkHoursService } from '../services/temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows, extractGeneralShiftTemplates, minutesToHHMM, parseTimeToMinutes, type EffectiveWorkHours } from '../utils/shiftScheduleUtils';
-import { Calendar, ChevronDown, ChevronUp, FileSpreadsheet, X, RefreshCw } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp, FileSpreadsheet, X, RefreshCw, Monitor, Smartphone } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { arSA } from 'date-fns/locale';
 
@@ -93,10 +93,45 @@ export const sanitizeNotesForDisplay = (notes?: string | null, isDevicePending: 
 // ─── معرض لقطات البصمات المطوية (مقعد الخروج في جدول التقرير) ───
 // لا تُحذف أي صورة: مقعد الدخول حصري لأول بصمة، ومقعد الخروج حصري لما بعدها —
 // يعرض الأحدث دائماً والبقية مطوية في المعرض (بلا تكرار لصورة الدخول).
+type PunchSource = 'kiosk' | 'mobile';
+
 interface PunchGalleryItem {
   url: string;
   time: string;
+  source?: PunchSource;
 }
+
+const isKioskPunchMeta = (deviceId?: string | null, location?: string | null, notes?: string | null, url?: string | null): boolean => {
+  const dev = String(deviceId || '').toLowerCase();
+  const loc = String(location || '');
+  const n = String(notes || '');
+  const u = String(url || '').toLowerCase();
+  return (
+    dev.startsWith('kiosk-') ||
+    dev.includes('kiosk') ||
+    loc.includes('طرفية') ||
+    n.includes('بصمة عامة') ||
+    n.includes('طرفية') ||
+    u.includes('/kiosk/') ||
+    u.includes('kiosk_') ||
+    u.includes('kiosk-')
+  );
+};
+
+const resolvePunchSource = (url: string, rec: any, isCheckIn?: boolean): PunchSource => {
+  const punches: any[] = Array.isArray(rec?.raw_punches) ? rec.raw_punches : [];
+  const matchedRaw = punches.find((p) => p && p.snapshot_url === url);
+  if (matchedRaw) {
+    return isKioskPunchMeta(matchedRaw.device_id, matchedRaw.location, matchedRaw.notes, url) ? 'kiosk' : 'mobile';
+  }
+  const projPunches: any[] = Array.isArray(rec?._projection?.realPunches) ? rec._projection.realPunches : [];
+  const matchedProj = projPunches.find((p) => p && p.snapshotUrl === url);
+  if (matchedProj) {
+    return isKioskPunchMeta(matchedProj.deviceId, matchedProj.location, matchedProj.notes, url) ? 'kiosk' : 'mobile';
+  }
+  const fallbackLoc = isCheckIn ? rec?.check_in_location : rec?.check_out_location;
+  return isKioskPunchMeta(undefined, fallbackLoc, undefined, url) ? 'kiosk' : 'mobile';
+};
 
 // استخراج لقطات اليوم من raw_punches (مجلوبة أصلاً مع select('*')):
 // إسقاط غير المصوّرة + فرز زمني تصاعدي + تنسيق الساعة HH:mm محلياً.
@@ -109,7 +144,8 @@ const extractPunchSnapshots = (rec: any): PunchGalleryItem[] => {
     .map((p) => {
       let time = '--:--';
       try { time = format(new Date(p.time), 'HH:mm'); } catch { /* وقت غير صالح */ }
-      return { url: p.snapshot_url, time };
+      const source: PunchSource = isKioskPunchMeta(p.device_id, p.location, p.notes, p.snapshot_url) ? 'kiosk' : 'mobile';
+      return { url: p.snapshot_url, time, source };
     });
 };
 
@@ -173,7 +209,7 @@ export default function Timesheets() {
       });
     }
   }, [expandedEmp]);
-  const [selectedImage, setSelectedImage] = useState<{ url: string; title: string } | null>(null);
+  const [selectedImage, setSelectedImage] = useState<{ url: string; title: string; source: PunchSource } | null>(null);
   // معرض اللقطات المطوية: يفتح من مقعد الخروج عند تعدد لقطات اليوم (بدون أي حذف)
   const [punchGallery, setPunchGallery] = useState<{ items: PunchGalleryItem[]; title: string } | null>(null);
 
@@ -1787,20 +1823,29 @@ export default function Timesheets() {
                           const isLeaveOvertimeDay = hasLeaveOvertimeNote(rec.notes);
 
                           // ─── لقطات اليوم كاملة (تطابق 1:1 مع البصمات الحقيقية لليوم بلا صور خروج افتراضي) ───
-                          const daySnaps = rec._projection?.snapshots || extractPunchSnapshots(rec);
+                          const daySnaps: PunchGalleryItem[] = (rec._projection?.snapshots || extractPunchSnapshots(rec)).map((s: any) => ({
+                            url: s.url,
+                            time: s.time,
+                            source: s.source || resolvePunchSource(s.url, rec, s.url === rec.check_in_snapshot_url)
+                          }));
                           const checkInUrl = rec.check_in_snapshot_url || '';
                           const restSnaps = checkInUrl
-                            ? daySnaps.filter((s: any) => s.url !== checkInUrl)
+                            ? daySnaps.filter((s) => s.url !== checkInUrl)
                             : daySnaps;
                           const isVirtualSnapshotBlocked = Boolean(rec.check_out_is_virtual || rec._isMidnightVirtual);
-                          const lastSnapUrl = restSnaps.length
-                            ? restSnaps[restSnaps.length - 1].url
+                          const lastSnapItem = restSnaps.length ? restSnaps[restSnaps.length - 1] : null;
+                          const lastSnapUrl = lastSnapItem
+                            ? lastSnapItem.url
                             : (!isVirtualSnapshotBlocked ? rec.check_out_snapshot_url : null);
                           const openCheckoutSeat = () => {
                             if (restSnaps.length > 1) {
                               setPunchGallery({ items: restSnaps, title: `${group.employee.full_name} — ${dateStr}` });
                             } else if (lastSnapUrl) {
-                              setSelectedImage({ url: lastSnapUrl, title: 'بصمات أخرى' });
+                              setSelectedImage({
+                                url: lastSnapUrl,
+                                title: 'بصمات أخرى',
+                                source: lastSnapItem?.source || resolvePunchSource(lastSnapUrl, rec, false)
+                              });
                             }
                           };
 
@@ -1871,7 +1916,7 @@ export default function Timesheets() {
                               <td className="px-2 py-2 min-w-[100px]">
                                 <div className="flex items-center justify-center gap-1">
                                   {rec.check_in_snapshot_url ? (
-                                    <div role="button" tabIndex={0} onClick={() => setSelectedImage({ url: rec.check_in_snapshot_url!, title: 'بصمة حضور' })} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير بصمة الحضور">
+                                    <div role="button" tabIndex={0} onClick={() => setSelectedImage({ url: rec.check_in_snapshot_url!, title: 'بصمة حضور', source: resolvePunchSource(rec.check_in_snapshot_url!, rec, true) })} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير بصمة الحضور">
                                       <SignedImg src={rec.check_in_snapshot_url} alt="بصمة حضور" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
                                     </div>
                                   ) : (
@@ -1952,14 +1997,44 @@ export default function Timesheets() {
       {selectedImage && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 pb-28 md:pb-32 overflow-y-auto" onClick={() => setSelectedImage(null)}>
           <div className="relative max-w-lg w-full bg-white dark:bg-slate-800 rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="p-4 flex justify-between items-center border-b dark:border-slate-700">
-              <h3 className="font-bold text-slate-800 dark:text-white">{selectedImage.title}</h3>
-              <button onClick={() => setSelectedImage(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+            <div className="p-4 flex justify-between items-center border-b dark:border-slate-700 gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="font-bold text-slate-800 dark:text-white">{selectedImage.title}</h3>
+                {selectedImage.source === 'kiosk' ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    <Monitor className="w-3.5 h-3.5" />
+                    من الطرفية
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <Smartphone className="w-3.5 h-3.5" />
+                    من الهاتف الشخصي
+                  </span>
+                )}
+              </div>
+              <button onClick={() => setSelectedImage(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors shrink-0">
                 <X className="w-6 h-6 text-slate-500" />
               </button>
             </div>
-            <div className="p-4 flex justify-center bg-slate-50 dark:bg-slate-900">
+            <div className="p-4 flex flex-col items-center gap-3 bg-slate-50 dark:bg-slate-900">
               <SignedImg src={selectedImage.url} alt={selectedImage.title} className="max-w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700" />
+              <div className={
+                selectedImage.source === 'kiosk'
+                  ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-100/80 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200'
+                  : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200'
+              }>
+                {selectedImage.source === 'kiosk' ? (
+                  <>
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span>من الطرفية</span>
+                  </>
+                ) : (
+                  <>
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>من الهاتف الشخصي</span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1985,14 +2060,19 @@ export default function Timesheets() {
                     key={`${snap.url}-${idx}`}
                     role="button"
                     tabIndex={0}
-                    onClick={() => { setSelectedImage({ url: snap.url, title: 'بصمات أخرى' }); setPunchGallery(null); }}
+                    onClick={() => { setSelectedImage({ url: snap.url, title: 'بصمات أخرى', source: snap.source || 'mobile' }); setPunchGallery(null); }}
                     className="group cursor-pointer text-center"
                     title={`تكبير لقطة ${snap.time}`}
                   >
                     <div className="w-24 h-24 rounded-lg overflow-hidden border-2 border-teal-100 dark:border-teal-900/30 group-hover:border-teal-500 dark:group-hover:border-teal-500 transition-all shadow-sm bg-slate-100 dark:bg-slate-800">
                       <SignedImg src={snap.url} alt={`لقطة ${snap.time}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300 pointer-events-none" loading="lazy" />
                     </div>
-                    <span className="inline-block mt-1 text-[11px] font-mono text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">{snap.time}</span>
+                    <div className="mt-1 flex items-center justify-center gap-1">
+                      <span className="inline-block text-[11px] font-mono text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">{snap.time}</span>
+                      <span className={snap.source === 'kiosk' ? 'inline-block text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded-md' : 'inline-block text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded-md'}>
+                        {snap.source === 'kiosk' ? 'طرفية' : 'هاتف'}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>

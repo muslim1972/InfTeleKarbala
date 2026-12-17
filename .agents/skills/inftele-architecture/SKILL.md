@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.105"
-  last_updated: "2026-12-15"
+  version: "0.8.106"
+  last_updated: "2026-12-17"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4792,3 +4792,15 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   1. `src/lib/attendanceHelpers.ts`: ربط الموقف الحي بالقوالب العامة الحية (`extractGeneralShiftTemplates`) وتصحيح أوقات صباحي المناوب (`08:30–14:30`) والمسائي (`14:30–20:00`)، وحساب `workedMinutes` وفق D222 (خصم الوسط فقط مع `mid_shift` معتمد)، وحساب التأخير والمغادرة المبكرة والزمنيات والواجبات ديناميكياً عبر `reportLeaveLimits`، وتوحيد كافة الدوامات الصحيحة المكتملة بعبارة **«دوام مكتمل»** وتوحيد الملاحظات المركّبة للمتأخرين والمعلقين.
   2. `src/features/attendance/components/LiveAttendanceBoard.tsx`: قصر تجاوز `leaveInfo` على الغائبين بإجازة/واجب (`on_leave`/`on_duty`) وتوحيد النص الأخضر **«دوام مكتمل»** في الجدول والطباعة.
 - **النشر والتحقق:** اجتياز OPS-03 (`src 390/390`, `db 255/255`, `tables 112/112`, `buckets 10/10`, `573` بصمة)، OPS-04 (`39/39`)، OPS-05 (`5 PASS / 0 CRITICAL`)، `tsc` (صفر أخطاء)، النشر إلى VPS (`SAME=385, DIFF=0, MISSING=0`, `HTTP=200`).
+
+
+### 2026-12-17 — D230 إصلاح تطابق الوجوه الشاذ في الطرفيات (Kiosk 1:N) واستعادة إشعارات مسؤولي الطباعة وتمييز مصدر صورة البصمة في التقارير
+- **التشخيص الجنائي الحي (مداولة اللجنة الخماسية بجولتين):**
+  1. **تطابق الوجوه الخاطئ في طرفية مقر المديرية (بشير ← زهراء ماهر، خيرالله ← حنين محمد):** كشف فحص قاعدة البيانات الحية وجود **41 موظفاً** في كربلاء (من أصل 342) لديهم المتجه الأول `face_descriptor[0]` شاذ/مختلف عن المتجهين الثاني والثالث بمسافة `0.70–1.40` (بينما `d23 < 0.25`)، وكان `idx=1` لزهراء ماهر على مسافة `0.3695` من بشير مرتضى و`0.80` عن وجهي زهراء الآخرين، و`idx=1` لحنين على مسافة `0.4574` من خيرالله و`0.70` عن وجهي حنين الآخرين. وكان `KioskCapture.tsx` يأخذ `minDist` لأقرب متجه واحد فقط دون تنقية الشاذين أو توافق متعدد.
+  2. **اختفاء مرحلة مسؤولي الطباعة (سمير/محمد) بعد موافقة المالي والإداري:** تسببت هجرة التحصين الأمني `20261210010000_sec_c5_to_c26_hardening.sql` (C23) عند إعادة كتابة `approve_continuity_by_finance` بحذف حلقة `INSERT INTO public.system_notifications` (`type = 'service_continuity_print'`)، ما أدى لتوقف وصول الطلبات لمسؤولي الطباعة وتعليق 7 طلبات في حالة `pending_print` منذ 2026-12-13.
+  3. **تمييز مصدر صورة البصمة في التقارير:** نافذة تكبير الصورة في `Timesheets.tsx` لم تكن تعرض مصدر اللقطة («من الطرفية» مقابل «من الهاتف الشخصي»).
+- **التنفيذ (`FE-ATT-01` + `BE-HR-01`):**
+  1. `src/features/kiosk/KioskCapture.tsx`: إضافة `sanitizeEmployeeDescriptors` لاستبعاد المتجه الشاذ تلقائياً في الذاكرة (`> 0.50` عن كليهما مع تقارب الآخرين `< 0.42`)، وإضافة `scoreDescriptorAgainstEmployee` لاشتراط التوافق المتعدد (`min2 <= 0.50`) في كل من البحث 1:N ومرحلة `verifying`.
+  2. `src/features/attendance/components/FaceEnrollment.tsx`: إضافة فحص الاتساق البيومتري (`minDistToPrev > 0.52`) لمنع تسجيل لقطة لوجه مختلف أو مشوش مستقبلاً.
+  3. `src/features/attendance/components/Timesheets.tsx`: إضافة `resolvePunchSource` لعرض شارة واضحة **«من الطرفية»** أو **«من الهاتف الشخصي»** في رأس وأسفل نافذة تكبير الصورة ومعرض اللقطات المتعددة.
+  4. `supabase/migrations/20261217120000_hr01_restore_continuity_printer_notifications.sql`: استعادة حلقة إشعارات `service_continuity_print` داخل `approve_continuity_by_finance` مع الحفاظ التام على فحص الصلاحية C23، وتنفيذ Backfill فوري عوّض **14 إشعاراً** (7 طلبات × مسؤولي الطباعة سمير ومحمد).

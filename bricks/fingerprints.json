@@ -1,5 +1,5 @@
 {
- "created": "2026-12-16T21:58:04.606Z",
+ "created": "2026-12-17T08:28:12.607Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -764,7 +764,7 @@
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "6781c3063c83a1b4af9c246e314c041ef9009c10e038389d8934305222b8e0d2"
+   "sha": "5a2db7d1cf71925e15e2d80e64ef62b4d84e99afdae36268a93a76ec73dedd8b"
   },
   "src/features/attendance/components/HolidaysTab.tsx": {
    "brick": "FE-ATT-01",
@@ -800,7 +800,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "35cbb128b458b92ac909737bbbfeb77431f373fbc9383acf38a1876e296af516"
+   "sha": "5ba2351597f1940e1cad6f514d5faf8a26404490818550bd756e875e3beb25f7"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -1164,7 +1164,7 @@
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "69ad3d8d0f29d01f8d58edbd26efba4ffb5c11afcddb01d98f28f375380c2171"
+   "sha": "db10ed1a3f04324e83e54ed038cfd5bc300070d4db3f83165b8b99a4079b6143"
   },
   "src/features/kiosk/KioskGuestManager.tsx": {
    "brick": "FE-ATT-02",
@@ -2277,6 +2277,10 @@
   "supabase/migrations/20261217010000_d228_special_and_exemptions_source_of_truth.sql": {
    "brick": "BE-MIG-01",
    "sha": "7156c592de7fa6be9004d8119d6f0375192f234550d7812fc88c2f834f60268c"
+  },
+  "supabase/migrations/20261217120000_hr01_restore_continuity_printer_notifications.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "1b2b26b2707887aa31d142c4155b385855ae5112a79dc24b8fe25dfa6fd4f1b2"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
