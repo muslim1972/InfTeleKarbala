@@ -1,9 +1,5 @@
-/**
- * دالة الطباعة الفورية المباشرة لكتاب تأييد الاستمرارية بالخدمة (A4)
- * تجهّز المستند في جذر ظل معزول داخل الصفحة وإطلاق نافذة حفظ/طباعة الـ PDF فورياً
- * دون فتح أي نوافذ وسيطة أو شاشات إعداد لموظف الطابعة.
- */
-
+import { printContinuityDocument } from './continuityPdf';
+export { printContinuityDocument };
 import { ITPC_HEADER_BASE64, ITPC_WATERMARK_BASE64 } from './continuityPrintAssets';
 
 export interface DirectPrintContinuityData {
@@ -108,74 +104,7 @@ export const getCcActionPhrase = (entityName: string): string => {
     return ' / للتفضل بالاطلاع مع التقدير .';
 };
 
-// Android may print the top document even when print() targets a subframe.
-// Keep the letter in the top document, isolated from application styles.
-export async function printContinuityDocument(html: string): Promise<boolean> {
-    const hostId = 'continuity-print-host';
-    if (document.getElementById(hostId)) throw new Error('طباعة كتاب تأييد قيد التنفيذ');
-    const host = document.createElement('section');
-    host.id = hostId;
-    host.setAttribute('aria-hidden', 'true');
-    const shadow = host.attachShadow({ mode: 'open' });
-    shadow.innerHTML = html;
-    const rules = document.createElement('style');
-    rules.textContent = `
-        #continuity-print-host {
-            all: initial; display: block; position: fixed; left: -10000px; top: 0;
-            width: 186mm; visibility: hidden; pointer-events: none;
-        }
-        @media print {
-            @page { size: A4 portrait; margin: 8mm 12mm; }
-            html, body {
-                display: block !important; position: static !important;
-                width: auto !important; height: auto !important; min-height: 0 !important;
-                padding: 0 !important; margin: 0 !important; overflow: visible !important;
-                background: white !important; transform: none !important;
-            }
-            body > :not(#continuity-print-host), body::before, body::after {
-                display: none !important;
-            }
-            body > #continuity-print-host {
-                display: block !important; position: static !important;
-                width: 100% !important; visibility: visible !important;
-            }
-        }
-    `;
-    const cleanUp = () => {
-        host.remove();
-        rules.remove();
-    };
-    try {
-        document.head.appendChild(rules);
-        document.body.appendChild(host);
-        const page = shadow.querySelector<HTMLElement>('.page-container');
-        if (!page) throw new Error('تعذر تجهيز مستند التأييد');
-        const images = Array.from(shadow.querySelectorAll('img'));
-        await Promise.all([document.fonts.ready, ...images.map(img => img.decode())]);
-        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-        if (!page.offsetWidth || !page.offsetHeight || !page.textContent?.trim()) {
-            throw new Error('صفحة التأييد فارغة، تعذرت الطباعة');
-        }
-        return await new Promise<boolean>((resolve, reject) => {
-            const finish = () => {
-                cleanUp();
-                resolve(true);
-            };
-            window.addEventListener('afterprint', finish, { once: true });
-            try {
-                window.print();
-            } catch (error) {
-                window.removeEventListener('afterprint', finish);
-                reject(error);
-            }
-        });
-    } catch (error) {
-        cleanUp();
-        throw error;
-    }
-}
-
-export const printContinuityLetterDirect = async (req: DirectPrintContinuityData): Promise<boolean> => {
+export const printContinuityLetterDirect = async (req: DirectPrintContinuityData, confirmReceipt = false): Promise<boolean> => {
         const employeeName = getTripartiteName(req.employee?.full_name) || 'الموظف';
         const honorific = getHonorific(req.employee?.gender, employeeName);
 
@@ -587,7 +516,7 @@ export const printContinuityLetterDirect = async (req: DirectPrintContinuityData
                                 <h3>وزارة الاتصالات</h3>
                                 <h4>الشركة العامة للاتصالات والمعلوماتية</h4>
                                 <h5>مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
-                                <p>القسم المالي والاداري</p>
+                                <p>القسم الإداري والمالي</p>
                                 <p>${purpose.division}</p>
                             </div>
                             <div class="header-center">
@@ -597,7 +526,7 @@ export const printContinuityLetterDirect = async (req: DirectPrintContinuityData
                                 <h3>Ministry of Communications</h3>
                                 <h4>Informatics & Telecommunications Public Company</h4>
                                 <h5>Karbala Telecom & Informatics Directorate</h5>
-                                <p>Financial & Administrative Department</p>
+                                <p>Administrative & Financial Department</p>
                                 <p>${purpose.englishDivision}</p>
                             </div>
                         </div>
@@ -661,5 +590,5 @@ export const printContinuityLetterDirect = async (req: DirectPrintContinuityData
             </div>
         `;
 
-        return printContinuityDocument(htmlContent);
+        return printContinuityDocument(htmlContent, confirmReceipt);
 };

@@ -571,7 +571,8 @@ export const AppNotifications = () => {
         }
 
         // تحسين: البحث في الطلبات المحملة مسبقاً لتجنب الاتصال بالشبكة وتسريع الفتح
-        const existingReq = supervisorRequests.find(req => req.id === meta.request_id);
+        const isDeputy = Boolean(meta.deputy_for);
+        const existingReq = !isDeputy && supervisorRequests.find(req => req.id === meta.request_id);
         if (existingReq) {
             setShowModal(false);
             setSelectedApprovalRequest(existingReq);
@@ -581,14 +582,13 @@ export const AppNotifications = () => {
 
         setSmartActionLoading(`pending-${notification.id}`);
         try {
-            const { data, error } = await supabase
-                .from('leave_requests')
-                .select('*')
-                .eq('id', meta.request_id)
-                .maybeSingle();
+            // يراجع الخادم صفة البديل الحالية ونطاق الطلب دون منح حق قراءة جدول الإجازات.
+            const { data, error } = isDeputy
+                ? await supabase.rpc('get_deputy_leave_requests', { p_request_id: meta.request_id }).maybeSingle()
+                : await supabase.from('leave_requests').select('*').eq('id', meta.request_id).maybeSingle();
             if (error) throw error;
             const isPending = data?.status === 'pending' || data?.cancellation_status === 'pending' || data?.cut_status === 'pending';
-                                            if (!data || !isPending) {
+            if (!data || !isPending || (isDeputy && data.supervisor_id !== meta.deputy_for)) {
                 toast.error('الطلب لم يعد قيد المراجعة');
                 handleMarkSystemNotificationRead(notification.id);
                 return;
@@ -596,6 +596,10 @@ export const AppNotifications = () => {
             // نفس شكل طلبات المشرف في القائمة (profiles عبر get_basic_profiles)
             const { data: profilesData } = await supabase
                 .rpc('get_basic_profiles', { p_user_ids: [data.user_id] });
+            if (isDeputy && !profilesData?.[0]?.full_name) {
+                toast.error('تعذر التحقق من اسم صاحب الطلب. أعد المحاولة.');
+                return;
+            }
             const shaped = {
                 ...data,
                 profiles: profilesData && profilesData.length > 0 ? profilesData[0] : null
@@ -842,17 +846,15 @@ export const AppNotifications = () => {
                 throw new Error('تعذر تحميل بيانات كتاب الاستمرارية للطباعة');
             }
 
-            // طباعة المستند مباشرة وحفظ كـ PDF فوراً بنقرة واحدة بدون أي واجهات وسيطة
-            const printed = await printContinuityLetterDirect(reqData);
+            const printed = await printContinuityLetterDirect(reqData, true);
             if (printed) {
                 // توثيق الطباعة رسمياً في قاعدة البيانات
-                await supabase.rpc('mark_continuity_printed', { p_request_id: requestId });
+                const receipt = await supabase.rpc('mark_continuity_printed', { p_request_id: requestId });
+                if (receipt.error || !receipt.data?.success) throw new Error(receipt.error?.message || receipt.data?.message || 'تعذر توثيق الطباعة');
                 // تعليم الإشعار كمقروء
                 await handleMarkSystemNotificationRead(notificationId);
-                toast.success('تم فتح أمر طباعة / حفظ الكتاب بنجاح');
+                toast.success(receipt.data.already_printed ? 'الكتاب موثّق مسبقاً' : 'تم توثيق الطباعة');
                 fetchSystemNotifications();
-            } else {
-                toast.error('تعذر تجهيز نافذة الطباعة');
             }
         } catch (err: any) {
             console.error('Error printing continuity letter:', err);
@@ -1232,6 +1234,7 @@ export const AppNotifications = () => {
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <h5 className="font-black text-sm text-slate-950 dark:text-white">
+                                                        {notification.metadata?.deputy_for && <span className="ml-2 text-xs text-indigo-600 dark:text-indigo-300">بصفة بديل</span>}
                                                         {notification.type === 'service_continuity_finance' ? 'طلب تأييد' : notification.title}
                                                     </h5>
                                                     <p className="text-xs text-slate-900 dark:text-slate-100 font-bold mt-1 whitespace-pre-wrap leading-relaxed">
@@ -1302,14 +1305,14 @@ export const AppNotifications = () => {
                                                     return (
                                                         <div className="flex gap-2 mt-1">
                                                             <button
-                                                                disabled={smartActionLoading === `pending-${notification.id}`}
+                                                                disabled={Boolean(smartActionLoading)}
                                                                 onClick={() => handleOpenPendingRequest(notification)}
                                                                 className="flex-1 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
                                                             >
                                                                 <CheckCircle size={14} />
                                                                 {smartActionLoading === `pending-${notification.id}` ? 'جارٍ الفتح...' : 'مراجعة الطلب'}
                                                             </button>
-                                                            {hideBtn}
+                                                            {!meta.deputy_for && hideBtn}
                                                         </div>
                                                     );
                                                 }
@@ -1317,14 +1320,14 @@ export const AppNotifications = () => {
                                                     return (
                                                         <div className="flex gap-2 mt-1">
                                                             <button
-                                                                disabled={smartActionLoading === `pending-${notification.id}`}
+                                                                disabled={Boolean(smartActionLoading)}
                                                                 onClick={() => handleOpenPendingRequest(notification)}
                                                                 className="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
                                                             >
                                                                 <CheckCircle size={14} />
                                                                 {smartActionLoading === `pending-${notification.id}` ? 'جارٍ الفتح...' : 'مراجعة/إجراء'}
                                                             </button>
-                                                            {hideBtn}
+                                                            {!meta.deputy_for && hideBtn}
                                                         </div>
                                                     );
                                                 }
@@ -1923,8 +1926,9 @@ export const AppNotifications = () => {
                                                                 className="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
                                                             >
                                                                 <Printer size={16} />
-                                                                {isLoadingThis ? 'جارٍ فتح أمر الطباعة / التصدير...' : 'طباعة الكتاب الرسمي (A4 / PDF)'}
+                                                                {isLoadingThis ? 'جارٍ تجهيز الكتاب...' : meta.printed_by_operator ? 'تمت الطباعة مسبقاً • فتح نسخة PDF' : 'طباعة الكتاب الرسمي (A4 / PDF)'}
                                                             </button>
+                                                            {meta.printed_by_operator && <button className="text-xs py-2 font-bold" onClick={() => handleMarkSystemNotificationRead(notification.id)}>قرأت الإشعار • نقل إلى السجل</button>}
                                                         </div>
                                                     );
                                                 }
@@ -2177,6 +2181,7 @@ export const AppNotifications = () => {
                     onClose={() => setSmartApprovalRequest(null)}
                     onProcessed={() => {
                         fetchSupervisorNotifications();
+                        fetchSystemNotifications();
                     }}
                 />
             )}

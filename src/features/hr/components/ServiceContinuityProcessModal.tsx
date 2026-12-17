@@ -564,7 +564,7 @@ export const ServiceContinuityProcessModal = ({
                                 <h3>وزارة الاتصالات</h3>
                                 <h4>الشركة العامة للاتصالات والمعلوماتية</h4>
                                 <h5>مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
-                                <p>القسم المالي والاداري</p>
+                                <p>القسم الإداري والمالي</p>
                                 <p>${purpose.division}</p>
                             </div>
                             <div class="header-center">
@@ -574,7 +574,7 @@ export const ServiceContinuityProcessModal = ({
                                 <h3>Ministry of Communications</h3>
                                 <h4>Informatics & Telecommunications Public Company</h4>
                                 <h5>Karbala Telecom & Informatics Directorate</h5>
-                                <p>Financial & Administrative Department</p>
+                                <p>Administrative & Financial Department</p>
                                 <p>${purpose.englishDivision}</p>
                             </div>
                         </div>
@@ -1079,7 +1079,7 @@ export const ServiceContinuityProcessModal = ({
                                     <h4 className="font-extrabold text-[12px] text-slate-950">وزارة الاتصالات</h4>
                                     <h5 className="font-bold text-[11px] text-slate-800">الشركة العامة للاتصالات والمعلوماتية</h5>
                                     <h5 className="font-extrabold text-[11px] text-slate-950">مديرية اتصالات ومعلوماتية كربلاء المقدسة</h5>
-                                    <p className="text-[10px] font-bold text-slate-700">القسم المالي والاداري</p>
+                                    <p className="text-[10px] font-bold text-slate-700">القسم الإداري والمالي</p>
                                     <p className="text-[10px] font-bold text-slate-700">{purpose.division}</p>
                                 </div>
                                 <div className="flex justify-center items-center py-1">
@@ -1093,7 +1093,7 @@ export const ServiceContinuityProcessModal = ({
                                     <h4 className="font-bold text-[11px] text-slate-950">Ministry of Communications</h4>
                                     <h5 className="font-semibold text-slate-800 whitespace-nowrap text-[9.5px]">Informatics & Telecommunications Public Company</h5>
                                     <h5 className="font-bold text-slate-950">Karbala Telecom & Informatics Directorate</h5>
-                                    <p className="font-medium text-slate-700">Financial & Administrative Department</p>
+                                    <p className="font-medium text-slate-700">Administrative & Financial Department</p>
                                     <p className="font-medium text-slate-700">{purpose.englishDivision}</p>
                                 </div>
                             </div>

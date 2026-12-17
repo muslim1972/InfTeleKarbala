@@ -137,7 +137,12 @@ async function notifySupervisorsOfPendingRequestPunch(
   requests: LeaveRequestLite[]
 ) {
   try {
-    const supervisorIds = await collectSupervisorIds(employeeId);
+    const [admins, {managerId, deputyManagerId}] = await Promise.all([
+      collectSupervisorIds(employeeId),
+      import('./morningNotificationDispatcher').then(m => m.resolveHierarchySupervisors(employeeId))
+    ]);
+    const supervisorIds = Array.from(new Set([...admins, managerId, deputyManagerId]
+      .filter((id): id is string => !!id && id !== employeeId)));
     if (supervisorIds.length === 0) return;
 
     const title = '🕓 بصمة موظف لديه طلب قيد المراجعة';
@@ -155,6 +160,8 @@ async function notifySupervisorsOfPendingRequestPunch(
           is_read: false,
           metadata: {
             type: 'pending_request_punch',
+            ...(supId === deputyManagerId && managerId && managerId !== supId
+              ? { deputy_for: managerId, is_deputy_copy: true } : {}),
             request_id: req.id,
             employee_id: employeeId,
             employee_name: employeeName,

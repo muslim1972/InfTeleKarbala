@@ -454,6 +454,8 @@
       "db": [
         "reporting_path",
         "core_resolve_approval_chain",
+        "get_deputy_leave_requests",
+        "notify_leave_deputy",
         "core_dispatch_request_notifications",
         "core_settle_request_approval",
         "core_enforce_governorate_notification_isolation",

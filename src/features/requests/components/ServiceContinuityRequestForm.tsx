@@ -505,7 +505,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
                 <div>التاريخ: {new Date().toLocaleDateString('ar-EG')}</div>
               </div>
 
-              {marriage && <div className="text-xs font-bold">{purpose.division}</div>}
+              <div className="text-xs font-bold">القسم الإداري والمالي<br />{purpose.division}</div>
               {/* Destination */}
               <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 pt-1">
                 إلى / {destinationEntity.trim() || 'الجهة المعنية'}

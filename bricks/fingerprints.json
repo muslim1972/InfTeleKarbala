@@ -1,5 +1,5 @@
 {
- "created": "2026-12-17T17:27:08.787Z",
+ "created": "2026-12-17T18:55:42.411Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "db47e649aaba42f97d7858202c3357885b5660eb987f74e4b94f06580023f6b4"
+   "sha": "861d3d3293b44d547c3d8e43fc676b89089df37eb4d32e5cb614e7d97fdaf6be"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -452,7 +452,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "b46a7382aaf200b14daf84bf6728b919a4306be1547eeb0d6a415ff533b2c3e8"
+   "sha": "997ff2c92689c93957df24da59dd1fe2f042479400b4dd8416958c348c8e2cb9"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -868,7 +868,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "715289b12102bab77d000d956f96ad7ccc1f2b4de22e2a031f1c2351e9ca5fc9"
+   "sha": "269165c823dec7de415b7324652f9828afe97bcccaaec7294b9d158e5dfe4c5c"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -1136,15 +1136,19 @@
   },
   "src/features/hr/components/PublicContinuityVerifyPage.tsx": {
    "brick": "FE-HR-01",
-   "sha": "d19b766f0ea448be1ccb5da131392b8779eb2f8886f077093da14ebc481ee158"
+   "sha": "d1ea808dba92b4caf31e09faf3acdb364cdb6ba336c42c9def1c3a29e3d3f6ec"
   },
   "src/features/hr/components/ServiceContinuityProcessModal.tsx": {
    "brick": "FE-HR-01",
-   "sha": "7f6bc2d823f7d0ecfc69719c8056ce52f21761585d5ba7dc8580c1cc4fbf571f"
+   "sha": "82335c77296a574f3b263862059033ae32dbc3601555b0878cf2b0bdf98d79e0"
   },
   "src/features/hr/types.ts": {
    "brick": "FE-HR-01",
    "sha": "4e1ebda5a914ef7cb0e17a05f9e3fb1686c97fbec5719f6fc98b54c77e09128e"
+  },
+  "src/features/hr/utils/continuityPdf.ts": {
+   "brick": "FE-HR-01",
+   "sha": "36c02965291889eb0569352ae029b4759787f2ef169a697aabeffbb431963427"
   },
   "src/features/hr/utils/continuityPrintAssets.ts": {
    "brick": "FE-HR-01",
@@ -1156,7 +1160,7 @@
   },
   "src/features/hr/utils/printContinuityDirect.ts": {
    "brick": "FE-HR-01",
-   "sha": "cbacb2976d5151d198f42c067510260a3a01c86f1d74151ce8a132effb6960ef"
+   "sha": "254a95eb46cdf707fd659cc683dde0edff0e5477e54b821d4e1a7ee135a50faa"
   },
   "src/features/kiosk/KioskAdminPanel.tsx": {
    "brick": "FE-ATT-02",
@@ -1276,7 +1280,7 @@
   },
   "src/features/requests/components/ServiceContinuityRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "41cdfcd45e9845c9cad6d6780b7085658c5c5e8e7c5f41687da37cfdbdcde05a"
+   "sha": "5f6870f734400f36e016018519cf239d3d0938cfd213baf8ee40ed3a3ffd5a56"
   },
   "src/features/requests/components/SubstituteSelector.tsx": {
    "brick": "FE-LEV-01",
@@ -2293,6 +2297,14 @@
   "supabase/migrations/20261217235500_d233_status_history_letters.sql": {
    "brick": "BE-MIG-01",
    "sha": "d7577b6d523aedd67383b31fd2b00d9ff32fa0c141dd5a4ef947a04d331de509"
+  },
+  "supabase/migrations/20261218000100_d234_printer_receipts.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "3a8e830e6721c7b568c58f767f50578fe50dfdf39dbca749b57ae12075dd6399"
+  },
+  "supabase/migrations/20261218000200_d234_hr_deputy.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "f65223ad5380794a1bf7ea9ff019fd9d829f75f4257f1e9628c1ea1032251521"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
