@@ -1,5 +1,5 @@
 {
- "created": "2026-12-17T19:48:34.436Z",
+ "created": "2026-12-17T21:46:26.289Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -728,7 +728,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a102ac74717f5b0393fd295da425fe734670a0d0b64834d2d0ef9188ae830afa"
+   "sha": "3e95eef93f0a28a71f08cef05b8ccd6134f6dcd1afce5e9069c6d8701c4ff4ce"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -800,7 +800,7 @@
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "0fa4b5c25e6d0fde9f4c9997969334a072cebe9f9120df031bd843840ce4faf8"
+   "sha": "3834d20ce51b33cd0ffcff0fd2460451b632addc23ce3cac9fb8a38c04424824"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -964,7 +964,7 @@
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1e48c984d953749ff6f2be8a821a17dc87a63308369e9185ef3c03d2bdf9b1b0"
+   "sha": "7ae2e8758c1079df06d430a7b72d395c0a4069ac8facab905fe41fb6f5977153"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1296,7 +1296,7 @@
   },
   "src/features/requests/components/TimeOffRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "4281e132df67d805f1c0b1b0ae165a2eaa96a1455c8262c4f634910f55038e6e"
+   "sha": "bbcdf9418f6cec6195ca6ce9ed1309ac9643c762388c9ea4c11f0a60e1446d15"
   },
   "src/features/requests/components/requestTypes.ts": {
    "brick": "FE-LEV-01",

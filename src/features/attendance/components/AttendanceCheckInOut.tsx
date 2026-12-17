@@ -937,7 +937,7 @@ export default function AttendanceCheckInOut({
         for (const l of applicableTimeLeaves) {
             conflictItem = l;
             const outMatch = l.reason?.match(/ساعة الخروج:\s*(\d{2}:\d{2})/);
-            const returnMatch = l.reason?.match(/ساعة العودة:\s*(\d{2}:\d{2})/);
+            const returnMatch = l.reason?.match(/(?:ساعة العودة|نهاية الدوام):\s*(\d{2}:\d{2})/);
             
             if (outMatch) {
                 const [h, m] = outMatch[1].split(':').map(Number);

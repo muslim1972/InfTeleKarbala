@@ -258,6 +258,8 @@ export function getTimesheetDayStatus(params: {
   }
 
   const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
+  const isPastDay = currentDateObj.toDateString() !== new Date().toDateString() && currentDateObj < new Date();
+  const isToday = currentDateObj.toDateString() === new Date().toDateString();
 
   const isMandatoryFlag = Boolean(
     dayLeave?.is_mandatory ||
@@ -328,6 +330,13 @@ export function getTimesheetDayStatus(params: {
       return {
         text: isRest ? 'دوام في استراحة' : 'دوام في عطلة',
         badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-300 font-bold',
+        style: 'color: #047857; font-weight: bold;'
+      };
+    }
+    if (rec._isEmpty && isToday && audit?.prevNightAttendanceProven) {
+      return {
+        text: 'دوام متصل مع الخفر',
+        badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold',
         style: 'color: #047857; font-weight: bold;'
       };
     }
@@ -420,9 +429,6 @@ export function getTimesheetDayStatus(params: {
   }
 
   // 5. يوم عمل اعتيادي (صباحي / خاص / باقي الحالات)
-  const isPastDay = currentDateObj.toDateString() !== new Date().toDateString() && currentDateObj < new Date();
-  const isToday = currentDateObj.toDateString() === new Date().toDateString();
-
   if (!rec.check_in || rec._isEmpty) {
     if (isPastDay) {
       return {
@@ -432,6 +438,13 @@ export function getTimesheetDayStatus(params: {
       };
     }
     if (isToday) {
+      if (audit?.prevNightAttendanceProven) {
+        return {
+          text: shiftInfo?.isRoster && shiftInfo?.isMorning ? 'دوام صباحي متصل مع الخفر' : 'دوام متصل مع الخفر',
+          badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold',
+          style: 'color: #047857; font-weight: bold;'
+        };
+      }
       return {
         text: 'لم يحضر بعد',
         badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 font-medium',
@@ -626,6 +639,9 @@ export function getTimesheetSmartNotes(params: {
 
   // 3. يوم استراحة مسبوق بخفر (مثل السبت 5/12): تسليم الخفر 08:00..10:00 -> ملاحظات فارغة (--)!
   if (isRestOrHoliday && shiftInfo?.isRoster && audit?.isRosterAudit) {
+    if (rec._isEmpty && isToday && audit.prevNightAttendanceProven) {
+      return 'دوام مستمر ومتصل بخفر الأمس (ينتهي 08:00 صباحاً)';
+    }
     if (audit.handoverEarlyMins > 0) {
       notes.push(`⚠️ خروج مبكر من شفت الخفر (${formatMinsAr(audit.handoverEarlyMins)})`);
     } else if (audit.isVirtualHandoverOut) {
@@ -637,6 +653,14 @@ export function getTimesheetSmartNotes(params: {
     }
     // في حالة handoverValid بلا أخطاء -> notes تبقى فارغة فتعود '--' تماماً!
     return notes.length ? Array.from(new Set(notes)).join(' | ') : '--';
+  }
+
+  // 3.5 يوم عمل جارٍ (اليوم) بدون بصمة بعد لكنه متصل بخفر الأمس المثبت
+  if (rec._isEmpty && isToday && audit?.prevNightAttendanceProven) {
+    if (shiftInfo?.isRoster && shiftInfo?.isMorning) {
+      return 'دوام مستمر — شفت صباحي متصل مع الخفر';
+    }
+    return 'دوام مستمر ومتصل بخفر الأمس';
   }
 
   // 4. الدوام في يوم عطلة أو إجازة للصباحي (توثيقي فقط بلا خروج افتراضي)

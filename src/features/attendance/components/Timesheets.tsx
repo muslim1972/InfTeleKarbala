@@ -1725,11 +1725,13 @@ export default function Timesheets() {
                                   emptyStatusText = `${getDutyLabel(dayDutyEmpty)}${dayDutyEmpty.destination ? ` — ${dayDutyEmpty.destination}` : ''}`;
                                   emptyStatusColor = 'text-indigo-700 font-bold dark:text-indigo-400';
                               } else if (dayType === 'استراحة') {
-                                  emptyStatusText = 'يوم استراحة';
-                                  emptyStatusColor = 'text-slate-400';
+                                  emptyStatusText = (isToday && rec._audit?.prevNightAttendanceProven) ? 'دوام مستمر ومتصل بالخفر' : 'يوم استراحة';
+                                  emptyStatusColor = (isToday && rec._audit?.prevNightAttendanceProven) ? 'text-emerald-600 font-bold dark:text-emerald-400' : 'text-slate-400';
+
                               } else if (dayType.startsWith('عطلة')) {
-                                  emptyStatusText = dayType;
-                                  emptyStatusColor = 'text-amber-600 font-bold';
+                                  emptyStatusText = (isToday && rec._audit?.prevNightAttendanceProven) ? `${dayType} — دوام مستمر ومتصل بالخفر` : dayType;
+                                  emptyStatusColor = (isToday && rec._audit?.prevNightAttendanceProven) ? 'text-emerald-600 font-bold dark:text-emerald-400' : 'text-amber-600 font-bold';
+
                               } else if (isPast) {
                                   if (dayDutyEmpty) {
                                       emptyStatusText = `غياب (لم يتم تسجيل بصمة بداية الدوام) — ${getDutyLabel(dayDutyEmpty)}`;
@@ -1753,7 +1755,10 @@ export default function Timesheets() {
                                   emptyStatusColor = 'text-rose-600 font-bold dark:text-rose-400';
                               } else if (isToday) {
                                   const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
-                                  if (shiftInfo.isRoster && shiftInfo.label.includes('مسائي') && shiftInfo.label.includes('خفر')) {
+                                  if (rec._audit?.prevNightAttendanceProven) {
+                                      emptyStatusText = shiftInfo.isRoster && shiftInfo.isMorning ? 'دوام صباحي متصل مع الخفر' : 'دوام متصل مع الخفر';
+                                      emptyStatusColor = 'text-emerald-600 font-bold dark:text-emerald-400';
+                                  } else if (shiftInfo.isRoster && shiftInfo.label.includes('مسائي') && shiftInfo.label.includes('خفر')) {
                                       if (nowMinutes >= 20 * 60) {
                                           emptyStatusText = 'غياب الشفت المسائي (لم يُبصم) — شفت الخفر جارٍ';
                                           emptyStatusColor = 'text-rose-600 font-semibold dark:text-rose-400';

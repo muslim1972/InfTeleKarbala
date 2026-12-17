@@ -726,7 +726,10 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
       const shiftNote = isRosterSchedule && selectedBlock
         ? ` | مناوبة: ${selectedBlock.label}`
         : '';
-      const finalReason = `(نوع الزمنية: ${subtypeLabel}${shiftNote} | التاريخ: ${requestDate} | ساعة الخروج: ${effectiveLeaveTime} | ساعة العودة: ${effectiveReturnTime} | المدة: ${durationMinutes} دقيقة${existingMinutes > 0 ? ` | مدد زمنية سابقة لنفس الشفت: ${existingMinutes} دقيقة` : ''}${willConvert ? ' — تم التحويل لإجازة اعتيادية لتجاوز مجموع المدد ساعتين' : ''})`;
+      const returnPart = subtype === 'shift_end'
+        ? `نهاية الدوام: ${effectiveReturnTime} (بدون عودة)`
+        : `ساعة العودة: ${effectiveReturnTime}`;
+      const finalReason = `(نوع الزمنية: ${subtypeLabel}${shiftNote} | التاريخ: ${requestDate} | ساعة الخروج: ${effectiveLeaveTime} | ${returnPart} | المدة: ${durationMinutes} دقيقة${existingMinutes > 0 ? ` | مدد زمنية سابقة لنفس الشفت: ${existingMinutes} دقيقة` : ''}${willConvert ? ' — تم التحويل لإجازة اعتيادية لتجاوز مجموع المدد ساعتين' : ''})`;
 
       let rpcResult: any;
       if (willConvert) {
@@ -1166,11 +1169,11 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
             )}
           </div>
 
-          {/* ── ساعة العودة ─────────────────────────────────────────────────── */}
+          {/* ── ساعة العودة / نهاية الدوام ──────────────────────────────────── */}
           <div>
             <label className={`block text-sm font-bold mb-2 ${requestDate ? 'text-gray-700 dark:text-gray-300' : 'text-gray-400 dark:text-gray-500'}`}>
               <Clock size={14} className="inline ml-1" />
-              ساعة العودة
+              {subtype === 'shift_end' ? 'نهاية الدوام (بدون عودة)' : 'ساعة العودة'}
             </label>
             {subtypeConfig.showReturnTime ? (
               <>
@@ -1190,8 +1193,8 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
                 <span className="font-mono font-bold text-gray-800 dark:text-gray-200">{effectiveReturnTime}</span>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
                   {!isRosterSchedule && !isSpecialSchedule && shiftEnd === dutyWindows.fixedMorningEnd
-                    ? `نهاية الإجازة (بداية سماحية الانصراف ${dutyWindows.fixedMorningGraceEnd})`
-                    : `نهاية الشفت (${shiftEnd})`}
+                    ? `إلى نهاية الدوام — بدون عودة (${dutyWindows.fixedMorningGraceEnd})`
+                    : `إلى نهاية الدوام (${shiftEnd}) — لا يحتاج عودة`}
                 </span>
               </div>
             )}
@@ -1341,8 +1344,10 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
                 <span className="font-bold dir-ltr">{effectiveLeaveTime}</span>
               </div>
               <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                <span>ساعة العودة</span>
-                <span className="font-bold dir-ltr">{effectiveReturnTime}</span>
+                <span>{subtype === 'shift_end' ? 'نهاية الدوام' : 'ساعة العودة'}</span>
+                <span className="font-bold dir-ltr">
+                  {subtype === 'shift_end' ? `${effectiveReturnTime} (بدون عودة)` : effectiveReturnTime}
+                </span>
               </div>
               <div className="flex justify-between text-gray-600 dark:text-gray-300">
                 <span>المدة</span>
