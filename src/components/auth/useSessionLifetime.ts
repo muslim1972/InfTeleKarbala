@@ -8,6 +8,9 @@ function isStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false;
   return (
     window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    window.matchMedia?.('(display-mode: minimal-ui)').matches === true ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches === true ||
+    window.matchMedia?.('(display-mode: window-controls-overlay)').matches === true ||
     (window.navigator as { standalone?: boolean }).standalone === true
   );
 }

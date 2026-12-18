@@ -55,7 +55,7 @@ export async function installTrustedSession(access: string) {
 async function rotateCookie(): Promise<TrustedMfaSessionResult | null> {
   try {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3500);
+    const timer = window.setTimeout(() => controller.abort(), 8000);
     const res = await fetch(MFA_SESSION_ENDPOINT, {
       method: 'POST',
       credentials: 'include',

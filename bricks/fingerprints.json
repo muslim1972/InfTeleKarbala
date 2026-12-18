@@ -1,5 +1,5 @@
 {
- "created": "2026-12-18T06:08:36.935Z",
+ "created": "2026-12-18T07:08:20.167Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -356,7 +356,7 @@
   },
   "src/components/auth/useSessionLifetime.ts": {
    "brick": "FE-CORE-02",
-   "sha": "f40b8530beddff8f9615ae1f3331ef03ceecc46c472092b74de946a3cca21353"
+   "sha": "c6830748baf9f9a355cbb9998a1d830c9d63462cf044691bde18b0e0f01f844b"
   },
   "src/components/call/CallOverlay.tsx": {
    "brick": "FE-COM-01",
@@ -1592,7 +1592,7 @@
   },
   "src/utils/mfaTrustedSession.ts": {
    "brick": "FE-CORE-02",
-   "sha": "7d14dee50718d65b5cc05c174825be0c1e43396a2776a612d1261d78fe1b9577"
+   "sha": "896936265be9466e0c400d18c7915c0ab2ef1d034b249e9c7bfe98326e17c13b"
   },
   "src/utils/networkErrorClassifier.ts": {
    "brick": "FE-CORE-02",
