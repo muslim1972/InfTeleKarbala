@@ -147,6 +147,13 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   const endIso = new Date(`${dateStr}T23:59:59.999+03:00`).toISOString();
   const prevStartIso = new Date(`${prevDateStr}T00:00:00.000+03:00`).toISOString();
   const prevEndIso = new Date(`${prevDateStr}T23:59:59.999+03:00`).toISOString();
+  const nextDateObj = new Date(`${dateStr}T12:00:00+03:00`);
+  nextDateObj.setUTCDate(nextDateObj.getUTCDate() + 1);
+  const nextDateStr = `${nextDateObj.getUTCFullYear()}-${String(nextDateObj.getUTCMonth() + 1).padStart(2, '0')}-${String(nextDateObj.getUTCDate()).padStart(2, '0')}`;
+  const nextStartIso = new Date(`${nextDateStr}T00:00:00.000+03:00`).toISOString();
+  const nextEndIso = new Date(`${nextDateStr}T12:00:00.000+03:00`).toISOString();
+  const todayBaghdadEarly = baghdadDateStr();
+  const isPastDateEarly = dateStr < todayBaghdadEarly;
 
   // 1. Fetch active profiles for governorate (شمول الموظفين والمشرفين مع استبعاد حساب خدمة الكيوسك فقط)
   let profilesQuery = supabase
@@ -162,6 +169,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     profilesRes,
     recordsRes,
     prevRecordsRes,
+    nextRecordsRes,
     leavesRes,
     departmentsRes,
     workSchedulesRes,
@@ -183,6 +191,13 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       .select('employee_id, check_in, check_out, raw_punches')
       .gte('created_at', prevStartIso)
       .lte('created_at', prevEndIso),
+    isPastDateEarly
+      ? supabase
+          .from('attendance_records')
+          .select('employee_id, check_in, check_out, raw_punches')
+          .gte('created_at', nextStartIso)
+          .lte('created_at', nextEndIso)
+      : Promise.resolve({ data: [] as any[] }),
     supabase
       .from('leave_requests')
       .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status')
@@ -234,6 +249,11 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   const prevRecordsMap = new Map<string, any>();
   (prevRecordsRes.data || []).forEach((r: any) => {
     prevRecordsMap.set(r.employee_id, r);
+  });
+
+  const nextRecordsMap = new Map<string, any>();
+  (nextRecordsRes.data || []).forEach((r: any) => {
+    nextRecordsMap.set(r.employee_id, r);
   });
 
   const schedulesWithToday = (workSchedulesRes.data || []).map((ws: any) => {
@@ -709,9 +729,18 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       // خفر الأمس متصل بصباحي اليوم (حالة م. مسلم): دوام مستمر حتى 14:30 دون حاجة لبصمة 08:00
       totalPresent++;
       activeNow++;
+      workedMinutes = currentTotalMins;
       liveStatus = 'working';
       liveStatusLabel = 'على رأس العمل (متصل بالخفر)';
       dynamicNotes = `دوام مستمر — متصل بخفر الأمس (حتى ${dutyWindows.rosterMorningEnd})`;
+    } else if (!rec && prevNightProven && isTodayDate && currentTotalMins <= dutyWindows.nightEndMinutes + 30) {
+      // D240: خفر الأمس ممتد صباح اليوم (00:00→08:00) لموظف لديه مسائي/خفر لاحقاً اليوم ولم يخرج بعد من خفر الأمس
+      totalPresent++;
+      activeNow++;
+      workedMinutes = currentTotalMins;
+      liveStatus = 'working';
+      liveStatusLabel = 'متواجد (خفر ممتد)';
+      dynamicNotes = `استكمال خفر الأمس (حتى ${dutyWindows.nightEnd})`;
     } else if (rec) {
       totalPresent++;
 
@@ -788,30 +817,60 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         activeNow++;
         dynamicNotes = noteParts.length > 0 ? noteParts.join(' | ') : 'في إجازة زمنية';
       } else {
-        const isPastShiftEnd = isPastDate
-          ? true
-          : (emp.shiftLabel === 'مسائي')
-            ? (currentTotalMins >= cutoffMin)
-            : isOvernightShift
-              ? false
-              : (currentTotalMins >= cutoffMin);
+        // D240: شفت الخفر الليلي (isOvernightShift) يمتد إلى 08:00 صباح اليوم التالي؛
+        // لا يُعد «معلقاً» إذا كان ما زال ضمن فترة الخفر الممتد أو أُثبت بجسر منتصف الليل أو بصمة اليوم التالي!
+        const overnightStillRunning = Boolean(
+          isOvernightShift &&
+          isPastDate &&
+          nextDateStr === todayBaghdadStr &&
+          currentTotalMins <= dutyWindows.nightEndMinutes + 30
+        );
+        const nextRec = nextRecordsMap.get(emp.id);
+        const hasNextDayMorningEvidence = Boolean(
+          nextRec && (nextRec.check_in || nextRec.check_out || (Array.isArray(nextRec.raw_punches) && nextRec.raw_punches.length > 0))
+        );
+        const hasMidnightBridgeToday = todayRealPunches.some(p => p.mins >= 23 * 60 + 30);
 
-        if (isPastShiftEnd) {
-          liveStatus = 'missing_checkout';
-          liveStatusLabel = 'معلق (لم يسجل انصراف)';
-          missingCheckout++;
-          noteParts.push('انتهت ساعات الدوام الرسمي دون تسجيل بصمة انصراف');
-          dynamicNotes = noteParts.join(' | ');
-        } else if (computedLateMins > 0) {
-          liveStatus = 'late';
-          liveStatusLabel = 'متأخر (على رأس العمل)';
-          activeNow++;
-          dynamicNotes = noteParts.join(' | ');
-        } else {
+        if (overnightStillRunning) {
           liveStatus = 'working';
-          liveStatusLabel = 'على رأس العمل الآن';
+          liveStatusLabel = 'على رأس العمل (خفر ممتد)';
           activeNow++;
-          dynamicNotes = noteParts.length > 0 ? noteParts.join(' | ') : 'منتظم';
+          dynamicNotes = noteParts.length > 0
+            ? `${noteParts.join(' | ')} | خفر ممتد حتى ${dutyWindows.nightEnd}`
+            : `خفر ممتد (ينتهي ${dutyWindows.nightEnd} صباحاً)`;
+        } else if (isOvernightShift && isPastDate && (hasMidnightBridgeToday || hasNextDayMorningEvidence)) {
+          liveStatus = 'checked_out';
+          liveStatusLabel = 'دوام مكتمل (خفر ممتد)';
+          completedDuty++;
+          dynamicNotes = noteParts.length > 0
+            ? `${noteParts.join(' | ')} | خفر ممتد مكتمل`
+            : 'دوام مكتمل (خفر ممتد)';
+        } else {
+          const isPastShiftEnd = isPastDate
+            ? true
+            : (emp.shiftLabel === 'مسائي')
+              ? (currentTotalMins >= cutoffMin)
+              : isOvernightShift
+                ? false
+                : (currentTotalMins >= cutoffMin);
+
+          if (isPastShiftEnd) {
+            liveStatus = 'missing_checkout';
+            liveStatusLabel = 'معلق (لم يسجل انصراف)';
+            missingCheckout++;
+            noteParts.push('انتهت ساعات الدوام الرسمي دون تسجيل بصمة انصراف');
+            dynamicNotes = noteParts.join(' | ');
+          } else if (computedLateMins > 0) {
+            liveStatus = 'late';
+            liveStatusLabel = 'متأخر (على رأس العمل)';
+            activeNow++;
+            dynamicNotes = noteParts.join(' | ');
+          } else {
+            liveStatus = 'working';
+            liveStatusLabel = 'على رأس العمل الآن';
+            activeNow++;
+            dynamicNotes = noteParts.length > 0 ? noteParts.join(' | ') : 'منتظم';
+          }
         }
       }
     } else if (leave) {

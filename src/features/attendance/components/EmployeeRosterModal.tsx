@@ -11,6 +11,7 @@ import { compensatoryService, type CompensatoryDayRecord } from '../services/com
 import {
   extractGeneralShiftTemplates,
   computeRosterDayTimeRange,
+  parseTimeToMinutes,
   DEFAULT_GENERAL_SHIFT_TEMPLATES,
   type GeneralShiftTemplates
 } from '../utils/shiftScheduleUtils';
@@ -272,6 +273,36 @@ export default function EmployeeRosterModal({
     return 'استراحة';
   };
 
+  // D240: حساب مجموع ساعات المناوبة الأسبوعي للشفتات المؤشرة فقط (لا يشمل الاستراحة ولا التعويضيات)
+  const weeklyRosterTotalMinutes = days.reduce((totalMins, d) => {
+    if (!d || d.is_rest_day) return totalMins;
+    let dayMins = 0;
+    if (d.is_morning) {
+      const mStart = parseTimeToMinutes(templates.rosterMorningStart, 8 * 60 + 30);
+      const mEnd = parseTimeToMinutes(templates.rosterMorningEnd, 14 * 60 + 30);
+      dayMins += Math.max(0, mEnd - mStart);
+    }
+    if (d.is_evening) {
+      const eStart = parseTimeToMinutes(templates.eveningStart, 14 * 60 + 30);
+      const eEnd = parseTimeToMinutes(templates.eveningEnd, 20 * 60);
+      dayMins += Math.max(0, eEnd - eStart);
+    }
+    if (d.is_night) {
+      const nStart = parseTimeToMinutes(templates.nightStart, 20 * 60);
+      const nEnd = parseTimeToMinutes(templates.nightEnd, 8 * 60);
+      dayMins += Math.max(0, (24 * 60 - nStart) + nEnd);
+    }
+    return totalMins + dayMins;
+  }, 0);
+
+  const weeklyHoursFormatted = (() => {
+    const h = Math.floor(weeklyRosterTotalMinutes / 60);
+    const m = weeklyRosterTotalMinutes % 60;
+    if (m === 0) return `${h} ساعة`;
+    if (m === 30) return `${h}.5 ساعة`;
+    return `${h} ساعة و ${m} دقيقة`;
+  })();
+
   const handleApplyPresetWeeks = (weeks: number) => {
     const baseDate = validFrom ? parseLocalYMD(validFrom) : new Date();
     const start = getSundayOfWeek(baseDate);
@@ -530,7 +561,23 @@ export default function EmployeeRosterModal({
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-48 space-y-5 custom-scrollbar">
-          
+
+          {/* D240: مجموع ساعات المناوبة الأسبوعي (للشفتات فقط دون التعويضيات) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/50">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-indigo-950 dark:text-indigo-200">
+                مجموع ساعات المناوبة الأسبوعي =
+              </span>
+              <span className="text-sm sm:text-base font-black text-indigo-700 dark:text-indigo-300 font-mono">
+                {weeklyHoursFormatted}
+              </span>
+            </div>
+            <span className="text-[11px] font-medium text-indigo-700/80 dark:text-indigo-300/80">
+              يُحسب من الشفتات المؤشَّرة فقط (لا يشمل الاستراحة أو التعويضيات)
+            </span>
+          </div>
+
           {/* Section 1: Validity Period */}
           <div className="bg-purple-50/50 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40 rounded-2xl p-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">

@@ -1,5 +1,5 @@
 {
- "created": "2026-12-18T22:09:18.910Z",
+ "created": "2026-12-18T22:45:52.879Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -768,7 +768,7 @@
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "be747050bc22d83ba264ce3032069d2da0d54015faed3789cd1ca86e5e954bb0"
+   "sha": "b7b41d54ff7a06bd0990c03b42a85daced4cdcce81460b0bb05a4360c90a82f2"
   },
   "src/features/attendance/components/FaceEnrollment.tsx": {
    "brick": "FE-ATT-01",
@@ -1456,7 +1456,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "c39eafb6f26c2c1f19bdf34d62efd44eb1902db7cee0e5e4a4df91e594da3e34"
+   "sha": "3f172bc9504fd7dd0c0ddef28863e516dfe9f773d77b24f6b8d1f65da2527954"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",
