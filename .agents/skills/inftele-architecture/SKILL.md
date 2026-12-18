@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.110"
-  last_updated: "2026-12-18"
+  version: "0.8.111"
+  last_updated: "2026-12-19"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4843,3 +4843,10 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   2. `timesheetPunchProjector.ts` و`timesheetStatusHelper.ts` و`attendanceCalc.ts`: إضافة `handoverOutIso` و`awaitingTodayShift` و`todayShiftStartLabel`، وتسكين إغلاق خفر الأمس في خانة الخروج (`check_out`) بحالة «أنهى خفر الأمس» وصافي ساعات النصف الثاني من خفر الأمس فقط (لا يعدّ طوال النهار)، وحسم الغياب بعد انتهاء النافذة (`أنهى خفر الأمس | ⚠️ غياب عن شفت الخفر`)، وتقييد فحص `nowBaghdad` بـ `isToday` للأيام الجارية فقط، ورفع `effectiveWorkedMins` و`isRosterAudit` قبل فحص `check_in` في `attendanceCalc.ts`.
   3. `attendanceHelpers.ts` و`LiveAttendanceBoard.tsx`: جلب جدول وسجلات الأمس دفعة واحدة داخل `Promise.all` (بلا N+1)، وإضافة عمود **`خ.خ.أمس`** (خروج خفر الأمس) قبل **`الحضور`** و**`الانصراف`** في الجدول والطباعة A4 والبطاقات، مع عرض حالة «بانتظار بدء المناوبة» بعد إغلاق خفر الأمس وقبل بدء خفر اليوم، وحالة «على رأس العمل (متصل بالخفر)» لخفر الأمس المتصل بصباحي اليوم.
 - **التحقق الحتمي:** اجتياز 8/8 اختبارات طبقية تراكمية في `_archive/tests/test-roster-layers.ts` (الصباحي الثابت + استراحة بعد خفر + صباحي متصل بعد خفر + خفر بعد خفر في 4 سيناريوهات + خروج مبكر من خفر الأمس)، و`tsc` صفر أخطاء، وOPS-03 (`393/393`, `584` بصمة)، وOPS-04 (`39/39`)، وOPS-05 (`5 PASS / 0 CRITICAL`).
+
+### 2026-12-19 — D239 شمول خفر الأمس الممتد في الموقف الحي لأيام العطل وإظهار عدّاد «بانتظار الشفت» التفاعلي
+- **التشخيص:** في أيام العطل (الجمعة والسبت) بعد منتصف الليل، كانت لوحة الموقف الحي (`LiveAttendanceBoard.tsx` + `attendanceHelpers.ts`) تُخفي عدّاد `upcomingShiftCount` («بانتظار بدء المناوبة») من الشريط العلوي مما يظهر معادلة ناقصة أمام المشرف (`2 من 18` مع `غياب = 0` و`بعذر = 0`)، كما كانت تسقط المناوبين الذين يستكملون خفر الأمس (`00:00→08:00`) إذا كان اليوم التالي استراحة في عطلة نهاية الأسبوع.
+- **التنفيذ الطبقي المعزول (`FE-ATT-01`):**
+  1. `src/lib/attendanceHelpers.ts`: إضافة طبقة `isPrevNightCarryover` في أيام العطل لشمول أي مناوب ثبت حضوره في خفر الأمس ويستكمله صباحاً حتى `08:00` (يظهر `متواجد (خفر ممتد)` قبل `08:30`، و`أنهى خفر الأمس` في عمود `خ.خ.أمس` مع ساعات التواجد بعد بصمة الخروج، و`معلق` إن تجاوز `08:30` بلا خروج).
+  2. `src/features/attendance/components/LiveAttendanceBoard.tsx`: إظهار شارة زر تفاعلية «بانتظار الشفت: N» في شريط النسبة العلوي (قابلة للفلترة المباشرة وتظهر فقط عند `upcomingShiftCount > 0`) ودعم عرض ساعات الخفر الممتد في `LiveDurationBadge`.
+- **التحقق:** اجتياز 8/8 اختبارات الطبقات التراكمية دون أي تعارض مع الطبقات 0..4، و`tsc` صفر أخطاء، وبوابات OPS-03/04/05.

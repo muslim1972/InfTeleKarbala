@@ -304,6 +304,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     isRoster?: boolean;
     isFixedRosterTemplate?: boolean;
     prevHadNight?: boolean;
+    isPrevNightCarryover?: boolean;
     isMorningShift?: boolean;
     isEveningShift?: boolean;
     isNightShift?: boolean;
@@ -342,6 +343,37 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
             isMorningShift: Boolean(daySched.is_morning),
             isEveningShift: Boolean(daySched.is_evening),
             isNightShift: Boolean(daySched.is_night)
+          });
+        } else if (prevHadNight) {
+          const prevRecCheck = prevRecordsMap.get(p.id);
+          const prevProven = Boolean(prevRecCheck && (prevRecCheck.check_in || (Array.isArray(prevRecCheck.raw_punches) && prevRecCheck.raw_punches.length > 0)));
+          if (prevProven) {
+            scheduledEmployees.push({
+              id: p.id,
+              fullName: p.full_name || 'موظف',
+              jobNumber: p.job_number,
+              shiftLabel: 'خفر ممتد (من الأمس)',
+              departmentId: p.department_id,
+              isRoster: true,
+              prevHadNight: true,
+              isPrevNightCarryover: true
+            });
+          }
+        }
+      } else if (isRoster && prevHadNight) {
+        // D239: مناوب كان خفراً يوم أمس واليوم عطلة/استراحة — يُدرج في الموقف لأنه يستكمل خفره حتى 08:00 صباحاً
+        const prevRecCheck = prevRecordsMap.get(p.id);
+        const prevProven = Boolean(prevRecCheck && (prevRecCheck.check_in || (Array.isArray(prevRecCheck.raw_punches) && prevRecCheck.raw_punches.length > 0)));
+        if (prevProven) {
+          scheduledEmployees.push({
+            id: p.id,
+            fullName: p.full_name || 'موظف',
+            jobNumber: p.job_number,
+            shiftLabel: 'خفر ممتد (من الأمس)',
+            departmentId: p.department_id,
+            isRoster: true,
+            prevHadNight: true,
+            isPrevNightCarryover: true
           });
         }
       }
@@ -587,7 +619,41 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     }
 
     let handledByDualPhaseHandover = false;
-    if (requiresPrevNightHandover && rec) {
+    if (emp.isPrevNightCarryover) {
+      // D239: طبقة استكمال خفر الأمس (00:00 → 08:00) في أيام العطل/الاستراحة
+      handledByDualPhaseHandover = true;
+      effectiveCheckInIso = null;
+      effectiveCheckOutIso = null;
+      if (prevNightCheckoutIso) {
+        const hParts = getBaghdadClockParts(prevNightCheckoutIso);
+        const hStr = hParts ? minutesToHHMM(hParts.mins) : '08:00';
+        const earlyMins = (hParts && hParts.mins < dutyWindows.nightEndMinutes)
+          ? (dutyWindows.nightEndMinutes - hParts.mins)
+          : 0;
+        totalPresent++;
+        completedDuty++;
+        workedMinutes = hParts ? hParts.mins : dutyWindows.nightEndMinutes;
+        liveStatus = 'checked_out';
+        liveStatusLabel = 'أنهى خفر الأمس';
+        dynamicNotes = earlyMins > 0
+          ? `خروج مبكر من خفر الأمس (${hStr})`
+          : `أنهى خفر الأمس (${hStr})`;
+      } else if (isTodayDate && currentTotalMins <= dutyWindows.nightEndMinutes + 30) {
+        totalPresent++;
+        activeNow++;
+        workedMinutes = currentTotalMins;
+        liveStatus = 'working';
+        liveStatusLabel = 'متواجد (خفر ممتد)';
+        dynamicNotes = `استكمال خفر الأمس (حتى ${dutyWindows.nightEnd})`;
+      } else {
+        totalPresent++;
+        missingCheckout++;
+        workedMinutes = 0;
+        liveStatus = 'missing_checkout';
+        liveStatusLabel = 'معلق (لم يسجل خروج خفر)';
+        dynamicNotes = `لم تُسجل بصمة إنهاء خفر الأمس (${dutyWindows.nightEnd})`;
+      }
+    } else if (requiresPrevNightHandover && rec) {
       const todayShiftPunches = todayRealPunches.filter(p => p.mins >= 11 * 60);
       if (todayShiftPunches.length === 0) {
         // أنهى خفر الأمس (مثلاً 08:03) ولم يبدأ شفت اليوم (خفر 20:00 أو مسائي 14:30) بعد!

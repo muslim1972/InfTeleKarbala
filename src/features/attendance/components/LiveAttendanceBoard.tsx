@@ -32,6 +32,15 @@ const LiveDurationBadge = ({ employee, isLive = true }: { employee: ScheduledEmp
   }, [employee.liveStatus, isLive]);
 
   if (!employee.checkIn) {
+    if (employee.workedMinutes > 0) {
+      const h = Math.floor(employee.workedMinutes / 60);
+      const m = Math.floor(employee.workedMinutes % 60);
+      return (
+        <span className="font-mono font-bold text-xs whitespace-nowrap text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded-md border border-indigo-200/60 dark:border-indigo-800/40 print:border-0 print:px-1">
+          {`${h} س و ${m.toString().padStart(2, '0')} د`}
+        </span>
+      );
+    }
     return <span className="text-slate-400 font-mono text-xs">--</span>;
   }
 
@@ -289,6 +298,7 @@ export default function LiveAttendanceBoard() {
   const onRestCount = dutyInfo?.onRestCount ?? allEmployees.filter(e => e.liveStatus === 'on_rest').length;
   const excusedTotal = onLeaveCount + onDutyCount + onRestCount;
   const absentCount = dutyInfo?.absentCount ?? allEmployees.filter(e => e.liveStatus === 'absent').length;
+  const upcomingShiftCount = dutyInfo?.upcomingShiftCount ?? allEmployees.filter(e => e.liveStatus === 'upcoming_shift').length;
   const coveragePercent = dutyInfo?.coveragePercent ?? Math.round(((totalPresent + excusedTotal) / (totalScheduled || 1)) * 100);
 
   return (
@@ -374,11 +384,25 @@ export default function LiveAttendanceBoard() {
 
       {/* ─── 2. شريط النسبة والطباعة والتحديث (مضغوط بدون الكتلة العلوية) ─── */}
       <div className="px-3 py-2 print:py-1.5 print:px-3 rounded-2xl border bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-sm flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <span className="text-lg sm:text-xl font-black text-white">{coveragePercent}%</span>
           <span className="text-xs text-slate-300 font-medium">
             ({totalPresent + excusedTotal} من {totalScheduled})
           </span>
+          {upcomingShiftCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === 'upcoming_shift' ? 'all' : 'upcoming_shift')}
+              title="عرض المناوبين الذين لم يبدأ شفتهم بعد"
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                statusFilter === 'upcoming_shift'
+                  ? 'bg-sky-500 text-white border-sky-300'
+                  : 'bg-sky-500/20 text-sky-200 border-sky-400/30 hover:bg-sky-500/30 print:text-slate-700 print:border-slate-300'
+              }`}
+            >
+              بانتظار الشفت: {upcomingShiftCount}
+            </button>
+          )}
           <div className="w-20 sm:w-28 bg-white/20 h-1.5 rounded-full overflow-hidden hidden sm:block">
             <div
               className="bg-emerald-400 h-full rounded-full transition-all duration-500"

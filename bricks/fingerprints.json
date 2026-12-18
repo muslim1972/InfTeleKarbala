@@ -1,5 +1,5 @@
 {
- "created": "2026-12-18T20:59:55.330Z",
+ "created": "2026-12-18T22:09:18.910Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -780,7 +780,7 @@
   },
   "src/features/attendance/components/LiveAttendanceBoard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "7e1a0d5ea10e4ae2f5878909d82cf9493a42cfdb37da0b8710a371618594b28d"
+   "sha": "d3136e96a86a386955ca789ac843e6fb9989e612bdbbf35661edbb2669a32cdf"
   },
   "src/features/attendance/components/LocationSearch.tsx": {
    "brick": "FE-ATT-01",
@@ -1456,7 +1456,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "a9dbbbb0d6ee010f5bf9e3a9b35dd9db41ebcae0f862c153680a074584b01073"
+   "sha": "c39eafb6f26c2c1f19bdf34d62efd44eb1902db7cee0e5e4a4df91e594da3e34"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",
