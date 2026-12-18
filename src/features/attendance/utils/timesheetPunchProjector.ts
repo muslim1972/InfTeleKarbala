@@ -45,6 +45,9 @@ export interface RosterAuditFlags {
   handoverValid: boolean;
   handoverEarlyMins: number;
   isVirtualHandoverOut: boolean;
+  handoverOutIso?: string | null;
+  awaitingTodayShift?: boolean;
+  todayShiftStartLabel?: string;
   morningLateMins: number;
   morningAbsent: boolean;
   eveningLateMins: number;
@@ -355,6 +358,7 @@ export function projectDayPunches(params: {
   const nowBaghdad = getBaghdadDateParts(new Date().toISOString());
   const todayBaghdadStr = nowBaghdad?.dateStr || format(new Date(), 'yyyy-MM-dd');
   const isPastDay = dateStrKey < todayBaghdadStr;
+  const isToday = dateStrKey === todayBaghdadStr;
   const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة') || dayType === 'تفرغ';
   const isRoster = Boolean(shiftInfo?.isRoster);
   const prevHadNight = Boolean(prevShiftInfo?.isRoster && prevShiftInfo?.isNight);
@@ -591,10 +595,13 @@ export function projectDayPunches(params: {
     }
 
     // أ) فحص إغلاق خفر الأمس صباحاً (نهاية الخفر) — حصراً إذا ثبت حضوره في خفر الأمس!
+    let handoverOutMins: number | null = null;
     if (requiresPrevNightHandover) {
       const handoverPunches = realPunches.filter((p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= ngHandoverMax);
       if (handoverPunches.length > 0) {
         const lastH = handoverPunches[handoverPunches.length - 1];
+        audit.handoverOutIso = lastH.time;
+        handoverOutMins = lastH.baghdadMinutes;
         if (lastH.baghdadMinutes < ngEnd) {
           audit.handoverEarlyMins = ngEnd - lastH.baghdadMinutes;
         } else {
@@ -620,7 +627,7 @@ export function projectDayPunches(params: {
           if (morningStartPunch.baghdadMinutes > rmStart) {
             audit.morningLateMins = morningStartPunch.baghdadMinutes - rmStart;
           }
-        } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > rmWinMax)) {
+        } else if (isPastDay || (isToday && nowBaghdad && nowBaghdad.totalMinutes > rmWinMax)) {
           audit.morningAbsent = true;
         }
       }
@@ -644,7 +651,7 @@ export function projectDayPunches(params: {
           if (eveningStartPunch.baghdadMinutes > evStart) {
             audit.eveningLateMins = eveningStartPunch.baghdadMinutes - evStart;
           }
-        } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > evWinMax)) {
+        } else if (isPastDay || (isToday && nowBaghdad && nowBaghdad.totalMinutes > evWinMax)) {
           audit.eveningAbsent = true;
         }
       }
@@ -683,7 +690,7 @@ export function projectDayPunches(params: {
           if (lateNightPresence) {
             nightAttended = true;
             audit.nightMissingStartPunch = true;
-          } else if (isPastDay || (nowBaghdad && nowBaghdad.totalMinutes > ngWinMax)) {
+          } else if (isPastDay || (isToday && nowBaghdad && nowBaghdad.totalMinutes > ngWinMax)) {
             audit.nightAbsent = true;
           }
         }
@@ -714,14 +721,34 @@ export function projectDayPunches(params: {
     };
 
     // هـ) تسكين الخانات الست بترتيب تصاعدي صارم + قرار البصمة الافتراضية بناءً على البصمات المنتمية للشفتات الفعلية فقط!
+    const anyTodayShiftAttended = morningAttended || eveningAttended || nightAttended;
+
     if (audit.allScheduledShiftsAbsent) {
-      // غائب عن كافة الشفتات المكلّف بها: نعرض البصمات الشاردة (مثل 08:02 أو 14:20) للشفافية فقط، بلا 23:59 وبلا خروج افتراضي!
-      placeRealPunchesOnly(realPunches);
-      audit.effectiveWorkedMins = 0;
+      // غائب عن كافة الشفتات المكلّف بها: نعرض البصمات الشاردة للشفافية فقط، وبصمة إغلاق خفر الأمس في خانة الخروج!
+      if (requiresPrevNightHandover && audit.handoverOutIso && n === 1) {
+        checkInIso = null;
+        checkOutIso = audit.handoverOutIso;
+        audit.effectiveWorkedMins = handoverOutMins ?? 0;
+      } else {
+        placeRealPunchesOnly(realPunches);
+        audit.effectiveWorkedMins = requiresPrevNightHandover && handoverOutMins !== null ? handoverOutMins : 0;
+      }
       if (audit.isVirtualHandoverOut && !checkOutIso) {
         checkOutIso = buildBaghdadIso(dateStrKey, ngEndStr);
         isVirtualCheckout = true;
       }
+    } else if (requiresPrevNightHandover && !anyTodayShiftAttended) {
+      // يوم ثنائي المرحلة (خفر أمس + مسائي/خفر اليوم): أنهى خفر الأمس صباحاً وشفت اليوم لم يبدأ أو لم تنتهِ نافذته بعد!
+      // نمنع اعتبار بصمة 08:03 دخولاً مفتوحاً يراكم ساعات طوال النهار أو يظهره «قيد الدوام»!
+      audit.awaitingTodayShift = true;
+      audit.todayShiftStartLabel = hasEveningShift ? dw.eveningStart : dw.nightStart;
+      if (audit.handoverOutIso && n === 1) {
+        checkInIso = null;
+        checkOutIso = audit.handoverOutIso;
+      } else {
+        placeRealPunchesOnly(realPunches);
+      }
+      audit.effectiveWorkedMins = handoverOutMins !== null ? handoverOutMins : 0;
     } else if (hasNightShift && nightAttended) {
       const hasDay1Midnight = realPunches.some((p) => p.baghdadMinutes >= 23 * 60 + 30);
       const midnightDeadlinePassed =
@@ -740,12 +767,13 @@ export function projectDayPunches(params: {
           ? nightStartPunch.baghdadMinutes
           : (lateNightFirst ? lateNightFirst.baghdadMinutes : ngStart);
       }
+      const prevHandoverCredit = requiresPrevNightHandover && handoverOutMins !== null ? handoverOutMins : 0;
 
       if (hasDay1Midnight) {
         placeRealPunchesOnly(realPunches);
         const endMins = realPunches[n - 1].baghdadMinutes;
         if (firstShiftStartMins !== null) {
-          audit.effectiveWorkedMins = Math.max(0, endMins - firstShiftStartMins);
+          audit.effectiveWorkedMins = prevHandoverCredit + Math.max(0, endMins - firstShiftStartMins);
         }
       } else if (midnightVerifiedOnNextDay) {
         checkInIso = realPunches[0].time;
@@ -756,7 +784,7 @@ export function projectDayPunches(params: {
         proof4Iso = middles[3]?.time || null;
         checkOutIso = null;
         if (firstShiftStartMins !== null) {
-          audit.effectiveWorkedMins = Math.max(0, 24 * 60 - firstShiftStartMins);
+          audit.effectiveWorkedMins = prevHandoverCredit + Math.max(0, 24 * 60 - firstShiftStartMins);
         }
       } else {
         if (midnightDeadlinePassed) {
@@ -764,7 +792,7 @@ export function projectDayPunches(params: {
           isVirtualCheckout = true;
           isMidnightVirtual = true;
           if (firstShiftStartMins !== null) {
-            audit.effectiveWorkedMins = Math.max(0, 23 * 60 + 59 - firstShiftStartMins);
+            audit.effectiveWorkedMins = prevHandoverCredit + Math.max(0, 23 * 60 + 59 - firstShiftStartMins);
           }
         } else {
           checkInIso = realPunches[0].time;
@@ -774,6 +802,9 @@ export function projectDayPunches(params: {
           proof3Iso = middles[2]?.time || null;
           proof4Iso = middles[3]?.time || null;
           checkOutIso = null;
+          if (prevHandoverCredit > 0 && firstShiftStartMins !== null && nowBaghdad) {
+            audit.effectiveWorkedMins = prevHandoverCredit + Math.max(0, nowBaghdad.totalMinutes - firstShiftStartMins);
+          }
         }
       }
     } else {

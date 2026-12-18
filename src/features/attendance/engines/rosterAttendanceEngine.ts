@@ -23,6 +23,7 @@ export type RosterShiftType =
   | 'connected_evening_night'
   | 'connected_night_morning'
   | 'connected_night_evening'
+  | 'connected_night_night'
   | 'connected_night_rest'
   | 'rest';
 
@@ -130,9 +131,13 @@ export function resolveRosterShiftType(
   if (prevWasNight && schedule.is_morning && !schedule.is_evening && !schedule.is_night) {
     return 'connected_night_morning';
   }
-  // خفر الأمس (ينتهي 08:00) + مسائي اليوم (يبدأ 14:00)
+  // خفر الأمس (ينتهي 08:00) + مسائي اليوم (يبدأ 14:30)
   if (prevWasNight && schedule.is_evening && !schedule.is_morning) {
     return 'connected_night_evening';
+  }
+  // خفر الأمس (ينتهي 08:00) + خفر اليوم (يبدأ 20:00) — يوم ثنائي المرحلة
+  if (prevWasNight && schedule.is_night && !schedule.is_morning && !schedule.is_evening) {
+    return 'connected_night_night';
   }
   if (schedule.is_morning && schedule.is_evening && !schedule.is_night) {
     return 'connected_morning_evening';
@@ -266,9 +271,14 @@ export function evaluateRosterAttendance(
       checkOutWindowEndMins = windows.rosterMorningEndMinutes + 90;
       break;
     case 'connected_night_evening':
-      // خفر الأمس ينتهي 08:00، ثم يبدأ المسائي 14:00 وينتهي 20:00 (أو يمتد إذا اتصل بخفر)
+      // خفر الأمس ينتهي 08:00، ثم يبدأ المسائي 14:30 وينتهي 20:00 (أو يمتد إذا اتصل بخفر)
       checkOutWindowStartMins = schedule.is_night ? 1441 : windows.eveningEndMinutes;
       checkOutWindowEndMins = schedule.is_night ? 1441 : windows.eveningCheckoutEndMinutes;
+      break;
+    case 'connected_night_night':
+      // خفر الأمس ينتهي 08:00، ثم يبدأ خفر اليوم 20:00 ويمتد عبر منتصف الليل إلى الغد
+      checkOutWindowStartMins = 1441;
+      checkOutWindowEndMins = 1441;
       break;
     case 'night':
     case 'connected_evening_night':
@@ -363,6 +373,70 @@ export function evaluateRosterAttendance(
         slots.check_out_verified_by_biometric = lastAll.verified_by_biometric;
         for (let i = 1; i < filteredPunches.length - 1; i++) {
           heartbeats.push(filteredPunches[i]);
+        }
+      }
+    } else if (shiftType === 'connected_night_night') {
+      // يوم ثنائي المرحلة: إغلاق خفر الأمس صباحاً (قبل 11:00) + خفر اليوم الجديد (من 11:00 فما فوق)
+      const morningPunches = filteredPunches.filter(p => getBaghdadMinutes(p.time).totalMinutes < 11 * 60);
+      const nightPunches = filteredPunches.filter(p => getBaghdadMinutes(p.time).totalMinutes >= 11 * 60);
+
+      for (const mp of morningPunches) {
+        const { hours, minutes } = getBaghdadMinutes(mp.time);
+        if (hours === 0 && minutes <= 30) midnightVerified = true;
+      }
+      for (const np of nightPunches) {
+        const { hours, minutes } = getBaghdadMinutes(np.time);
+        if (hours === 23 && minutes >= 30) midnightVerified = true;
+      }
+
+      if (morningPunches.length > 0) {
+        const handoverCandidates = morningPunches.filter(mp => getBaghdadMinutes(mp.time).totalMinutes > 30);
+        if (handoverCandidates.length > 0) {
+          const lastHc = handoverCandidates[handoverCandidates.length - 1];
+          const lastM = getBaghdadMinutes(lastHc.time);
+          if (lastM.totalMinutes < windows.nightEndMinutes) {
+            const hhmm = `${String(lastM.hours).padStart(2, '0')}:${String(lastM.minutes).padStart(2, '0')}`;
+            morningHandoverEarlyNote = `خروج مبكر من خفر الأمس (${hhmm} بدل ${windows.nightEnd})`;
+          }
+        }
+      }
+
+      if (nightPunches.length === 0) {
+        // لم يبدأ خفر اليوم بعد: بصمة الصباح هي خروج خفر الأمس (توضع في check_out ولا توضع في check_in كدخول للخفر!)
+        const handoverOnly = morningPunches.filter(mp => getBaghdadMinutes(mp.time).totalMinutes > 30);
+        if (handoverOnly.length > 0) {
+          const outP = handoverOnly[handoverOnly.length - 1];
+          slots.check_out = outP.time;
+          slots.check_out_location = outP.location;
+          slots.check_out_device_id = outP.device_id;
+          slots.check_out_snapshot_url = outP.snapshot_url;
+          slots.check_out_verified_by_biometric = outP.verified_by_biometric;
+          for (const mp of morningPunches) {
+            if (mp !== outP) heartbeats.push(mp);
+          }
+        } else {
+          // بصمة منتصف ليل 00:00..00:30 فقط
+          for (const mp of morningPunches) heartbeats.push(mp);
+        }
+      } else {
+        // بدأ خفر اليوم: تسكين تصاعدي مع حفظ أول بصمة في check_in وآخر بصمة في check_out (إن تعددت)
+        const firstAll = filteredPunches[0];
+        slots.check_in = firstAll.time;
+        slots.check_in_location = firstAll.location;
+        slots.check_in_device_id = firstAll.device_id;
+        slots.check_in_snapshot_url = firstAll.snapshot_url;
+        slots.check_in_verified_by_biometric = firstAll.verified_by_biometric;
+
+        if (filteredPunches.length >= 2) {
+          const lastAll = filteredPunches[filteredPunches.length - 1];
+          slots.check_out = lastAll.time;
+          slots.check_out_location = lastAll.location;
+          slots.check_out_device_id = lastAll.device_id;
+          slots.check_out_snapshot_url = lastAll.snapshot_url;
+          slots.check_out_verified_by_biometric = lastAll.verified_by_biometric;
+          for (let i = 1; i < filteredPunches.length - 1; i++) {
+            heartbeats.push(filteredPunches[i]);
+          }
         }
       }
     } else if (isSecondDayContinuation) {
@@ -477,6 +551,7 @@ export function evaluateRosterAttendance(
   const requiresMidnightBridge =
     shiftType === 'night' ||
     shiftType === 'connected_evening_night' ||
+    shiftType === 'connected_night_night' ||
     requiresMidnightBridgeShift;
 
   if (requiresMidnightBridge) {
@@ -500,6 +575,43 @@ export function evaluateRosterAttendance(
       ? 'استكمال خفارة متصل بصباحي (حتى 14:30)'
       : 'استكمال خفارة (حتى 08:00)';
     if (morningHandoverEarlyNote) notes = `${morningHandoverEarlyNote} | ${notes}`;
+  } else if (shiftType === 'connected_night_night') {
+    const nightStartPunch = filteredPunches.find(p => getBaghdadMinutes(p.time).totalMinutes >= 11 * 60);
+    if (!nightStartPunch) {
+      if (isEndOfDay) {
+        status = 'absent';
+        notes = morningHandoverEarlyNote
+          ? `${morningHandoverEarlyNote} | غياب — لم تُسجل بصمة حضور لشفت الخفر`
+          : (slots.check_out
+              ? 'أنهى خفر الأمس | غياب — لم تُسجل بصمة حضور لشفت الخفر'
+              : 'غياب — لم تُسجل بصمة حضور للشفت');
+      } else {
+        status = morningHandoverEarlyNote ? 'early_leave' : 'present';
+        notes = slots.check_out
+          ? `أنهى خفر الأمس (بانتظار بدء الخفر ${windows.nightStart})`
+          : `استكمال خفارة (حتى ${windows.nightEnd})`;
+        if (morningHandoverEarlyNote) notes = `${morningHandoverEarlyNote} | ${notes}`;
+      }
+    } else {
+      const { totalMinutes } = getBaghdadMinutes(nightStartPunch.time);
+      if (totalMinutes > windows.nightStartMinutes && !startTo) {
+        status = 'late';
+        const lateMins = totalMinutes - windows.nightStartMinutes;
+        notes = `تأخر في الحضور (${lateMins} دقيقة)`;
+      } else {
+        status = 'present';
+        notes = 'حضور مثبت للشفت';
+      }
+      if (morningHandoverEarlyNote) {
+        notes = `${morningHandoverEarlyNote} | ${notes}`;
+      }
+      if (startTo) {
+        notes += ` | زمنية بداية الشفت (${startTo.time_duration_minutes || 0}د)`;
+      }
+      if (endTo) {
+        notes += ` | زمنية نهاية الشفت (${endTo.time_duration_minutes || 0}د)`;
+      }
+    }
   } else if (!slots.check_in) {
     status = 'absent';
     notes = morningHandoverEarlyNote

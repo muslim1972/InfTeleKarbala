@@ -24,16 +24,15 @@ export function computeWorkedMinutes(
   expectedCheckout?: string,
   shiftType: ShiftType = 'morning'
 ): number {
-  if (!record.check_in) return 0;
-
   // بصمة اعتمدها المشرف كـ«متعارضة مع طلب»: ساعات اليوم غير محتسبة ضمن ساعات العمل
   if (hasLeaveConflictNote(record.notes)) return 0;
 
-  // يوم وثائقي فقط (استراحة متكاملة / عطلة / تعويضية ببصمة وحيدة) أو غياب تام عن الشفتات المجدولة -> لا تُحسب ساعات وهمية
+  // يوم وثائقي فقط أو ناتج حتمي محسوب مسبقاً من محرك المناوبين (بما فيها إغلاق خفر الأمس بدون check_in)
   const audit = (record as any)._audit;
+  if (typeof audit?.effectiveWorkedMins === 'number') return audit.effectiveWorkedMins;
+  if (!record.check_in) return 0;
   if (audit?.allScheduledShiftsAbsent) return 0;
   if (audit?.isDocumentaryOnly && !record.check_out) return 0;
-  if (typeof audit?.effectiveWorkedMins === 'number') return audit.effectiveWorkedMins;
   
   const inTime = parseISO(record.check_in);
   let outTime = record.check_out ? parseISO(record.check_out) : (toTime || new Date());
@@ -169,12 +168,10 @@ export function computeDeficitMinutes(
   gracePeriod?: number,
   earlyLeaveEndOverride?: string
 ): number {
-  if (!scheduleStart || !scheduleEnd || !record.check_in) return 0;
-
   const audit = (record as any)._audit;
-  if (audit?.isDocumentaryOnly || audit?.isCompensatoryDay || audit?.allScheduledShiftsAbsent) return 0;
+  if (audit?.isDocumentaryOnly || audit?.isCompensatoryDay) return 0;
   if (audit?.isRosterAudit) {
-    // للمناوبين يُحسب النقص بدقة من نتائج تدقيق نوافذ الشفتات (±2 ساعة) والخروج المبكر الفعلي
+    // للمناوبين يُحسب النقص بدقة من نتائج تدقيق نوافذ الشفتات (±2 ساعة) والخروج المبكر الفعلي (حتى مع check_in فارغ لإغلاق خفر الأمس)
     return (
       (audit.morningLateMins || 0) +
       (audit.eveningLateMins || 0) +
@@ -183,6 +180,8 @@ export function computeDeficitMinutes(
       (audit.shiftEarlyOutMins || 0)
     );
   }
+  if (audit?.allScheduledShiftsAbsent) return 0;
+  if (!scheduleStart || !scheduleEnd || !record.check_in) return 0;
   
   if ((record as any)._approvedDispatch) return 0;
   const limits = reportLeaveLimits(scheduleStart,earlyLeaveEndOverride || scheduleEnd,

@@ -398,6 +398,13 @@ export function getTimesheetDayStatus(params: {
         style: 'color: #e11d48; font-weight: bold;'
       };
     }
+    if (audit.awaitingTodayShift) {
+      return {
+        text: 'أنهى خفر الأمس',
+        badgeClass: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 font-bold',
+        style: 'color: #4338ca; font-weight: bold;'
+      };
+    }
     if (audit.shiftEarlyOutMins > 60) {
       return {
         text: 'انصراف مبكر',
@@ -728,6 +735,14 @@ export function getTimesheetSmartNotes(params: {
       notes.push(`⚠️ خروج مبكر من شفت الخفر (${formatMinsAr(audit.handoverEarlyMins)})`);
     } else if (audit.isVirtualHandoverOut) {
       notes.push('بصمة افتراضية الساعة 8:00 لإغلاق شفت الخفر');
+    } else if (audit.handoverValid && audit.handoverOutIso) {
+      const hParts = parseISO(audit.handoverOutIso);
+      const hhmm = isValid(hParts) ? format(hParts, 'HH:mm') : '08:00';
+      if (audit.awaitingTodayShift) {
+        notes.push(`أنهى خفر الأمس (${hhmm}) — بانتظار بدء الشفت (${audit.todayShiftStartLabel || '20:00'})`);
+      } else if (audit.allScheduledShiftsAbsent || audit.morningAbsent || audit.eveningAbsent || audit.nightAbsent) {
+        notes.push(`أنهى خفر الأمس (${hhmm})`);
+      }
     }
 
     // بصمات الشفتات غير المكلّف بها

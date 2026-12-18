@@ -82,6 +82,7 @@ export interface ScheduledEmployeeLiveInfo {
   shiftType: 'morning' | 'shift';
   expectedStart: string;
   expectedEnd: string;
+  prevNightCheckout?: string | null;
   checkIn?: string | null;
   checkOut?: string | null;
   timeLeaveOut?: string | null;
@@ -133,6 +134,10 @@ export interface DailyAttendanceStats {
 
 export async function fetchDailyAttendanceStats(dateStr: string, gov: string): Promise<DailyAttendanceStats> {
   const dayOfWeek = new Date(`${dateStr}T00:00:00+03:00`).getDay();
+  const prevDayOfWeek = (dayOfWeek + 6) % 7;
+  const prevDateObj = new Date(`${dateStr}T12:00:00+03:00`);
+  prevDateObj.setUTCDate(prevDateObj.getUTCDate() - 1);
+  const prevDateStr = `${prevDateObj.getUTCFullYear()}-${String(prevDateObj.getUTCMonth() + 1).padStart(2, '0')}-${String(prevDateObj.getUTCDate()).padStart(2, '0')}`;
   const dayNamesEng = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const dayNamesArabic = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const todayEng = dayNamesEng[dayOfWeek];
@@ -140,6 +145,8 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
 
   const startIso = new Date(`${dateStr}T00:00:00.000+03:00`).toISOString();
   const endIso = new Date(`${dateStr}T23:59:59.999+03:00`).toISOString();
+  const prevStartIso = new Date(`${prevDateStr}T00:00:00.000+03:00`).toISOString();
+  const prevEndIso = new Date(`${prevDateStr}T23:59:59.999+03:00`).toISOString();
 
   // 1. Fetch active profiles for governorate (شمول الموظفين والمشرفين مع استبعاد حساب خدمة الكيوسك فقط)
   let profilesQuery = supabase
@@ -154,6 +161,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   const [
     profilesRes,
     recordsRes,
+    prevRecordsRes,
     leavesRes,
     departmentsRes,
     workSchedulesRes,
@@ -167,9 +175,14 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     profilesQuery,
     supabase
       .from('attendance_records')
-      .select('id, employee_id, check_in, check_out, time_leave_out, time_leave_return, status, notes, is_device_pending, created_at')
+      .select('id, employee_id, check_in, check_out, time_leave_out, time_leave_return, raw_punches, check_out_is_virtual, status, notes, is_device_pending, created_at')
       .gte('created_at', startIso)
       .lte('created_at', endIso),
+    supabase
+      .from('attendance_records')
+      .select('employee_id, check_in, check_out, raw_punches')
+      .gte('created_at', prevStartIso)
+      .lte('created_at', prevEndIso),
     supabase
       .from('leave_requests')
       .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status')
@@ -185,7 +198,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     supabase
       .from('work_schedule_days')
       .select('schedule_id, day_of_week, is_rest_day, is_morning, is_evening, is_night, start_time, end_time')
-      .eq('day_of_week', dayOfWeek),
+      .in('day_of_week', [dayOfWeek, prevDayOfWeek]),
     supabase
       .from('employee_weekly_exemptions')
       .select('employee_id, day_of_week, order_number, valid_until')
@@ -208,8 +221,19 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   ]);
 
   const scheduleDaysMap = new Map<string, any>();
+  const prevScheduleDaysMap = new Map<string, any>();
   (scheduleDaysRes.data || []).forEach((sd: any) => {
-    scheduleDaysMap.set(sd.schedule_id, sd);
+    if (sd.day_of_week === dayOfWeek) {
+      scheduleDaysMap.set(sd.schedule_id, sd);
+    }
+    if (sd.day_of_week === prevDayOfWeek) {
+      prevScheduleDaysMap.set(sd.schedule_id, sd);
+    }
+  });
+
+  const prevRecordsMap = new Map<string, any>();
+  (prevRecordsRes.data || []).forEach((r: any) => {
+    prevRecordsMap.set(r.employee_id, r);
   });
 
   const schedulesWithToday = (workSchedulesRes.data || []).map((ws: any) => {
@@ -279,6 +303,10 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     isSpecial?: boolean;
     isRoster?: boolean;
     isFixedRosterTemplate?: boolean;
+    prevHadNight?: boolean;
+    isMorningShift?: boolean;
+    isEveningShift?: boolean;
+    isNightShift?: boolean;
   }> = [];
 
   for (const p of allProfiles) {
@@ -287,6 +315,8 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     const isRoster = schedMeta?.type === 'roster';
     const isSpecial = schedMeta?.type === 'special' || Boolean(schedMeta?.name?.includes('دوام خاص'));
     const daySched = schedId ? scheduleDaysMap.get(schedId) : null;
+    const prevDaySched = schedId ? prevScheduleDaysMap.get(schedId) : null;
+    const prevHadNight = Boolean(isRoster && prevDaySched && !prevDaySched.is_rest_day && prevDaySched.is_night);
 
     if (isHolidayOrWeekend) {
       if (isRoster && daySched && !daySched.is_rest_day) {
@@ -307,7 +337,11 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
             jobNumber: p.job_number,
             shiftLabel,
             departmentId: p.department_id,
-            isRoster: true
+            isRoster: true,
+            prevHadNight,
+            isMorningShift: Boolean(daySched.is_morning),
+            isEveningShift: Boolean(daySched.is_evening),
+            isNightShift: Boolean(daySched.is_night)
           });
         }
       }
@@ -323,7 +357,8 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
           departmentId: p.department_id,
           isScheduledRest: true,
           restReasonLabel: 'استراحة مناوب (مجدولة)',
-          isRoster: true
+          isRoster: true,
+          prevHadNight
         });
         continue;
       }
@@ -362,7 +397,11 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         specialEnd: isSpecial ? daySched?.end_time?.substring(0, 5) : undefined,
         isSpecial,
         isRoster,
-        isFixedRosterTemplate: !isRoster && !isSpecial && Boolean(schedMeta && !schedMeta.is_default && (schedMeta.name?.includes('مناوب') || schedMeta.grace_period_minutes === 0))
+        isFixedRosterTemplate: !isRoster && !isSpecial && Boolean(schedMeta && !schedMeta.is_default && (schedMeta.name?.includes('مناوب') || schedMeta.grace_period_minutes === 0)),
+        prevHadNight,
+        isMorningShift: Boolean(isRoster && daySched?.is_morning),
+        isEveningShift: Boolean(isRoster && daySched?.is_evening),
+        isNightShift: Boolean(isRoster && daySched?.is_night)
       });
     }
   }
@@ -505,18 +544,119 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     }
 
     let dynamicNotes: string | undefined = undefined;
+    let prevNightCheckoutIso: string | null = null;
+    let effectiveCheckInIso: string | null = rec?.check_in || null;
+    let effectiveCheckOutIso: string | null = rec?.check_out || null;
 
+    // ─── طبقة خفر اليوم السابق (Prev-Night Handover Layer — D238) ───
+    const prevRec = prevRecordsMap.get(emp.id);
+    const prevNightProven = Boolean(
+      emp.isRoster &&
+      emp.prevHadNight &&
+      prevRec &&
+      (prevRec.check_in || (Array.isArray(prevRec.raw_punches) && prevRec.raw_punches.length > 0))
+    );
+    const requiresPrevNightHandover = Boolean(prevNightProven && !emp.isMorningShift && !emp.isScheduledRest);
+
+    // استخراج بصمات اليوم الحقيقية مصنفة بين إغلاق خفر الأمس (00:31..10:00) وبصمات شفت اليوم الجديد (>= 11:00)
+    const todayRealPunches: Array<{ time: string; mins: number }> = [];
     if (rec) {
+      const rawList = Array.isArray(rec.raw_punches) ? rec.raw_punches : [];
+      const realRaw = rawList.filter((rp: any) => rp && typeof rp.time === 'string' && !rp.is_virtual && !String(rp.notes || '').includes('افتراضي'));
+      if (realRaw.length > 0) {
+        for (const rp of realRaw) {
+          const cp = getBaghdadClockParts(rp.time);
+          if (cp && cp.dateStr === dateStr) todayRealPunches.push({ time: rp.time, mins: cp.mins });
+        }
+      } else {
+        for (const iso of [rec.check_in, rec.check_out]) {
+          if (!iso) continue;
+          const cp = getBaghdadClockParts(iso);
+          if (cp && cp.dateStr === dateStr) todayRealPunches.push({ time: iso, mins: cp.mins });
+        }
+      }
+      todayRealPunches.sort((a, b) => a.mins - b.mins);
+    }
+
+    const nightHandoverMaxMins = dutyWindows.nightEndMinutes + 120; // 10:00
+    const handoverCandidates = (prevNightProven && !emp.isMorningShift)
+      ? todayRealPunches.filter(p => p.mins > 30 && p.mins <= nightHandoverMaxMins)
+      : [];
+    if (handoverCandidates.length > 0) {
+      prevNightCheckoutIso = handoverCandidates[handoverCandidates.length - 1].time;
+    }
+
+    let handledByDualPhaseHandover = false;
+    if (requiresPrevNightHandover && rec) {
+      const todayShiftPunches = todayRealPunches.filter(p => p.mins >= 11 * 60);
+      if (todayShiftPunches.length === 0) {
+        // أنهى خفر الأمس (مثلاً 08:03) ولم يبدأ شفت اليوم (خفر 20:00 أو مسائي 14:30) بعد!
+        handledByDualPhaseHandover = true;
+        effectiveCheckInIso = null;
+        effectiveCheckOutIso = null;
+        workedMinutes = 0;
+
+        const hParts = getBaghdadClockParts(prevNightCheckoutIso);
+        const hStr = hParts ? minutesToHHMM(hParts.mins) : '';
+        const handoverEarlyMins = (hParts && hParts.mins < dutyWindows.nightEndMinutes)
+          ? (dutyWindows.nightEndMinutes - hParts.mins)
+          : 0;
+        const handoverNote = hStr
+          ? (handoverEarlyMins > 0
+              ? `خروج مبكر من خفر الأمس (${hStr})`
+              : `أنهى خفر الأمس (${hStr})`)
+          : '';
+
+        const isBeforeShift = isTodayDate && (currentTotalMins < startMin);
+        const isWithinArrivalWindow = isTodayDate && (currentTotalMins >= startMin && currentTotalMins <= startMin + 120);
+        if (isBeforeShift || isWithinArrivalWindow) {
+          liveStatus = 'upcoming_shift';
+          liveStatusLabel = `بانتظار بدء المناوبة (${expStart})`;
+          upcomingShiftCount++;
+          dynamicNotes = handoverNote
+            ? `${handoverNote} — بانتظار الشفت (${expStart})`
+            : `بانتظار بدء الشفت (${expStart})`;
+        } else {
+          liveStatus = 'absent';
+          liveStatusLabel = 'غائب غير مبرر';
+          absentCount++;
+          dynamicNotes = handoverNote
+            ? `${handoverNote} | غياب عن الشفت`
+            : 'تخلف عن الحضور';
+        }
+      } else {
+        // حضر شفت اليوم الجديد بعد أن أغلق خفر الأمس: نفصل بصمة دخول/خروج الشفت الجديد عن 08:03
+        effectiveCheckInIso = todayShiftPunches[0].time;
+        effectiveCheckOutIso = todayShiftPunches.length > 1
+          ? todayShiftPunches[todayShiftPunches.length - 1].time
+          : null;
+      }
+    } else if (emp.isScheduledRest && prevNightCheckoutIso && rec && todayRealPunches.length === handoverCandidates.length) {
+      // يوم استراحة بعد خفر الأمس وبصمة الصباح هي فقط خروج خفر الأمس
+      effectiveCheckInIso = null;
+      effectiveCheckOutIso = null;
+    }
+
+    if (handledByDualPhaseHandover) {
+      // تمت معالجة اليوم ثنائي المرحلة أعلاه بدقة (خروج خفر الأمس منفصل عن شفت اليوم)
+    } else if (!rec && prevNightProven && emp.isMorningShift && isTodayDate) {
+      // خفر الأمس متصل بصباحي اليوم (حالة م. مسلم): دوام مستمر حتى 14:30 دون حاجة لبصمة 08:00
+      totalPresent++;
+      activeNow++;
+      liveStatus = 'working';
+      liveStatusLabel = 'على رأس العمل (متصل بالخفر)';
+      dynamicNotes = `دوام مستمر — متصل بخفر الأمس (حتى ${dutyWindows.rosterMorningEnd})`;
+    } else if (rec) {
       totalPresent++;
 
-      const inParts = getBaghdadClockParts(rec.check_in);
-      const outParts = getBaghdadClockParts(rec.check_out);
+      const inParts = getBaghdadClockParts(effectiveCheckInIso);
+      const outParts = getBaghdadClockParts(effectiveCheckOutIso);
       const isVirtualOut = Boolean(rec.check_out_is_virtual || rec.notes?.includes('افتراضي'));
-      const isNightConnectedMorning = Boolean(emp.isRoster && inParts && inParts.mins <= 30 && emp.shiftLabel === 'صباحي');
+      const isNightConnectedMorning = Boolean(emp.isRoster && ((inParts && inParts.mins <= 30) || prevNightProven) && emp.isMorningShift);
 
-      if (rec.check_in) {
-        const inDate = new Date(rec.check_in);
-        const outDate = rec.check_out ? new Date(rec.check_out) : (isTodayDate ? baghdadNow : inDate);
+      if (effectiveCheckInIso) {
+        const inDate = new Date(effectiveCheckInIso);
+        const outDate = effectiveCheckOutIso ? new Date(effectiveCheckOutIso) : (isTodayDate ? baghdadNow : inDate);
         let mins = Math.max(0, Math.floor((outDate.getTime() - inDate.getTime()) / 60000));
         // D222: لا تُخصم فترات الخروج الوسطية إلا عند وجود إجازة زمنية وسطية معتمدة
         if (isMidShiftTimeLeave && rec.time_leave_out && rec.time_leave_return) {
@@ -570,7 +710,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         }
       }
 
-      if (rec.check_out || isShiftEndDuty) {
+      if (effectiveCheckOutIso || isShiftEndDuty) {
         liveStatus = 'checked_out';
         liveStatusLabel = emp.isScheduledRest ? 'دوام في استراحة (انصرف)' : 'دوام مكتمل';
         completedDuty++;
@@ -663,8 +803,9 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       shiftType: emp.shiftLabel.includes('صباحي') ? 'morning' : 'shift',
       expectedStart: expStart,
       expectedEnd: expEnd,
-      checkIn: rec?.check_in || null,
-      checkOut: rec?.check_out || null,
+      prevNightCheckout: prevNightCheckoutIso,
+      checkIn: effectiveCheckInIso,
+      checkOut: effectiveCheckOutIso,
       timeLeaveOut: rec?.time_leave_out || null,
       timeLeaveReturn: rec?.time_leave_return || null,
       isDevicePending: rec?.is_device_pending || rec?.notes?.includes('جهاز غير معتمد'),

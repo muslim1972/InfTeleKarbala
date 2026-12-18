@@ -548,17 +548,18 @@ export default function LiveAttendanceBoard() {
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm print:static">
                 <tr className="text-slate-600 dark:text-slate-400 font-extrabold select-none">
                   <th className="py-3 px-3 w-10 text-center print:w-[4%] print:py-1.5 print:px-1">#</th>
-                  <th className="py-2.5 px-2.5 min-w-[140px] print:min-w-0 print:w-[16%] print:py-1.5 print:px-1.5">
+                  <th className="py-2.5 px-2.5 min-w-[140px] print:min-w-0 print:w-[15%] print:py-1.5 print:px-1.5">
                     <span className="print:hidden">الموظف</span>
                     <span className="hidden print:inline">اسم الموظف</span>
                   </th>
-                  <th className="py-3 px-3 min-w-[140px] print:min-w-0 print:w-[15%] print:py-1.5 print:px-1.5">القسم / الشعبة</th>
+                  <th className="py-3 px-3 min-w-[140px] print:min-w-0 print:w-[14%] print:py-1.5 print:px-1.5">القسم / الشعبة</th>
                   <th className="py-3 px-3 min-w-[120px] print:min-w-0 print:w-[9%] print:py-1.5 print:px-1">جدول الدوام</th>
-                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:w-[7%] print:py-1.5 print:px-1">الحضور</th>
-                  <th className="py-3 px-3 text-center min-w-[90px] print:min-w-0 print:w-[7%] print:py-1.5 print:px-1">الانصراف</th>
-                  <th className="py-3 px-3 text-center min-w-[100px] print:min-w-0 print:w-[11%] print:whitespace-nowrap print:py-1.5 print:px-1">ساعات التواجد</th>
+                  <th className="py-3 px-2 text-center min-w-[72px] print:min-w-0 print:w-[6%] print:whitespace-nowrap print:py-1.5 print:px-1" title="خروج من خفر الأمس">خ.خ.أمس</th>
+                  <th className="py-3 px-2.5 text-center min-w-[82px] print:min-w-0 print:w-[6%] print:py-1.5 print:px-1">الحضور</th>
+                  <th className="py-3 px-2.5 text-center min-w-[82px] print:min-w-0 print:w-[6%] print:py-1.5 print:px-1">الانصراف</th>
+                  <th className="py-3 px-3 text-center min-w-[100px] print:min-w-0 print:w-[10%] print:whitespace-nowrap print:py-1.5 print:px-1">ساعات التواجد</th>
                   <th className="py-3 px-3 text-center min-w-[140px] print:min-w-0 print:w-[10%] print:py-1.5 print:px-1">الحالة المباشرة</th>
-                  <th className="py-3 px-3 min-w-[180px] print:min-w-0 print:w-[21%] print:py-1.5 print:px-1.5">الملاحظات والجزاءات</th>
+                  <th className="py-3 px-3 min-w-[180px] print:min-w-0 print:w-[20%] print:py-1.5 print:px-1.5">الملاحظات والجزاءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 font-medium">
@@ -606,8 +607,19 @@ export default function LiveAttendanceBoard() {
                         </span>
                       </td>
 
+                      {/* Prev Night Handover Checkout (خ.خ.أمس) */}
+                      <td className="py-3 px-2 text-center font-mono font-bold text-xs">
+                        {emp.prevNightCheckout ? (
+                          <span className="text-indigo-700 dark:text-indigo-300" title="خروج من خفر الأمس">
+                            {formatDisplayTime(emp.prevNightCheckout)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 dark:text-slate-600">--:--</span>
+                        )}
+                      </td>
+
                       {/* Check-in */}
-                      <td className="py-3 px-3 text-center font-mono font-bold text-xs">
+                      <td className="py-3 px-2.5 text-center font-mono font-bold text-xs">
                         {emp.checkIn ? (
                           <span className={emp.liveStatus === 'late' ? 'text-rose-600 dark:text-rose-400 font-black' : 'text-slate-800 dark:text-slate-200'}>
                             {formatDisplayTime(emp.checkIn)}
@@ -689,7 +701,7 @@ export default function LiveAttendanceBoard() {
 
                 {filteredEmployees.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-500">
+                    <td colSpan={10} className="py-12 text-center text-slate-500">
                       <Filter className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                       <p className="font-bold text-sm">لا توجد سجلات تطابق عوامل التصفية الحالية</p>
                     </td>
@@ -755,6 +767,14 @@ export default function LiveAttendanceBoard() {
                       <span className="text-slate-500 dark:text-slate-400">الجدول:</span>
                       <span className="font-bold text-slate-700 dark:text-slate-300">{emp.shiftLabel}</span>
                     </div>
+                    {emp.prevNightCheckout && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 dark:text-slate-400">خ.خ.أمس:</span>
+                        <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                          {formatDisplayTime(emp.prevNightCheckout)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between items-center">
                       <span className="text-slate-500 dark:text-slate-400">وقت الدخول:</span>
                       <span className={`font-mono font-bold ${emp.liveStatus === 'late' ? 'text-rose-600' : 'text-slate-800 dark:text-slate-200'}`}>
