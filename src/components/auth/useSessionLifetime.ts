@@ -4,11 +4,20 @@ import { supabase, supabaseAnonKey, supabaseUrl } from '../../lib/supabase';
 import { clearOfflineProfileSnapshot, saveOfflineProfileSnapshot } from '../../utils/offlineReadCache';
 import { installTrustedSession, refreshTrustedMfaCookie, viewId } from '../../utils/mfaTrustedSession';
 
+function isStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    (window.navigator as { standalone?: boolean }).standalone === true
+  );
+}
+
 export function useSessionLifetime(user: AppUser | null, end: () => void, recheck: () => Promise<boolean>) {
   useEffect(() => {
     if (!user) return;
+    const isPwa = isStandalonePwa();
     let stopped = false, busy = false, token = '', until = 0;
-    let trusted = false;
+    let trusted: boolean | null = null;
     let hiddenAt = document.hidden ? Date.now() : 0;
     let nextRefresh = Date.now() + 35 * 60000;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -26,7 +35,11 @@ export function useSessionLifetime(user: AppUser | null, end: () => void, rechec
     }
     function hide() {
       hiddenAt = Date.now();
-      if ((!trusted || hiddenAt >= until) && !document.querySelector('[data-totp-enrolling]')) expire();
+      if (document.querySelector('[data-totp-enrolling]')) return;
+      // في المتصفح العادي (عبر الرابط): تُقطع الجلسة فوراً عند المغادرة
+      if (!isPwa) return expire();
+      // في تطبيق PWA: لا نطرد قبل اكتمال أول فحص sync()؛ وإذا كانت الجلسة غير موثوقة أو انتهت الـ 48 ساعة نغلقها
+      if (trusted === false || (trusted === true && until > 0 && hiddenAt >= until)) expire();
     }
     async function sync() {
       if (busy || stopped || document.hidden || !navigator.onLine) return;

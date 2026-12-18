@@ -4,6 +4,7 @@ export const administrativeStatusLabels = {
   caregiver_leave: 'إجازة معيل',
   childbirth_leave: 'إجازة وضع',
   maternity_leave: 'إجازة أمومة',
+  deceased: 'وفاة الموظف',
 } as const;
 
 export type AdministrativeStatusType = keyof typeof administrativeStatusLabels;
@@ -70,6 +71,48 @@ export function getAdministrativeStatusLabel(status?: string | null): string {
 
 export function isAttendanceOnlyLeave(status?: string | null): boolean {
   return status === 'childbirth_leave' || status === 'maternity_leave';
+}
+
+export function isFemaleOnlyLeave(status?: string | null): boolean {
+  return status === 'childbirth_leave' || status === 'maternity_leave';
+}
+
+export function isEmployeeDeceased(emp?: AdministrativeStatusRecord | null): boolean {
+  return emp?.administrative_status === 'deceased' && Boolean(emp.admin_status_detachment_date);
+}
+
+/** يتحقق هل التاريخ المحدد يقع في يوم الوفاة أو بعده */
+export function isDeceasedOnOrBeforeDate(
+  emp?: AdministrativeStatusRecord | null,
+  dateStr?: string
+): boolean {
+  if (!isEmployeeDeceased(emp) || !emp?.admin_status_detachment_date) return false;
+  const target = dateStr || getBaghdadTodayStr();
+  return target >= emp.admin_status_detachment_date;
+}
+
+/** يتحقق هل شهر التقرير (year, month 1..12) يقع بالكامل بعد شهر الوفاة (فيختفي الموظف) */
+export function isDeceasedBeforeMonth(
+  emp?: AdministrativeStatusRecord | null,
+  year?: number,
+  month?: number
+): boolean {
+  if (!isEmployeeDeceased(emp) || !emp?.admin_status_detachment_date || !year || !month) return false;
+  const deathYm = emp.admin_status_detachment_date.slice(0, 7); // YYYY-MM
+  const reportYm = `${year}-${String(month).padStart(2, '0')}`;
+  return reportYm > deathYm;
+}
+
+export function formatDeceasedAnnouncement(emp?: {
+  full_name?: string | null;
+  gender?: string | null;
+  admin_status_detachment_date?: string | null;
+} | null): string {
+  const isFemale = emp?.gender === 'female';
+  const verb = isFemale ? 'انتقلت إلى رحمة الله تعالى الموظفة' : 'انتقل إلى رحمة الله تعالى الموظف';
+  const name = emp?.full_name || '';
+  const datePart = emp?.admin_status_detachment_date ? ` بتاريخ ${emp.admin_status_detachment_date}` : '';
+  return `${verb} (${name})${datePart}`;
 }
 
 export function formatAdministrativeStatusBadge(emp?: AdministrativeStatusRecord | null): string {

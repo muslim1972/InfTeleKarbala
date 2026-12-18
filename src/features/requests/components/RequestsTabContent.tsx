@@ -22,7 +22,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
 import { REQUEST_TYPE_OPTIONS } from './requestTypes';
 import { useAuth } from '../../../context/AuthContext';
-import { isAttendanceOnlyLeave, isEmployeeDetached, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
+import { isAttendanceOnlyLeave, isEmployeeDetached, isEmployeeDeceased, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
+import { DeceasedAlertModal } from '../../../components/ui/DeceasedAlertModal';
 
 // ── Lazy-loaded forms (bundle-dynamic-imports) ────────────────────────────────
 const TimeOffRequestForm  = lazy(() => import('./TimeOffRequestForm'));
@@ -126,7 +127,9 @@ export const RequestsTabContent = () => {
 
   return (
     <div className="w-full space-y-4" dir="rtl">
-      {isDetached ? (
+      {isEmployeeDeceased(user) ? (
+        <DeceasedAlertModal open inline employee={user} />
+      ) : isDetached ? (
         <div className="p-5 sm:p-6 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/30 border-2 border-indigo-300/80 dark:border-indigo-700/60 text-center space-y-3 shadow-sm">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
             <ShieldAlert className="w-6 h-6" />

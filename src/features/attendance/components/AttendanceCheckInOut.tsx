@@ -28,7 +28,8 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { type LocationTelemetryResult } from '../../../utils/antiSpoofing';
 import { useAuth } from '../../../context/AuthContext';
-import { isEmployeeDetached, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
+import { isEmployeeDetached, isEmployeeDeceased, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
+import { DeceasedAlertModal } from '../../../components/ui/DeceasedAlertModal';
 import { FaceEnrollment } from './FaceEnrollment';
 import { useCamera } from '../hooks/useCamera';
 import { useFaceDetection } from '../hooks/useFaceDetection';
@@ -1156,6 +1157,10 @@ export default function AttendanceCheckInOut({
       minute: '2-digit'
     });
   };
+
+  if (isEmployeeDeceased(user)) {
+    return <DeceasedAlertModal open inline employee={user} />;
+  }
 
   // 🛑 بطاقة المنسب / مجاز 5 سنوات / إجازة معيل اعتباراً من تاريخ الانفكاك
   if (isEmployeeDetached(user, getLocalDateStr())) {

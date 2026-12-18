@@ -538,6 +538,7 @@
         "process_service_continuity_supervisor",
         "process_service_continuity_hr_issue",
         "verify_continuity_letter",
+        "prevent_deceased_interactive_writes",
         "approve_continuity_by_finance",
         "reject_continuity_by_finance",
         "update_and_approve_continuity_by_finance",

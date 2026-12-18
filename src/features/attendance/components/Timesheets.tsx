@@ -14,7 +14,7 @@ import { toast } from 'react-hot-toast';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { smoothScrollToId } from '../../../hooks/useSmoothScroll';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
-import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
+import { isEmployeeDetached, isDeceasedBeforeMonth, isDeceasedOnOrBeforeDate } from '../../../utils/employeeStatusHelpers';
 import { SignedImg } from '../../../components/ui/SignedImg';
 // ─── تكامل الإجازات (تقارير): عرض أيام الإجازات والدوام الإضافي فيها ───
 import {
@@ -547,6 +547,7 @@ export default function Timesheets() {
         return false;
       }
       if (emp.is_retired && (!emp.retirement_date || monthStartStr >= emp.retirement_date)) return false;
+      if (isDeceasedBeforeMonth(emp, year, month)) return false;
       if (departmentId !== 'all' && emp.department_id !== departmentId) return false;
       if (employeeId !== 'all' && emp.id !== employeeId) return false;
       return true;
@@ -573,6 +574,7 @@ export default function Timesheets() {
         if (activeGovernorate && activeGovernorate !== 'all' && recGov && recGov !== activeGovernorate) {
           return; // استبعاد قطعي لأي سجل من محافظة أخرى
         }
+        if (isDeceasedBeforeMonth(rec.employee, year, month)) return;
         if (rec.employee?.is_retired && (!rec.employee?.retirement_date || monthStartStr >= rec.employee.retirement_date)) {
           return;
         }
@@ -625,6 +627,16 @@ export default function Timesheets() {
                const currentDateObj = new Date(year, month - 1, day);
                const prevDateObj = new Date(year, month - 1, day - 1);
                const dateStrKey = format(currentDateObj, 'yyyy-MM-dd');
+               if (isDeceasedOnOrBeforeDate(group.employee, dateStrKey)) {
+                   newRecords.push({
+                       id: `deceased-${group.employee.id}-${dateStrKey}`,
+                       _isDeceasedRow: true,
+                       _projectedDateKey: dateStrKey,
+                       status: 'deceased',
+                       notes: 'إنا لله وإنا إليه راجعون',
+                   });
+                   continue;
+               }
                if (isEmployeeDetached(group.employee, dateStrKey)) {
                    newRecords.push({ _isPadding: true });
                    continue;
@@ -822,6 +834,19 @@ export default function Timesheets() {
         };
 
         for (const rec of group.records) {
+          if (rec._isDeceasedRow) {
+             const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
+             const dStr = format(dObj, 'EEEE d / M / yyyy', { locale: arSA });
+             const deceasedCell = `background-color: #262626; color: #ffffff; border: 1px solid #ffffff;`;
+             html += `<tr style="height: ${ROW_H}; background-color: #262626; color: #ffffff;">`;
+             html += renderCell(dStr, deceasedCell, false);
+             for (let c = 0; c < 13; c++) {
+                 html += renderCell('—', deceasedCell, false);
+             }
+             html += renderCell('إنا لله وإنا إليه راجعون', `${deceasedCell} font-family: 'Amiri', 'Cairo', serif;`, false);
+             html += `</tr>`;
+             continue;
+          }
           if (rec._isPadding) {
              html += `<tr style="height: ${ROW_H};">`;
              for(let c=0; c<15; c++) {
@@ -1287,6 +1312,31 @@ export default function Timesheets() {
 
       for (let j = 0; j < group.records.length; j++) {
         const rec = group.records[j];
+        if (rec._isDeceasedRow) {
+          const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
+          const dStr = format(dObj, 'EEEE d / M / yyyy', { locale: arSA });
+          const tdDeceased = `padding: 1px 2px; border: 1px solid #ffffff; height: 16px; vertical-align: middle; background-color: #262626; color: #ffffff; ${textStyle}`;
+          html += `
+            <tr style="background-color: #262626; color: #ffffff;">
+              <td style="${tdDeceased}">${dStr}</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased}">—</td>
+              <td style="${tdDeceased} font-family: 'Amiri', 'Cairo', serif;">إنا لله وإنا إليه راجعون</td>
+            </tr>
+          `;
+          continue;
+        }
         if (rec._isPadding) continue;
 
         const tdStyle = `padding: 1px 2px; border: 1px solid #d1d5db; height: 16px; vertical-align: middle; ${textStyle}`;
@@ -1688,6 +1738,19 @@ export default function Timesheets() {
                       </thead>
                       <tbody>
                         {group.records.map((rec, i) => {
+                          if (rec._isDeceasedRow) {
+                              const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
+                              const dStr = format(dObj, 'EEEE d / M / yyyy', { locale: arSA });
+                              return (
+                                  <tr key={rec.id || `deceased-${i}`} className="bg-[#262626] text-white border-b border-white/80">
+                                      <td className="px-2 py-2.5 text-xs font-bold whitespace-nowrap border-l border-white/70">{dStr}</td>
+                                      <td colSpan={14} className="px-2 py-2.5 text-xs text-center text-white/70 border-l border-white/70">—</td>
+                                      <td className="px-3 py-2.5 text-xs sm:text-sm font-bold text-center text-white" style={{ fontFamily: "'Amiri', 'Traditional Arabic', serif" }}>
+                                          إنا لله وإنا إليه راجعون
+                                      </td>
+                                  </tr>
+                              );
+                          }
                           if (rec._isPadding) {
                               return (
                                   <tr key={`padding-${i}`} className="border-b border-slate-100 dark:border-slate-800">

@@ -1,4 +1,5 @@
-import { getAdministrativeStatusLabel, isAttendanceOnlyLeave } from '../../../utils/employeeStatusHelpers';
+import { getAdministrativeStatusLabel, isAttendanceOnlyLeave, isFemaleOnlyLeave } from '../../../utils/employeeStatusHelpers';
+import { DeceasedStatusPanel } from '../../ui/DeceasedStatusPanel';
 import { statusTransition } from '../../../hooks/useEmployeeManager';
 import React from "react";
 import { 
@@ -351,7 +352,20 @@ export const TabManageEmployees = ({
                                         <Button
                                             type="button"
                                             variant={selectedEmployee.gender === 'male' ? 'default' : 'outline'}
-                                            onClick={() => setSelectedEmployee({ ...selectedEmployee, gender: 'male' })}
+                                            onClick={() => {
+                                                const clearFemaleLeave = isFemaleOnlyLeave(selectedEmployee.administrative_status);
+                                                setSelectedEmployee({
+                                                    ...selectedEmployee,
+                                                    gender: 'male',
+                                                    ...(clearFemaleLeave ? {
+                                                        administrative_status: null,
+                                                        admin_status_entity: null,
+                                                        admin_status_order_number: null,
+                                                        admin_status_order_date: null,
+                                                        admin_status_detachment_date: null,
+                                                    } : {}),
+                                                });
+                                            }}
                                             className="flex-1 gap-2"
                                             disabled={isFieldReadOnly('gender')}
                                         >
@@ -594,27 +608,32 @@ export const TabManageEmployees = ({
                                             <div className="hidden md:block w-6 shrink-0" />
                                             <div className="grid grid-cols-3 gap-2 flex-1">
                                                 {[
-                                                    { id: 'secondment', label: 'منسب', activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm', ringCls: 'border-indigo-300 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30' },
-                                                    { id: 'five_year_leave', label: 'مجاز 5 سنوات', activeCls: 'bg-purple-600 text-white border-purple-600 shadow-sm', ringCls: 'border-purple-300 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30' },
-                                                    { id: 'caregiver_leave', label: 'إجازة معيل', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30' },
-                                                    { id: 'childbirth_leave', label: 'إجازة وضع', activeCls: 'bg-cyan-600 text-white border-cyan-600 shadow-sm', ringCls: 'border-cyan-300 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/30' },
-                                                    { id: 'maternity_leave', label: 'إجازة أمومة', activeCls: 'bg-sky-600 text-white border-sky-600 shadow-sm', ringCls: 'border-sky-300 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/30' }
+                                                    { id: 'secondment', label: 'منسب', activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm', ringCls: 'border-indigo-300 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30', femaleOnly: false },
+                                                    { id: 'five_year_leave', label: 'مجاز 5 سنوات', activeCls: 'bg-purple-600 text-white border-purple-600 shadow-sm', ringCls: 'border-purple-300 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30', femaleOnly: false },
+                                                    { id: 'caregiver_leave', label: 'إجازة معيل', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30', femaleOnly: false },
+                                                    { id: 'childbirth_leave', label: 'إجازة وضع', activeCls: 'bg-cyan-600 text-white border-cyan-600 shadow-sm', ringCls: 'border-cyan-300 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/30', femaleOnly: true },
+                                                    { id: 'maternity_leave', label: 'إجازة أمومة', activeCls: 'bg-sky-600 text-white border-sky-600 shadow-sm', ringCls: 'border-sky-300 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/30', femaleOnly: true },
+                                                    { id: 'deceased', label: 'وفاة الموظف', activeCls: 'bg-[#1C1C1E] text-white border-neutral-700 shadow-sm dark:bg-[#E8E5DC] dark:text-[#9A6700] dark:border-[#C7B07A]', ringCls: 'border-neutral-400 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800', femaleOnly: false }
                                                 ].map((opt) => {
                                                     const isChecked = selectedEmployee.administrative_status === opt.id;
+                                                    const isGenderBlocked = opt.femaleOnly && selectedEmployee.gender !== 'female';
+                                                    const isDisabled = !canEditStatus || isGenderBlocked;
                                                     return (
                                                         <label
                                                             key={opt.id}
+                                                            title={isGenderBlocked ? 'متاح للإناث فقط' : undefined}
                                                             className={cn(
-                                                                "flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none",
-                                                                isChecked ? opt.activeCls : `bg-background ${opt.ringCls}`,
-                                                                !canEditStatus && "opacity-60 cursor-not-allowed"
+                                                                "flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition-all select-none",
+                                                                isDisabled ? "opacity-45 cursor-not-allowed bg-muted/40 border-border text-muted-foreground" : "cursor-pointer",
+                                                                !isDisabled && (isChecked ? opt.activeCls : `bg-background ${opt.ringCls}`)
                                                             )}
                                                         >
                                                             <input
                                                                 type="checkbox"
                                                                 checked={isChecked}
-                                                                disabled={!canEditStatus}
+                                                                disabled={isDisabled}
                                                                 onChange={() => {
+                                                                    if (isDisabled) return;
                                                                     if (isChecked) {
                                                                         setSelectedEmployee({
                                                                             ...selectedEmployee,
@@ -635,7 +654,7 @@ export const TabManageEmployees = ({
                                                                         });
                                                                     }
                                                                 }}
-                                                                className="w-3.5 h-3.5 accent-current rounded cursor-pointer"
+                                                                className="w-3.5 h-3.5 accent-current rounded cursor-pointer disabled:cursor-not-allowed"
                                                             />
                                                             <span className="truncate">{opt.label}</span>
                                                         </label>
@@ -645,7 +664,20 @@ export const TabManageEmployees = ({
                                         </div>
                                     </div>
 
-                                    {selectedEmployee.administrative_status && (
+                                    {selectedEmployee.administrative_status === 'deceased' && (
+                                        <DeceasedStatusPanel
+                                            fullName={selectedEmployee.full_name || ''}
+                                            gender={selectedEmployee.gender}
+                                            deathDate={selectedEmployee.admin_status_detachment_date || ''}
+                                            disabled={!canEditStatus}
+                                            onChangeDate={(val) => setSelectedEmployee({
+                                                ...selectedEmployee,
+                                                admin_status_detachment_date: val || null,
+                                            })}
+                                        />
+                                    )}
+
+                                    {selectedEmployee.administrative_status && selectedEmployee.administrative_status !== 'deceased' && (
                                         <div
                                             className={cn(
                                                 "p-3.5 sm:p-4 rounded-2xl border-2 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200",
