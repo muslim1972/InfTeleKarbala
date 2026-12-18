@@ -9,7 +9,7 @@ import { lazy, Suspense } from 'react';
 import { enrollmentDeadline, isSupervisor } from '../components/auth/supervision';
 import { PasswordGate } from "../components/auth/PasswordGate";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { initOneSignal, logoutOneSignal } from "../services/notifications";
 import { geolocationManager } from "../utils/GeolocationManager";
@@ -107,13 +107,33 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
+  const cachedOnly = useRef(false);
+  const [cachedUntil, setCachedUntil] = useState(0);
+  useEffect(() => {
+    if (!cachedUntil || !user || !cachedOnly.current) return;
+    const expire = () => {
+      if (cachedOnly.current && Date.now() >= cachedUntil) setUser(null);
+    };
+    const timer = window.setTimeout(expire, Math.max(0, cachedUntil - Date.now()));
+    document.addEventListener('visibilitychange', expire);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+    };
+  }, [cachedUntil, user?.id]);
   const [offlineCachedAt, setOfflineCachedAt] = useState<number | null>(null);
   const [notice, setNotice] = useState<'warn' | 'enroll' | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [mustChangeWeakPassword, setMustChangeWeakPassword] = useState<boolean>(false);
 
   async function checkPassword(current?: string) {
-    const { data, error } = await supabase.rpc('password_gate', current === undefined ? {} : { p_current: current });
+    const { data, error, status } = await supabase.rpc('password_gate', current === undefined ? {} : { p_current: current })
+      .abortSignal(AbortSignal.timeout(12000));
+    // Never grant access or revoke a valid cookie just because the gateway timed out.
+    if (error && (!status || status === 429 || status >= 500)) {
+      setUser(null);
+      return false;
+    }
     if (!error && data === 'restart') {
       await finishEnrollment();
       return false;
@@ -174,7 +194,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
           const snap = await getOfflineProfileSnapshot();
           if (snap && isMounted) {
-            setUser(snap.user);
+            cachedOnly.current = true; setCachedUntil(snap.trustedUntil); setUser(snap.user);
             setGisStorageOwner(snap.user.id);
             setIsOfflineMode(true);
             setOfflineCachedAt(snap.cachedAt);
@@ -193,8 +213,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         if (sessionError) {
           const errStr = String((sessionError as any)?.message || sessionError || '');
-          if (errStr.includes('auth_timeout') || errStr.includes('Invalid Refresh Token') || errStr.includes('Refresh Token Not Found')) {
-            console.warn("⚠️ Invalid or timed out auth token detected. Cleaning local storage...");
+          if (errStr.includes('Invalid Refresh Token') || errStr.includes('Refresh Token Not Found')) {
+            console.warn("⚠️ Invalid auth token detected. Cleaning local storage...");
             try {
               for (let i = 0; i < localStorage.length; i++) {
                 const key = localStorage.key(i);
@@ -209,7 +229,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         let session = data?.session;
         if (!session?.user && (typeof navigator === 'undefined' || navigator.onLine)) {
-          const trusted = await refreshTrustedMfaCookie();
+          const trusted = await refreshTrustedMfaCookie().catch(async () => {
+            if (!isMounted || !navigator.onLine) return null;
+            await new Promise(resolve => window.setTimeout(resolve, 900));
+            if (!isMounted || !navigator.onLine) return null;
+            return refreshTrustedMfaCookie();
+          });
+          if (!isMounted) return;
           if (trusted?.access_token) {
             session = await installTrustedSession(trusted.access_token);
           }
@@ -230,13 +256,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           } catch {}
 
           if (!await checkPassword()) return;
-          // Fetch full profile via secure RPC مع مهلة أمان سريعة (2.5 ثانية)
-          const profilePromise = supabase.rpc('get_own_profile').single();
+          // Fetch full profile via secure RPC بمهلة محدودة لشبكات الهاتف
+          const profilePromise = supabase.rpc('get_own_profile').abortSignal(AbortSignal.timeout(10000)).single();
           const profileTimeout = new Promise<{ data: any; error: any }>((resolve) =>
-            setTimeout(() => resolve({ data: null, error: 'profile_timeout' }), 2500)
+            setTimeout(() => resolve({ data: null, error: 'profile_timeout' }), 10500)
           );
           const { data: profile, error: profileErr }: any = await Promise.race([profilePromise, profileTimeout]);
-          if (profileErr) console.warn('get_own_profile:', profileErr === 'profile_timeout' ? 'تجاوز المهلة (2.5 ثانية)' : profileErr.message);
+          if (profileErr) console.warn('get_own_profile:', profileErr === 'profile_timeout' ? 'تجاوز مهلة الاستعادة' : profileErr.message);
 
           if (profile && isMounted) {
             const appUser: AppUser = {
@@ -282,7 +308,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               admin_status_detachment_date: profile.admin_status_detachment_date ?? null,
               work_schedule_id: profile.work_schedule_id
             };
-            setUser(appUser);
+            cachedOnly.current = false; setCachedUntil(0); setUser(appUser);
             setIsOfflineMode(false);
             setOfflineCachedAt(Date.now());
 
@@ -299,7 +325,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           } else if (isMounted) {
             const snap = await getOfflineProfileSnapshot();
             if (snap && snap.user.id === session.user.id) {
-              setUser(snap.user);
+              cachedOnly.current = true; setCachedUntil(snap.trustedUntil); setUser(snap.user);
               setIsOfflineMode(true);
               setOfflineCachedAt(snap.cachedAt);
             }
@@ -309,7 +335,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           if (isNetErr) {
             const snap = await getOfflineProfileSnapshot();
             if (snap && isMounted) {
-              setUser(snap.user);
+              cachedOnly.current = true; setCachedUntil(snap.trustedUntil); setUser(snap.user);
               setIsOfflineMode(true);
               setOfflineCachedAt(snap.cachedAt);
               return;
@@ -334,6 +360,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!session) {
+        if (_event === 'INITIAL_SESSION' && cachedOnly.current) return;
+        cachedOnly.current = false;
         setNotice(null);
         setMustChangeWeakPassword(false);
         sessionStorage.removeItem("cached_app_user"); localStorage.removeItem("cached_app_user");
@@ -345,7 +373,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     // The foreground pulse validates the session before reusing a restored access token.
     const handleOnline = () => {
-      if (isMounted) setIsOfflineMode(false);
+      if (!isMounted) return;
+      // An offline snapshot is never an online identity. Restart through the cookie gate.
+      if (cachedOnly.current) return window.location.reload();
+      setIsOfflineMode(false);
     };
     const handleOffline = () => {
       if (isMounted) setIsOfflineMode(true);
@@ -525,7 +556,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         work_schedule_id: fullProfile.work_schedule_id
       };
 
-      setUser(appUser);
+      cachedOnly.current = false; setCachedUntil(0); setUser(appUser);
 
       /* عزل خرائط GIS المحلية فوراً عند تسجيل الدخول — دون الاعتماد على
          logVisit الذي قد يعود مبكراً إذا كانت الجلسة مسجلة مسبقاً */
@@ -557,13 +588,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (!await checkPassword(password)) return { success: false, error: 'تعذر اعتماد الدخول. أعد المحاولة.' };
       const { data: sessData } = await supabase.auth.getSession();
-      if (sessData?.session?.access_token && sessData?.session?.refresh_token) {
+      if (!sessData?.session?.access_token || !sessData.session.refresh_token) {
+        return { success: false, error: 'تعذر استكمال جلسة التحقق الثنائي.' };
+      }
+      {
         const issued = await issueTrustedMfaCookie(
           sessData.session.access_token,
           sessData.session.refresh_token
         );
+        if (issued?.user?.id && issued.user.id !== sessData.session.user.id) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+          return { success: false, error: 'تعذر تأمين جلسة التحقق الثنائي. أعد تسجيل الدخول.' };
+        }
         if (issued?.access_token) {
           await installTrustedSession(issued.access_token);
+        } else {
+          console.warn('[MFA] issueTrustedMfaCookie unavailable; continuing with in-memory AAL2 session.');
         }
       }
 
@@ -618,7 +658,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         work_schedule_id: fullProfile.work_schedule_id,
       };
 
-      setUser(appUser);
+      cachedOnly.current = false; setCachedUntil(0); setUser(appUser);
       setGisStorageOwner(appUser.id);
       resetFiberSimSession();
       initOneSignal(appUser.id).catch(() => {});
@@ -735,7 +775,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => clearTimeout(timer);
   }, [user?.id, isOfflineMode, finishing]);
 
-  useSessionLifetime(user, () => {
+  useSessionLifetime(cachedUntil ? null : user, () => {
     setUser(null);
     void logout();
   }, () => checkPassword());
@@ -848,7 +888,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const enterOfflineReadMode = async (): Promise<boolean> => {
     const snap = await getOfflineProfileSnapshot();
     if (!snap) return false;
-    setUser(snap.user);
+    cachedOnly.current = true; setCachedUntil(snap.trustedUntil); setUser(snap.user);
     setGisStorageOwner(snap.user.id);
     setIsOfflineMode(true);
     setOfflineCachedAt(snap.cachedAt);

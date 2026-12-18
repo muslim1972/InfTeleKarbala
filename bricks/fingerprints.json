@@ -1,5 +1,5 @@
 {
- "created": "2026-12-18T20:22:58.271Z",
+ "created": "2026-12-18T20:59:55.330Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -696,7 +696,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "2588c224d06bbba48b5176d405cd465dca6e92e4e2718fdcfc49d0fc417cdfd3"
+   "sha": "8fbd2d70df23e67c71378fa5c7950e7842d892ebd9ecc0d6fd5e918a09d0b800"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
