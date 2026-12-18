@@ -1135,6 +1135,9 @@ export const attendanceRecordService = {
         updates.notes = mismatchNote;
       }
     }
+    if (notes?.includes(FACE_REVIEW_NOTE)) {
+      updates.notes = mergeNote(updates.notes || record?.notes, FACE_REVIEW_NOTE);
+    }
     updates.is_device_pending = isDevicePending;
 
     let savedRecord: AttendanceRecord;
@@ -1495,3 +1498,11 @@ export const attendanceExceptionService = {
 // Biometric Verification Service has been moved to webauthnService.ts
 
 
+
+export const FACE_REVIEW_NOTE = 'لم يتم التعرف على الوجه بدرجة ثقة عالية — تحتاج الصورة إلى مراجعة مسؤول البصمة';
+
+export function needsFaceReview(record: { notes?: string | null; raw_punches?: unknown }) {
+  return record.notes?.includes(FACE_REVIEW_NOTE) ||
+    (Array.isArray(record.raw_punches) && record.raw_punches.some(p =>
+      typeof p?.notes === 'string' && p.notes.includes(FACE_REVIEW_NOTE)));
+}

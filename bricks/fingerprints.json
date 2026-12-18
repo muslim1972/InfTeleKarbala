@@ -1,5 +1,5 @@
 {
- "created": "2026-12-17T21:46:26.289Z",
+ "created": "2026-12-18T05:26:45.389Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -728,7 +728,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "3e95eef93f0a28a71f08cef05b8ccd6134f6dcd1afce5e9069c6d8701c4ff4ce"
+   "sha": "0f17a5edf1ef35f7db22e4b1a345211a5cc7799c5140d92874682c347559a9bf"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -796,11 +796,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "297bf943e414ff95e50708f182cce8da3b0d0ac836901739e703d35d692cc324"
+   "sha": "1ca8364815e5bd727b53fa2d0cb97743b88b53be4f8668afe453619b8e30148d"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "3834d20ce51b33cd0ffcff0fd2460451b632addc23ce3cac9fb8a38c04424824"
+   "sha": "9055a707dd60b97aebfcaec516b1a36d8a3d3764ccee3ac815128823f7175817"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -844,7 +844,7 @@
   },
   "src/features/attendance/hooks/useFaceDetection.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1a46c34ce01f5ff409768a040a61df5561eaddd6ca541921650e4e62b4aa00c5"
+   "sha": "4b475d2c15cc525521103c4d2a96e5b5019ed24c73176214ddbfb900b035422a"
   },
   "src/features/attendance/hooks/useLiveAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -868,7 +868,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "269165c823dec7de415b7324652f9828afe97bcccaaec7294b9d158e5dfe4c5c"
+   "sha": "28894477d36f66c32a838ed3bf7fae555bd887b9b0d8576f621f9ad22e18a327"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -936,7 +936,7 @@
   },
   "src/features/attendance/utils/pendingSnapshotStorage.ts": {
    "brick": "FE-ATT-01",
-   "sha": "e74528e986baaf7fc82d9bab17cb29fe63d1dcb1a9fb19403967907cb9dd9ff5"
+   "sha": "c103ae482dfa8103d74ec9a09f98cfdf3555683e9d68a8b845475b14c4211617"
   },
   "src/features/attendance/utils/platformDetector.ts": {
    "brick": "FE-ATT-01",

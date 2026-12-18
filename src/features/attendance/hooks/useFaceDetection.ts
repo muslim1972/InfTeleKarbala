@@ -123,7 +123,7 @@ export const useFaceDetection = () => {
   };
 
   const detectFaceInFrame = useCallback(async (
-    videoElement: HTMLVideoElement, 
+    videoElement: HTMLVideoElement | HTMLCanvasElement,
     referenceDescriptors: Float32Array[]
   ) => {
     if (!faceApiRef.current || !globalDetectionModelsLoaded) throw new Error('Models not loaded');

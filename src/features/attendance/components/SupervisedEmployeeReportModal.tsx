@@ -1,3 +1,4 @@
+import { needsFaceReview } from '../services/attendanceService';
 import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 /**
  * SupervisedEmployeeReportModal.tsx
@@ -354,7 +355,8 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           if (rec.status === 'late') lateCount++;
 
           let verifyMethod = 'يدوي';
-          if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
+          if (needsFaceReview(rec)) verifyMethod = 'مراجعة صورة';
+          else if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
           else if (rec.check_in_location) verifyMethod = 'موقع';
           else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
 

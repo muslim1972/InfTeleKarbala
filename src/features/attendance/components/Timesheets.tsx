@@ -1,3 +1,4 @@
+import { needsFaceReview } from '../services/attendanceService';
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { timesheetService } from '../services/timesheetService';
 import { supabase } from '../../../lib/supabase';
@@ -96,6 +97,7 @@ export const sanitizeNotesForDisplay = (notes?: string | null, isDevicePending: 
 type PunchSource = 'kiosk' | 'mobile';
 
 interface PunchGalleryItem {
+  review?: boolean;
   url: string;
   time: string;
   source?: PunchSource;
@@ -145,7 +147,7 @@ const extractPunchSnapshots = (rec: any): PunchGalleryItem[] => {
       let time = '--:--';
       try { time = format(new Date(p.time), 'HH:mm'); } catch { /* وقت غير صالح */ }
       const source: PunchSource = isKioskPunchMeta(p.device_id, p.location, p.notes, p.snapshot_url) ? 'kiosk' : 'mobile';
-      return { url: p.snapshot_url, time, source };
+      return { url: p.snapshot_url, time, source, review: needsFaceReview(p) };
     });
 };
 
@@ -920,7 +922,8 @@ export default function Timesheets() {
           
           // Verification logic
           let verifyMethod = 'يدوي';
-          if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
+          if (needsFaceReview(rec)) verifyMethod = 'مراجعة صورة';
+          else if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
           else if (rec.check_in_location) verifyMethod = 'موقع';
           else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
           
@@ -1382,7 +1385,8 @@ export default function Timesheets() {
         const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
         
         let verifyMethod = 'يدوي';
-        if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
+        if (needsFaceReview(rec)) verifyMethod = 'مراجعة صورة';
+        else if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
         else if (rec.check_in_location) verifyMethod = 'موقع';
         else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
 
@@ -1827,7 +1831,8 @@ export default function Timesheets() {
                           const overtimeMins = (isRestOrHoliday && !isShiftExtension && !isDocOrAbsent) ? netMins : computeOvertimeMinutes(rec, expectedCheckin, expectedCheckout, shiftKind);
                           
                           let verifyMethod = 'يدوي';
-                          if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
+                          if (needsFaceReview(rec)) verifyMethod = 'مراجعة صورة';
+                          else if (rec.check_in_snapshot_url) verifyMethod = 'وجه';
                           else if (rec.check_in_location) verifyMethod = 'موقع';
                           else if (rec.is_auto_check_out) verifyMethod = 'تلقائي';
 
@@ -2093,6 +2098,7 @@ export default function Timesheets() {
                         {snap.source === 'kiosk' ? 'طرفية' : 'هاتف'}
                       </span>
                     </div>
+                    {snap.review && <span className="block text-center text-xs font-bold text-amber-800 dark:text-amber-300">مراجعة الوجه</span>}
                   </div>
                 ))}
               </div>

@@ -59,12 +59,13 @@ export const savePendingSnapshot = async (item: PendingSnapshotItem): Promise<vo
     return await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      const req = store.put(item);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      store.put(item);
     });
   } catch (err) {
     console.warn('[PendingSnapshotStorage] Failed to save pending snapshot:', err);
+    throw err;
   }
 };
 
