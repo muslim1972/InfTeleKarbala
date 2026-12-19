@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.112"
-  last_updated: "2026-12-19"
+  version: "0.8.113"
+  last_updated: "2026-12-20"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4858,3 +4858,13 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - **التنفيذ الطبقي المعزول (`FE-ATT-01`):**
   1. `src/lib/attendanceHelpers.ts`: جلب سجلات صباح اليوم التالي عند عرض يوم ماضٍ (`nextRecordsMap`) لإنهاء وسم أصحاب الخفر الليلي كـ «معلق» (إظهارهم `على رأس العمل (خفر ممتد)` قبل `08:30` أو `دوام مكتمل (خفر ممتد)` عند وجود جسر منتصف الليل/بصمة الصباح)، وإظهار أي مناوب يستكمل خفر الأمس قبل `08:30` كـ `متواجد (خفر ممتد)` حتى يبصم خروجه.
   2. `src/features/attendance/components/EmployeeRosterModal.tsx`: إضافة شريط **`مجموع ساعات المناوبة الأسبوعي`** أعلى النافذة محسوباً ديناميكياً من الشفتات المؤشَّرة فقط وفق القوالب العامة الحية (دون احتساب الاستراحة أو التعويضيات).
+
+### 2026-12-20 — D241 التدريع الدفاعي الشامل ومطابقة تقارير المركز الوطني وإيميل 15 ديسمبر
+- **الفحص الجنائي الشامل لوضع الإنتاج الحي (مقارنة بنود SEC-01..07 و C1..C26):**
+  - تأكّد خادمياً إغلاق: `S3_PROTOCOL_ENABLED=false` وتطهير مفاتيح S3 الافتراضية وحجب `/storage/v1/s3` و`/storage/v1/version` (`404`) (`C1`–`C3`)؛ حقن ترويسة `Content-Security-Policy: default-src 'none'; sandbox` و`nosniff` على `/storage/v1/` (`C4`)؛ مشغّل حماية أعمدة `profiles` (`trg_sec02_protect_profile_columns`) وسياسات التعديل الصارمة (`C5`/`SEC-02`)؛ سحب سر الكيوسك الثابت وتقليص بيانات `kiosk_get_employees` لموقع الطرفية (`C6`)؛ قفل `rpc_sync_user_auth` والـ 14 دالة الداخلية وإغلاق أوراكل `get_login_profile` (`C7`/`C8`/`C12`/`C13`/`C18`)؛ تعبير Kong `rest-v1-openapi-root` وحجب مسارات التسجيل غير المستخدمة (`C9`/`SEC-01`)؛ تفعيل `attendance_records` و`leave_requests` triggers والحفاظ على الجداول المفقودة سابقاً (`holidays`, `service_continuity_audit_log`) (`C15`–`C23`).
+- **الفجوات التي اكتُشفت في الفحص الحي وأُغلقت فوراً في D241:**
+  1. `supabase/migrations/20261220010000_d241_security_hardening_itpc_and_storage_mimes.sql`: تقييد سياسات `itpc_users_insert` و`itpc_users_delete` على `itpc.users` بالمشرفين المخولين فقط (`C24`) بعد التحقق من رفض الموظف العادي داخل معاملة `ROLLBACK` (`42501` للإدراج و`0` صفوف للحذف)، وفرض `allowed_mime_types` و`file_size_limit` على الـ 8 حاويات المتبقية (`avatar-images`, `image-message`, `order-image`, `voice-messages`, `quran`, `Lectures`, `knowledge`, `chat-files`) لحظر رفع ملفات `html/xhtml/svg/js` على مستوى التخزين (`C4`).
+  2. `supabase/functions/send-notification/index.ts` (محلياً وعلى VPS): مزامنة وتشديد التحقق من Bearer token ورفض `kiosk`/`visitor`، وإضافة فحص وجود المستلم وعزل المحافظات (`403`) لغير `developer`/`general`، وتطهير حقل `url` لمنع التصيد الخارجي، وتقييد أطوال `title`/`message` (`C10`)؛ مع إثبات رفض `401` حياً عند غياب أو بطلان التوكن.
+  3. بوابة `kong.yml` على VPS: التحقق من صفر طلبات على مسار `/ntfy` خلال 72 ساعة وحجبه عبر `request-termination` (`404 Not Found`) مع بقاء الصفحة الرئيسية `200 OK`.
+- **رصد بنود المركز الوطني المتبقية خارج تحكم خادم التطبيق (إيميل 2026-12-15):** نُفّذ إخفاء `Server: SimpleHTTP` و`Via`؛ وبقيت لدى المركز الوطني: شهادة `band.khr-itpc.egov.iq` (ما زالت `*.egov.iq`)، تمرير `X-Forwarded-For` الحقيقي (ما زال الخادم يرى `172.27.1.1`)، منافذ `LiveKit/WebRTC` (`7880/7881/3478`)، وتنسيق نافذة صيانة تحديث صور `Kong 3.9.1` و`Storage v1.60.4` و`Realtime v2.102.3` (`C2`/`C3`/`C9`/`C14`).
+- **التحقق:** `OPS-03` (`src 393/393`, `db 262/262`, `tables 112/112`, `buckets 10/10`)، `OPS-04` (`39/39 LOCAL PASS`)، `OPS-05` (`5 PASS / 0 CRITICAL`).

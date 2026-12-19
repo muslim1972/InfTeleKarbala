@@ -1,5 +1,5 @@
 {
- "created": "2026-12-18T22:45:52.879Z",
+ "created": "2026-12-19T21:23:40.882Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -1700,7 +1700,7 @@
   },
   "supabase/functions/send-notification/index.ts": {
    "brick": "BE-CORE-04",
-   "sha": "12726fe31bd56e8ef091a489783b63096898189cd124a9715a4182213bd17e52"
+   "sha": "7887edb930f0c4ee9d935873debcc6ea166a7a1c61e22b0b18cbce0b9beff89b"
   },
   "supabase/functions/start-call/index.ts": {
    "brick": "BE-COM-01",
@@ -2321,6 +2321,10 @@
   "supabase/migrations/20261218090000_d236_employee_deceased_and_gender_guard.sql": {
    "brick": "BE-MIG-01",
    "sha": "22cced4a70b049414ca0d6433eac94a5ec648295fc8f2592dbb40fccb035036a"
+  },
+  "supabase/migrations/20261220010000_d241_security_hardening_itpc_and_storage_mimes.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "459fa5f13dafe1b689f655f25f96e0d55d822272191cf4efa89f1674b975aa1e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
