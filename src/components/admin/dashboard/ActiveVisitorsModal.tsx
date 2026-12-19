@@ -1,24 +1,21 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  ArrowRight,
   Calendar, 
   Users, 
   Printer,
   FileSpreadsheet, 
   Loader2, 
-  Building2, 
   AlertCircle,
   Smartphone,
-  Globe,
   Filter,
   ChevronDown,
   Check,
   UserCheck,
   UserX,
-  Clock
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { baghdadDateStr } from '../../../lib/attendanceHelpers';
 import { cn } from '../../../lib/utils';
 import { getSmartTripleName, formatWorkplaceHierarchy } from '../../../utils/profileUtils';
 
@@ -32,6 +29,14 @@ interface VisitorRecord {
   last_login_at: string;
   visit_count: number;
   is_pwa?: boolean;
+  phone_type?: 'iphone' | 'android' | null;
+}
+
+function phoneLabel(visitor: VisitorRecord) {
+  if (!visitor.is_pwa) return '';
+  if (visitor.phone_type === 'iphone') return 'آيفون';
+  if (visitor.phone_type === 'android') return 'أندرويد';
+  return 'غير محدد';
 }
 
 interface InactiveRecord {
@@ -49,8 +54,7 @@ interface InactiveRecord {
 type TabType = 'active' | 'inactive';
 type SortOption = 'date' | 'alpha' | 'workplace';
 
-interface ActiveVisitorsModalProps {
-  isOpen: boolean;
+interface ActivityViewProps {
   onClose: () => void;
   theme: 'light' | 'dark';
   governorate: string;
@@ -62,23 +66,14 @@ const sortLabels: Record<SortOption, string> = {
   workplace: 'حسب موقع العمل'
 };
 
-export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
-  isOpen,
+export const ActivityView: React.FC<ActivityViewProps> = ({
   onClose,
   theme,
   governorate
 }) => {
-  const getTodayStr = () => {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  const [startDate, setStartDate] = useState(getTodayStr());
-  const [endDate, setEndDate] = useState(getTodayStr());
-  const [loading, setLoading] = useState(false);
+  const [startDate, setStartDate] = useState(() => baghdadDateStr());
+  const [endDate, setEndDate] = useState(startDate);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Data states
@@ -111,76 +106,54 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
     };
   }, [showSortMenu]);
 
-  const fetchVisitors = useCallback(async (start: string, end: string) => {
-    if (!start || !end) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const { data, error: rpcErr } = await supabase.rpc('get_active_visitors_by_range', {
-        p_start_date: start,
-        p_end_date: end,
-        p_governorate: governorate || 'karbala'
-      });
+  const iphoneCount = visitors.filter(v => v.is_pwa && v.phone_type === 'iphone').length;
 
-      if (rpcErr) throw rpcErr;
-      
-      setVisitors(data?.visitors || []);
-      setInactiveUsers(data?.inactive_users || []);
-      setTotalStaff(data?.total_staff || 0);
-      setTotalVisitors(data?.total_visitors || 0);
-      setInactiveCount(data?.inactive_count || 0);
-      setPwaCount(data?.pwa_count || 0);
-      setBrowserCount(data?.browser_count || 0);
-    } catch (err: any) {
-      console.error('Error fetching visitors:', err);
-      setError(err.message || 'حدث خطأ أثناء جلب قائمة المتصفحين');
-    } finally {
-      setLoading(false);
-    }
-  }, [governorate]);
-
-  // Initial fetch when opened
   useEffect(() => {
-    if (isOpen) {
-      fetchVisitors(startDate, endDate);
+    let cancelled = false;
+    setVisitors([]);
+    setInactiveUsers([]);
+    setTotalVisitors(0);
+    setInactiveCount(0);
+    if (!startDate || !endDate || startDate > endDate) {
+      setError('اختر فترة صحيحة تبدأ في تاريخ لا يتجاوز تاريخ النهاية.');
+      setLoading(false);
+      return;
     }
-  }, [isOpen, startDate, endDate, fetchVisitors]);
-
-  const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newStart = e.target.value;
-    setStartDate(newStart);
-    if (endDate && newStart) {
-      fetchVisitors(newStart, endDate);
+    setLoading(true);
+    setError(null);
+    async function fetchVisitors() {
+      try {
+        const { data, error } = await supabase.rpc('get_active_visitors_by_range', {
+          p_start_date: startDate,
+          p_end_date: endDate,
+          p_governorate: governorate || 'karbala'
+        });
+        if (cancelled) return;
+        if (error) throw error;
+        setVisitors(data.visitors);
+        setInactiveUsers(data.inactive_users);
+        setTotalStaff(data.total_staff);
+        setTotalVisitors(data.total_visitors);
+        setInactiveCount(data.inactive_count);
+        setPwaCount(data.pwa_count);
+        setBrowserCount(data.browser_count);
+      } catch {
+        if (!cancelled) setError('تعذر جلب سجل النشاط. حاول مجدداً.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  };
-
-  const handleEndDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newEnd = e.target.value;
-    setEndDate(newEnd);
-    if (startDate && newEnd) {
-      fetchVisitors(startDate, newEnd);
-    }
-  };
+    void fetchVisitors();
+    return () => { cancelled = true; };
+  }, [startDate, endDate, governorate]);
 
   const govNameAr = governorate === 'babil' ? 'بابل' : governorate === 'najaf' ? 'النجف الأشرف' : 'كربلاء المقدسة';
-
-  // Format date helper
-  const formatDateShort = (isoStr: string) => {
-    try {
-      const d = new Date(isoStr);
-      const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      return `${d.getFullYear()}/${month}/${day}`;
-    } catch {
-      return isoStr;
-    }
-  };
 
   const formatDateAr = (isoStr: string) => {
     try {
       const d = new Date(isoStr);
-      const dateStr = d.toLocaleDateString('ar-IQ', { year: 'numeric', month: 'numeric', day: 'numeric' });
-      const timeStr = d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+      const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
       return `${dateStr} (${timeStr})`;
     } catch {
       return isoStr;
@@ -235,8 +208,8 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
       if (isAct) {
         const v = item as VisitorRecord;
         const d = new Date(v.last_login_at);
-        const dateStr = d.toLocaleDateString('ar-IQ', { year: 'numeric', month: 'numeric', day: 'numeric' });
-        const timeStr = d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+        const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
         const channelBadge = v.is_pwa 
           ? `<span style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 10.5px; display: inline-block; white-space: nowrap;">📱 تطبيق PWA</span>`
           : `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 10.5px; display: inline-block; white-space: nowrap;">🌐 متصفح ويب</span>`;
@@ -256,6 +229,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
             <td style="padding: 6px 4px; text-align: center; white-space: nowrap;">
               ${channelBadge}
             </td>
+            <td class="center">${phoneLabel(v)}</td>
           </tr>
         `;
       } else {
@@ -263,8 +237,8 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
         let lastActivityHtml = '';
         if (u.last_seen_at) {
           const d = new Date(u.last_seen_at);
-          const dateStr = d.toLocaleDateString('ar-IQ', { year: 'numeric', month: 'numeric', day: 'numeric' });
-          const timeStr = d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+          const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+          const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
           lastActivityHtml = `
             <div style="font-weight: 700; font-family: monospace; font-size: 11.5px; color: #334155;">${dateStr}</div>
             <div style="font-size: 10px; color: #64748b; margin-top: 1px;">${timeStr}</div>
@@ -292,6 +266,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
     const statsPillsHtml = isAct
       ? `
         <span class="badge">المجموع: ${totalVisitors} موظفاً</span>
+        <span class="badge">آيفون: ${iphoneCount}</span>
         <span class="badge-pwa">📱 PWA: ${pwaCount}</span>
         <span class="badge-browser">🌐 متصفح: ${browserCount}</span>
       `
@@ -309,6 +284,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
           <th>مكان العمل</th>
           <th style="width: 90px;" class="center">آخر تصفح</th>
           <th style="width: 95px;" class="center">وسيلة الدخول</th>
+          <th class="center">نوع الهاتف</th>
         </tr>
       `
       : `
@@ -452,7 +428,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
           </div>
           <div class="doc-info">
             <div>نظام الإدارة الموحد</div>
-            <div>تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-IQ')}</div>
+            <div>تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad' })}</div>
             <div style="margin-top: 2px;">الترتيب: ${sortLabels[sortBy]}</div>
           </div>
         </div>
@@ -521,16 +497,16 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
     let csvContent = '\uFEFF';
     
     if (isAct) {
-      csvContent += 'ت,اسم الموظف,مكان العمل,تاريخ آخر تصفح,وقت آخر تصفح,وسيلة الدخول\n';
+      csvContent += 'ت,اسم الموظف,مكان العمل,تاريخ آخر تصفح,وقت آخر تصفح,وسيلة الدخول,نوع الهاتف\n';
       sortedList.forEach((item, idx) => {
         const v = item as VisitorRecord;
         const tripleName = getSmartTripleName(v.full_name);
         const displayWorkplace = v.workplace || formatWorkplaceHierarchy(v.dept_text, v.section_text, v.unit_text, govNameAr);
         const d = new Date(v.last_login_at);
-        const dateStr = d.toLocaleDateString('ar-IQ', { year: 'numeric', month: 'numeric', day: 'numeric' });
-        const timeStr = d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+        const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
         const channel = v.is_pwa ? 'تطبيق PWA' : 'متصفح ويب';
-        csvContent += `${idx + 1},"${tripleName.replace(/"/g, '""')}","${displayWorkplace.replace(/"/g, '""')}","${dateStr}","${timeStr}","${channel}"\n`;
+        csvContent += `${idx + 1},"${tripleName.replace(/"/g, '""')}","${displayWorkplace.replace(/"/g, '""')}","${dateStr}","${timeStr}","${channel}","${phoneLabel(v)}"\n`;
       });
     } else {
       csvContent += 'ت,اسم الموظف,مكان العمل,حالة التفاعل,آخر نشاط مسجل للنظام\n';
@@ -541,7 +517,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
         let lastActivity = 'لم يسجل أي دخول قط';
         if (u.last_seen_at) {
           const d = new Date(u.last_seen_at);
-          lastActivity = `${d.toLocaleDateString('ar-IQ', { year: 'numeric', month: 'numeric', day: 'numeric' })} ${d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}`;
+          lastActivity = `${d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' })} ${d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' })}`;
         }
         csvContent += `${idx + 1},"${tripleName.replace(/"/g, '""')}","${displayWorkplace.replace(/"/g, '""')}","غير متفاعل","${lastActivity.replace(/"/g, '""')}"\n`;
       });
@@ -558,23 +534,11 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ duration: 0.2 }}
-          className={cn(
-            "w-full max-w-2xl rounded-2xl shadow-2xl border overflow-hidden flex flex-col",
-            theme === 'light' 
-              ? "bg-white/95 border-gray-200 text-gray-900" 
-              : "bg-gray-900/95 border-white/10 text-white"
-          )}
-        >
+    <section dir="rtl" className={cn(
+      "mx-auto w-full max-w-7xl rounded-2xl border mb-6",
+      theme === 'light' ? "bg-white border-gray-200 text-gray-900" : "bg-gray-900 border-white/10 text-white"
+    )}>
           {/* Header - Compact to eliminate wasted vertical space */}
           <div className={cn(
             "flex items-center justify-between px-5 py-3 border-b",
@@ -585,7 +549,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                 <Users className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-sm sm:text-base leading-tight">سجل المتصفحين والنشاط الفعلي للنظام</h3>
+                <h3 className="font-bold text-sm sm:text-base leading-tight">نشاط اليوم</h3>
                 <p className="text-[11px] text-gray-400 mt-0.5">
                   مديرية اتصالات {govNameAr}
                 </p>
@@ -594,18 +558,18 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
             <button
               onClick={onClose}
               className={cn(
-                "w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
+                "px-3 h-9 text-xs font-bold gap-2 rounded-lg flex items-center justify-center transition-colors",
                 theme === 'light' 
                   ? "hover:bg-gray-200 text-gray-500" 
                   : "hover:bg-white/10 text-gray-400"
               )}
             >
-              <X className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" /> العودة إلى الإحصاءات
             </button>
           </div>
 
           {/* Body - Streamlined layout */}
-          <div className="p-4 space-y-3">
+          <div className="p-2 sm:p-4 space-y-3">
             {/* Filter Section (Date Range) */}
             <div className={cn(
               "p-3 rounded-xl border space-y-1.5",
@@ -614,9 +578,9 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
               <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-green-500" />
-                  اختر الفترة من إلى
+                  فترة النشاط
                 </span>
-                {startDate === endDate && (
+                {startDate && startDate === endDate && (
                   <span className="text-[10px] text-green-600 dark:text-green-400 bg-green-500/10 px-2 py-0.5 rounded-full font-normal">
                     عرض يوم واحد ({startDate})
                   </span>
@@ -629,7 +593,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                   <input
                     type="date"
                     value={startDate}
-                    onChange={handleStartDateChange}
+                    onChange={e => setStartDate(e.target.value)}
                     className={cn(
                       "w-full px-2.5 py-1.5 rounded-lg text-xs border font-mono transition-all outline-none",
                       theme === 'light'
@@ -643,7 +607,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                   <input
                     type="date"
                     value={endDate}
-                    onChange={handleEndDateChange}
+                    onChange={e => setEndDate(e.target.value)}
                     className={cn(
                       "w-full px-2.5 py-1.5 rounded-lg text-xs border font-mono transition-all outline-none",
                       theme === 'light'
@@ -656,10 +620,10 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
             </div>
 
             {/* Sub-Tabs (غير المتفاعلين / المتفاعلون) + Filter/Sort Dropdown */}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               {/* Segmented Tabs (Areas 2 & 3) */}
               <div className={cn(
-                "inline-flex p-1 rounded-xl border gap-1",
+                "inline-flex flex-wrap p-1 rounded-xl border gap-1",
                 theme === 'light' ? "bg-gray-100/90 border-gray-200" : "bg-white/[0.04] border-white/10"
               )}>
                 {/* 2: غير المتفاعلين */}
@@ -667,7 +631,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                   type="button"
                   onClick={() => setActiveTab('inactive')}
                   className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+                    "flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold transition-all",
                     activeTab === 'inactive'
                       ? "bg-amber-600 text-white shadow-sm"
                       : theme === 'light' 
@@ -692,7 +656,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                   type="button"
                   onClick={() => setActiveTab('active')}
                   className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
+                    "flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold transition-all",
                     activeTab === 'active'
                       ? "bg-green-600 text-white shadow-sm"
                       : theme === 'light' 
@@ -712,6 +676,14 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                   </span>
                 </button>
               </div>
+
+              {!loading && !error && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-600 dark:text-blue-300">
+                  <Smartphone className="h-4 w-4" />
+                  آيفون من المتفاعلين
+                  <bdi>{iphoneCount} / {totalVisitors}</bdi>
+                </span>
+              )}
 
               {/* 4: Sort & Filter Dropdown */}
               <div className="relative" ref={sortMenuRef}>
@@ -804,7 +776,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleExportExcel}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/30 transition-all shadow-sm"
+                    className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/30 transition-all shadow-sm"
                     title="تصدير جدول البيانات إلى Excel مباشرة"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -812,7 +784,7 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
                   </button>
                   <button
                     onClick={handlePrint}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-500/20 border border-green-500/30 transition-all shadow-sm"
+                    className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-500/20 border border-green-500/30 transition-all shadow-sm"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     طباعة القائمة PDF
@@ -829,143 +801,51 @@ export const ActiveVisitorsModal: React.FC<ActiveVisitorsModalProps> = ({
               </div>
             )}
 
-            {/* List Container (Extended height, smooth scroll) */}
-            <div className={cn(
-              "rounded-xl border overflow-hidden",
-              theme === 'light' ? "border-gray-200 bg-gray-50/30" : "border-white/5 bg-black/20"
-            )}>
-              {loading ? (
-                <div className="flex flex-col items-center justify-center py-10 gap-2 text-gray-400">
-                  <Loader2 className="w-6 h-6 animate-spin text-green-500" />
-                  <span className="text-xs">جاري جلب البيانات...</span>
-                </div>
-              ) : sortedList.length === 0 ? (
-                <div className="py-8 text-center text-xs text-gray-400">
-                  {activeTab === 'active' 
-                    ? 'لا يوجد متصفحين مسجلين في هذه الفترة المحددة.'
-                    : 'لا يوجد موظفين غير متفاعلين (الجميع تفاعلوا في هذه الفترة).'}
-                </div>
-              ) : (
-                <div className="max-h-[260px] overflow-y-auto divide-y divide-gray-100 dark:divide-white/5">
-                  {sortedList.map((item) => {
-                    const smartName = getSmartTripleName(item.full_name);
-                    const formattedWp = item.workplace || formatWorkplaceHierarchy(item.dept_text, item.section_text, item.unit_text, govNameAr);
-
-                    if (activeTab === 'active') {
-                      const visitor = item as VisitorRecord;
-                      return (
-                        <div
-                          key={visitor.user_id}
-                          className={cn(
-                            "px-4 py-2 flex items-center justify-between text-xs transition-colors",
-                            theme === 'light' ? "hover:bg-gray-100/60" : "hover:bg-white/[0.04]"
-                          )}
-                        >
-                          {/* Name (Triple Smart) + PWA/Browser Badge */}
-                          <div className="flex items-center gap-2 max-w-[50%]">
-                            <span 
-                              title={visitor.full_name}
-                              className="font-bold text-gray-900 dark:text-white truncate"
-                            >
-                              {smartName}
-                            </span>
-                            {visitor.is_pwa ? (
-                              <span 
-                                title="دخول من تطبيق PWA مثبت"
-                                className="text-[9px] font-bold text-green-600 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded shrink-0 flex items-center gap-1"
-                              >
-                                <Smartphone className="w-2.5 h-2.5" />
-                                PWA
-                              </span>
-                            ) : (
-                              <span 
-                                title="دخول من متصفح ويب عبر الرابط"
-                                className="text-[9px] font-bold text-gray-500 bg-gray-500/10 border border-gray-500/20 px-1.5 py-0.5 rounded shrink-0 flex items-center gap-1"
-                              >
-                                <Globe className="w-2.5 h-2.5" />
-                                متصفح
-                              </span>
+            {!error && (loading ? (
+              <div role="status" className="flex justify-center gap-2 py-10 text-sm">
+                <Loader2 className="h-5 w-5 animate-spin text-green-500" /> جارٍ جلب البيانات...
+              </div>
+            ) : sortedList.length === 0 ? (
+              <p className="py-10 text-center text-sm">لا توجد سجلات لهذه الفترة.</p>
+            ) : (
+              <>
+                {activeTab === 'active' && (
+                  <p className="text-xs opacity-75">يُحتسب كل موظف مرة واحدة حسب آخر دخول في الفترة. تظهر خانة الهاتف فارغة عند الدخول عبر المتصفح.</p>
+                )}
+                <div className="max-h-[65dvh] overflow-auto rounded-xl border border-gray-400/20">
+                  <table className="w-full min-w-[680px] text-right text-sm">
+                    <thead className={cn("sticky top-0 text-xs", theme === 'light' ? 'bg-slate-100' : 'bg-slate-800')}>
+                      <tr>
+                        {['ت', 'اسم الموظف', ...(activeTab === 'active' ? ['وسيلة الدخول', 'نوع الهاتف'] : []), 'مكان العمل', 'آخر نشاط'].map(label => (
+                          <th key={label} scope="col" className="whitespace-nowrap px-3 py-3">{label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sortedList.map((item, index) => {
+                        const visitor = 'last_login_at' in item ? item : null;
+                        const timestamp = 'last_login_at' in item ? item.last_login_at : item.last_seen_at;
+                        return (
+                          <tr key={item.user_id} className="border-t border-gray-400/15 even:bg-gray-400/5 hover:bg-green-500/5 [&>td]:p-3">
+                            <td className="tabular-nums opacity-65">{index + 1}</td>
+                            <th scope="row" className="whitespace-nowrap p-3 font-bold">{getSmartTripleName(item.full_name)}</th>
+                            {visitor && (
+                              <>
+                                <td><span className={cn("rounded-md px-2 py-1 text-xs font-bold", visitor.is_pwa ? "bg-green-500/10 text-green-600 dark:text-green-400" : "bg-gray-400/15")}>{visitor.is_pwa ? 'PWA' : 'متصفح'}</span></td>
+                                <td className="whitespace-nowrap">{phoneLabel(visitor)}</td>
+                              </>
                             )}
-                          </div>
-
-                          {/* Workplace */}
-                          <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 text-[11px] truncate max-w-[48%] justify-end">
-                            <Building2 className="w-3.5 h-3.5 text-blue-500 shrink-0 opacity-70" />
-                            <span className="truncate" title={formattedWp}>{formattedWp}</span>
-                          </div>
-                        </div>
-                      );
-                    } else {
-                      const user = item as InactiveRecord;
-                      return (
-                        <div
-                          key={user.user_id}
-                          className={cn(
-                            "px-4 py-2 flex items-center justify-between text-xs transition-colors",
-                            theme === 'light' ? "hover:bg-gray-100/60" : "hover:bg-white/[0.04]"
-                          )}
-                        >
-                          {/* Name (Triple Smart) + Last Seen Badge */}
-                          <div className="flex items-center gap-2 max-w-[55%]">
-                            <span 
-                              title={user.full_name}
-                              className="font-bold text-gray-900 dark:text-white truncate"
-                            >
-                              {smartName}
-                            </span>
-                            {user.last_seen_at ? (
-                              <span 
-                                title={`آخر نشاط مسجل: ${formatDateAr(user.last_seen_at)}`}
-                                className="text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded shrink-0 flex items-center gap-1"
-                              >
-                                <Clock className="w-2.5 h-2.5" />
-                                آخر ظهور: {formatDateShort(user.last_seen_at)}
-                              </span>
-                            ) : (
-                              <span 
-                                title="الموظف لم يقم بالدخول إلى النظام إطلاقاً"
-                                className="text-[9px] font-bold text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 px-1.5 py-0.5 rounded shrink-0 flex items-center gap-1"
-                              >
-                                <AlertCircle className="w-2.5 h-2.5" />
-                                لم يسجل دخول قط
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Workplace */}
-                          <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 text-[11px] truncate max-w-[43%] justify-end">
-                            <Building2 className="w-3.5 h-3.5 text-gray-400 shrink-0 opacity-70" />
-                            <span className="truncate" title={formattedWp}>{formattedWp}</span>
-                          </div>
-                        </div>
-                      );
-                    }
-                  })}
+                            <td className="min-w-48 text-xs leading-6">{item.workplace || formatWorkplaceHierarchy(item.dept_text, item.section_text, item.unit_text, govNameAr)}</td>
+                            <td className="whitespace-nowrap text-xs">{timestamp ? formatDateAr(timestamp) : 'لم يسجل دخولاً'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-            </div>
+              </>
+            ))}
           </div>
-
-          {/* Footer */}
-          <div className={cn(
-            "px-5 py-2.5 border-t flex justify-between items-center text-xs text-gray-400",
-            theme === 'light' ? "border-gray-100 bg-gray-50" : "border-white/5 bg-white/[0.01]"
-          )}>
-            <span>يتم التحديث فورياً عند تغيير الفترة أو التبويب</span>
-            <button
-              onClick={onClose}
-              className={cn(
-                "px-4 py-1.5 rounded-lg font-medium transition-colors",
-                theme === 'light'
-                  ? "bg-gray-200 hover:bg-gray-300 text-gray-700"
-                  : "bg-white/10 hover:bg-white/20 text-white"
-              )}
-            >
-              إغلاق
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+    </section>
   );
 };

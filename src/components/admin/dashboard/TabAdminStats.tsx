@@ -9,7 +9,7 @@ import {
 import { supabase } from '../../../lib/supabase';
 import { cn } from '../../../lib/utils';
 import { GlassCard } from '../../ui/GlassCard';
-import { ActiveVisitorsModal } from './ActiveVisitorsModal';
+import { ActivityView } from './ActiveVisitorsModal';
 import { useGovernorate } from '../../../context/GovernorateContext';
 import { baghdadDateStr } from '../../../lib/attendanceHelpers';
 
@@ -28,7 +28,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [stats, setStats] = useState<StatsData | null>(null);
-    const [showVisitorsModal, setShowVisitorsModal] = useState(false);
+    const [showActivity, setShowActivity] = useState(false);
     const [printingUnspecified, setPrintingUnspecified] = useState(false);
 
     const currentGov = (activeGovernorate && activeGovernorate !== 'all')
@@ -195,6 +195,17 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
         }
     };
 
+    if (showActivity) {
+        return (
+            <ActivityView
+                key={currentGov}
+                onClose={() => setShowActivity(false)}
+                theme={theme}
+                governorate={currentGov}
+            />
+        );
+    }
+
     if (loading) {
         return (
             <div className="flex flex-col items-center justify-center py-20 gap-4">
@@ -247,7 +258,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                 gov={currentGov}
                 theme={theme}
                 todayLogins={todayLogins}
-                onActivity={() => setShowVisitorsModal(true)}
+                onActivity={() => setShowActivity(true)}
             >
             <div className="grid grid-cols-1 gap-4">
                 {/* Gender Distribution Card */}
@@ -336,16 +347,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                     ))}
                 </dl>
             </GlassCard>
-
             </StatsStrip>
-
-            {/* Active Visitors Modal */}
-            <ActiveVisitorsModal
-                isOpen={showVisitorsModal}
-                onClose={() => setShowVisitorsModal(false)}
-                theme={theme}
-                governorate={currentGov}
-            />
         </div>
     );
 };

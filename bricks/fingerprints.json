@@ -1,5 +1,5 @@
 {
- "created": "2026-12-19T21:23:40.882Z",
+ "created": "2026-12-19T21:54:06.464Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -240,7 +240,7 @@
   },
   "src/components/admin/dashboard/ActiveVisitorsModal.tsx": {
    "brick": "FE-HR-01",
-   "sha": "a58a194036cc25f7f051bbfe83e6732513e2725e37d1b0bfa53e7623f137e8b5"
+   "sha": "d04970a706e8bdd214f45876910dd398a74f3022dc7cbcc4cf2985277475cf42"
   },
   "src/components/admin/dashboard/CapacitiesIframe.tsx": {
    "brick": "FE-HR-01",
@@ -288,7 +288,7 @@
   },
   "src/components/admin/dashboard/TabAdminStats.tsx": {
    "brick": "FE-HR-01",
-   "sha": "f40a24ae3856606d5faea2c21018adf350a9b46cbbbf82634ca0ac31db02ec38"
+   "sha": "35d32408c9b69cc660858c6f3317d736c6cbf8c5fec58c3cb3bbcd7ffb2d70b5"
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
@@ -2325,6 +2325,10 @@
   "supabase/migrations/20261220010000_d241_security_hardening_itpc_and_storage_mimes.sql": {
    "brick": "BE-MIG-01",
    "sha": "459fa5f13dafe1b689f655f25f96e0d55d822272191cf4efa89f1674b975aa1e"
+  },
+  "supabase/migrations/20261220010000_d242_activity_phone.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "aff87267e52791ccc7dcaa237e55a10bd6adf77a6ab2aaa6a73bd0197a264605"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
