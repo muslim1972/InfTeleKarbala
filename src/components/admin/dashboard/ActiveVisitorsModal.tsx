@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowRight,
   Calendar, 
@@ -7,12 +7,6 @@ import {
   FileSpreadsheet, 
   Loader2, 
   AlertCircle,
-  Smartphone,
-  Filter,
-  ChevronDown,
-  Check,
-  UserCheck,
-  UserX,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { baghdadDateStr } from '../../../lib/attendanceHelpers';
@@ -88,25 +82,14 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
   // Tab & Sort states
   const [activeTab, setActiveTab] = useState<TabType>('active');
   const [sortBy, setSortBy] = useState<SortOption>('date');
-  const [showSortMenu, setShowSortMenu] = useState(false);
-  const sortMenuRef = useRef<HTMLDivElement>(null);
-
-  // Close sort menu on click outside
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
-        setShowSortMenu(false);
-      }
-    };
-    if (showSortMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [showSortMenu]);
-
   const iphoneCount = visitors.filter(v => v.is_pwa && v.phone_type === 'iphone').length;
+
+  const androidCount = visitors.filter(v => v.is_pwa && v.phone_type === 'android').length;
+  const summary = [
+    ['تطبيق PWA', pwaCount], ['متصفح', browserCount],
+    ['آيفون', iphoneCount], ['أندرويد', androidCount],
+    ['جهاز غير محدد', pwaCount - iphoneCount - androidCount], ['إجمالي الكادر', totalStaff],
+  ] as const;
 
   useEffect(() => {
     let cancelled = false;
@@ -619,160 +602,38 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
               </div>
             </div>
 
-            {/* Sub-Tabs (غير المتفاعلين / المتفاعلون) + Filter/Sort Dropdown */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              {/* Segmented Tabs (Areas 2 & 3) */}
-              <div className={cn(
-                "inline-flex flex-wrap p-1 rounded-xl border gap-1",
-                theme === 'light' ? "bg-gray-100/90 border-gray-200" : "bg-white/[0.04] border-white/10"
-              )}>
-                {/* 2: غير المتفاعلين */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('inactive')}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold transition-all",
-                    activeTab === 'inactive'
-                      ? "bg-amber-600 text-white shadow-sm"
-                      : theme === 'light' 
-                        ? "text-gray-600 hover:text-gray-900 hover:bg-white/60" 
-                        : "text-gray-400 hover:text-white hover:bg-white/5"
-                  )}
-                >
-                  <UserX className="w-3.5 h-3.5" />
-                  <span>غير المتفاعلين</span>
-                  <span className={cn(
-                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                    activeTab === 'inactive' 
-                      ? "bg-white/20 text-white" 
-                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                  )}>
-                    {inactiveCount}
-                  </span>
+            <div className="grid grid-cols-2 rounded-xl border border-slate-400/25 overflow-hidden text-xs sm:text-sm [&>*:nth-child(odd)]:border-l [&>*]:border-slate-400/20">
+              {(['inactive', 'active'] as const).map(tab => (
+                <button key={tab} type="button" aria-pressed={activeTab === tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={cn('flex items-center justify-between gap-1 px-2 sm:px-4 py-3 font-bold',
+                    activeTab === tab
+                      ? tab === 'active' ? 'bg-green-700 text-white' : 'bg-amber-700 text-white'
+                      : 'bg-slate-400/10 hover:bg-slate-400/20')}>
+                  {tab === 'active' ? 'المتفاعلون' : 'غير المتفاعلين'}
+                  <bdi className="tabular-nums">{loading || error ? '—' : tab === 'active' ? totalVisitors : inactiveCount}</bdi>
                 </button>
-
-                {/* 3: المتفاعلون */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('active')}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-bold transition-all",
-                    activeTab === 'active'
-                      ? "bg-green-600 text-white shadow-sm"
-                      : theme === 'light' 
-                        ? "text-gray-600 hover:text-gray-900 hover:bg-white/60" 
-                        : "text-gray-400 hover:text-white hover:bg-white/5"
-                  )}
-                >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>المتفاعلون</span>
-                  <span className={cn(
-                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                    activeTab === 'active' 
-                      ? "bg-white/20 text-white" 
-                      : "bg-green-500/10 text-green-700 dark:text-green-300"
-                  )}>
-                    {totalVisitors}
-                  </span>
-                </button>
-              </div>
-
-              {!loading && !error && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-600 dark:text-blue-300">
-                  <Smartphone className="h-4 w-4" />
-                  آيفون من المتفاعلين
-                  <bdi>{iphoneCount} / {totalVisitors}</bdi>
-                </span>
-              )}
-
-              {/* 4: Sort & Filter Dropdown */}
-              <div className="relative" ref={sortMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowSortMenu(prev => !prev)}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-sm",
-                    theme === 'light'
-                      ? "bg-white hover:bg-gray-50 border-gray-200 text-gray-700"
-                      : "bg-gray-800 hover:bg-gray-750 border-gray-700 text-gray-200"
-                  )}
-                >
-                  <Filter className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                  <span>الفرز: {sortLabels[sortBy]}</span>
-                  <ChevronDown className={cn("w-3 h-3 text-gray-400 transition-transform duration-200", showSortMenu && "rotate-180")} />
-                </button>
-
-                {showSortMenu && (
-                  <div className={cn(
-                    "absolute left-0 top-full mt-1.5 w-48 rounded-xl border shadow-xl z-30 py-1 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150",
-                    theme === 'light' ? "bg-white border-gray-200" : "bg-gray-800 border-gray-700 text-white"
-                  )}>
-                    <div className="px-3 py-1 text-[10px] font-bold text-gray-400 border-b border-gray-100 dark:border-gray-700/60 mb-0.5">
-                      ترتيب وعرض القائمة
-                    </div>
-                    {(['date', 'alpha', 'workplace'] as SortOption[]).map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          setSortBy(opt);
-                          setShowSortMenu(false);
-                        }}
-                        className={cn(
-                          "w-full px-3 py-2 text-right text-xs flex items-center justify-between transition-colors",
-                          sortBy === opt
-                            ? theme === 'light' ? "bg-green-50 text-green-700 font-bold" : "bg-green-500/10 text-green-400 font-bold"
-                            : theme === 'light' ? "hover:bg-gray-50 text-gray-700" : "hover:bg-white/5 text-gray-300"
-                        )}
-                      >
-                        <span>{sortLabels[opt]}</span>
-                        {sortBy === opt && <Check className="w-3.5 h-3.5 text-green-500 shrink-0" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              ))}
+              {summary.map(([label, count]) => (
+                <div key={label} className="flex items-center justify-between gap-1 border-t px-2 sm:px-4 py-2.5">
+                  <span>{label}</span>
+                  <bdi className="font-bold tabular-nums">{loading || error ? '—' : count}</bdi>
+                </div>
+              ))}
             </div>
-
-            {/* Results Header with Counts, Badges & Print Button */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 pt-1">
-              {activeTab === 'active' ? (
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-xs text-gray-400">إجمالي المتفاعلين:</span>
-                  <span className="text-base font-black text-green-500">
-                    {loading ? '...' : `${totalVisitors} موظفاً`}
-                  </span>
-                  {!loading && totalVisitors > 0 && (
-                    <div className="flex items-center gap-1.5 mr-2">
-                      <span className="text-[10px] font-bold text-green-600 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full">
-                        📱 PWA: {pwaCount}
-                      </span>
-                      <span className="text-[10px] font-bold text-gray-500 bg-gray-500/10 border border-gray-500/20 px-2 py-0.5 rounded-full">
-                        🌐 متصفح: {browserCount}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-xs text-gray-400">إجمالي غير المتفاعلين:</span>
-                  <span className="text-base font-black text-amber-500">
-                    {loading ? '...' : `${inactiveCount} موظفاً`}
-                  </span>
-                  {!loading && inactiveCount > 0 && (
-                    <div className="flex items-center gap-1.5 mr-2">
-                      <span className="text-[10px] font-bold text-blue-600 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
-                        كادر المديرية: {totalStaff}
-                      </span>
-                      <span className="text-[10px] font-bold text-gray-500 bg-gray-500/10 border border-gray-500/20 px-2 py-0.5 rounded-full">
-                        🕒 مسجلون سابقاً: {inactiveUsers.filter(u => u.last_seen_at).length}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {sortedList.length > 0 && !loading && (
+            {activeTab === 'inactive' && !loading && !error && (
+              <p className="text-xs">من غير المتفاعلين، سبق أن سجّل الدخول: {inactiveUsers.filter(u => u.last_seen_at).length}</p>
+            )}
+            <div className="flex flex-wrap items-center gap-2 justify-between">
+              <label className="flex items-center gap-2 text-xs font-bold">
+                الفرز
+                <select value={sortBy} onChange={e => setSortBy(e.target.value as SortOption)}
+                  className={cn('rounded-lg border border-slate-400/30 py-1.5 px-2 text-xs',
+                    theme === 'light' ? 'bg-white' : 'bg-gray-900')}>
+                  {Object.entries(sortLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                </select>
+              </label>
+              {sortedList.length > 0 && !loading && !error && (
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleExportExcel}
@@ -810,7 +671,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
             ) : (
               <>
                 {activeTab === 'active' && (
-                  <p className="text-xs opacity-75">يُحتسب كل موظف مرة واحدة حسب آخر دخول في الفترة. تظهر خانة الهاتف فارغة عند الدخول عبر المتصفح.</p>
+                  <p className="text-xs opacity-75">نوع الجهاز حسب آخر دخول للمتفاعل خلال الفترة. تبقى خانة الهاتف فارغة للمتصفح.</p>
                 )}
                 <div className="max-h-[65dvh] overflow-auto rounded-xl border border-gray-400/20">
                   <table className="w-full min-w-[680px] text-right text-sm">

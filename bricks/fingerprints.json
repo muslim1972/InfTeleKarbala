@@ -1,5 +1,5 @@
 {
- "created": "2026-12-19T21:54:06.464Z",
+ "created": "2026-12-19T22:20:03.030Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -240,7 +240,7 @@
   },
   "src/components/admin/dashboard/ActiveVisitorsModal.tsx": {
    "brick": "FE-HR-01",
-   "sha": "d04970a706e8bdd214f45876910dd398a74f3022dc7cbcc4cf2985277475cf42"
+   "sha": "7ffcef08682a447e6e8329a2d8f14b42860fc817e6ed79d206bed0d19e715c0d"
   },
   "src/components/admin/dashboard/CapacitiesIframe.tsx": {
    "brick": "FE-HR-01",
@@ -268,11 +268,11 @@
   },
   "src/components/admin/dashboard/MonitorSpeed.tsx": {
    "brick": "FE-HR-01",
-   "sha": "170c99b96643621b54e8e3d728e0457a47dbd5d60ee32f499beab35a3907e9d0"
+   "sha": "ab8b56d95f4017e54cddef90bac06dcf04c85b42c316e293cde24792f0d5f717"
   },
   "src/components/admin/dashboard/ServerSecurityMonitorModal.tsx": {
    "brick": "FE-HR-01",
-   "sha": "c951fbf7b4a083f5bd239f9619a7ac052f7e2174a0e38cf707aa9b89bf9ec4ce"
+   "sha": "5d714ae3f732b1e1efab667587a016b08648818bd3a07ffdaa257a46d0c29eb5"
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
@@ -294,13 +294,17 @@
    "brick": "FE-HR-01",
    "sha": "5b1264e7f28ea2b1ae8d3c0c727b2018fd413f21dc535815bfa15ec90fd19b5b"
   },
+  "src/components/admin/dashboard/measureServerLink.ts": {
+   "brick": "FE-HR-01",
+   "sha": "584a1a81eeb4a9c920543aed0bcd70e628a2db7fd482afeaf016647e257caa9d"
+  },
   "src/components/admin/dashboard/securityReport.ts": {
    "brick": "FE-HR-01",
    "sha": "89c0944fa01a241238960257940ad3c00935ee024e59a65a9e73fc97d14f27c2"
   },
   "src/components/admin/dashboard/useMonitorMinutes.ts": {
    "brick": "FE-HR-01",
-   "sha": "093776ca823778dfb0c7fb06f1d2beb1a552cdb799d8cddb976fd7f8d7bca860"
+   "sha": "2dfe4322968295e8ff1c930d15b41bc054944c699d5d2fb25bc395fc19672eed"
   },
   "src/components/admin/data-patcher/ManualStep.tsx": {
    "brick": "FE-HR-02",

@@ -8,7 +8,7 @@ type Props = { gov: string; theme: 'light' | 'dark'; onClose: () => void };
 const tile = 'rounded-xl border border-slate-400/25 bg-slate-400/5 p-2.5';
 
 export function ServerSecurityMonitor({ gov, theme, onClose }: Props) {
-  const { data, requests, accounts, now, error, refresh } = useMonitorMinutes(gov);
+  const { data, lastRequest, requests, accounts, now, error, refresh } = useMonitorMinutes(gov);
   const [details, setDetails] = useState(false);
   const status = data?.failures && requests.value <= now ? Object.entries(data.failures) : null;
   const failed = status?.reduce((sum, [,n]) => sum + n, 0);
@@ -47,7 +47,7 @@ export function ServerSecurityMonitor({ gov, theme, onClose }: Props) {
         </>}
       </div>)}
     </div>
-    <MonitorSpeed gov={gov} />
+    <MonitorSpeed key={gov} gov={gov} lastRequest={lastRequest} />
     <div className="grid min-[560px]:grid-cols-2 gap-2 font-bold">
       <button type="button" className={tile + ' flex justify-between gap-2 text-red-600 dark:text-red-300'}
         aria-expanded={details} onClick={() => setDetails(v => !v)}>
