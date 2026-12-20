@@ -20,7 +20,7 @@ import { useNavigate } from 'react-router-dom';
 import type { AttendanceRecord, WorkLocation } from '../types';
 import {
   LogIn, LogOut, MapPin, CheckCircle,
-  AlertTriangle, RefreshCw, Camera,
+  AlertTriangle, RefreshCw,
   ShieldCheck, X, User, Clock, XCircle,
   ChevronDown, ChevronUp, Radio, Laptop, Smartphone, FileText, Trash2, Fingerprint
 } from 'lucide-react';
@@ -42,7 +42,7 @@ import { useServerTime } from '../hooks/useServerTime';
 
 import { AttendanceReceiptModal } from './AttendanceReceiptModal';
 
-import { removePendingSnapshot, savePendingSnapshot } from '../utils/pendingSnapshotStorage';
+
 import { useSilentPhotoSync } from '../hooks/useSilentPhotoSync';
 import {
   loadDutyContext,
@@ -55,6 +55,7 @@ import { OutsideDutyConfirmModal } from './OutsideDutyConfirmModal';
 // Manual Capture Variables
 // ============================================
 const CAMERA_TIMEOUT_S = 45;
+const TERMINAL_MESSAGE = 'لم تُسجّل البصمة. تعذّر إثبات حضورك باستخدام هذا الجهاز. يرجى التوجه إلى الطرفية لإثبات حضورك.';
 
 interface CameraState {
   capturing: boolean;
@@ -91,7 +92,7 @@ export default function AttendanceCheckInOut({
     timeLeaves: []
   });
   // بصمة معلّقة بانتظار تأكيد الموظف (يوم عطلة/استراحة/إجازة أو قبل الدوام الرسمي)
-  const [pendingLeavePunch, setPendingLeavePunch] = useState<{ snapshotResult: { url?: string; notes?: string; tempId?: string }; warningMessage?: string; leaveType?: string } | null>(null);
+  const [pendingLeavePunch, setPendingLeavePunch] = useState<{ snapshotResult: { url?: string; notes?: string }; warningMessage?: string; leaveType?: string } | null>(null);
   const navigate = useNavigate();
   const [confirmingPunch, setConfirmingPunch] = useState(false);
   const [pendingTimeOffWarning, setPendingTimeOffWarning] = useState(false);
@@ -548,7 +549,7 @@ export default function AttendanceCheckInOut({
   }, [handleStopCamera]);
 
   // ---- Capture Frame & Upload (مع معمارية التأخير الذكي وتفادي الذروة) ----
-  const captureAndUpload = useCallback(async (session: number): Promise<{ url?: string; notes?: string; tempId?: string }> => {
+  const captureAndUpload = useCallback(async (session: number): Promise<{ url?: string; notes?: string }> => {
     try {
       if (!canvasRef.current) return { notes: '(فشل تقني في التقاط الصورة: لا توجد لوحة رسم)' };
 
@@ -566,43 +567,17 @@ export default function AttendanceCheckInOut({
       }
       handleStopCamera();
 
-      // الحصول على الوقت الحالي والبيئة
-      const baghdadNow = getBaghdadDate();
-      const timeStr = baghdadNow.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-      const currentLoc = locationText || 'مقر العمل المعتمد';
-
-      // حفظ الصورة احتياطياً في مخزن الطوارئ الدائم IndexedDB تحسباً لانقطاع الشبكة
-      const tempId = `snap_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      let savedLocally = false;
-      if (user?.id) {
-        await cameraDeadline(savePendingSnapshot({
-          id: tempId,
-          userId: user.id,
-          base64Data,
-          timestamp: new Date().toISOString(),
-          punchTimeText: timeStr,
-          locationText: currentLoc,
-          attempts: 0,
-        }), 4000, 'IndexedDB timed out').then(() => { savedLocally = true; }).catch(() => {});
-      }
-
-      // محاولة الرفع الهادئة بمهلة 9 ثوانٍ لتتزامن مع واجهة التطمين
-      if (session !== attempt.current) return {};
-      const upload = await cameraDeadline(uploadSnapshot(base64Data, 'snapshot'), 9000, 'Upload timeout')
-        .catch(() => ({ url: null, error: 'تم ترحيل الرفع للخلفية لضمان سرعة الاستجابة' }));
-      if (session !== attempt.current) return {};
-
-
-      return upload.url
-        ? { url: upload.url, tempId }
-        : { tempId: savedLocally ? tempId : undefined, notes: `(حفظ مؤقت في الجهاز — ${upload.error || 'جاري المزامنة'})` };
+      // D246: only a completed private upload can authorize this new punch.
+      const upload = await cameraDeadline(uploadSnapshot(base64Data, 'snapshot'), 9000, 'Upload timeout');
+      if (session !== attempt.current || !upload.url) return {};
+      return { url: upload.url };
     } catch (err: any) {
       if (session !== attempt.current) return {};
       console.error('Error inside captureAndUpload:', err);
       handleStopCamera();
       return { notes: `(خطأ تقني أثناء التقاط الصورة: ${err.message || err})` };
     }
-  }, [captureFrame, handleStopCamera, locationText, user?.id]);
+  }, [captureFrame, handleStopCamera]);
 
   const cancelPunchProcess = useCallback(() => {
     if (writing.current) return;
@@ -646,13 +621,13 @@ export default function AttendanceCheckInOut({
     }
   }, [locationText, registerPunch]);
 
-  const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string; tempId?: string }) => {
-    if (!snapshotResult.url && !snapshotResult.tempId) {
+  const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string }) => {
+    if (!snapshotResult.url) {
       handleStopCamera();
       setReceiptState(prev => ({ ...prev, isOpen: false, isUploading: false }));
       setProcessing(false);
       setCapturingAction(null);
-      toast.error('لم تُسجّل البصمة لتعذر حفظ الصورة. أعد المحاولة أو استخدم جهاز FingerTec');
+      toast.error(TERMINAL_MESSAGE, { duration: 7000 });
       return;
     }
     if (abortPunchRef.current) {
@@ -684,14 +659,10 @@ export default function AttendanceCheckInOut({
         }
         throw err;
       }
-      if (snapshotResult.url && snapshotResult.tempId) void removePendingSnapshot(snapshotResult.tempId);
-      // نجاح تسجيل البصمة — لا رسالة سلبية إذا كانت الصورة في طور المزامنة
       if (snapshotResult.notes?.includes(FACE_REVIEW_NOTE)) {
         setAlertInfo({ show: true, action: _currentAction });
-      } else if (snapshotResult.url) {
-        toast.success('تم تثبيت البصمة وتأمين السجل بنجاح');
       } else {
-        toast.success('تم تسجيل البصمة بنجاح وجاري المزامنة');
+        toast.success('تم تثبيت البصمة وتأمين السجل بنجاح');
       }
 
       onAttendanceUpdate();
@@ -711,15 +682,12 @@ export default function AttendanceCheckInOut({
     setConfirmingPunch(true);
     try {
       await submitPunch(pendingLeavePunch.snapshotResult.url, pendingLeavePunch.snapshotResult.notes, true);
-      if (pendingLeavePunch.snapshotResult.url && pendingLeavePunch.snapshotResult.tempId) void removePendingSnapshot(pendingLeavePunch.snapshotResult.tempId);
       if (pendingLeavePunch.snapshotResult.notes?.includes(FACE_REVIEW_NOTE)) {
         setAlertInfo({ show: true, action: 'punch' });
       } else if (pendingLeavePunch.leaveType === 'before_six_am') {
         toast.success('تم تثبيت البصمة قبل الدوام الرسمي وإشعار المسؤول المباشر والبديل');
-      } else if (pendingLeavePunch.snapshotResult.url) {
-        toast.success('تم تثبيت البصمة — سيُحتسب الدوام إضافياً وإشعار المسؤول المباشر والبديل');
       } else {
-        toast('تم تسجيل البصمة، لكن تعذر حفظ الصورة — يرجى إبلاغ المسؤول', { icon: '⚠️', duration: 6000 });
+        toast.success('تم تثبيت البصمة — سيُحتسب الدوام إضافياً وإشعار المسؤول المباشر والبديل');
       }
       onAttendanceUpdate();
       loadLeaveContext();
@@ -730,34 +698,6 @@ export default function AttendanceCheckInOut({
       setPendingLeavePunch(null);
     }
   }, [pendingLeavePunch, submitPunch, onAttendanceUpdate, loadLeaveContext]);
-
-  // ---- Manual Capture Action ----
-  const handleManualCapture = useCallback(() => {
-    if (capturedRef.current || !capturingAction) return;
-    capturedRef.current = true;
-    
-    // Clear auto-close timeout
-    if (countdownIntervalRef.current) {
-      window.clearInterval(countdownIntervalRef.current);
-    }
-    
-    setCameraState(prev => ({ ...prev, capturing: true, message: 'ابتسم! جاري التقاط الصورة...' }));
-    
-    const session = attempt.current;
-    // 1 second delay to allow user to look at lens
-    window.setTimeout(async () => {
-      try {
-        if (session !== attempt.current) return;
-        const result = await captureAndUpload(session);
-        if (session === attempt.current) await completeAction(capturingAction, result);
-      } catch (err: any) {
-        console.error('Error in manual capture:', err);
-        toast.error('فشل التقاط الصورة بسبب خلل غير متوقع');
-        setProcessing(false);
-        setCapturingAction(null);
-      }
-    }, 1000);
-  }, [capturingAction, captureAndUpload, completeAction]);
 
   // ---- Open Camera & Start Process ----
   const startFaceDetection = useCallback(async (action: 'punch') => {
@@ -772,7 +712,7 @@ export default function AttendanceCheckInOut({
       setCameraState(prev => ({ ...prev, message: 'يرجى وضع وجهك داخل الدائرة ورمش العينين' }));
     } catch (err) {
       if (session !== attempt.current) return;
-      toast.error('تعذر تجهيز نماذج الوجه. تحقق من الاتصال وأعد المحاولة أو استخدم FingerTec');
+      toast.error(TERMINAL_MESSAGE, { duration: 7000 });
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
@@ -834,7 +774,7 @@ export default function AttendanceCheckInOut({
         handleStopCamera();
         setProcessing(false);
         setCapturingAction(null);
-        toast.error('لم تُسجّل البصمة. تعذّر حفظ لقطة يظهر فيها الوجه. أعد المحاولة أو استخدم جهاز FingerTec');
+        toast.error(TERMINAL_MESSAGE, { duration: 7000 });
       }
     };
     countdownIntervalRef.current = window.setInterval(() => {
@@ -925,7 +865,7 @@ export default function AttendanceCheckInOut({
           handleStopCamera();
           setProcessing(false);
           setCapturingAction(null);
-          toast.error('تعذّر تشغيل مطابقة الوجه. أعد المحاولة أو استخدم جهاز FingerTec');
+          toast.error(TERMINAL_MESSAGE, { duration: 7000 });
           return;
         }
       }
@@ -953,6 +893,7 @@ export default function AttendanceCheckInOut({
     }
 
     if (writing.current || cameraOpen || processing || capturingAction) return;
+    if (!isEnrolled) { toast.error(TERMINAL_MESSAGE); return; }
     const session = ++attempt.current;
     // 1. فحص حداثة وصلاحية الموقع الجغرافي (TTL: 90 ثانية)
     // لمنع التحايل في حال ترك الموظف الشاشة مفتوحة في الصباح وغادر للمنزل (حالة A)
@@ -1106,30 +1047,13 @@ export default function AttendanceCheckInOut({
       await cameraDeadline(video.play(), 8000, 'Video playback timeout');
       if (session !== attempt.current) return;
       setProcessing(false);
-      if (isEnrolled) {
-        await startFaceDetection(action);
-      } else {
-        setCameraState(prev => ({ ...prev, countdown: CAMERA_TIMEOUT_S, message: 'يرجى وضع وجهك داخل الدائرة واضغط التقاط' }));
-        const until = Date.now() + CAMERA_TIMEOUT_S * 1000;
-        countdownIntervalRef.current = window.setInterval(() => {
-          if (session !== attempt.current || capturedRef.current) return;
-          const countdown = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-          setCameraState(prev => ({ ...prev, countdown }));
-          if (countdown === 0) {
-            capturedRef.current = true;
-            handleStopCamera();
-            toast.error('تم إلغاء العملية لعدم التفاعل');
-            setProcessing(false);
-            setCapturingAction(null);
-          }
-        }, 1000);
-      }
+      await startFaceDetection(action);
     } catch {
       if (session !== attempt.current) return;
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
-      toast.error('تعذر فتح الكاميرا. لم تُسجّل البصمة. تحقق من الإذن أو استخدم جهاز FingerTec');
+      toast.error(TERMINAL_MESSAGE, { duration: 7000 });
     }
   }, [isAllowed, cameraOpen, processing, capturingAction, isEnrolled, startCamera, videoRef, startFaceDetection, handleStopCamera, verifyLocationAndGeofence, geofenceChecked, isBlockedByUnapprovedDevice]);
 
@@ -1510,19 +1434,6 @@ export default function AttendanceCheckInOut({
               </p>
             </div>
 
-            {/* Manual Capture Button: متاح لغير المسجلين فقط لمنع تخطي البصمة الحية للمسجلين */}
-            {!isEnrolled && (
-              <div className="mt-6 w-full max-w-sm">
-                <button
-                  onClick={handleManualCapture}
-                  disabled={cameraState.capturing || cameraState.countdown === 0}
-                  className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] transition-all text-white font-bold text-xl flex items-center justify-center gap-3 disabled:opacity-50 disabled:pointer-events-none shadow-[0_4px_20px_-4px_rgba(16,185,129,0.5)]"
-                >
-                  <Camera className="w-6 h-6" />
-                  {cameraState.capturing ? 'جاري الالتقاط...' : 'التقاط الصورة'}
-                </button>
-              </div>
-            )}
           </motion.div>
         )}
       </AnimatePresence>

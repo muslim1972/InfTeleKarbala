@@ -1,5 +1,5 @@
 {
- "created": "2026-12-20T17:44:03.946Z",
+ "created": "2026-12-20T20:59:46.410Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -740,7 +740,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "194d5ddd57f6284554ba54f7b37d73148e2240fb4eddd13f21fff824a200f730"
+   "sha": "99a664ecca6f1f9988306cd9febcbb286f8b005f75647469ea53e46588b46ea7"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -2333,6 +2333,10 @@
   "supabase/migrations/20261220010000_d242_activity_phone.sql": {
    "brick": "BE-MIG-01",
    "sha": "aff87267e52791ccc7dcaa237e55a10bd6adf77a6ab2aaa6a73bd0197a264605"
+  },
+  "supabase/migrations/20261220233000_d246_mobile_snapshot.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "1b31508488e7b22e30501b7f8a573604d0c4303fac7e783f137f795e009cc4c2"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
