@@ -1,5 +1,5 @@
 {
- "created": "2026-12-20T20:59:46.410Z",
+ "created": "2026-12-20T22:04:20.897Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "031bdb53256506c8dc471df38f67995aaf063e3dfc43733cb7d9012cb635bb3a"
+   "sha": "881e354a1584978225f473f47693f27e98bd2790c1ba1cb4651bf842e7458566"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -61,6 +61,22 @@
   "scripts/ops/security/verdict.mjs": {
    "brick": "OPS-04",
    "sha": "9e51b1c73b1c57687360d22fddb226da4cd87dba8887da13f2c7dac9c09cd3c6"
+  },
+  "scripts/ops/yunet/.dockerignore": {
+   "brick": "BE-ATT-02",
+   "sha": "17e9877669766f5949ff58284aba2fa4b8fd4b95db609ae96c730a36da8dfc01"
+  },
+  "scripts/ops/yunet/Dockerfile": {
+   "brick": "BE-ATT-02",
+   "sha": "acd53448f94de2339798f2089ed491f0c3c01b25cca93b90f52f445263facfff"
+  },
+  "scripts/ops/yunet/README.md": {
+   "brick": "BE-ATT-02",
+   "sha": "2843a0d18a4a7a96dff124431d53047ad77f2cdf118da287bb7030f42ab71df1"
+  },
+  "scripts/ops/yunet/worker.py": {
+   "brick": "BE-ATT-02",
+   "sha": "6f2445eb8e766e07fbd0be4e75c447bd1b2c7d49f34f270bf9e8c5af28ddd1e8"
   },
   "scripts/runtime-check.sh": {
    "brick": "OPS-01",
@@ -2337,6 +2353,14 @@
   "supabase/migrations/20261220233000_d246_mobile_snapshot.sql": {
    "brick": "BE-MIG-01",
    "sha": "1b31508488e7b22e30501b7f8a573604d0c4303fac7e783f137f795e009cc4c2"
+  },
+  "supabase/migrations/20261221010500_d248_yunet_queue.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "6d4bc116c1f5775a91117d1264beac119f8332a03d77919ffe4656ae778c4477"
+  },
+  "supabase/migrations/20261221011000_d248_yunet_gate.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "eaf0dd28cc51ff305a28e36f80c5d3d9f72215be295353845ef86e4fa4bf29cb"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

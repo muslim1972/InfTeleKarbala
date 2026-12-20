@@ -645,6 +645,7 @@
     {
       "id": "BE-ATT-02",
       "name": "Punch registration",
+      "owns": ["scripts/ops/yunet"],
       "status": "inventoried",
       "db": [
         "submit_attendance_record_secure",

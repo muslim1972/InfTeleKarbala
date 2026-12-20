@@ -36,6 +36,33 @@ const add = (raw,ref=null,who=employee) => db.query(
   'insert into attendance_records(employee_id,raw_punches,check_in_snapshot_url,check_in) values ($1,$2,$3,now())',
   [who,JSON.stringify(raw),ref]);
 const reject = job => assert.rejects(job,/يرجى التوجه إلى الطرفية/);
+if (process.argv.includes('--yunet')) {
+  await db.exec('alter table storage.objects add column version text');
+  await db.exec(readFileSync('supabase/migrations/20261221010500_d248_yunet_queue.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261221011000_d248_yunet_gate.sql','utf8'));
+  const punch = () => add([{snapshot_url:url(1)}],url(1));
+  const rotate = () => db.exec("update storage.objects set version=gen_random_uuid()::text");
+  const report = n => db.exec("set role itpc_yunet; update attendance_private.face_jobs set faces="+n+" where faces is null; reset role");
+  await reject(punch());
+  await rotate();
+  await report(0);
+  await assert.rejects(punch(),/لم يظهر وجه/);
+  await assert.rejects(db.exec('update attendance_private.face_jobs set faces=1'),/already completed/);
+  await rotate();
+  await report(-1);
+  await reject(punch());
+  await rotate();
+  await report(1);
+  await rotate();
+  await reject(punch()); // pending after version change
+  await report(2);
+  await db.exec('begin');
+  await punch();
+  await db.exec('rollback');
+  await rotate();
+  await report(1);
+  console.log('D248 PASS: no job, no face, immutable result, decode error, stale version, pending, multiple');
+}
 for (const raw of [null,{},[],[{notes:'صلاحية الكاميرا مرفوضة من المستخدم',location:'office'}]]) await reject(add(raw));
 for (const n of [2,3,7]) await reject(add([{snapshot_url:url(n)}],url(n)));
 await reject(add([{snapshot_url:url(1)}],url(4)));
