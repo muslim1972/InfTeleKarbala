@@ -110,8 +110,11 @@ export function useAttendance(employeeId: string) {
     snapshotUrl?: string,
     notes?: string,
     bypassLeaveWarning: boolean = false,
-    targetSlot?: 'check_in' | 'time_leave_out' | 'time_leave_return' | 'check_out' | 'update_check_out'
+    targetSlot?: 'check_in' | 'time_leave_out' | 'time_leave_return' | 'check_out' | 'update_check_out',
+    signal?: AbortSignal
   ) => {
+    const release = () => setLoading(false);
+    signal?.addEventListener('abort', release, { once: true });
     setLoading(true);
     setError(null);
     try {
@@ -130,11 +133,14 @@ export function useAttendance(employeeId: string) {
         snapshotUrl,
         notes,
         bypassLeaveWarning,
-        targetSlot
+        targetSlot,
+        { signal }
       );
+      if (signal?.aborted) return record;
       setTodayAttendance(record);
       return record;
     } catch (err) {
+      if (signal?.aborted) throw err;
       // تحذير يوم الإجازة يعالجه المكوّن بمودال تأكيد — لا يُعرض كخطأ عام
       const isLeaveDayWarning = (err as any)?.isLeaveDayWarning === true;
       if (!isLeaveDayWarning) {
@@ -142,7 +148,8 @@ export function useAttendance(employeeId: string) {
       }
       throw err;
     } finally {
-      setLoading(false);
+      signal?.removeEventListener('abort', release);
+      if (!signal?.aborted) release();
     }
   }, [employeeId]);
 

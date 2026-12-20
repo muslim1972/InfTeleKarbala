@@ -1,7 +1,20 @@
 import { useRef, useState, useCallback } from 'react';
 
+// Caller must discard late results. A timeout cannot stop underlying browser work.
+export async function cameraDeadline<T>(work: PromiseLike<T>, ms: number, message: string): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([work, new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error(message)), ms);
+    })]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export const useCamera = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRequest = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -9,9 +22,17 @@ export const useCamera = () => {
   const startCamera = useCallback(async (
     constraints: MediaStreamConstraints = { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } }
   ) => {
+    const request = ++streamRequest.current;
     try {
       setCameraError(null);
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const pending = navigator.mediaDevices.getUserMedia(constraints).then(stream => {
+        if (request !== streamRequest.current) {
+          stream.getTracks().forEach(track => track.stop());
+          throw new Error('Camera request superseded');
+        }
+        return stream;
+      });
+      const stream = await cameraDeadline(pending, 20000, 'Camera permission timed out');
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -19,6 +40,8 @@ export const useCamera = () => {
       setIsCameraOpen(true);
       return stream;
     } catch (err: any) {
+      if (request !== streamRequest.current) throw err;
+      streamRequest.current++;
       console.error('Camera Error:', err);
       let notes = 'تعذر فتح الكاميرا لخلل تقني';
       if (err.name === 'NotAllowedError') notes = 'صلاحية الكاميرا مرفوضة من المستخدم';
@@ -32,6 +55,7 @@ export const useCamera = () => {
   }, []);
 
   const stopCamera = useCallback(() => {
+    streamRequest.current++;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;

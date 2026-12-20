@@ -698,7 +698,7 @@ export const attendanceRecordService = {
     notes?: string,
     bypassLeaveWarning: boolean = false,
     targetSlot?: 'check_in' | 'time_leave_out' | 'time_leave_return' | 'check_out' | 'update_check_out',
-    options?: { skipDeviceCheck?: boolean }
+    options?: { skipDeviceCheck?: boolean; signal?: AbortSignal }
   ) {
     // مزامنة التوقيت الرسمي مع الخادم وفحص سلامة ساعة الجهاز ضد أي تلاعب يدوي
     await syncServerTime();
@@ -1140,6 +1140,7 @@ export const attendanceRecordService = {
     }
     updates.is_device_pending = isDevicePending;
 
+    if (options?.signal?.aborted) throw new Error('Attendance attempt expired');
     let savedRecord: AttendanceRecord;
     if (record) {
       // Update existing record via secure RPC
