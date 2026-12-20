@@ -198,6 +198,10 @@ export default function AttendanceAdminSettings() {
   // Load Locations on mount & listen for tab switch events
   useEffect(() => {
     loadLocations();
+  }, [activeGovernorate]);
+
+  // Load Work Schedules & listen for tab switch events
+  useEffect(() => {
     loadWorkSchedules();
     rosterReminderService.checkAndSendRosterReminders().catch(console.error);
 
@@ -240,7 +244,7 @@ export default function AttendanceAdminSettings() {
   const loadLocations = async () => {
     setLoading(true);
     try {
-      const data = await workLocationService.getAllLocations();
+      const data = await workLocationService.getAllLocations(activeGovernorate);
       setLocations(data);
       // لا نختار أول موقع أبجدياً تلقائياً حتى لا يُنقل الموظفون بالخطأ لموقع غير مقصود (مثل إجازة 5 سنوات)
     } catch (err: any) {
@@ -334,8 +338,9 @@ export default function AttendanceAdminSettings() {
         `)
         .order('created_at', { ascending: false });
 
-      if (user?.admin_role !== 'developer' && user?.governorate) {
-        query = query.eq('profiles.governorate', user.governorate);
+      const targetGov = activeGovernorate && activeGovernorate !== 'all' ? activeGovernorate : user?.governorate;
+      if (targetGov) {
+        query = query.eq('profiles.governorate', targetGov);
       }
       
       const { data, error } = await query;
@@ -416,8 +421,9 @@ export default function AttendanceAdminSettings() {
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
 
-      if (user?.governorate) {
-        query = query.eq('profiles.governorate', user.governorate);
+      const targetGov = activeGovernorate && activeGovernorate !== 'all' ? activeGovernorate : user?.governorate;
+      if (targetGov) {
+        query = query.eq('profiles.governorate', targetGov);
       }
       
       const { data, error } = await query;
@@ -512,7 +518,7 @@ export default function AttendanceAdminSettings() {
     } else if (activeTab === 'deviceRequests') {
       loadDeviceRequests();
     }
-  }, [activeTab]);
+  }, [activeTab, activeGovernorate]);
 
   // Realtime subscription for device requests so actions reflect immediately across all supervisors
   useEffect(() => {

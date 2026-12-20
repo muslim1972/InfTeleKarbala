@@ -20,7 +20,7 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
     const [errorMsg, setErrorMsg] = useState('');
     const [capturedCount, setCapturedCount] = useState(0);
     const [descriptors, setDescriptors] = useState<number[][]>([]);
-    const [countdownSeconds, setCountdownSeconds] = useState(8);
+    const [countdownSeconds, setCountdownSeconds] = useState(18);
     const [timeoutWarning, setTimeoutWarning] = useState<string | null>(null);
     const animFrameRef = useRef<number | null>(null);
     
@@ -51,11 +51,20 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
             await loadModels();
             setStep('camera');
             const stream = await startCamera();
-            
-            requestAnimationFrame(() => {
-                if (videoRef.current && stream) {
-                    videoRef.current.srcObject = stream;
-                }
+
+            await new Promise<void>((resolve, reject) => {
+                const until = Date.now() + 3000;
+                const attach = () => {
+                    if (videoRef.current) {
+                        videoRef.current.srcObject = stream;
+                        videoRef.current.play().then(() => resolve()).catch(() => resolve());
+                    } else if (Date.now() >= until) {
+                        reject(new Error('Camera view unavailable'));
+                    } else {
+                        requestAnimationFrame(attach);
+                    }
+                };
+                requestAnimationFrame(attach);
             });
         } catch (err) {
             console.error("Error loading face models or camera:", err);
@@ -86,10 +95,10 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
         // انتظار استقرار اللمس لتفادي ركّة اليد لحظة ضغط الزر
         await new Promise((resolve) => window.setTimeout(resolve, 200));
 
-        // التقاط الإطار في لوحة Canvas وسيطة بدقة 416x416 لعزل الكاميرا وحماية كارت الشاشة
+        // التقاط الإطار في لوحة Canvas وسيطة بدقة 320x320 لتسريع الاستدلال وحماية كارت الشاشة
         const canvas = document.createElement('canvas');
-        canvas.width = 416;
-        canvas.height = 416;
+        canvas.width = 320;
+        canvas.height = 320;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) {
             toast.error('تعذر تهيئة لوحة المعالجة');
@@ -100,14 +109,14 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
         const minDim = Math.min(video.videoWidth, video.videoHeight);
         const startX = (video.videoWidth - minDim) / 2;
         const startY = (video.videoHeight - minDim) / 2;
-        ctx.drawImage(video, startX, startY, minDim, minDim, 0, 0, 416, 416);
+        ctx.drawImage(video, startX, startY, minDim, minDim, 0, 0, 320, 320);
 
         setStep('processing');
-        setCountdownSeconds(8);
+        setCountdownSeconds(18);
 
-        // شريط تنازلي 8 ثوانٍ ناعم
+        // شريط تنازلي 18 ثانية ناعم
         const startTime = performance.now();
-        const DURATION_MS = 8000;
+        const DURATION_MS = 18000;
         let isRunning = true;
 
         const updateTimer = () => {
@@ -235,7 +244,7 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
 
             if (err?.message === 'TIMEOUT_EXCEEDED') {
                 setTimeoutWarning('استغرقت معالجة الوجه وقتاً طويلاً نظراً لمحدودية موارد هذا الجهاز — يُرجى المحاولة في مكان ذي إضاءة ممتازة، أو إتمام تعريف الوجه من خلال هاتف المشرف المعتمد.');
-                toast.error('انتهت مهلة التشفير (8 ثوانٍ) — تعذر المعالجة على هذا الجهاز');
+                toast.error('انتهت مهلة التشفير (18 ثانية) — تعذر المعالجة على هذا الجهاز');
             } else {
                 console.error("Enrollment error:", err);
                 toast.error("حدث خطأ أثناء التسجيل: " + (err?.message || "خطأ غير معروف"));
@@ -316,7 +325,7 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
                                             يُرجى البقاء ثابتاً أمام الكاميرا
                                         </p>
 
-                                        {/* شريط العد التنازلي التفاعلي المباشر (8 ثوانٍ) */}
+                                        {/* شريط العد التنازلي التفاعلي المباشر (18 ثانية) */}
                                         <div className="w-full max-w-[200px] space-y-1">
                                             <div className="flex justify-between items-center text-[10px] font-bold text-slate-300">
                                                 <span className="flex items-center gap-1 text-emerald-400">
@@ -328,7 +337,7 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
                                             <div className="w-full bg-slate-800 rounded-full h-2 p-0.5 overflow-hidden border border-slate-700/60 shadow-inner">
                                                 <div 
                                                     className="bg-gradient-to-l from-emerald-400 to-teal-500 h-full rounded-full transition-all duration-300 ease-out"
-                                                    style={{ width: `${(countdownSeconds / 8) * 100}%` }}
+                                                    style={{ width: `${(countdownSeconds / 18) * 100}%` }}
                                                 />
                                             </div>
                                         </div>

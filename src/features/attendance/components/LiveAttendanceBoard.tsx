@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLiveAttendance } from '../hooks/useLiveAttendance';
 import { useGovernorate } from '../../../context/GovernorateContext';
+import { GOVERNORATES } from '../../../constants/governorates';
 import { motion } from 'framer-motion';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { 
@@ -101,7 +102,7 @@ export default function LiveAttendanceBoard() {
     dutyInfo 
   } = useLiveAttendance(activeGovernorate, selectedDate);
 
-  const governorateLabel = activeGovernorate === 'babil' ? 'بابل' : 'كربلاء المقدسة';
+  const governorateLabel = GOVERNORATES.find(g => g.id === activeGovernorate)?.name || 'كربلاء المقدسة';
 
   const handleResetToToday = () => {
     setSelectedDate(todayStr);
@@ -110,6 +111,10 @@ export default function LiveAttendanceBoard() {
   const [search, setSearch] = useState('');
   const [selectedSearchEmp, setSelectedSearchEmp] = useState<any>(null);
   const [selectedDept, setSelectedDept] = useState<string>('all');
+
+  useEffect(() => {
+    setSelectedDept('all');
+  }, [activeGovernorate]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [isRefreshing, setIsRefreshing] = useState(false);

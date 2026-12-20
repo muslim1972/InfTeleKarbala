@@ -204,9 +204,13 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       .eq('status', 'approved')
       .lte('start_date', dateStr)
       .gte('end_date', dateStr),
-    getOrFetchStaticCache('att:departments:id_name', 10 * 60 * 1000, async () =>
-      supabase.from('departments').select('id, name')
-    ),
+    getOrFetchStaticCache(`att:departments:v2:${gov}`, 10 * 60 * 1000, async () => {
+      let q = supabase.from('departments').select('id, name, governorate').order('name');
+      if (gov && gov !== 'all') {
+        q = q.eq('governorate', gov);
+      }
+      return q;
+    }),
     getOrFetchStaticCache('att:work_schedules:id_type_name', 10 * 60 * 1000, async () =>
       supabase.from('work_schedules').select('id, type, name, is_default, grace_period_minutes, employee_id')
     ),

@@ -3,13 +3,17 @@ import type { WorkLocation } from '../types';
 
 export const workLocationService = {
   /**
-   * Fetches all work locations
+   * Fetches all work locations (optionally filtered by active governorate)
    */
-  async getAllLocations(): Promise<WorkLocation[]> {
-    const { data, error } = await supabase
+  async getAllLocations(governorate?: string): Promise<WorkLocation[]> {
+    let query = supabase
       .from('work_locations')
       .select('*')
       .order('name');
+    if (governorate && governorate !== 'all') {
+      query = query.eq('governorate', governorate);
+    }
+    const { data, error } = await query;
     if (error) throw error;
     return data as WorkLocation[];
   },

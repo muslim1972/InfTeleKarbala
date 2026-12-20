@@ -1,3 +1,4 @@
+import { cameraDeadline } from './useCamera';
 import { useState, useCallback, useRef, useEffect } from 'react';
 
 // Global singleton state so model loading is shared across component mounts and instant on repeat calls
@@ -27,87 +28,66 @@ export const useFaceDetection = () => {
       return;
     }
 
-    if (globalLoadingPromise) {
-      await globalLoadingPromise;
-      setModelsLoaded(true);
-      faceApiRef.current = globalFaceApi;
-      return;
-    }
-
-    globalLoadingPromise = (async () => {
-      try {
-        setIsProcessing(true);
-        if (!globalFaceApi) {
-          const faceapi = await import('@vladmandic/face-api');
-          globalFaceApi = faceapi;
-        }
-        const faceapi = globalFaceApi;
-        faceApiRef.current = faceapi;
-
-        const loadPromises: Promise<any>[] = [];
-
-        if (!globalDetectionModelsLoaded) {
-          loadPromises.push(
-            faceapi.nets.tinyFaceDetector.loadFromUri('/models/face-api'),
-            faceapi.nets.faceLandmark68Net.loadFromUri('/models/face-api'),
-            faceapi.nets.faceRecognitionNet.loadFromUri('/models/face-api')
-          );
-        }
-
-        if (forEnrollment && !globalEnrollmentModelsLoaded) {
-          loadPromises.push(
-            faceapi.nets.ssdMobilenetv1.loadFromUri('/models/face-api')
-          );
-        }
-
-        await Promise.all(loadPromises);
-
-        globalDetectionModelsLoaded = true;
-        if (forEnrollment) globalEnrollmentModelsLoaded = true;
-
-        // Warm-up inference to avoid cold-start delay during actual detection
-        const canvas = document.createElement('canvas');
-        canvas.width = 320;
-        canvas.height = 320;
-        try {
-          await faceapi.detectSingleFace(
-            canvas,
-            new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.1 })
-          ).withFaceLandmarks().withFaceDescriptor();
-        } catch (e) {
-          // Expected on empty canvas
-        }
-
-        setModelsLoaded(true);
-      } catch (err) {
-        console.error('Error loading face models:', err);
-        throw err;
-      } finally {
-        globalLoadingPromise = null;
-        setIsProcessing(false);
+    setIsProcessing(true);
+    try {
+      if (!globalDetectionModelsLoaded && !globalLoadingPromise) {
+        const prepare = async () => {
+          const api = globalFaceApi ?? await import('@vladmandic/face-api');
+          if (globalLoadingPromise !== pending) return;
+          globalFaceApi = api;
+          await api.tf?.ready?.();
+          if (globalLoadingPromise !== pending) return;
+          const { tinyFaceDetector, faceLandmark68Net, faceRecognitionNet } = api.nets;
+          await Promise.all([tinyFaceDetector, faceLandmark68Net, faceRecognitionNet]
+            .filter(net => !net.isLoaded)
+            .map(net => net.loadFromUri('/models/face-api')));
+          if (globalLoadingPromise !== pending) return;
+          // Warm up TinyFaceDetector + ResNet-34 shaders before camera countdown starts.
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 320;
+          try {
+            await cameraDeadline(api.detectSingleFace(
+              canvas, new api.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.1 })
+            ).withFaceLandmarks().withFaceDescriptor(), 6000, 'Face warm-up timed out');
+          } catch { /* detection on the empty canvas is optional */ }
+          try {
+            const smallCanvas = document.createElement('canvas');
+            smallCanvas.width = smallCanvas.height = 160;
+            await cameraDeadline(api.computeFaceDescriptor(smallCanvas), 6000, 'Descriptor warm-up timed out');
+          } catch { /* shader warm-up on empty canvas is optional */ }
+          if (globalLoadingPromise === pending) globalDetectionModelsLoaded = true;
+        };
+        const pending: Promise<void> = cameraDeadline(Promise.resolve().then(prepare), 30000, 'Face models timed out')
+          .finally(() => { if (globalLoadingPromise === pending) globalLoadingPromise = null; });
+        globalLoadingPromise = pending;
       }
-    })();
-
-    await globalLoadingPromise;
+      await globalLoadingPromise;
+      if (forEnrollment && !globalEnrollmentModelsLoaded) {
+        await cameraDeadline(globalFaceApi.nets.ssdMobilenetv1.loadFromUri('/models/face-api'), 30000, 'Enrollment timed out');
+        globalEnrollmentModelsLoaded = true;
+      }
+      faceApiRef.current = globalFaceApi;
+      setModelsLoaded(true);
+    } finally {
+      setIsProcessing(false);
+    }
   }, []);
 
   const extractFaceDescriptor = useCallback(async (input: HTMLVideoElement | HTMLCanvasElement) => {
-    if (!faceApiRef.current || (!globalDetectionModelsLoaded && !globalEnrollmentModelsLoaded)) {
+    const faceapi = faceApiRef.current || globalFaceApi;
+    if (!faceapi || (!globalDetectionModelsLoaded && !globalEnrollmentModelsLoaded)) {
       throw new Error('Models not loaded');
     }
-    const faceapi = faceApiRef.current;
 
-    // Use strict score threshold (0.65) exclusively during enrollment to guarantee immaculate reference templates
-    let detection: any = null;
-    if (globalEnrollmentModelsLoaded) {
-      detection = await faceapi.detectSingleFace(
-        input, 
-        new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.65 })
-      ).withFaceLandmarks().withFaceDescriptor();
-    } else {
+    let detection = await faceapi.detectSingleFace(
+      input,
+      new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })
+    ).withFaceLandmarks().withFaceDescriptor();
+
+    if (!detection) {
       detection = await faceapi.detectSingleFace(
         input,
-        new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.65 })
+        new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.35 })
       ).withFaceLandmarks().withFaceDescriptor();
     }
 
@@ -124,15 +104,16 @@ export const useFaceDetection = () => {
 
   const detectFaceInFrame = useCallback(async (
     videoElement: HTMLVideoElement | HTMLCanvasElement,
-    referenceDescriptors: Float32Array[]
+    referenceDescriptors: Float32Array[],
+    inputSize = 320
   ) => {
-    if (!faceApiRef.current || !globalDetectionModelsLoaded) throw new Error('Models not loaded');
-    const faceapi = faceApiRef.current;
+    const faceapi = faceApiRef.current || globalFaceApi;
+    if (!faceapi || !globalDetectionModelsLoaded) throw new Error('Models not loaded');
 
-    // Use TinyFaceDetector for live frame checking (Faster, inputSize 416 optimized for speed & low-light accuracy)
+    // Use TinyFaceDetector for live frame checking (inputSize 320/224 optimized for mobile speed & reliability)
     const detection = await faceapi.detectSingleFace(
       videoElement,
-      new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 })
+      new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.35 })
     ).withFaceLandmarks().withFaceDescriptor();
 
     if (!detection) return { detection: null, distance: 999, ear: 999 };
