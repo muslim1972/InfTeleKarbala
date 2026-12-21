@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.117"
+  version: "0.8.118"
   last_updated: "2026-12-21"
 ---
 
@@ -4938,9 +4938,21 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   2. `src/components/ui/TipsMarquee.tsx`: خفض TTL الكاش المحلي من `30` دقيقة إلى `10` دقائق (مع بقاء `getOrFetchStaticCache` وفق OPS-05)، والاستماع لحدث `admin-tips-updated` لتحديث الشريط السفلي فوراً دون إعادة تحميل الصفحة.
 - **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`, `597` بصمة)، `tsc` (صفر أخطاء)، `OPS-03`/`OPS-04` (`39/39 LOCAL PASS`)/`OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).
 
+### D253 — إصلاح رفض بصمات المناوبين بعد منتصف الليل وإغلاق الخفر في مشغّل D246
+- **التشخيص الجنائي (2026-12-21):** كشف فحص `storage.objects` و`attendance_records` فشل **8 موظفين مناوبين** في تثبيت البصمة عبر الهاتف بإجمالي **415 محاولة فاشلة** بعد `00:00` صباح `2026-12-21` (منهم فراس عجيب 286 محاولة وأحمد حسين جواد 18 محاولة)، بينما نجحت بصماتهم قبل `00:00`. السبب: السطر 50 في مشغّل `attendance_private.require_mobile_snapshot()` (`D246`) كان يشترط `NEW.check_in_snapshot_url IS DISTINCT FROM ref` عند كل `INSERT`، بينما يترك `rosterAttendanceEngine.ts` خانة `check_in_snapshot_url = NULL` في بصمات `INSERT` المشروعة بعد منتصف الليل (جسر منتصف الليل/الإثبات الليلي، إغلاق الخفر `08:00` في `check_out_snapshot_url`، أو بصمة الاستراحة/الإجازة المؤكدة).
+- **التنفيذ (`BE-ATT-02` بعد مداولة اللجنة الخماسية بجولتين):**
+  - `supabase/migrations/20261221234000_d253_fix_night_shift_mobile_snapshot.sql`: استبدال الشرط في `require_mobile_snapshot()` بفحص `jsonb_array_length(NEW.raw_punches) <> 1` وتطابق `check_in`/`check_in_snapshot_url` و`check_out`/`check_out_snapshot_url` مع `ref` متى كانت أي منهما ممتلئة، مع الإبقاء الكامل على ضوابط `D246` (`snapshot_claims` ≤ 3 دقائق ومملوكة لـ `caller`) و`D248` (`d248_require_face`).
+- **التحقق والتطبيق الحي:** نجح اختبار `ROLLBACK` بـ 6 حالات على قاعدة البيانات الحية (4 حالات مشروعة + صدّ هجمتي تزوير)، وطُبّقت الهجرة حياً قبل منتصف الليل (`23:39` بتوقيت بغداد)، وتأكد `pg_get_functiondef` و`HTTP/1.1 200 OK`.
+
 ### D252 — تحديث شريط الأخبار بنمط Stale-While-Revalidate وتجاوز الكاش القديم فوراً
 - **التشخيص (2026-12-21):** رغم نشر D251، بقيت الأجهزة التي سبق لها فتح التطبيق محتفظة بمفتاح الكاش القديم (`brick_sc_v1:admin_tips_InfTeleKarbala_karbala` بصلاحية 30 دقيقة) في `localStorage`، وكانت دالة `getOrFetchStaticCache` في `TipsMarquee.tsx` تتوقف عند وجود الكاش ولا تتحقق من الخادم إطلاقاً حتى بعد تحديث الصفحة أو إغلاق التطبيق وإعادة فتحه.
 - **التنفيذ (`FE-UI-01` / `FE-CORE`):**
   1. `src/components/admin/TipsEditor.tsx`: مسح جميع مفاتيح الكاش السابقة والحالية (`invalidateStaticCache('admin_tips_')`) والكتابة في المفتاح المرقّم الجديد `admin_tips_v2_${appName}_${activeGov}`، وبث التحديث للنافذة الحالية (`CustomEvent('admin-tips-updated')`) وباقي التبويبات المفتوحة (`BroadcastChannel('admin-tips-sync')`).
   2. `src/components/ui/TipsMarquee.tsx`: اعتماد نمط **Stale-While-Revalidate** باستخدام `readStaticCache` + `writeStaticCache` على المفتاح الجديد `admin_tips_v2_...`؛ يعرض الكاش فوراً عند الإقلاع مع التحقق الصامت من `admin_tips` عند كل تحميل صفحة أو إعادة فتح للتطبيق (وبفاصل 60 ثانية داخل نفس الجلسة وعند العودة عبر `visibilitychange` بعد دقيقتين)، دون فتح أي WebSocket أو مخالفة ضوابط OPS-04/OPS-05.
 - **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`, `597` بصمة)، `tsc` (صفر أخطاء)، `OPS-03`/`OPS-04` (`39/39 LOCAL PASS`)/`OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).
+
+### D253 — إصلاح رفض بصمات المناوبين بعد منتصف الليل وإغلاق الخفر في مشغّل D246
+- **التشخيص الجنائي (2026-12-21):** كشف فحص `storage.objects` و`attendance_records` فشل **8 موظفين مناوبين** في تثبيت البصمة عبر الهاتف بإجمالي **415 محاولة فاشلة** بعد `00:00` صباح `2026-12-21` (منهم فراس عجيب 286 محاولة وأحمد حسين جواد 18 محاولة)، بينما نجحت بصماتهم قبل `00:00`. السبب: السطر 50 في مشغّل `attendance_private.require_mobile_snapshot()` (`D246`) كان يشترط `NEW.check_in_snapshot_url IS DISTINCT FROM ref` عند كل `INSERT`، بينما يترك `rosterAttendanceEngine.ts` خانة `check_in_snapshot_url = NULL` في بصمات `INSERT` المشروعة بعد منتصف الليل (جسر منتصف الليل/الإثبات الليلي، إغلاق الخفر `08:00` في `check_out_snapshot_url`، أو بصمة الاستراحة/الإجازة المؤكدة).
+- **التنفيذ (`BE-ATT-02` بعد مداولة اللجنة الخماسية بجولتين):**
+  - `supabase/migrations/20261221234000_d253_fix_night_shift_mobile_snapshot.sql`: استبدال الشرط في `require_mobile_snapshot()` بفحص `jsonb_array_length(NEW.raw_punches) <> 1` وتطابق `check_in`/`check_in_snapshot_url` و`check_out`/`check_out_snapshot_url` مع `ref` متى كانت أي منهما ممتلئة، مع الإبقاء الكامل على ضوابط `D246` (`snapshot_claims` ≤ 3 دقائق ومملوكة لـ `caller`) و`D248` (`d248_require_face`).
+- **التحقق والتطبيق الحي:** نجح اختبار `ROLLBACK` بـ 6 حالات على قاعدة البيانات الحية (4 حالات مشروعة + صدّ هجمتي تزوير)، وطُبّقت الهجرة حياً قبل منتصف الليل (`23:39` بتوقيت بغداد)، وتأكد `pg_get_functiondef` و`HTTP/1.1 200 OK`.
