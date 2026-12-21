@@ -115,15 +115,25 @@ const TipsEditor = ({ appName }: TipsEditorProps) => {
                 if (data) setTipId(data.id);
             }
 
-            const cacheKey = `admin_tips_${appName}_${activeGov}`;
+            // D252: مسح جميع مفاتيح الكاش القديمة والجديدة والكتابة في v2 مع بث فوري للنافذة والتبويبات الأخرى
+            const cacheKey = `admin_tips_v2_${appName}_${activeGov}`;
             const parsedTips = content.split('\n').map((t) => t.trim()).filter(Boolean);
-            invalidateStaticCache(cacheKey);
+            invalidateStaticCache('admin_tips_');
             if (parsedTips.length > 0) {
                 writeStaticCache(cacheKey, parsedTips, 10 * 60 * 1000);
             }
             window.dispatchEvent(new CustomEvent('admin-tips-updated', {
                 detail: { appName, governorate: activeGov, tips: parsedTips }
             }));
+            try {
+                if (typeof BroadcastChannel !== 'undefined') {
+                    const bc = new BroadcastChannel('admin-tips-sync');
+                    bc.postMessage({ appName, governorate: activeGov, tips: parsedTips });
+                    bc.close();
+                }
+            } catch {
+                // Ignore unsupported BroadcastChannel environments
+            }
 
             setOriginalContent(content);
             setSaveStatus('success');

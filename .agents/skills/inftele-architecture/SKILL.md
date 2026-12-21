@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.116"
+  version: "0.8.117"
   last_updated: "2026-12-21"
 ---
 
@@ -4936,4 +4936,11 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - **التنفيذ (`FE-UI-01` / `FE-CORE`):**
   1. `src/components/admin/TipsEditor.tsx`: إضافة `activeGovernorate` إلى `useEffect`، وبعد نجاح `update`/`insert` يتم استدعاء `invalidateStaticCache` و`writeStaticCache` بالمحتوى الجديد (TTL `10` دقائق)، وبث حدث `admin-tips-updated` على `window`.
   2. `src/components/ui/TipsMarquee.tsx`: خفض TTL الكاش المحلي من `30` دقيقة إلى `10` دقائق (مع بقاء `getOrFetchStaticCache` وفق OPS-05)، والاستماع لحدث `admin-tips-updated` لتحديث الشريط السفلي فوراً دون إعادة تحميل الصفحة.
+- **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`, `597` بصمة)، `tsc` (صفر أخطاء)، `OPS-03`/`OPS-04` (`39/39 LOCAL PASS`)/`OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).
+
+### D252 — تحديث شريط الأخبار بنمط Stale-While-Revalidate وتجاوز الكاش القديم فوراً
+- **التشخيص (2026-12-21):** رغم نشر D251، بقيت الأجهزة التي سبق لها فتح التطبيق محتفظة بمفتاح الكاش القديم (`brick_sc_v1:admin_tips_InfTeleKarbala_karbala` بصلاحية 30 دقيقة) في `localStorage`، وكانت دالة `getOrFetchStaticCache` في `TipsMarquee.tsx` تتوقف عند وجود الكاش ولا تتحقق من الخادم إطلاقاً حتى بعد تحديث الصفحة أو إغلاق التطبيق وإعادة فتحه.
+- **التنفيذ (`FE-UI-01` / `FE-CORE`):**
+  1. `src/components/admin/TipsEditor.tsx`: مسح جميع مفاتيح الكاش السابقة والحالية (`invalidateStaticCache('admin_tips_')`) والكتابة في المفتاح المرقّم الجديد `admin_tips_v2_${appName}_${activeGov}`، وبث التحديث للنافذة الحالية (`CustomEvent('admin-tips-updated')`) وباقي التبويبات المفتوحة (`BroadcastChannel('admin-tips-sync')`).
+  2. `src/components/ui/TipsMarquee.tsx`: اعتماد نمط **Stale-While-Revalidate** باستخدام `readStaticCache` + `writeStaticCache` على المفتاح الجديد `admin_tips_v2_...`؛ يعرض الكاش فوراً عند الإقلاع مع التحقق الصامت من `admin_tips` عند كل تحميل صفحة أو إعادة فتح للتطبيق (وبفاصل 60 ثانية داخل نفس الجلسة وعند العودة عبر `visibilitychange` بعد دقيقتين)، دون فتح أي WebSocket أو مخالفة ضوابط OPS-04/OPS-05.
 - **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`, `597` بصمة)، `tsc` (صفر أخطاء)، `OPS-03`/`OPS-04` (`39/39 LOCAL PASS`)/`OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).

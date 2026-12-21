@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils';
 import { useGovernorate } from '../../context/GovernorateContext';
 import { useAuth } from '../../context/AuthContext';
 import { DEFAULT_GOVERNORATE } from '../../constants/governorates';
-import { getOrFetchStaticCache } from '../../utils/staticDataCache';
+import { readStaticCache, writeStaticCache } from '../../utils/staticDataCache';
 
 interface TipsMarqueeProps {
     appName?: string;
@@ -18,6 +18,8 @@ const DEFAULT_SYSTEM_TIPS = [
     'يرجى توثيق البصمة اليومية في أوقات الدوام الرسمية المحددة'
 ];
 
+const lastFetchedAt = new Map<string, number>();
+
 const TipsMarquee = ({ appName = 'InfTeleKarbala', className = '', manualTips }: TipsMarqueeProps) => {
     const [fetchedTips, setFetchedTips] = useState<string[]>([]);
     const [loading, setLoading] = useState(!manualTips);
@@ -30,61 +32,109 @@ const TipsMarquee = ({ appName = 'InfTeleKarbala', className = '', manualTips }:
         if (manualTips) return;
 
         const activeGov = activeGovernorate || user?.governorate || DEFAULT_GOVERNORATE;
+        const cacheKey = `admin_tips_v2_${appName}_${activeGov}`;
 
         let isMounted = true;
-        const fetchTips = async () => {
-            try {
-                // كاش محلي 10 دقائق لمنع ضرب admin_tips وإزالة WebSocket غير الضروري في الذروة (OPS-05 / D251)
-                const tipsArray = await getOrFetchStaticCache<string[]>(
-                    `admin_tips_${appName}_${activeGov}`,
-                    10 * 60 * 1000,
-                    async () => {
-                        const { data, error } = await supabase
-                            .from('admin_tips')
-                            .select('content')
-                            .eq('app_name', appName)
-                            .eq('governorate', activeGov)
-                            .order('created_at', { ascending: false })
-                            .limit(1);
 
-                        if (error) {
-                            console.warn('Error fetching tips:', error.message);
-                            return DEFAULT_SYSTEM_TIPS;
-                        }
-                        const tipRecord = data && data.length > 0 ? data[0] : null;
-                        if (tipRecord?.content) {
-                            const parsed = tipRecord.content
-                                .split('\n')
-                                .map((t: string) => t.trim())
-                                .filter(Boolean);
-                            return parsed.length > 0 ? parsed : DEFAULT_SYSTEM_TIPS;
-                        }
-                        return DEFAULT_SYSTEM_TIPS;
-                    }
-                );
-                if (isMounted) setFetchedTips(tipsArray);
+        // D252: Stale-While-Revalidate — عرض فوري من الكاش مع تحديث صامت عند كل فتح أو عودة للتبويب
+        const cached = readStaticCache<string[]>(cacheKey);
+        if (cached && cached.length > 0) {
+            setFetchedTips(cached);
+            setLoading(false);
+        }
+
+        const revalidate = async (force = false) => {
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                if (isMounted) setLoading(false);
+                return;
+            }
+            const last = lastFetchedAt.get(cacheKey) || 0;
+            if (!force && Date.now() - last < 60_000) {
+                if (isMounted) setLoading(false);
+                return;
+            }
+            lastFetchedAt.set(cacheKey, Date.now());
+            try {
+                const { data, error } = await supabase
+                    .from('admin_tips')
+                    .select('content')
+                    .eq('app_name', appName)
+                    .eq('governorate', activeGov)
+                    .order('created_at', { ascending: false })
+                    .limit(1);
+
+                if (error) {
+                    console.warn('Error fetching tips:', error.message);
+                    if (isMounted && (!cached || cached.length === 0)) setFetchedTips(DEFAULT_SYSTEM_TIPS);
+                    return;
+                }
+                const tipRecord = data && data.length > 0 ? data[0] : null;
+                let resolved = DEFAULT_SYSTEM_TIPS;
+                if (tipRecord?.content) {
+                    const parsed = tipRecord.content
+                        .split('\n')
+                        .map((t: string) => t.trim())
+                        .filter(Boolean);
+                    if (parsed.length > 0) resolved = parsed;
+                }
+                writeStaticCache(cacheKey, resolved, 10 * 60 * 1000);
+                if (isMounted) setFetchedTips(resolved);
             } catch (err) {
                 console.error('Error fetching tips:', err);
-                if (isMounted) setFetchedTips(DEFAULT_SYSTEM_TIPS);
+                if (isMounted && (!cached || cached.length === 0)) setFetchedTips(DEFAULT_SYSTEM_TIPS);
             } finally {
                 if (isMounted) setLoading(false);
             }
         };
 
-        fetchTips();
+        void revalidate(false);
+
+        const applyTips = (tips: string[]) => {
+            const next = tips.length > 0 ? tips : DEFAULT_SYSTEM_TIPS;
+            lastFetchedAt.set(cacheKey, Date.now());
+            if (isMounted) {
+                setFetchedTips(next);
+                setLoading(false);
+            }
+        };
 
         const onTipsUpdated = (ev: Event) => {
             const detail = (ev as CustomEvent<{ appName?: string; governorate?: string; tips?: string[] }>).detail;
-            if (!isMounted || !detail) return;
+            if (!detail) return;
             if (detail.appName === appName && detail.governorate === activeGov && Array.isArray(detail.tips)) {
-                setFetchedTips(detail.tips.length > 0 ? detail.tips : DEFAULT_SYSTEM_TIPS);
+                applyTips(detail.tips);
             }
         };
         window.addEventListener('admin-tips-updated', onTipsUpdated);
 
+        let bc: BroadcastChannel | null = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                bc = new BroadcastChannel('admin-tips-sync');
+                bc.onmessage = (ev: MessageEvent<{ appName?: string; governorate?: string; tips?: string[] }>) => {
+                    const detail = ev.data;
+                    if (detail?.appName === appName && detail?.governorate === activeGov && Array.isArray(detail.tips)) {
+                        writeStaticCache(cacheKey, detail.tips.length > 0 ? detail.tips : DEFAULT_SYSTEM_TIPS, 10 * 60 * 1000);
+                        applyTips(detail.tips);
+                    }
+                };
+            }
+        } catch {
+            // Ignore unsupported BroadcastChannel environments
+        }
+
+        const onVisibility = () => {
+            if (!document.hidden && Date.now() - (lastFetchedAt.get(cacheKey) || 0) >= 2 * 60 * 1000) {
+                void revalidate(true);
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+
         return () => {
             isMounted = false;
             window.removeEventListener('admin-tips-updated', onTipsUpdated);
+            document.removeEventListener('visibilitychange', onVisibility);
+            try { bc?.close(); } catch {}
         };
     }, [appName, !!manualTips, activeGovernorate, user?.governorate]);
 
