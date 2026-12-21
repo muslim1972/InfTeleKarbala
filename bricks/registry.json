@@ -1005,6 +1005,13 @@
       "name": "Traffic governance and live metrics",
       "status": "tested",
       "owns": ["scripts/verify-traffic-governance.mjs", "scripts/ops/monitor-traffic.py"]
+    },
+    {
+      "id": "OPS-06",
+      "name": "Parallel application gateway (P1 only)",
+      "status": "tested",
+      "contract": "bricks/OPS-06/BRICK.md",
+      "owns": ["ops/gateway-p1", "bricks/OPS-06/BRICK.md"]
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
- "created": "2026-12-21T20:15:01.466Z",
+ "created": "2026-12-21T23:00:15.536Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -10,17 +10,33 @@
    "brick": "OPS-01",
    "sha": "1a59379f7658d5c5cdbe4208a84c61abc32e5f90c9927158f931ae6937f7d243"
   },
+  "bricks/OPS-06/BRICK.md": {
+   "brick": "OPS-06",
+   "sha": "edea129451f186947dcf8f2b9bb24955304446c78f551e38e465f5b05b7d5d77"
+  },
   "bricks/SECURITY-ASSURANCE.md": {
    "brick": "OPS-03",
    "sha": "0944cf12a2bcb06ad0baac8c92d50c7313ecdcf92383e4d031cc8be2f188990a"
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "04e3db44626e1ef6a83e5ed17bc6ad1096b16735b34fce85a5f90f43d6a5ff5d"
+   "sha": "690d1c0cf86e03d26f0c31cd5ec5a45a1ceb93036ff49f750aa36957bc4b6aca"
   },
   "kong.yml": {
    "brick": "OPS-02",
    "sha": "2a3617d75a6f696234a8c8d9e4c02e6d7356854a9f19ab0e5448b05d38d68a09"
+  },
+  "ops/gateway-p1/compose.yaml": {
+   "brick": "OPS-06",
+   "sha": "5a9c1a91a8cd3b172d2b061dabcb55ec787fcc051773b7e56ee5e3054a1d4851"
+  },
+  "ops/gateway-p1/nginx.conf": {
+   "brick": "OPS-06",
+   "sha": "0d719ed1ffa023b2d5a6d9c6ae1ca2470b374cb75212023c620af6f0c3fec35a"
+  },
+  "ops/gateway-p1/verify.py": {
+   "brick": "OPS-06",
+   "sha": "0f4c9510779c7c66a861d736661c4ca5ae2049d8aa71d91896c17a65489f0eba"
   },
   "scripts/deploy-dist.ps1": {
    "brick": "OPS-01",
@@ -2373,6 +2389,10 @@
   "supabase/migrations/20261221110000_d249_admin_resumption.sql": {
    "brick": "BE-MIG-01",
    "sha": "0332a8758f96867cf8987d955ee73d21c0e78798cd0aced0c8e5cdf49aa95d68"
+  },
+  "supabase/migrations/20261221234000_d253_fix_night_shift_mobile_snapshot.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "86e525386fa049317b0491c9fe68462786d5f502b47170bc880c630df07346d4"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

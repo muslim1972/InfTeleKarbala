@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.118"
-  last_updated: "2026-12-21"
+  version: "0.8.119"
+  last_updated: "2026-12-22"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4956,3 +4956,9 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - **التنفيذ (`BE-ATT-02` بعد مداولة اللجنة الخماسية بجولتين):**
   - `supabase/migrations/20261221234000_d253_fix_night_shift_mobile_snapshot.sql`: استبدال الشرط في `require_mobile_snapshot()` بفحص `jsonb_array_length(NEW.raw_punches) <> 1` وتطابق `check_in`/`check_in_snapshot_url` و`check_out`/`check_out_snapshot_url` مع `ref` متى كانت أي منهما ممتلئة، مع الإبقاء الكامل على ضوابط `D246` (`snapshot_claims` ≤ 3 دقائق ومملوكة لـ `caller`) و`D248` (`d248_require_face`).
 - **التحقق والتطبيق الحي:** نجح اختبار `ROLLBACK` بـ 6 حالات على قاعدة البيانات الحية (4 حالات مشروعة + صدّ هجمتي تزوير)، وطُبّقت الهجرة حياً قبل منتصف الليل (`23:39` بتوقيت بغداد)، وتأكد `pg_get_functiondef` و`HTTP/1.1 200 OK`.
+
+### D254 — التحول إلى بوابة وسيط سبابيز / خلف بوابة وسيط سبابيز عامل — 2026-12-22 بتوقيت بغداد
+- عند ذكر أي من العبارتين اقرأ SUPABASE-GATEWAY.md في جذر المستودع أولاً. أُقرّ التصميم بعد جولتين. التفويض P0 وP1 فقط. لا تحويل لترافيك إنتاجي أو إغلاق منافذ أو تغيير سياسات الشبكة دون عرض الاختبارات وموافقة لاحقة.
+- P0 على codex/application-gateway-isolation من 59b7e69. حفظ إعدادات الخادم والواجهات والتخزين ونسختي PostgreSQL مع مطابقة SHA-256 واستخراج الإعدادات للمقارنة وقراءة محتوى النسختين عبر pg_restore دون استيراد. إعدادات محلية DPAPI. لا تعديل على الخدمات. الإيميل الوارد من المالك بتاريخ 15/12 سياق تنسيقي، وانتظار إثبات المركز بشأن TLS وband وعنوان العميل وLiveKit.
+- اختبار استعادة P0 الكامل في PostgreSQL مؤقت بلا شبكة تعثّر حصراً عند work_schedule_days_schedule_id_fkey. المصدر والنسخة يحتويان 14 يوماً بمعرّفين غائبين من work_schedules. الاستعادة المشروطة داخل المحاكاة أعادت 174 و5 جداول مع NOT VALID لقيد واحد فقط. النسخ الفيزيائي غير متاح وفق سياسة الاتصال الحالية. لا تغيير ولا حذف في المصدر.
+- P1 ضمن OPS-06 على VPS بمقبس Unix خاص دون نشر TCP/UDP. نجح verify.py بعد التشغيل وبعد تمرين إيقاف وإعادة البوابة 27/27. خمس قراءات فعلية ثابتة فقط، API بمحاكٍ، لا تحويل. ثبات 14 حاوية إنتاجية. راجع docs/gateway/operations.md قبل التكرار. يلزم استكمال التكافؤ والذروة وحسم تحفظ النسخ وعرض النتائج ثم موافقة صريحة قبل P2 وأي إغلاق في P3.

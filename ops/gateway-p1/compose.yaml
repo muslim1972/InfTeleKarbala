@@ -1,0 +1,33 @@
+# Dedicated P1 project only. No host network, published ports, builds or pulls.
+name: inftele-gateway-p1
+services:
+  preview:
+    image: ${P1_IMAGE:?use the installed frontend image ID}
+    pull_policy: never
+    entrypoint: ["/usr/local/openresty/nginx/sbin/nginx"]
+    command: ["-e", "stderr", "-c", "/etc/preview/nginx.conf", "-g", "daemon off;"]
+    user: "1001:1001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_signal: SIGQUIT
+    healthcheck:
+      disable: true
+    pids_limit: 24
+    mem_limit: 96m
+    cpus: 0.50
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    volumes:
+      - ./nginx.conf:/etc/preview/nginx.conf:ro
+      - ./run:/run/p1:rw
+    networks: [existing]
+    logging:
+      options:
+        max-size: "1m"
+        max-file: "2"
+networks:
+  existing:
+    external: true
+    name: supabase_default
