@@ -1,6 +1,7 @@
 import { supabase } from '../../../lib/supabase';
 import { sendPushNotification } from '../../../services/notifications';
 import { getBaghdadDate } from '../utils/shiftRules';
+import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 
 /**
  * rosterReminderService.ts
@@ -52,7 +53,7 @@ export const rosterReminderService = {
         // جلب الموظفين المرتبطين بهذا الجدول
         const { data: emps } = await supabase
           .from('profiles')
-          .select('id, full_name, department_id')
+          .select('id, full_name, department_id, is_retired, retirement_date, administrative_status, admin_status_detachment_date, admin_status_history')
           .eq('work_schedule_id', sch.id);
 
         if (!emps || emps.length === 0) continue;
@@ -61,6 +62,8 @@ export const rosterReminderService = {
         const supervisorMap = new Map<string, string[]>();
 
         for (const emp of emps) {
+          if (emp.is_retired && (!emp.retirement_date || todayStr >= emp.retirement_date)) continue;
+          if (isEmployeeDetached(emp, todayStr)) continue;
           if (!emp.department_id) continue;
           const empDept = depts.find(d => d.id === emp.department_id);
           if (!empDept) continue;

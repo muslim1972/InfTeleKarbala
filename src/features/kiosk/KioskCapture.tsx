@@ -197,8 +197,8 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
 
   const modeRef = useRef<Mode>('searching');
   const flattenedEmployeesRef = useRef<FlattenedEmployee[]>([]);
+  const inferenceBusy = useRef(false);
   const candidateRef = useRef<KioskEmployee | null>(null);
-  const candidateDescriptorsRef = useRef<Float32Array[]>([]);
   const matchedFramesRef = useRef(0);
   const perfectFramesRef = useRef(0);
   const blinkedRef = useRef(false);
@@ -411,7 +411,6 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
     setObjection(null);
     setObjectionType('general');
     candidateRef.current = null;
-    candidateDescriptorsRef.current = [];
     matchedFramesRef.current = 0;
     perfectFramesRef.current = 0;
     blinkedRef.current = false;
@@ -477,7 +476,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   }, [mode, backToSearch]);
 
   // ── تثبيت البصمة بعد التحقق الصارم ──
-  const processPunch = useCallback(async (emp: KioskEmployee) => {
+  const processPunch = useCallback(async (emp: KioskEmployee, frame: HTMLCanvasElement, distance: number, gap: number | null, frames: number) => {
     if (isProcessingRef.current) return;
     isProcessingRef.current = true;
     try {
@@ -528,7 +527,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
         const canvas = document.createElement('canvas');
         let snapshotUrl: string | undefined;
         try {
-          const base64 = await captureFrame(canvas);
+          const base64 = await captureFrame(canvas, frame);
           const snap = await uploadSnapshot(base64, 'kiosk');
           snapshotUrl = snap.url ?? undefined;
         } catch { /* اللقطة غير حرجة ولا توقف التسجيل */ }
@@ -539,7 +538,8 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
           activation.device,
           activation.code,
           snapshotUrl,
-          matchedLocationName || undefined
+          matchedLocationName || undefined,
+          { version: 'D249', distance: +distance.toFixed(4), gap: gap == null ? null : +gap.toFixed(4), frames }
         );
 
         // نجاح التثبيت: حفظ التوقيت الحالي فوراً لتفعيل مهلة الأمان لـ 3 دقائق كاملة
@@ -602,6 +602,15 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
     let animationFrameId: number;
     let isCancelled = false;
     let lastFrameTime = 0;
+    const frame = document.createElement('canvas');
+    const ctx = frame.getContext('2d');
+    const resetMatch = () => {
+      candidateRef.current = null;
+      matchedFramesRef.current = perfectFramesRef.current = 0;
+      blinkedRef.current = false;
+      if (modeRef.current === 'verifying') setModeSafe('searching');
+    };
+    resetMatch();
     const FRAME_INTERVAL = 130; // ~7.5 إطار/ثانية لتوفير الموارد والبطارية
 
     const runLoop = async (now: number) => {
@@ -623,18 +632,23 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
 
       if (!modelsLoaded) return;
 
-      if (now - lastFrameTime < FRAME_INTERVAL) {
+      if (inferenceBusy.current || now - lastFrameTime < FRAME_INTERVAL) {
         return;
       }
       lastFrameTime = now;
+      inferenceBusy.current = true;
 
       try {
         const video = videoRef.current;
-        if (!video || video.readyState < 2 || video.videoWidth === 0) {
+        if (!ctx || !video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+          resetMatch();
           return;
         }
-
-        const { detection } = await detectFaceInFrame(video, []);
+        // Match and archive the very same pixels. The camera continues playing during inference.
+        if (frame.width !== video.videoWidth) frame.width = video.videoWidth;
+        if (frame.height !== video.videoHeight) frame.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const { detection } = await detectFaceInFrame(frame, []);
         if (isCancelled) return;
 
         // التحقق مجدداً من الوضع بعد اكتمال كشف الوجه
@@ -643,14 +657,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
         }
 
         if (!detection) {
-          if (modeRef.current === 'verifying') {
-            candidateRef.current = null;
-    candidateDescriptorsRef.current = [];
-            matchedFramesRef.current = 0;
-            perfectFramesRef.current = 0;
-            blinkedRef.current = false;
-            setModeSafe('searching');
-          }
+          resetMatch();
           unknownFramesRef.current = 0;
           setHint('ضع وجهك بهدوء داخل الإطار البيضاوي');
           return;
@@ -669,6 +676,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
           const item = flattened[i];
           const minDist = scoreDescriptorAgainstEmployee(descriptor, item.descriptors);
 
+          if (!Number.isFinite(minDist)) continue;
           if (!best || minDist < best.dist) {
             secondBest = best;
             best = { emp: item.emp, descriptors: item.descriptors, dist: minDist };
@@ -693,11 +701,10 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
             }
           } else if (secondBest && (secondBest.dist - best.dist) < AMBIGUITY_GAP) {
             unknownFramesRef.current = 0;
-            setHint(`تطابق متقارب مع (${best.emp.full_name} و ${secondBest.emp.full_name})`);
+            setHint('تطابق غير حاسم، انظر مباشرةً للكاميرا وحسّن الإضاءة');
           } else {
             unknownFramesRef.current = 0;
             candidateRef.current = best.emp;
-            candidateDescriptorsRef.current = best.descriptors;
             matchedFramesRef.current = 1;
             perfectFramesRef.current = best.dist <= PERFECT_DISTANCE ? 1 : 0;
             blinkedRef.current = ear < EAR_BLINK_THRESHOLD;
@@ -714,27 +721,14 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
           }
         } else if (activeMode === 'verifying') {
           const candidate = candidateRef.current;
-          if (!candidate) {
-            setModeSafe('searching');
+          const gap = best && secondBest ? secondBest.dist - best.dist : null;
+          if (!candidate || !best || best.emp.id !== candidate.id || best.dist > AWARENESS_DISTANCE ||
+              (gap !== null && gap < AMBIGUITY_GAP)) {
+            resetMatch();
+            setHint('تغيّر التطابق، ثبّت وجهك أمام الكاميرا');
             return;
           }
-
-          const cRefs = candidateDescriptorsRef.current.length > 0
-            ? candidateDescriptorsRef.current
-            : sanitizeEmployeeDescriptors(toDescriptorArrays(candidate.face_descriptor));
-          const dist = scoreDescriptorAgainstEmployee(descriptor, cRefs);
-
-          if (dist > AWARENESS_DISTANCE + 0.05) {
-            candidateRef.current = null;
-    candidateDescriptorsRef.current = [];
-            matchedFramesRef.current = 0;
-            perfectFramesRef.current = 0;
-            blinkedRef.current = false;
-            setModeSafe('searching');
-            setHint('ضع وجهك بهدوء داخل الإطار البيضاوي');
-            return;
-          }
-
+          const dist = best.dist;
           matchedFramesRef.current += 1;
           if (ear < EAR_BLINK_THRESHOLD) blinkedRef.current = true;
           if (dist <= PERFECT_DISTANCE) perfectFramesRef.current += 1;
@@ -748,13 +742,16 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
             // الانتقال الفوري لوضع processing لمنع تكرار المعالجة في الإطارات التالية
             setModeSafe('processing');
             // استدعاء processPunch دون تعطيل الحلقة
-            processPunch(candidate);
+            void processPunch(best.emp, frame, dist, gap, matchedFramesRef.current);
             return;
           }
           setHint(blinkedRef.current ? 'تم رصد الرمشة — جاري التثبيت...' : 'ارمش بعينيك للتأكيد الحيوي');
         }
       } catch (err: any) {
+        if (!isCancelled) resetMatch();
         console.warn('[Kiosk] Detection error:', err);
+      } finally {
+        inferenceBusy.current = false;
       }
     };
 

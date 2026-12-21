@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { Save, Loader2, CheckCircle, AlertCircle, Trash2, Search, UserCheck, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -291,7 +292,7 @@ export function MediaSectionEditor({ type, title, placeholder }: MediaSectionEdi
                                 </p>
                                 <p className="text-muted-foreground text-xs mt-1">
                                     {checkResult.status === 'acknowledged'
-                                        ? `تم التبليغ بتاريخ: ${new Date(checkResult.date!).toLocaleString('ar-IQ')}`
+                                        ? `تم التبليغ بتاريخ: ${formatDateTime(new Date(checkResult.date!), true)}`
                                         : "لم يتم التبليغ حتى الآن"}
                                 </p>
                             </div>

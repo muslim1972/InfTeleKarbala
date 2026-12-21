@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -675,7 +676,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                التاريخ: <strong className="text-slate-900 dark:text-white">{latestDuty.start_date}</strong> • الموقع: <strong className="text-slate-900 dark:text-white">{latestDuty.destination || 'غير محدد'}</strong>
+                التاريخ: <strong className="text-slate-900 dark:text-white">{formatDate(latestDuty.start_date)}</strong> • الموقع: <strong className="text-slate-900 dark:text-white">{latestDuty.destination || 'غير محدد'}</strong>
                 {latestDuty.leave_start_time && (
                   <> • <span className="font-mono" dir="ltr">{String(latestDuty.leave_start_time).substring(0, 5)}{latestDuty.leave_end_time ? ` - ${String(latestDuty.leave_end_time).substring(0, 5)}` : ''}</span></>
                 )}
@@ -1014,19 +1015,17 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-700">
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
-                <input
-                  type="date"
+                <DateInput
                   value={archiveStartDate}
-                  onChange={(e) => setArchiveStartDate(e.target.value)}
+                  onChange={isoDate => setArchiveStartDate(isoDate)}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
-                <input
-                  type="date"
+                <DateInput
                   value={archiveEndDate}
-                  onChange={(e) => setArchiveEndDate(e.target.value)}
+                  onChange={isoDate => setArchiveEndDate(isoDate)}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold"
                 />
               </div>
@@ -1092,7 +1091,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                          التاريخ: <strong className="text-slate-800 dark:text-slate-100">{rec.start_date}</strong>
+                          التاريخ: <strong className="text-slate-800 dark:text-slate-100">{formatDate(rec.start_date)}</strong>
                           {rec.leave_start_time && (
                             <> • <span className="font-mono" dir="ltr">{String(rec.leave_start_time).substring(0, 5)}{rec.leave_end_time ? ` - ${String(rec.leave_end_time).substring(0, 5)}` : ''}</span></>
                           )}
@@ -1149,7 +1148,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
                 <span className="text-slate-500">تاريخ التنفيذ</span>
-                <span className="font-bold text-slate-900 dark:text-white">{dutyExecutionDate}</span>
+                <span className="font-bold text-slate-900 dark:text-white">{formatDate(dutyExecutionDate)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
                 <span className="text-slate-500">الفترة</span>
@@ -1206,7 +1205,7 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500 font-bold">تاريخ تنفيذ الواجب:</span>
-                <span className="font-bold text-slate-900">{selectedDutyForPrint.start_date}</span>
+                <span className="font-bold text-slate-900">{formatDate(selectedDutyForPrint.start_date)}</span>
               </div>
               {selectedDutyForPrint.leave_start_time && (
                 <div className="flex justify-between py-1.5 border-b border-slate-100">

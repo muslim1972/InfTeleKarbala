@@ -8,6 +8,7 @@
  *  - إيقاف/تنشيط الجهاز وتدوير كلمة سر حساب الخدمة
  */
 
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Tablet, Plus, RefreshCw, Power, KeyRound, Copy, Loader2,
@@ -373,7 +374,7 @@ export const KioskAdminPanel = () => {
                     <span>مفعَّل بيومترياً بواسطة المشرف: {device.activated_by_supervisor_name}</span>
                     {device.activated_at && (
                       <span className="text-slate-400 font-normal">
-                        ({new Date(device.activated_at).toLocaleDateString('ar-IQ')} {new Date(device.activated_at).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })})
+                        ({formatDate(new Date(device.activated_at))} {new Date(device.activated_at).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })})
                       </span>
                     )}
                   </div>
@@ -381,7 +382,7 @@ export const KioskAdminPanel = () => {
 
                 {device.last_seen_at && (
                   <div className="text-[11px] text-slate-400 mt-0.5">
-                    آخر تواصل: {new Date(device.last_seen_at).toLocaleString('ar-IQ', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    آخر تواصل: {formatDateTime(new Date(device.last_seen_at))}
                   </div>
                 )}
               </div>

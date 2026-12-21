@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 import React from 'react';
 import { X, Clock, FileText } from 'lucide-react';
 
@@ -48,17 +49,17 @@ export const FiveYearLeaveHistoryModal: React.FC<FiveYearLeaveHistoryModalProps>
                             </div>
                             <div>
                                 <span className="text-muted-foreground block mb-1">تاريخ الأمر</span>
-                                <span className="font-medium text-foreground dark:text-white">{leave.order_date || 'غير متوفر'}</span>
+                                <span className="font-medium text-foreground dark:text-white">{formatDate(leave.order_date) || 'غير متوفر'}</span>
                             </div>
                             <div>
                                 <span className="text-muted-foreground block mb-1">تاريخ الانفكاك</span>
-                                <span className="font-medium text-foreground dark:text-white">{leave.start_date || 'غير متوفر'}</span>
+                                <span className="font-medium text-foreground dark:text-white">{formatDate(leave.start_date) || 'غير متوفر'}</span>
                             </div>
                             <div className="col-span-2 mt-2 pt-2 border-t border-border dark:border-white/10 grid grid-cols-2 gap-4">
                                 <div>
                                     <span className="text-muted-foreground block mb-1">تاريخ الإنشاء</span>
                                     <span className="font-medium text-foreground dark:text-white" dir="ltr">
-                                        {new Date(leave.created_at).toLocaleString('ar-IQ')}
+                                        {formatDateTime(new Date(leave.created_at), true)}
                                     </span>
                                 </div>
                                 <div>
@@ -81,7 +82,7 @@ export const FiveYearLeaveHistoryModal: React.FC<FiveYearLeaveHistoryModalProps>
                                         <div className="flex justify-between items-start mb-2">
                                             <span className="font-bold text-blue-800 dark:text-blue-300">{entry.modified_by_name || 'غير متوفر'}</span>
                                             <span className="text-xs text-blue-600 dark:text-blue-400" dir="ltr">
-                                                {new Date(entry.modified_at).toLocaleString('ar-IQ')}
+                                                {formatDateTime(new Date(entry.modified_at), true)}
                                             </span>
                                         </div>
                                         <div className="text-muted-foreground space-y-1 mt-2 border-t border-blue-100 dark:border-blue-900/30 pt-2">
@@ -105,7 +106,7 @@ export const FiveYearLeaveHistoryModal: React.FC<FiveYearLeaveHistoryModalProps>
                                 <div className="pt-3 border-t border-red-200/50 mt-1 grid grid-cols-2 gap-4">
                                     <div>
                                         <span className="text-muted-foreground block mb-1">تاريخ الإلغاء</span>
-                                        <span className="font-medium text-foreground dark:text-white">{leave.cancel_date}</span>
+                                        <span className="font-medium text-foreground dark:text-white">{formatDate(leave.cancel_date)}</span>
                                     </div>
                                     <div>
                                         <span className="text-muted-foreground block mb-1">أُلغيت بواسطة</span>

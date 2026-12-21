@@ -1,4 +1,5 @@
 // IncentivesTabContent v5 - محرك الحساب المركزي مع إصلاح التحميل من DB
+import { formatDate } from '../../utils/formatDate';
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../context/AuthContext";
@@ -856,7 +857,7 @@ export const IncentivesTabContent = ({ isAdminView = false, onBack }: Incentives
                                                         </td>
                                                         <td className="py-3 px-4 text-center font-mono text-slate-600 dark:text-slate-300">
                                                             <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-xs">
-                                                                {comm.order_date || '—'}
+                                                                {formatDate(comm.order_date) || '—'}
                                                             </span>
                                                         </td>
                                                     </tr>

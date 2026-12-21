@@ -24,7 +24,7 @@ import { isEmployeeDetached, getDetachedBlockMessage } from '../../../utils/empl
 import { temporaryWorkHoursService } from './temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows } from '../utils/shiftScheduleUtils';
 
-async function notifyAdminsForDeviceChange(employeeName: string, employeeGov: string = 'karbala') {
+async function notifyAdminsForDeviceChange(employeeId: string, employeeName: string, employeeGov: string = 'karbala') {
   try {
     await supabase.rpc('notify_admins_new_device', { p_employee_name: employeeName });
 
@@ -51,7 +51,7 @@ async function notifyAdminsForDeviceChange(employeeName: string, employeeGov: st
       const title = 'تسجيل جهاز جديد';
       const content = `قام الموظف (${employeeName}) بتسجيل جهازه لأول مرة بنجاح.`;
       const pushPromises = supervisorIds.map(supId =>
-        sendPushNotification(supId, content, { title })
+        sendPushNotification(supId, content, { title, subjectId: employeeId })
       );
       await Promise.allSettled(pushPromises);
     }
@@ -119,7 +119,7 @@ async function notifySupervisorsOfOfficialDutyPunch(employeeId: string, employee
     const { error: dutyNotifErr } = await supabase.from('system_notifications').insert(notifRows);
     if (dutyNotifErr) console.warn(dutyNotifErr);
     const pushPromises = supervisorIds.map(supId =>
-      sendPushNotification(supId, content, { title })
+      sendPushNotification(supId, content, { title, subjectId: employeeId })
     );
     await Promise.allSettled(pushPromises);
   } catch (err) {
@@ -190,7 +190,7 @@ async function notifySupervisorsOfPendingRequestPunch(
       if (pendNotifErr) console.warn(pendNotifErr);
       const notifiedSupIds = [...new Set(freshRows.map(r => r.recipient_id))];
       const pushPromises = notifiedSupIds.map(supId =>
-        sendPushNotification(supId, `لدى (${employeeName}) طلب إجازة قيد المراجعة وثبّت بصمته اليوم`, { title })
+        sendPushNotification(supId, `لدى (${employeeName}) طلب إجازة قيد المراجعة وثبّت بصمته اليوم`, { title, subjectId: employeeId })
       );
       await Promise.allSettled(pushPromises);
     }
@@ -274,7 +274,7 @@ async function notifySupervisorsOfMidnightAudit(
     if (notifErr) console.warn('notifySupervisorsOfMidnightAudit DB error:', notifErr);
 
     const pushPromises = supervisorIds.map(supId =>
-      sendPushNotification(supId, content, { title })
+      sendPushNotification(supId, content, { title, subjectId: employeeId })
     );
     await Promise.allSettled(pushPromises);
   } catch (err) {
@@ -316,7 +316,7 @@ async function notifySupervisorsOfMissingTimeLeavePunches(employeeId: string, me
     const { error: tlNotifErr } = await supabase.from('system_notifications').insert(notifRows);
     if (tlNotifErr) console.warn(tlNotifErr);
     const pushPromises = supervisorIds.map(supId =>
-      sendPushNotification(supId, content, { title })
+      sendPushNotification(supId, content, { title, subjectId: employeeId })
     );
     await Promise.allSettled(pushPromises);
   } catch (err) {
@@ -388,7 +388,7 @@ async function notifySupervisorsOfDeviceMismatch(
 
         const pushPromises = supervisorIds.map(supId =>
           sendPushNotification(supId, content, {
-            title,
+            title, subjectId: employeeId,
             url: `${window.location.origin}/admin`
           })
         );
@@ -429,7 +429,7 @@ export async function verifyAndAuthorizeDevice(
     supabase.from('profiles').update({ 
       primary_device_id: deviceId 
     }).eq('id', employeeId).then(() => {}, (err) => console.warn(err));
-    notifyAdminsForDeviceChange(profile?.full_name || 'موظف').catch(console.warn);
+    notifyAdminsForDeviceChange(employeeId, profile?.full_name || 'موظف').catch(console.warn);
     return true;
   }
 

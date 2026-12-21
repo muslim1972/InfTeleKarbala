@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -235,7 +236,7 @@ export default function AdminAttendanceDashboard() {
                             نوع الإجازة: {exception.exception_type === 'time_leave' ? 'إجازة زمنية' : exception.exception_type === 'vacation' ? 'إجازة سنوية' : exception.exception_type === 'sick_leave' ? 'إجازة مرضية' : exception.exception_type === 'personal_leave' ? 'إجازة شخصية' : exception.exception_type === 'business_trip' ? 'رحلة عمل' : exception.exception_type}
                           </p>
                           <p className="text-gray-600 mb-2">
-                            التاريخ: {new Date(exception.exception_date).toLocaleDateString('ar-SA')}
+                            التاريخ: {formatDate(new Date(exception.exception_date))}
                           </p>
                           {exception.reason && (
                             <p className="text-gray-500 text-sm">{exception.reason}</p>

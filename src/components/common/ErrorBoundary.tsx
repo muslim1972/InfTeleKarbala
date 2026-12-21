@@ -1,5 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+const isModuleFailure = (error: Error | null) =>
+  /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|unable to preload css/i.test(error?.message ?? '');
+
 interface Props {
   children: ReactNode;
   onReset?: () => void;
@@ -23,6 +26,9 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    if (!this.props.onReset && isModuleFailure(error)) {
+      (window as Window & { retryAppModule?: () => void }).retryAppModule?.();
+    }
     console.error('[ErrorBoundary caught error]:', error, errorInfo);
   }
 
@@ -37,6 +43,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      const moduleFailure = isModuleFailure(this.state.error);
       return (
         <div
           dir="rtl"
@@ -50,9 +57,11 @@ export class ErrorBoundary extends Component<Props, State> {
               {this.props.fallbackTitle || 'حدث خطأ أثناء تحميل الصفحة'}
             </h2>
             <p className="text-sm text-slate-300">
-              تم رصد خطأ غير متوقع في واجهة المستخدم، يمكنك المتابعة بالضغط على الزر أدناه.
+              {moduleFailure
+                ? 'تعذر تحميل بعض ملفات التطبيق. تحقق من الاتصال ثم أعد المحاولة.'
+                : 'تم رصد خطأ غير متوقع في واجهة المستخدم، يمكنك المتابعة بالضغط على الزر أدناه.'}
             </p>
-            {this.state.error && (
+            {!moduleFailure && this.state.error && (
               <div className="bg-slate-950/60 rounded-lg p-3 text-xs text-rose-300 font-mono text-left overflow-auto max-h-24">
                 {this.state.error.message}
               </div>

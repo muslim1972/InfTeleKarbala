@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { continuityPurpose, encodePurpose, getHonorific } from '../../hr/utils/printContinuityDirect';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -502,7 +503,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
                 <div className="font-bold text-slate-800 dark:text-slate-200">
                   وزارة الاتصالات • مديرية اتصالات ومعلوماتية كربلاء المقدسة
                 </div>
-                <div>التاريخ: {new Date().toLocaleDateString('ar-EG')}</div>
+                <div>التاريخ: {formatDate(new Date())}</div>
               </div>
 
               <div className="text-xs font-bold">القسم الإداري والمالي<br />{purpose.division}</div>
@@ -728,7 +729,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
                 <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   <span className="flex items-center gap-1">
                     <Calendar size={13} />
-                    {new Date(req.created_at).toLocaleDateString('ar-EG')}
+                    {formatDate(new Date(req.created_at))}
                   </span>
                   {(req.include_nominal_salary || req.include_total_salary) && (
                     <span className="text-cyan-800 dark:text-cyan-300 font-mono">
@@ -751,7 +752,7 @@ export const ServiceContinuityRequestForm: React.FC<Props> = ({ onSuccess }) => 
                         الكتاب الصادر برقم: <strong>{req.official_letter_number}</strong>
                       </span>
                       {req.official_letter_date && (
-                        <span>بتاريخ: {req.official_letter_date}</span>
+                        <span>بتاريخ: {formatDate(req.official_letter_date)}</span>
                       )}
                     </div>
                     <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">

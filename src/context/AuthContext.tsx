@@ -23,6 +23,20 @@ import { installTrustedSession, issueTrustedMfaCookie, refreshTrustedMfaCookie, 
 const SupervisorMfaNotice = lazy(() => import('../components/auth/SupervisorMfaNotice')
   .then(m => ({ default: m.SupervisorMfaNotice })));
 
+// Safari versions with AbortController but no AbortSignal.timeout. Also covers
+// the session lifetime and trusted MFA helpers before the provider mounts.
+if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout !== 'function' &&
+    typeof AbortController !== 'undefined') {
+  Object.defineProperty(AbortSignal, 'timeout', {
+    configurable: true, writable: true,
+    value(ms: number) {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Timeout', 'TimeoutError')), ms);
+      return controller.signal;
+    },
+  });
+}
+
 export interface AppUser {
   id: string;
   username: string;
@@ -394,6 +408,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const login = async (username: string, password: string, onStatus?: (status: string) => void) => {
+    let stage = 'SESSION';
     try {
       const trimmedUsername = username.trim();
       const trimmedPassword = password.trim();
@@ -413,6 +428,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         );
 
       // 1. Resolve Username -> Profile (via secure RPC) مع تعافي صامت وتصنيف دقيق
+      stage = 'LOOKUP';
       const profileStep = await runWithTransientRetry(
         () =>
           Promise.race([
@@ -445,6 +461,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const loginEmail = profile.email;
 
       // 3. Authenticate with Supabase Auth مع تعافي صامت وتصنيف دقيق
+      stage = 'SIGNIN';
       const authStep = await runWithTransientRetry(
         () =>
           Promise.race([
@@ -478,6 +495,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         })
       ).catch(console.warn);
 
+      stage = 'MFA';
       const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aalError || !aal?.nextLevel || !aal.currentLevel) {
         await supabase.auth.signOut({ scope: 'local' });
@@ -491,8 +509,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return { success: false, error: 'تعذر تحميل وسيلة التحقق المسجّلة.' };
       }
 
+      stage = 'POLICY';
       if (!await checkPassword(trimmedPassword)) return { success: false, error: 'تعذر اعتماد الدخول. أعد المحاولة.' };
       // 4. Fetch Full Profile Details via secure RPC (bypasses RLS safely) مع مهلة 12 ثانية
+      stage = 'PROFILE';
       let fullProfileResult: { data: any; error: any };
       try {
         fullProfileResult = await Promise.race([
@@ -568,9 +588,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       logVisit(appUser).catch(() => {});
       return { success: true };
 
-    } catch (err) {
-      console.error("Login Error:", err);
-      return { success: false, error: 'حدث خطأ غير متوقع' };
+    } catch {
+      return { success: false, error: `تعذّر إكمال تسجيل الدخول. أعد فتح التطبيق وحاول مجدداً، وأبلغ الدعم بالرمز إذا تكرر الخطأ [AUTH-${stage}]` };
     }
   };
 

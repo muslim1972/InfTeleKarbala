@@ -1,3 +1,4 @@
+import { formatDate } from '../../utils/formatDate';
 import React, { useState, useEffect } from 'react';
 import { 
     UploadCloud, 
@@ -681,7 +682,7 @@ export const IncentivesCommitteesUploader: React.FC<IncentivesCommitteesUploader
                                             {item.order_number || '—'}
                                         </td>
                                         <td className="py-2.5 px-3 text-center font-mono text-slate-500">
-                                            {item.order_date || '—'}
+                                            {formatDate(item.order_date) || '—'}
                                         </td>
                                     </tr>
                                 ))}

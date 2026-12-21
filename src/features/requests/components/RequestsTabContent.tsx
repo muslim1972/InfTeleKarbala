@@ -23,6 +23,8 @@ import { ChevronDown, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
 import { REQUEST_TYPE_OPTIONS } from './requestTypes';
 import { useAuth } from '../../../context/AuthContext';
 import { isAttendanceOnlyLeave, isEmployeeDetached, isEmployeeDeceased, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
+import { useRequestsAccess } from '../useRequestsAccess';
+import { AdminResumptions } from './AdminResumptions';
 import { DeceasedAlertModal } from '../../../components/ui/DeceasedAlertModal';
 
 // ── Lazy-loaded forms (bundle-dynamic-imports) ────────────────────────────────
@@ -83,7 +85,8 @@ function SelectedForm({ typeId, leaveType, label, onSuccess }: {
 // ── Main component ────────────────────────────────────────────────────────────
 export const RequestsTabContent = () => {
   const { user } = useAuth();
-  const isDetached = !isAttendanceOnlyLeave(user?.administrative_status) && isEmployeeDetached(user);
+  const isDetached = isEmployeeDetached(user);
+  const regularAccess = useRequestsAccess(!isEmployeeDeceased(user) && (!isDetached || isAttendanceOnlyLeave(user?.administrative_status)));
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialType = (location.state as any)?.openSubtype || searchParams.get('request_type');
@@ -127,20 +130,28 @@ export const RequestsTabContent = () => {
 
   return (
     <div className="w-full space-y-4" dir="rtl">
+      {user && !isEmployeeDeceased(user) && <AdminResumptions key={user.id} />}
       {isEmployeeDeceased(user) ? (
         <DeceasedAlertModal open inline employee={user} />
-      ) : isDetached ? (
+      ) : regularAccess === undefined ? <FormLoader /> : isDetached && !regularAccess ? (
+        <>
         <div className="p-5 sm:p-6 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/30 border-2 border-indigo-300/80 dark:border-indigo-700/60 text-center space-y-3 shadow-sm">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <h3 className="text-base sm:text-lg font-black text-indigo-950 dark:text-indigo-200">
-            تقديم الطلبات غير متاح ({getAdministrativeStatusLabel(user?.administrative_status)})
+            طلب مباشرة ({getAdministrativeStatusLabel(user?.administrative_status)})
           </h3>
           <p className="text-xs sm:text-sm font-semibold text-indigo-900/90 dark:text-indigo-300 leading-relaxed max-w-xl mx-auto">
             {getDetachedBlockMessage(user)}
           </p>
         </div>
+        <Suspense fallback={<FormLoader />}>
+          <MovementRequestForm movementType="resumption" />
+        </Suspense>
+        </>
+      ) : !regularAccess ? (
+        <p className="p-4 text-center text-sm text-muted-foreground">الطلبات الأخرى غير مفعّلة لهذا الحساب حالياً.</p>
       ) : (
       <>
 

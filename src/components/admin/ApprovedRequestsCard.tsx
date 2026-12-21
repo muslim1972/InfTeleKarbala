@@ -1,3 +1,4 @@
+import { formatDate } from '../../utils/formatDate';
 import { supabase } from '../../lib/supabase';
 import { Loader2, CheckCircle, User, Printer, Archive, ChevronDown, ChevronUp } from 'lucide-react';
 import type { LeaveRecord } from './AdminLeaveRequests';
@@ -118,7 +119,7 @@ export function ApprovedRequestsCard({
                                             <LeaveTypeBadge type={record.leave_type} cancellationStatus={record.cancellation_status} timeOffSubtype={record.time_off_subtype} isMandatory={record.is_mandatory} />
                                         </div>
                                         <div className="space-y-1 text-sm bg-white dark:bg-slate-800 p-4 rounded-lg border border-gray-100 dark:border-slate-700 mb-4">
-                                            <p>من <span className="font-bold dir-ltr inline-block font-mono">{record.start_date}</span> إلى <span className="font-bold dir-ltr inline-block font-mono">{record.end_date}</span></p>
+                                            <p>من <span className="font-bold dir-ltr inline-block font-mono">{formatDate(record.start_date)}</span> إلى <span className="font-bold dir-ltr inline-block font-mono">{formatDate(record.end_date)}</span></p>
                                             
                                             {record.leave_type === 'time_off' ? (
                                                 <p className="text-gray-500">المدة: <span className="font-bold text-teal-600">{record.time_duration_minutes} دقيقة</span> — المسؤول: <span className="font-bold">{record.supervisor?.full_name || '-'}</span></p>

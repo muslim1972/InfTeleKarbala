@@ -1,3 +1,4 @@
+import { formatDate } from '../../utils/formatDate';
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Loader2, XCircle, User, Archive, ChevronDown, ChevronUp, CheckCircle2, Printer } from 'lucide-react';
@@ -119,9 +120,9 @@ export function CanceledRequestsCard({
                                                 <div className="space-y-3 mb-5 bg-white dark:bg-slate-800 p-4 rounded-lg border border-gray-100 dark:border-slate-700">
                                                     <div className="text-sm">
                                                         <span className="text-muted-foreground">من </span>
-                                                        <span className="font-bold">{record.start_date}</span>
+                                                        <span className="font-bold">{formatDate(record.start_date)}</span>
                                                         <span className="text-muted-foreground"> إلى </span>
-                                                        <span className="font-bold">{record.end_date}</span>
+                                                        <span className="font-bold">{formatDate(record.end_date)}</span>
                                                     </div>
                                                     <div className="text-sm">
                                                         <span className="text-muted-foreground">المدة: </span>

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAttendance } from '../hooks/useAttendance';
@@ -1169,7 +1170,7 @@ export default function AttendanceCheckInOut({
           <div className="flex flex-wrap justify-center items-center gap-3 pt-2 text-xs text-zinc-600 dark:text-zinc-400">
             {user.retirement_date && (
               <span className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 font-bold">
-                📅 تاريخ الإحالة: <span className="font-mono text-zinc-900 dark:text-zinc-100">{user.retirement_date}</span>
+                📅 تاريخ الإحالة: <span className="font-mono text-zinc-900 dark:text-zinc-100">{formatDate(user.retirement_date)}</span>
               </span>
             )}
             {user.retirement_note && (
@@ -1275,7 +1276,7 @@ export default function AttendanceCheckInOut({
                   <div className="p-3 bg-amber-100/90 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 rounded-xl flex items-center justify-between gap-2 text-amber-900 dark:text-amber-200 shadow-inner">
                     <div className="flex items-center gap-2 text-xs font-bold">
                       <Clock className="w-4 h-4 animate-spin text-amber-600 shrink-0" />
-                      <span>طلب اعتماد هذا الجهاز قيد المراجعة حالياً لدى مسؤول البصمة{reviewers ? ' ('+reviewers+')' : ''}.</span>
+                      <span>طلب اعتماد هذا الجهاز قيد المراجعة. يمكنك تثبيت حضورك من الطرفية الآن أو مراجعة مسؤول البصمة{reviewers ? ' ('+reviewers+')' : ''}.</span>
                     </div>
                     <button
                       onClick={checkCurrentDevice}

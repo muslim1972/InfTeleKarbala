@@ -1,4 +1,6 @@
-﻿import { useState, useEffect } from 'react';
+﻿import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
+import { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { 
   Calendar, Clock, Sun, Sunset, Moon, ShieldCheck, 
@@ -628,10 +630,9 @@ export default function EmployeeRosterModal({
                   )}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="date"
+                  <DateInput
                     value={validFrom}
-                    onChange={(e) => setValidFrom(e.target.value)}
+                    onChange={isoDate => setValidFrom(isoDate)}
                     className="flex-1 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none font-mono text-slate-800 dark:text-slate-200 focus:border-purple-500"
                   />
                   {validFrom && parseLocalYMD(validFrom).getDay() !== 0 && (
@@ -662,10 +663,9 @@ export default function EmployeeRosterModal({
                   )}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="date"
+                  <DateInput
                     value={validUntil}
-                    onChange={(e) => setValidUntil(e.target.value)}
+                    onChange={isoDate => setValidUntil(isoDate)}
                     className="flex-1 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none font-mono text-slate-800 dark:text-slate-200 focus:border-purple-500"
                   />
                   {validFrom && validUntil && parseLocalYMD(validUntil).getDay() !== 6 && (
@@ -831,7 +831,7 @@ export default function EmployeeRosterModal({
 
                           {activeCompForDow && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300">
-                              {activeCompForDow.compensatory_date}
+                              {formatDate(activeCompForDow.compensatory_date)}
                             </span>
                           )}
 

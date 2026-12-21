@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
     FileSpreadsheet, Save, X, Loader2,
@@ -156,7 +158,7 @@ export const AdminTrainingTab = ({ isAdminView = false }: AdminTrainingTabProps)
             return a.full_name.localeCompare(b.full_name);
         });
 
-        const now = new Date().toLocaleDateString('ar-IQ', { year: 'numeric', month: 'long', day: 'numeric' });
+        const now = formatDate(new Date());
 
         const rows = sorted.map((student, idx) => {
             const studentResults = results.filter(r => r.student_id === student.id);
@@ -744,22 +746,18 @@ export const AdminTrainingTab = ({ isAdminView = false }: AdminTrainingTabProps)
                         </div>
                         <div className="space-y-1.5">
                             <label className="text-sm font-bold block">تاريخ المباشرة</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={trainingStartDate}
-                                onChange={e => setTrainingStartDate(e.target.value)}
+                                onChange={isoDate => setTrainingStartDate(isoDate)}
                                 className={cn("w-full px-3 py-2 rounded-lg border text-sm text-right", isDark ? "bg-zinc-800 border-white/10 text-white" : "bg-white border-slate-200 text-slate-800")}
-                                dir="ltr"
                             />
                         </div>
                         <div className="space-y-1.5">
                             <label className="text-sm font-bold block">تاريخ الانفكاك</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={trainingEndDate}
-                                onChange={e => setTrainingEndDate(e.target.value)}
+                                onChange={isoDate => setTrainingEndDate(isoDate)}
                                 className={cn("w-full px-3 py-2 rounded-lg border text-sm text-right", isDark ? "bg-zinc-800 border-white/10 text-white" : "bg-white border-slate-200 text-slate-800")}
-                                dir="ltr"
                             />
                         </div>
                     </div>

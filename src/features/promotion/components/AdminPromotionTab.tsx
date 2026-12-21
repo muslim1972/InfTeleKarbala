@@ -1,3 +1,4 @@
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { BookOpen, FileSpreadsheet, FileText, Upload, Save, X, Loader2, ToggleLeft, ToggleRight, Clock, Trophy, Trash2, ChevronDown, CheckCircle2, GraduationCap, Shield, CheckCircle, XCircle } from 'lucide-react';
 import { cn } from '../../../lib/utils';
@@ -543,10 +544,9 @@ export const AdminPromotionTab = ({ isAdminView = false }: AdminPromotionTabProp
                     {currCourseType && (
                         <div className="space-y-1">
                             <label className={cn("text-xs font-bold block", isDark ? "text-white/70" : "text-slate-600")}>تأريخ بدأ الدورة</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={currSubject || ''}
-                                onChange={e => { setCurrSubject(e.target.value); setCurrFiles([]); }}
+                                onChange={isoDate => { setCurrSubject(isoDate); setCurrFiles([]); }}
                                 className={cn(
                                     "w-full p-2.5 rounded-xl border text-sm font-bold transition-all",
                                     isDark
@@ -674,10 +674,9 @@ export const AdminPromotionTab = ({ isAdminView = false }: AdminPromotionTabProp
                     {examCourseType && (
                         <div className="space-y-1">
                             <label className={cn("text-xs font-bold block", isDark ? "text-white/70" : "text-slate-600")}>تأريخ بدأ الدورة</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={examSubject || ''}
-                                onChange={e => { setExamSubject(e.target.value); setExamFileA(null); setExamFileB(null); }}
+                                onChange={isoDate => { setExamSubject(isoDate); setExamFileA(null); setExamFileB(null); }}
                                 className={cn(
                                     "w-full p-2.5 rounded-xl border text-sm font-bold transition-all",
                                     isDark
@@ -844,10 +843,9 @@ export const AdminPromotionTab = ({ isAdminView = false }: AdminPromotionTabProp
                     {currCourseType && (
                         <div className="space-y-1">
                             <label className={cn("text-xs font-bold block", isDark ? "text-white/70" : "text-slate-600")}>تأريخ بدأ الدورة</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={currSubject || ''}
-                                onChange={e => { setCurrSubject(e.target.value); setCurrFiles([]); }}
+                                onChange={isoDate => { setCurrSubject(isoDate); setCurrFiles([]); }}
                                 className={cn(
                                     "w-full p-2.5 rounded-xl border text-sm font-bold transition-all",
                                     isDark
@@ -975,10 +973,9 @@ export const AdminPromotionTab = ({ isAdminView = false }: AdminPromotionTabProp
                     {examCourseType && (
                         <div className="space-y-1">
                             <label className={cn("text-xs font-bold block", isDark ? "text-white/70" : "text-slate-600")}>تأريخ بدأ الدورة</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={examSubject || ''}
-                                onChange={e => { setExamSubject(e.target.value); setExamFileA(null); setExamFileB(null); }}
+                                onChange={isoDate => { setExamSubject(isoDate); setExamFileA(null); setExamFileB(null); }}
                                 className={cn(
                                     "w-full p-2.5 rounded-xl border text-sm font-bold transition-all",
                                     isDark
@@ -1153,15 +1150,13 @@ export const AdminPromotionTab = ({ isAdminView = false }: AdminPromotionTabProp
                         </div>
                         <div className="space-y-2">
                             <label className="text-sm font-bold block">تاريخ الدورة</label>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={resultsSubjectName}
-                                onChange={e => setResultsSubjectName(e.target.value)}
+                                onChange={isoDate => setResultsSubjectName(isoDate)}
                                 className={cn(
                                     "w-full h-10 px-3 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-emerald-500/50 transition-all text-right",
                                     isDark ? "bg-black/20 border-white/10" : "bg-white border-gray-200"
                                 )}
-                                dir="ltr"
                             />
                         </div>
                     </div>

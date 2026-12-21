@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState } from 'react';
 import { ScrollText, Plus, Search, Printer, FileText, X, Users } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
@@ -231,7 +233,7 @@ export const HRAdminOrders = () => {
                                             {item.orderNumber}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            تاريخ: {item.orderDate}
+                                            تاريخ: {formatDate(item.orderDate)}
                                         </span>
                                         {getOrderTypeBadge(item.orderType)}
                                     </div>
@@ -316,11 +318,10 @@ export const HRAdminOrders = () => {
                                 </div>
                                 <div>
                                     <label className="block font-bold mb-1">تاريخ الإصدار *</label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         required
                                         value={orderDate}
-                                        onChange={(e) => setOrderDate(e.target.value)}
+                                        onChange={isoDate => setOrderDate(isoDate)}
                                         className={cn(
                                             "w-full p-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500/30",
                                             isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -460,7 +461,7 @@ export const HRAdminOrders = () => {
                                 <h3 className="font-bold text-sm">وزارة الاتصالات / الشركة العامة للاتصالات والمعلوماتية</h3>
                                 <h4 className="font-bold text-xs text-muted-foreground mt-0.5">مديرية اتصالات ومعلوماتية كربلاء المقدسة</h4>
                                 <span className="inline-block mt-2 font-bold px-3 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                                    أمر إداري رقم ({selectedItem.orderNumber}) في {selectedItem.orderDate}
+                                    أمر إداري رقم ({selectedItem.orderNumber}) في {formatDate(selectedItem.orderDate)}
                                 </span>
                             </div>
 

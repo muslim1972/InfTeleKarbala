@@ -1,5 +1,5 @@
+import { DateInput } from './DateInput';
 import React from 'react';
-import { Input } from './Input';
 
 interface DeceasedStatusPanelProps {
   fullName: string;
@@ -43,10 +43,9 @@ export const DeceasedStatusPanel: React.FC<DeceasedStatusPanelProps> = ({
         </span>
         <span>بتاريخ</span>
         <div className="inline-block w-44">
-          <Input
-            type="date"
+          <DateInput
             value={deathDate}
-            onChange={(e) => onChangeDate(e.target.value)}
+            onChange={isoDate => onChangeDate(isoDate)}
             disabled={disabled}
             required
             className="text-center font-mono text-sm h-9 bg-neutral-800 text-white border-neutral-600 focus:border-white dark:bg-[#F5F2EA] dark:text-[#7A5000] dark:border-[#B89B5E]"

@@ -8,6 +8,7 @@ import { getTripartiteName, getHonorific, getLowestOrgUnit } from './printContin
 export interface DirectPrintMovementData {
     id: string;
     movement_type: 'disengagement' | 'resumption';
+    reason_type?: string;
     effective_date: string;
     leave_order_number: string;
     leave_order_date: string;
@@ -339,7 +340,9 @@ export const printAdministrativeOrderDirect = (req: DirectPrintMovementData): Pr
         const effDate = formatDateDMY(req.effective_date);
         const lowestOrgUnit = getLowestOrgUnit(req.employee);
 
-        const bodyParagraphText =
+        const bodyParagraphText = req.reason_type === 'admin_resumption'
+            ? `${actionVerb} ${honorific} ( <b>${employeeName}</b> ) ${workPlaceRef} بتاريخ (<b>${effDate}</b>)، وانتهى الإعفاء من تسجيل الحضور اعتباراً من تاريخ المباشرة.`
+            :
             `استناداً للأمر الإداري المرقم (<b>${orderNum}</b>) في (<b>${orderDate}</b>) والخاص بمنح ${honorific} ( <b>${employeeName}</b> ) إجازة طويلة (${salaryModeText})، ${actionVerb} ${pronounRef} ${workPlaceRef} بتاريخ (<b>${effDate}</b>).`;
 
         const htmlContent = `

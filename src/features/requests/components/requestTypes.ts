@@ -101,7 +101,7 @@ export const REQUEST_TYPE_OPTIONS: RequestTypeOption[] = [
     id: 'resumption',
     label: 'مباشـرة',
     emoji: '📥',
-    description: 'طلب مباشرة أو قطع إجازة طويلة مع إرفاق الكتاب',
+    description: 'العودة من إعفاء إداري أو إجازة طويلة',
     color: 'text-emerald-600 dark:text-emerald-400',
     bgColor: 'bg-emerald-50 dark:bg-emerald-900/20',
     category: 'administrative',

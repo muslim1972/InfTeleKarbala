@@ -452,6 +452,7 @@
       "name": "Notifications",
       "status": "inventoried",
       "db": [
+        "can_deliver_employee_notice",
         "reporting_path",
         "core_resolve_approval_chain",
         "get_deputy_leave_requests",
@@ -546,6 +547,7 @@
         "get_service_continuity_request_for_print",
         "get_unspecified_gender_profiles",
         "process_hr_movement_finance",
+        "list_pending_admin_resumptions",
         "is_employee_detached",
         "is_attendance_exempt",
         "archive_administrative_status",

@@ -6,6 +6,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../lib/supabase';
 import { DateInput } from '../../../components/ui/DateInput';
 import { toast } from 'react-hot-toast';
+import { getAdministrativeStatusLabel, getBaghdadTodayStr, isEmployeeDeceased, isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
+import { useSignedStorageUrl } from '../../../utils/storageUrlResolver';
 
 interface MovementRequestFormProps {
   movementType: 'disengagement' | 'resumption';
@@ -17,21 +19,24 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
   const isDisengagement = movementType === 'disengagement';
   const titleLabel = isDisengagement ? 'انفكاك' : 'مباشرة';
   const dateFieldLabel = isDisengagement ? 'تاريخ الانفكاك' : 'تاريخ المباشرة';
+  const adminResumption = !isDisengagement && !isEmployeeDeceased(user) && isEmployeeDetached(user);
+  const orderLabel = adminResumption ? 'كتاب الانفكاك' : 'كتاب الإجازة';
 
-  const [effectiveDate, setEffectiveDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [effectiveDate, setEffectiveDate] = useState(getBaghdadTodayStr);
   const [leaveOrderNumber, setLeaveOrderNumber] = useState('');
   const [leaveOrderDate, setLeaveOrderDate] = useState('');
   const [withPay, setWithPay] = useState(true);
   const [linkedLeaveId, setLinkedLeaveId] = useState<string | null>(null);
   const [linkedLeaveInfo, setLinkedLeaveInfo] = useState<{ days_count: number; with_pay: boolean; start_date?: string | null; has_disengagement?: boolean } | null>(null);
   const [attachmentUrl, setAttachmentUrl] = useState('');
+  const previewUrl = useSignedStorageUrl(attachmentUrl);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || adminResumption) return;
     let mounted = true;
     const loadActiveLongLeave = async () => {
       const q = supabase
@@ -80,7 +85,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
     return () => {
       mounted = false;
     };
-  }, [user?.id, isDisengagement]);
+  }, [user?.id, isDisengagement, adminResumption]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -107,7 +112,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
         .getPublicUrl(filePath);
 
       setAttachmentUrl(pub.publicUrl);
-      toast.success('تم رفع صورة كتاب الإجازة بنجاح');
+      toast.success(`تم رفع صورة ${orderLabel} بنجاح`);
     } catch (err: any) {
       console.error('Upload error:', err);
       toast.error(err?.message || 'فشل رفع صورة الكتاب');
@@ -126,16 +131,22 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
       return;
     }
 
+    if (adminResumption && (effectiveDate > getBaghdadTodayStr() ||
+      (user?.admin_status_detachment_date && effectiveDate <= user.admin_status_detachment_date))) {
+      blockedSubmission(user?.id, movementType, effectiveDate, 'timing');
+      setError('يجب أن يكون تاريخ المباشرة بعد تاريخ الانفكاك وبما لا يتجاوز اليوم.');
+      return;
+    }
     setSubmitting(true);
     try {
       const { data, error: rpcErr } = await submitTracked(user?.id, movementType, effectiveDate, 'submit_hr_movement_request', {
-        p_movement_type: movementType,
+        p_movement_type: adminResumption ? 'admin_resumption' : movementType,
         p_effective_date: effectiveDate,
         p_leave_order_number: leaveOrderNumber.trim() || null,
         p_leave_order_date: leaveOrderDate || null,
         p_attachment_url: attachmentUrl || null,
         p_with_pay: withPay,
-        p_linked_leave_id: linkedLeaveId,
+        p_linked_leave_id: adminResumption ? null : linkedLeaveId,
       });
 
       if (rpcErr) throw rpcErr;
@@ -166,7 +177,9 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
           تم إرسال طلب {titleLabel} بنجاح
         </h3>
         <p className="text-sm text-green-700 dark:text-green-400">
-          تم توجيه الطلب مع صورة كتاب الإجازة إلى مسؤول القسم المالي والإداري وبديله للموافقة وإصدار الأمر الإداري.
+          {adminResumption
+            ? 'طلبك بانتظار الاعتماد. بعد الموافقة تعود المطالبة بالبصمة من يوم المباشرة.'
+            : 'تم توجيه الطلب إلى مسؤول القسم المالي والإداري وبديله للموافقة وإصدار الأمر الإداري.'}
         </p>
         <button
           type="button"
@@ -194,10 +207,12 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
         </div>
         <div>
           <h2 className="text-base font-bold text-gray-800 dark:text-white">
-            نموذج طلب {titleLabel} (إجازة طويلة)
+            نموذج طلب {titleLabel} ({adminResumption ? getAdministrativeStatusLabel(user?.administrative_status) : 'إجازة طويلة'})
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {isDisengagement
+            {adminResumption
+              ? 'ينتهي الإعفاء بعد اعتماد الطلب، ويُحتسب يوم المباشرة أول يوم دوام.'
+              : isDisengagement
               ? 'تثبيت تاريخ الانفكاك للتمتع بالإجازة الطويلة وإعفاء البصمة اعتباراً منه'
               : 'تثبيت تاريخ المباشرة (أو قطع الإجازة وإرجاع الرصيد المتبقي) واستئناف البصمة'}
           </p>
@@ -205,7 +220,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
       </div>
 
       <form onInvalidCapture={e=>invalidSubmission(e.currentTarget, user?.id, movementType, effectiveDate)} onSubmit={handleSubmit} className="p-5 space-y-5">
-        {linkedLeaveInfo && (
+        {!adminResumption && linkedLeaveInfo && (
           <div className={`p-4 rounded-xl border text-sm sm:text-base font-bold flex items-center justify-between ${
             isDisengagement && linkedLeaveInfo.has_disengagement
               ? 'bg-amber-50/90 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
@@ -234,6 +249,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
           <DateInput
             value={effectiveDate}
             onChange={setEffectiveDate}
+            max={adminResumption ? getBaghdadTodayStr() : undefined}
             required
           />
         </div>
@@ -244,7 +260,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
             <div>
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5 flex items-center gap-1">
                 <Hash size={13} />
-                رقم كتاب الإجازة
+                رقم {orderLabel}
               </label>
               <input
                 type="text"
@@ -265,7 +281,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
             </div>
           </div>
 
-          <div className="flex items-center gap-4 pt-1">
+          {!adminResumption && <div className="flex items-center gap-4 pt-1">
             <span className="text-xs font-medium text-gray-600 dark:text-gray-400">نوع الإجازة:</span>
             <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
               <input
@@ -287,40 +303,40 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
               />
               <span>بدون راتب</span>
             </label>
-          </div>
+          </div>}
         </div>
 
         {/* تحميل صورة كتاب الإجازة (اختياري) */}
         <div className="space-y-2">
           <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
             <ImageIcon size={15} className="text-indigo-500" />
-            صورة كتاب الإجازة <span className="text-gray-400 dark:text-gray-500 font-normal text-xs">(اختياري)</span>
+            صورة {orderLabel} <span className="text-gray-400 dark:text-gray-500 font-normal text-xs">(اختياري)</span>
           </label>
 
           {attachmentUrl ? (
             <div className="relative rounded-2xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 flex items-center justify-between gap-3">
               <a
-                href={attachmentUrl}
+                href={previewUrl || undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 min-w-0"
               >
-                {attachmentUrl.toLowerCase().endsWith('.pdf') ? (
+                {!previewUrl ? <FileText size={22} /> : attachmentUrl.toLowerCase().endsWith('.pdf') ? (
                   <div className="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0 font-bold text-xs">
                     PDF
                   </div>
                 ) : (
                   <img
-                    src={attachmentUrl}
-                    alt="صورة كتاب الإجازة"
+                    src={previewUrl}
+                    alt={orderLabel}
                     className="w-14 h-14 rounded-xl object-cover border border-gray-200 shrink-0"
                   />
                 )}
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    تم إرفاق صورة كتاب الإجازة بنجاح
+                    تم إرفاق صورة {orderLabel} بنجاح
                   </div>
-                  <div className="text-[11px] text-gray-500 truncate">اضغط للمعاينة</div>
+                  {previewUrl && <div className="text-[11px] text-gray-500 truncate">اضغط للمعاينة</div>}
                 </div>
               </a>
               <button
@@ -340,7 +356,7 @@ const MovementRequestForm: React.FC<MovementRequestFormProps> = ({ movementType,
                 <Upload size={24} className="text-indigo-500" />
               )}
               <span className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                {uploading ? 'جارٍ رفع الصورة...' : 'اضغط لرفع صورة كتاب الإجازة (اختياري)'}
+                {uploading ? 'جارٍ رفع الصورة...' : `اضغط لرفع صورة ${orderLabel} (اختياري)`}
               </span>
               <span className="text-[11px] text-gray-400">JPG, PNG, WEBP, PDF (الحد الأقصى 5MB)</span>
               <input

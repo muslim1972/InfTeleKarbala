@@ -1,3 +1,4 @@
+import { DateInput } from '../ui/DateInput';
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { resolveStorageUrl } from '../../utils/storageUrlResolver';
@@ -167,11 +168,10 @@ export function HRDocumentProcessingPanel({ record, onClose, onSuccess, currentU
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 flex items-center gap-1">
               <Calendar size={14} /> تاريخ الإصدار
             </label>
-            <input
-              type="date"
+            <DateInput
               required
               value={formData[`${prefix}_date`]}
-              onChange={(e) => setFormData(prev => ({ ...prev, [`${prefix}_date`]: e.target.value }))}
+              onChange={isoDate => setFormData(prev => ({ ...prev, [`${prefix}_date`]: isoDate }))}
               className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>

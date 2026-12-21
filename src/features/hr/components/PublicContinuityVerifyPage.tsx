@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from '../../../utils/formatDate';
 import { continuityPurpose } from '../utils/printContinuityDirect';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -175,7 +176,7 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                                     </span>
                                 </div>
                                 <p className="text-xs text-emerald-100">
-                                    الكتاب الصادر بالعدد ({letterData.official_letter_number}) بتاريخ ({letterData.official_letter_date})
+                                    الكتاب الصادر بالعدد ({letterData.official_letter_number}) بتاريخ ({formatDate(letterData.official_letter_date)})
                                 </p>
                             </div>
                         </div>
@@ -184,8 +185,8 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                             <span>تاريخ الفحص اللحظي:</span>
                             <span className="block font-bold text-white">
                                 {letterData.verified_at
-                                    ? new Date(letterData.verified_at).toLocaleString('ar-IQ')
-                                    : new Date().toLocaleString('ar-IQ')}
+                                    ? formatDateTime(new Date(letterData.verified_at), true)
+                                    : formatDateTime(new Date(), true)}
                             </span>
                         </div>
                     </div>
@@ -229,7 +230,7 @@ export const PublicContinuityVerifyPage: React.FC = () => {
                             {/* Official Dispatch Metadata Bar */}
                             <div className="h-10 border border-slate-200 rounded-lg flex items-center justify-between px-3 text-[11px] bg-slate-50/80 my-1 font-mono">
                                 <span>العدد: <b>{letterData.official_letter_number}</b></span>
-                                <span>التاريخ: <b>{letterData.official_letter_date}</b></span>
+                                <span>التاريخ: <b>{formatDate(letterData.official_letter_date)}</b></span>
                             </div>
 
                             {/* Destination (Right) & Subject (Center) */}

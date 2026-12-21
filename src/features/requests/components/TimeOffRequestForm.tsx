@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 /**
@@ -797,7 +799,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
           </div>
           <h3 className="text-lg font-bold text-amber-800 dark:text-amber-300 mb-2">تم تحويل الطلب إلى إجازة اعتيادية معتمدة</h3>
           <p className="text-amber-700 dark:text-amber-400 mb-2 text-sm leading-relaxed">
-            تجاوز مجموع مدد الإجازات الزمنية ليوم <span className="font-bold dir-ltr">{requestDate}</span> الحد المسموح (ساعتان)
+            تجاوز مجموع مدد الإجازات الزمنية ليوم <span className="font-bold dir-ltr">{formatDate(requestDate)}</span> الحد المسموح (ساعتان)
             بمجموع <span className="font-bold">{formatDurationText(cumulativeMinutes)}</span>
             {existingMinutes > 0 && <> (منها {formatDurationText(existingMinutes)} من طلبات سابقة)</>}.
           </p>
@@ -836,7 +838,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
             </>
           ) : (
             <>
-              تم إرسال طلب الإجازة الزمنية ({SUBTYPE_CONFIGS[subtype].label}) بتاريخ <span className="font-bold dir-ltr">{requestDate}</span> إلى مسؤولك المباشر. ستصلك الإجابة قريباً.
+              تم إرسال طلب الإجازة الزمنية ({SUBTYPE_CONFIGS[subtype].label}) بتاريخ <span className="font-bold dir-ltr">{formatDate(requestDate)}</span> إلى مسؤولك المباشر. ستصلك الإجابة قريباً.
             </>
           )}
         </p>
@@ -879,7 +881,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold text-sm">
                 <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                <span>لديك إجازة زمنية مسجلة ({requestDate || todayStr})</span>
+                <span>لديك إجازة زمنية مسجلة ({formatDate(requestDate || todayStr)})</span>
               </div>
               <span className="text-xs px-2.5 py-1 rounded-full bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold">
                 {existingRequests[0].status === 'approved' ? 'معتمدة' : 'قيد الانتظار'}
@@ -1028,12 +1030,11 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
             <CalendarDays size={14} className="inline ml-1" />
             تاريخ الإجازة <span className="text-red-500">*</span>
           </label>
-          <input
-            type="date"
+          <DateInput
             value={requestDate}
             min={todayStr}
-            onChange={(e) => {
-              setRequestDate(e.target.value);
+            onChange={isoDate => {
+              setRequestDate(isoDate);
               setSelectedBlockKey(null);
               setError(null);
               setLeaveTime('');
@@ -1331,7 +1332,7 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
               </div>
               <div className="flex justify-between text-gray-600 dark:text-gray-300">
                 <span>التاريخ</span>
-                <span className="font-bold dir-ltr">{requestDate}</span>
+                <span className="font-bold dir-ltr">{formatDate(requestDate)}</span>
               </div>
               {substitute && (
                 <div className="flex justify-between text-gray-600 dark:text-gray-300">

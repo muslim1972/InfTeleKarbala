@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState, useMemo } from 'react';
 import {
     FileText,
@@ -774,7 +776,7 @@ export const ServiceContinuityProcessModal = ({
                         <div className="text-right sm:text-left text-[11px] text-muted-foreground">
                             <span>تاريخ تقديم الطلب:</span>
                             <span className="font-mono block text-foreground font-medium">
-                                {new Date(request.created_at).toLocaleDateString('ar-IQ')}
+                                {formatDate(new Date(request.created_at))}
                             </span>
                         </div>
                     </div>
@@ -869,12 +871,11 @@ export const ServiceContinuityProcessModal = ({
                             </div>
                             <div>
                                 <label className="block font-bold mb-1">تاريخ الكتاب الصادر *</label>
-                                <input
-                                    type="date"
+                                <DateInput
                                     required
                                     disabled={isAlreadyIssued}
                                     value={letterDate}
-                                    onChange={(e) => setLetterDate(e.target.value)}
+                                    onChange={isoDate => setLetterDate(isoDate)}
                                     className={cn(
                                         'w-full p-2.5 rounded-xl border text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/30',
                                         isDark
@@ -1104,7 +1105,7 @@ export const ServiceContinuityProcessModal = ({
                             {/* Dispatch Office Blank Space (Visual guide in modal preview) */}
                             <div className="h-24 border border-dashed border-slate-300 rounded-lg flex items-center justify-between px-3 text-[10.5px] text-slate-400 bg-slate-50/60 my-1">
                                 <span>مساحة مخصصة لطابعة الصادرة (تُسحب الورقة فارغة ليُطبع فيها العدد والتاريخ)</span>
-                                <span className="font-mono font-bold text-slate-500">العدد: {letterNumber} | التاريخ: {letterDate}</span>
+                                <span className="font-mono font-bold text-slate-500">العدد: {letterNumber} | التاريخ: {formatDate(letterDate)}</span>
                             </div>
 
                             {/* Destination (Right) & Subject (Center) */}

@@ -1,49 +1,65 @@
-/**
- * تنسيق التاريخ بصيغة dd/mm/yyyy
- * يقبل: string (yyyy-mm-dd أو ISO) أو Date أو null/undefined
- * يرجع: dd/mm/yyyy أو النص الأصلي إذا فشل التحويل
- */
-export function formatDate(dateInput: string | Date | null | undefined): string {
-    if (!dateInput) return '';
+type DateValue = string | Date | null | undefined;
 
-    try {
-        // إذا كان بصيغة yyyy-mm-dd (من حقول date-fixed-year)
-        if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-            const [y, m, d] = dateInput.split('-');
-            return `${d}/${m}/${y}`;
-        }
+const baghdad = { timeZone: 'Asia/Baghdad', calendar: 'gregory', numberingSystem: 'latn' };
+const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+    ...baghdad, year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const weekdayFormatter = new Intl.DateTimeFormat('ar-IQ', { ...baghdad, weekday: 'long' });
+const minuteFormatter = new Intl.DateTimeFormat('en-US', {
+    ...baghdad, hour: '2-digit', minute: '2-digit', hour12: true
+});
+const secondFormatter = new Intl.DateTimeFormat('en-US', {
+    ...baghdad, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+});
 
-        // إذا كان Date أو ISO string
-        const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-        if (isNaN(date.getTime())) return String(dateInput);
-
-        const day = date.getDate().toString().padStart(2, '0');
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const year = date.getFullYear();
-        return `${day}/${month}/${year}`;
-    } catch {
-        return String(dateInput);
-    }
+export function dateDigits(text: string): string {
+    return text.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
 }
 
-/**
- * تنسيق التاريخ والوقت بصيغة dd/mm/yyyy hh:mm AM/PM
- */
-export function formatDateTime(dateInput: string | Date | null | undefined): string {
-    if (!dateInput) return '';
+/** Civil dates have no timezone. Parse the Iraqi day-first format explicitly. */
+export function toDateISO(text: string | null | undefined): string {
+    if (!text) return '';
+    const raw = dateDigits(text.trim());
+    const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw);
+    const dmy = /^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4}|\d{2})$/.exec(raw);
+    if (!iso && !dmy) return '';
+    let year = iso?.[1] ?? dmy![3];
+    // Imported appointments use dd/mm/yy. Expand only for display and picker values.
+    if (year.length === 2) year = (Number(year) < 50 ? '20' : '19') + year;
+    const month = (iso?.[2] ?? dmy![2]).padStart(2, '0');
+    const day = (iso?.[3] ?? dmy![1]).padStart(2, '0');
+    const canonical = [year, month, day].join('-');
+    const parsed = new Date(canonical + 'T00:00:00Z');
+    return year !== '0000' && Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(canonical)
+        ? canonical : '';
+}
 
-    try {
-        const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-        if (isNaN(date.getTime())) return String(dateInput);
+function asInstant(value: DateValue): Date | null {
+    if (!value) return null;
+    if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null;
+    if (!/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(value)) return null;
+    const instant = new Date(value);
+    return Number.isFinite(instant.getTime()) ? instant : null;
+}
 
-        const datePart = formatDate(date);
-        const timePart = date.toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true
-        });
-        return `${datePart} ${timePart}`;
-    } catch {
-        return String(dateInput);
-    }
+/** Gregorian dd/mm/yyyy, preserving unrecognised imported text for review. */
+export function formatDate(value: DateValue): string {
+    if (!value) return '';
+    const iso = typeof value === 'string' ? toDateISO(value) : '';
+    if (iso) return iso.split('-').reverse().join('/');
+    const instant = asInstant(value);
+    return instant ? dateFormatter.format(instant) : String(value);
+}
+
+export function formatDateWithWeekday(value: DateValue): string {
+    const iso = typeof value === 'string' ? toDateISO(value) : '';
+    const day = iso ? new Date(iso + 'T00:00:00Z') : asInstant(value);
+    return day ? weekdayFormatter.format(day) + '، ' + dateFormatter.format(day) : formatDate(value);
+}
+
+export function formatDateTime(value: DateValue, seconds = false): string {
+    const instant = asInstant(value);
+    if (!instant) return formatDate(value);
+    const clock = seconds ? secondFormatter : minuteFormatter;
+    return dateFormatter.format(instant) + ' ' + clock.format(instant);
 }

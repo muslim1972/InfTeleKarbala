@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect } from "react";
 import { Award, User, Scissors, FileText, Clock, ChevronDown, Save, Plus, Pencil } from "lucide-react";
 import { AccordionSection } from "../../ui/AccordionSection";
@@ -442,7 +443,7 @@ export const TabAdminRecords = ({
                                         {activeFiveYearLeave.status === 'canceled' && <span className="text-red-500 text-xs border border-red-500/50 px-2 py-0.5 rounded-full">ملغاة</span>}
                                     </h4>
                                     <p className="text-sm text-muted-foreground mt-1">
-                                        رقم الأمر: {activeFiveYearLeave.order_number} | تاريخ الانفكاك: {activeFiveYearLeave.start_date}
+                                        رقم الأمر: {activeFiveYearLeave.order_number} | تاريخ الانفكاك: {formatDate(activeFiveYearLeave.start_date)}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">

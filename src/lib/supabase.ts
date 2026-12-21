@@ -35,7 +35,28 @@ const getDynamicSupabaseAnonKey = () => {
 export const supabaseUrl = getDynamicSupabaseUrl();
 export const supabaseAnonKey = getDynamicSupabaseAnonKey();
 
+// getSession() can trigger a refresh on wake even after stopAutoRefresh().
+// Never send the in-memory marker to GoTrue. Join the same cookie rotation
+// as the foreground pulse, and require the same signed-in subject.
+const cookieMarker = 'httponly-cookie-managed';
+let cookieOwner: string | undefined;
+const sessionFetch: typeof fetch = async (input, init) => {
+  if (String(input) === supabaseUrl + '/auth/v1/token?grant_type=refresh_token' &&
+      typeof init?.body === 'string' && init.body.includes(cookieMarker) &&
+      JSON.parse(init.body).refresh_token === cookieMarker) {
+    const owner = cookieOwner;
+    const { refreshTrustedMfaCookie } = await import('../utils/mfaTrustedSession');
+    const renewed = owner && cookieOwner === owner ? await refreshTrustedMfaCookie() : null;
+    if (!renewed?.access_token || renewed.user?.id !== owner || owner !== cookieOwner) {
+      return Response.json({ message: 'Trusted session unavailable' }, { status: 401 });
+    }
+    return Response.json({ ...renewed, token_type: 'bearer', refresh_token: cookieMarker });
+  }
+  return fetch(input, init);
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: sessionFetch },
   auth: {
     // D201: never persist the main client's refresh token. Kiosk uses its own client.
     persistSession: false,
@@ -43,4 +64,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
     lock: async (_name: string, _acquireTimeout: number, fn: () => Promise<any>) => await fn(),
   }
+});
+
+supabase.auth.onAuthStateChange((_event, session) => {
+  cookieOwner = session?.refresh_token === cookieMarker ? session.user.id : undefined;
 });

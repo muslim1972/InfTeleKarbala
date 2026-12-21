@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState } from 'react';
 import { Send, Plus, Search, Printer, FileText, Clock, X, Calendar, RotateCcw } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
@@ -312,10 +314,9 @@ export const HROutgoingMail = () => {
 
                         <div className="flex items-center gap-1.5">
                             <span className="text-[11px] text-muted-foreground font-medium">من تاريخ:</span>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
+                                onChange={isoDate => setStartDate(isoDate)}
                                 className={cn(
                                     "px-2.5 py-1.5 rounded-lg border text-xs focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono",
                                     isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -325,10 +326,9 @@ export const HROutgoingMail = () => {
 
                         <div className="flex items-center gap-1.5">
                             <span className="text-[11px] text-muted-foreground font-medium">إلى تاريخ:</span>
-                            <input
-                                type="date"
+                            <DateInput
                                 value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
+                                onChange={isoDate => setEndDate(isoDate)}
                                 className={cn(
                                     "px-2.5 py-1.5 rounded-lg border text-xs focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono",
                                     isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -395,7 +395,7 @@ export const HROutgoingMail = () => {
                                         </span>
                                         <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-mono">
                                             <Clock className="w-3 h-3" />
-                                            {item.mailDate}
+                                            {formatDate(item.mailDate)}
                                         </span>
                                         {getCategoryBadge(item.category)}
                                         {getPriorityBadge(item.priority)}
@@ -490,11 +490,10 @@ export const HROutgoingMail = () => {
                                 </div>
                                 <div>
                                     <label className="block font-bold mb-1">تاريخ الإصدار *</label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         required
                                         value={mailDate}
-                                        onChange={(e) => setMailDate(e.target.value)}
+                                        onChange={isoDate => setMailDate(isoDate)}
                                         className={cn(
                                             "w-full p-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-rose-500/30",
                                             isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -674,7 +673,7 @@ export const HROutgoingMail = () => {
                             <div className="grid grid-cols-2 gap-2">
                                 <div>
                                     <span className="text-muted-foreground block text-[11px]">تاريخ الصادر:</span>
-                                    <p className="font-medium mt-0.5 font-mono">{selectedItem.mailDate}</p>
+                                    <p className="font-medium mt-0.5 font-mono">{formatDate(selectedItem.mailDate)}</p>
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground block text-[11px]">الأسبقية:</span>

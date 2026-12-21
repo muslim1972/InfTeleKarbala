@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { IssueRecoveryCode } from '../auth/IssueRecoveryCode';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -1243,10 +1244,7 @@ export const AppNotifications = () => {
                                                           : notification.content}
                                                     </p>
                                                     <span className="text-xs text-slate-700 dark:text-slate-300 font-bold mt-2 block" dir="ltr" style={{ textAlign: 'right' }}>
-                                                        {new Date(notification.created_at).toLocaleString('ar-IQ', {
-                                                            year: 'numeric', month: '2-digit', day: '2-digit',
-                                                            hour: '2-digit', minute: '2-digit'
-                                                        })}
+                                                        {formatDateTime(new Date(notification.created_at))}
                                                     </span>
                                                 </div>
                                             </div>
@@ -1665,8 +1663,8 @@ export const AppNotifications = () => {
                                                         <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-indigo-100 dark:border-indigo-900/40">
                                                             <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/80 p-2 rounded-lg border border-slate-200 dark:border-slate-700 space-y-1">
                                                                 <div><strong>النوع:</strong> {meta.movement_label || 'طلب حركة'} (إجازة طويلة {meta.with_pay === false ? 'بدون راتب' : 'براتب تام'})</div>
-                                                                <div><strong>{meta.movement_type === 'disengagement' ? 'تاريخ الانفكاك:' : 'تاريخ المباشرة:'}</strong> <span className="dir-ltr inline-block">{meta.effective_date}</span></div>
-                                                                <div><strong>كتاب الإجازة المرقم:</strong> {meta.leave_order_number} <strong>بتاريخ:</strong> <span className="dir-ltr inline-block">{meta.leave_order_date}</span></div>
+                                                                <div><strong>{meta.movement_type === 'disengagement' ? 'تاريخ الانفكاك:' : 'تاريخ المباشرة:'}</strong> <span className="dir-ltr inline-block">{formatDate(meta.effective_date)}</span></div>
+                                                                <div><strong>كتاب الإجازة المرقم:</strong> {meta.leave_order_number} <strong>بتاريخ:</strong> <span className="dir-ltr inline-block">{formatDate(meta.leave_order_date)}</span></div>
                                                             </div>
                                                             {attachmentUrl && (
                                                                 <button
@@ -2013,7 +2011,7 @@ export const AppNotifications = () => {
                                                             <div className="p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 text-[11px] text-slate-800 dark:text-slate-200 space-y-1">
                                                                 <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-bold">
                                                                     <span>الكتاب المرقم: <b className="text-blue-700 dark:text-blue-300">{meta.book_number}</b></span>
-                                                                    <span>بتاريخ: <b>{meta.book_date}</b></span>
+                                                                    <span>بتاريخ: <b>{formatDate(meta.book_date)}</b></span>
                                                                 </div>
                                                                 <div className="font-semibold">الصادر من: <b>{meta.issuing_entity}</b></div>
                                                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 pt-1 text-[10px] font-bold" dir="ltr" style={{ textAlign: 'right' }}>

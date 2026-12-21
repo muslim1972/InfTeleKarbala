@@ -1,13 +1,37 @@
 import { resolve } from 'path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import packageJson from './package.json'
+
+// Follow static Rollup imports so hashed dependencies are ready with the cached HTML.
+// Keep optional features (including the kiosk and face models) out of the login download.
+const startupFiles = new Set<string>()
+const startupGraph: Plugin = {
+  name: 'attendance-startup-graph',
+  apply: 'build',
+  writeBundle(_, bundle) {
+    startupFiles.clear()
+    const collect = (file: string) => {
+      if (startupFiles.has(file)) return
+      const chunk = bundle[file]
+      if (chunk?.type !== 'chunk') return
+      startupFiles.add(file)
+      chunk.imports.forEach(collect)
+    }
+    for (const name of ['main', 'SplashScreen', 'GovernorateSelection', 'Login', 'GlobalElements', 'FloatingAudioPlayer']) {
+      const entry = Object.values(bundle).find(chunk => chunk.type === 'chunk' && chunk.fileName.startsWith('assets/' + name + '-'))
+      if (!entry) this.error('Missing startup entry: ' + name)
+      collect(entry.fileName)
+    }
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    startupGraph,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -18,15 +42,12 @@ export default defineConfig({
       injectManifest: {
         globPatterns: [
           'index.html',
+          'error-handler.js',
           'manifest.json',
           'icon-192.png',
           'icon-512.png',
           'favicon.ico',
-          'assets/index-*.js',
-          'assets/vendor-react-*.js',
-          'assets/vendor-supabase-*.js',
-          'assets/vendor-icons-*.js',
-          'assets/vendor-utils-*.js',
+          'assets/*.js',
           'assets/*.css',
           'assets/*-arabic-*.woff2',
         ],
@@ -42,6 +63,15 @@ export default defineConfig({
           '**/KioskPage*',
           '**/kioskService*',
         ],
+        manifestTransforms: [async entries => {
+          const manifest = entries.filter(({ url }) => url === 'error-handler.js' || !url.endsWith('.js') || startupFiles.has(url))
+          for (const file of startupFiles) {
+            if (!manifest.some(({ url }) => url === file)) {
+              throw new Error('Startup dependency excluded from precache: ' + file)
+            }
+          }
+          return { manifest, warnings: [] }
+        }],
         maximumFileSizeToCacheInBytes: 1500 * 1024,
       },
     }),
@@ -90,6 +120,8 @@ export default defineConfig({
       output: {
         sourcemap: false,
         manualChunks: {
+          // Vite also needs this helper before any lazy import. Do not pull html2pdf into main.
+          'vendor-preload': ['\0vite/preload-helper.js'],
           // فصل المكتبات الأساسية
           'vendor-react': ['react', 'react-dom'],
           'vendor-framer': ['framer-motion'],

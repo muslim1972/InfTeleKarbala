@@ -66,7 +66,7 @@ export interface RosterAuditFlags {
 
 export interface DayPunchProjection {
   realPunches: ProjectedPunch[];
-  snapshots: { url: string; time: string }[];
+  snapshots: { url: string; time: string; timestamp?: string }[];
   checkInIso: string | null;
   proof1Iso: string | null;
   proof2Iso: string | null;
@@ -374,16 +374,16 @@ export function projectDayPunches(params: {
   }
 
   // ── جمع الصور الحقيقية لهذا اليوم فقط ──
-  const snapshots: { url: string; time: string }[] = [];
+  const snapshots: { url: string; time: string; timestamp?: string }[] = [];
   const seenUrls = new Set<string>();
   for (const p of realPunches) {
     if (p.snapshotUrl && !seenUrls.has(p.snapshotUrl)) {
       seenUrls.add(p.snapshotUrl);
-      snapshots.push({ url: p.snapshotUrl, time: p.hhmm });
+      snapshots.push({ url: p.snapshotUrl, time: p.hhmm, timestamp: p.time });
     }
   }
   if (snapshots.length === 0 && baseRecord?.check_in_snapshot_url && realPunches.length > 0) {
-    snapshots.push({ url: baseRecord.check_in_snapshot_url, time: realPunches[0].hhmm });
+    snapshots.push({ url: baseRecord.check_in_snapshot_url, time: realPunches[0].hhmm, timestamp: realPunches[0].time });
   }
 
   let checkInIso: string | null = null;

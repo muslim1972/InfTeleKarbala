@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { StatsStrip } from './StatsStrip';
 import { useState, useEffect } from 'react';
 import { 
@@ -73,7 +74,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                 let lastLoginFormatted = '';
                 if (p.last_login_at) {
                     const d = new Date(p.last_login_at);
-                    const dStr = d.toLocaleDateString('ar-IQ', { year: 'numeric', month: 'numeric', day: 'numeric' });
+                    const dStr = formatDate(d);
                     const tStr = d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' });
                     lastLoginFormatted = `
                         <div style="font-weight: 700; font-family: monospace; font-size: 12px; color: #0f172a;">${dStr}</div>
@@ -126,7 +127,7 @@ export const TabAdminStats = ({ theme }: { theme: 'light' | 'dark' }) => {
                         </div>
                         <div class="doc-info">
                             <div>شعبة الموارد البشرية</div>
-                            <div>تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-IQ')}</div>
+                            <div>تاريخ الاستخراج: ${formatDate(new Date())}</div>
                         </div>
                     </div>
 

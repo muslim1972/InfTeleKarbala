@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    const { recipientId, title, message, url, data, isBuzz, type } = await req.json()
+    const { recipientId, subjectId, title, message, url, data, isBuzz, type } = await req.json()
 
     if (!recipientId || !message || typeof recipientId !== 'string' || typeof message !== 'string') {
       return new Response(
@@ -107,6 +107,21 @@ Deno.serve(async (req) => {
         JSON.stringify({ error: 'Forbidden: cross-governorate notification denied' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
+    }
+
+    // Apply the same Baghdad-day exemption as the inbox before sending a staff alert.
+    // Keep private communication independent of attendance.
+    if (!['chat', 'call', 'buzz'].includes(type)) {
+      const decision = await fetch(`${URL}/rest/v1/rpc/can_deliver_employee_notice`, {
+        method: 'POST',
+        headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_recipient: cleanRecipientId, p_subject: subjectId ?? me.id }),
+      })
+      if (!decision.ok || await decision.json() !== true) {
+        return new Response(JSON.stringify({ delivered: false }), {
+          status: decision.ok ? 200 : 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
     }
 
     const safeMessage = message.trim().slice(0, 500);

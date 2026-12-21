@@ -1,3 +1,4 @@
+import { DateInput } from '../../../components/ui/DateInput';
 import { BookOpen, Wrench } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { COURSE_TYPE_LABELS } from '../types';
@@ -63,10 +64,9 @@ export const BranchSelector = ({
                     <label className={cn("text-sm font-bold block", isDark ? "text-white/80" : "text-slate-700")}>
                         تأريخ بدأ الدورة
                     </label>
-                    <input
-                        type="date"
+                    <DateInput
                         value={subject || ''}
-                        onChange={e => onSubjectChange(e.target.value)}
+                        onChange={isoDate => onSubjectChange(isoDate)}
                         className={cn(
                             "w-full p-3 rounded-xl border-2 text-sm font-bold transition-all",
                             isDark

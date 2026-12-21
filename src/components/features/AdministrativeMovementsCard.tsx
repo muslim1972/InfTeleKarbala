@@ -1,3 +1,5 @@
+import { formatDate } from '../../utils/formatDate';
+import { DateInput } from '../ui/DateInput';
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Award, Users, AlertTriangle, Calendar, Loader2, FileText, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -124,10 +126,9 @@ export const AdministrativeMovementsCard = ({ userId }: AdministrativeMovementsC
                         <Calendar className="w-3.5 h-3.5 text-primary" />
                         من تاريخ:
                     </label>
-                    <input
-                        type="date"
+                    <DateInput
                         value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        onChange={isoDate => setStartDate(isoDate)}
                         className="w-full bg-background border border-input rounded-lg px-2.5 py-1.5 text-xs font-mono font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     />
                 </div>
@@ -136,10 +137,9 @@ export const AdministrativeMovementsCard = ({ userId }: AdministrativeMovementsC
                         <Calendar className="w-3.5 h-3.5 text-primary" />
                         إلى تاريخ:
                     </label>
-                    <input
-                        type="date"
+                    <DateInput
                         value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        onChange={isoDate => setEndDate(isoDate)}
                         className="w-full bg-background border border-input rounded-lg px-2.5 py-1.5 text-xs font-mono font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     />
                 </div>
@@ -246,7 +246,7 @@ export const AdministrativeMovementsCard = ({ userId }: AdministrativeMovementsC
                                             {item.bookNumber}
                                         </div>
                                         <div className="col-span-3 font-mono text-left text-muted-foreground truncate dir-ltr">
-                                            {item.date}
+                                            {formatDate(item.date)}
                                         </div>
                                     </div>
 

@@ -8,6 +8,7 @@
  * ورسالة تأكيد «هل تريد حفظ التغييرات؟» قبل الخروج.
  */
 
+import { formatDateTime } from '../../utils/formatDate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, FolderOpen, HelpCircle, Loader2, Lock, Map, Maximize2, Minimize2, Plus, Save, Trash2, TriangleAlert, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -796,7 +797,7 @@ export default function FiberSimulatorWorkspace({
                           <span>{m ? m.name : row.map_id}</span>
                           <span>· {ph ? ph.nameAr : row.phase}</span>
                           <span dir="ltr">
-                            · {new Date(row.updated_at).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}
+                            · {formatDateTime(new Date(row.updated_at))}
                           </span>
                         </div>
                       </div>

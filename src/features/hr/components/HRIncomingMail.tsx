@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState } from 'react';
 import { Inbox, Plus, Search, Printer, FileText, Clock, X } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
@@ -283,11 +285,11 @@ export const HRIncomingMail = () => {
                                         </span>
                                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                                             <Clock className="w-3 h-3" />
-                                            ورود: {item.incomingDate}
+                                            ورود: {formatDate(item.incomingDate)}
                                         </span>
                                         {item.originalNumber && (
                                             <span className="text-[11px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-md font-mono">
-                                                أصل: {item.originalNumber} ({item.originalDate})
+                                                أصل: {item.originalNumber} ({formatDate(item.originalDate)})
                                             </span>
                                         )}
                                         {getStatusBadge(item.status)}
@@ -361,11 +363,10 @@ export const HRIncomingMail = () => {
                                 </div>
                                 <div>
                                     <label className="block font-bold mb-1">تاريخ الورود الفعلي *</label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         required
                                         value={incomingDate}
-                                        onChange={(e) => setIncomingDate(e.target.value)}
+                                        onChange={isoDate => setIncomingDate(isoDate)}
                                         className={cn(
                                             "w-full p-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-blue-500/30",
                                             isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -390,10 +391,9 @@ export const HRIncomingMail = () => {
                                 </div>
                                 <div>
                                     <label className="block font-bold mb-1">تاريخ الكتاب الأصلي</label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         value={originalDate}
-                                        onChange={(e) => setOriginalDate(e.target.value)}
+                                        onChange={isoDate => setOriginalDate(isoDate)}
                                         className={cn(
                                             "w-full p-2.5 rounded-xl border focus:outline-none",
                                             isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -534,11 +534,11 @@ export const HRIncomingMail = () => {
                             <div className="grid grid-cols-2 gap-2">
                                 <div>
                                     <span className="text-muted-foreground block text-[11px]">رقم وتاريخ الأصل:</span>
-                                    <p className="font-mono mt-0.5">{selectedItem.originalNumber || '-'} ({selectedItem.originalDate})</p>
+                                    <p className="font-mono mt-0.5">{selectedItem.originalNumber || '-'} ({formatDate(selectedItem.originalDate)})</p>
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground block text-[11px]">تاريخ الاستلام:</span>
-                                    <p className="font-medium mt-0.5">{selectedItem.incomingDate}</p>
+                                    <p className="font-medium mt-0.5">{formatDate(selectedItem.incomingDate)}</p>
                                 </div>
                             </div>
                             <div>

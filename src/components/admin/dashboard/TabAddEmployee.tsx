@@ -1,4 +1,5 @@
 
+import { DateInput } from '../../ui/DateInput';
 import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/Card";
 import { Label } from "../../ui/Label";
@@ -113,13 +114,11 @@ export const TabAddEmployee = ({
                                 تاريخ الميلاد
                                 <span className="text-muted-foreground text-xs font-normal">(اختياري)</span>
                             </Label>
-                            <Input
+                            <DateInput
                                 id="birth_date"
-                                type="date"
                                 value={formData.birth_date || ""}
-                                onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
+                                onChange={isoDate => setFormData({ ...formData, birth_date: isoDate })}
                                 className="text-left font-mono"
-                                dir="ltr"
                             />
                         </div>
                     </div>

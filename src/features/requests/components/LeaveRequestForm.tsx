@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect } from 'react';
@@ -1202,7 +1203,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
                   ساعة العودة المتوقعة:
                 </span>
                 <span className="font-bold text-lg text-blue-700 dark:text-blue-300 dir-ltr">
-                  {endDate || '-'}
+                  {formatDate(endDate) || '-'}
                 </span>
               </div>
             )}
@@ -1397,19 +1398,17 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-gray-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-gray-100 dark:border-slate-700 print:hidden">
                       <div>
                           <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">من تاريخ</label>
-                          <input
-                              type="date"
+                          <DateInput
                               value={archiveStartDate}
-                              onChange={e => setArchiveStartDate(e.target.value)}
+                              onChange={isoDate => setArchiveStartDate(isoDate)}
                               className="w-full text-sm border-gray-200 dark:border-slate-600 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 outline-none transition"
                           />
                       </div>
                       <div>
                           <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">إلى تاريخ</label>
-                          <input
-                              type="date"
+                          <DateInput
                               value={archiveEndDate}
-                              onChange={e => setArchiveEndDate(e.target.value)}
+                              onChange={isoDate => setArchiveEndDate(isoDate)}
                               className="w-full text-sm border-gray-200 dark:border-slate-600 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 outline-none transition"
                           />
                       </div>
@@ -1466,8 +1465,8 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
 
                                           return (
                                               <tr key={record.id} className="bg-white border-b-2 border-black hover:bg-gray-50">
-                                                  <td className="px-2 py-4 font-mono dir-ltr text-center font-bold border-l-2 border-black text-black">{record.start_date}</td>
-                                                  <td className="px-2 py-4 font-mono dir-ltr text-center font-bold border-l-2 border-black text-black">{record.end_date}</td>
+                                                  <td className="px-2 py-4 font-mono dir-ltr text-center font-bold border-l-2 border-black text-black">{formatDate(record.start_date)}</td>
+                                                  <td className="px-2 py-4 font-mono dir-ltr text-center font-bold border-l-2 border-black text-black">{formatDate(record.end_date)}</td>
                                                   <td className="px-2 py-4 font-bold border-l-2 border-black text-center text-black text-lg">{record.days_count}</td>
                                                   <td className="px-2 py-4 border-l-2 border-black text-center text-black font-bold">
                                                       {isUnpaid ? (

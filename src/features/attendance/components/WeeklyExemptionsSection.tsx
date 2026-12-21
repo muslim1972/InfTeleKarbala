@@ -1,3 +1,5 @@
+import { formatDate, formatDateTime } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useGovernorate } from '../../../context/GovernorateContext';
@@ -363,10 +365,9 @@ export default function WeeklyExemptionsSection() {
                 <span>تاريخ الأمر</span>
                 <span className="text-rose-500 font-extrabold">*</span>
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={orderDate}
-                onChange={(e) => setOrderDate(e.target.value)}
+                onChange={isoDate => setOrderDate(isoDate)}
                 required
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
               />
@@ -377,10 +378,9 @@ export default function WeeklyExemptionsSection() {
                 <span>ساري المفعول لغاية</span>
                 <span className="text-rose-500 font-extrabold">*</span>
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={validUntil}
-                onChange={(e) => setValidUntil(e.target.value)}
+                onChange={isoDate => setValidUntil(isoDate)}
                 required
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
               />
@@ -479,7 +479,7 @@ export default function WeeklyExemptionsSection() {
                         <span>•</span>
                         <span>أمر رقم: {rec.order_number}</span>
                         <span>•</span>
-                        <span>بتاريخ: {rec.order_date}</span>
+                        <span>بتاريخ: {formatDate(rec.order_date)}</span>
                       </div>
                     </div>
                   </div>
@@ -581,7 +581,7 @@ export default function WeeklyExemptionsSection() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 dark:text-slate-400">تاريخ صدور الأمر:</span>
                 <span className="font-mono text-slate-800 dark:text-slate-200">
-                  {inspectExemption.order_date}
+                  {formatDate(inspectExemption.order_date)}
                 </span>
               </div>
 
@@ -616,7 +616,7 @@ export default function WeeklyExemptionsSection() {
                 <div className="flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span>
-                    تاريخ الإدخال: {new Date(inspectExemption.created_at).toLocaleString('ar-IQ')}
+                    تاريخ الإدخال: {formatDateTime(new Date(inspectExemption.created_at), true)}
                   </span>
                 </div>
               </div>

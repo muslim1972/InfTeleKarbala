@@ -1,3 +1,4 @@
+import { formatDate } from '../../utils/formatDate';
 import React, { useState, useEffect } from 'react';
 import { X, Save, Ban, AlertTriangle, Calendar, FileText } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -305,7 +306,7 @@ export const FiveYearLeaveDetailsModal: React.FC<FiveYearLeaveDetailsModalProps>
                                     <div className="grid grid-cols-2 gap-4 text-sm">
                                         <div>
                                             <span className="text-muted-foreground block mb-1">تاريخ الإلغاء/المباشرة</span>
-                                            <span className="font-medium text-foreground dark:text-white">{leave.cancel_date}</span>
+                                            <span className="font-medium text-foreground dark:text-white">{formatDate(leave.cancel_date)}</span>
                                         </div>
                                         <div>
                                             <span className="text-muted-foreground block mb-1">سبب الإلغاء</span>

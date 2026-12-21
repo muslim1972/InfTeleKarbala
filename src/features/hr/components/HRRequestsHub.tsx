@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect, useCallback } from 'react';
 import {
     Inbox,
@@ -546,7 +547,7 @@ export const HRRequestsHub = ({ highlightRequestId }: HRRequestsHubProps) => {
                                         </span>
                                         <span className="text-muted-foreground/40">•</span>
                                         <span>
-                                            تاريخ القطع المطلوب: <b className="text-foreground font-mono">{record.cut_date}</b>
+                                            تاريخ القطع المطلوب: <b className="text-foreground font-mono">{formatDate(record.cut_date)}</b>
                                         </span>
                                     </div>
                                 </div>
@@ -679,7 +680,7 @@ export const HRRequestsHub = ({ highlightRequestId }: HRRequestsHubProps) => {
                             <div className="p-3 rounded-xl bg-secondary/50 space-y-1">
                                 <p>الموظف: <b>{selectedCutRequest.employee_name}</b></p>
                                 <p>المدة الأصلية: <b>{selectedCutRequest.days_count} يوم</b></p>
-                                <p>تاريخ القطع الفعلي: <b>{selectedCutRequest.cut_date}</b></p>
+                                <p>تاريخ القطع الفعلي: <b>{formatDate(selectedCutRequest.cut_date)}</b></p>
                             </div>
 
                             <div>

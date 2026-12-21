@@ -1,3 +1,4 @@
+import { formatDate } from '../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { CheckCircle, Loader2, ChevronDown, ChevronUp, User, X, AlertCircle } from 'lucide-react';
@@ -165,7 +166,7 @@ export function PendingCutApprovalsCard({
                                             </div>
                                         </div>
                                         <div className="space-y-1 text-sm bg-white dark:bg-slate-800 p-4 rounded-lg border border-gray-100 dark:border-slate-700 mb-4">
-                                            <p>الإجازة الأصلية: من <span className="font-bold dir-ltr inline-block font-mono">{record.start_date}</span> إلى <span className="font-bold dir-ltr inline-block font-mono">{record.end_date}</span></p>
+                                            <p>الإجازة الأصلية: من <span className="font-bold dir-ltr inline-block font-mono">{formatDate(record.start_date)}</span> إلى <span className="font-bold dir-ltr inline-block font-mono">{formatDate(record.end_date)}</span></p>
                                             
                                             {record.leave_type === 'time_off' ? (
                                                 <p className="text-gray-500">المدة الكلية: <span className="font-bold text-teal-600">{record.time_duration_minutes} دقيقة</span></p>
@@ -178,7 +179,7 @@ export function PendingCutApprovalsCard({
                                             )}
 
                                             <p className="text-rose-600 dark:text-rose-400 font-bold mt-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-                                                تاريخ المباشرة (القطع): <span className="font-mono">{record.cut_date || 'غير محدد'}</span>
+                                                تاريخ المباشرة (القطع): <span className="font-mono">{formatDate(record.cut_date) || 'غير محدد'}</span>
                                             </p>
                                         </div>
                                         <div className="flex flex-col gap-2">
@@ -216,9 +217,9 @@ export function PendingCutApprovalsCard({
                             <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
                                 <h4 className="font-bold text-slate-800 dark:text-slate-200 mb-1">{selectedRequest.employee_name}</h4>
                                 <p className="text-sm text-slate-600 dark:text-slate-400">الإجازة الأصلية: {selectedRequest.days_count} يوم</p>
-                                <p className="text-sm text-slate-600 dark:text-slate-400">من {selectedRequest.start_date} إلى {selectedRequest.end_date}</p>
+                                <p className="text-sm text-slate-600 dark:text-slate-400">من {formatDate(selectedRequest.start_date)} إلى {formatDate(selectedRequest.end_date)}</p>
                                 <hr className="my-2 border-slate-200 dark:border-slate-700" />
-                                <p className="text-sm font-bold text-rose-600 dark:text-rose-400">المباشرة: {selectedRequest.cut_date}</p>
+                                <p className="text-sm font-bold text-rose-600 dark:text-rose-400">المباشرة: {formatDate(selectedRequest.cut_date)}</p>
                             </div>
 
                             <div>

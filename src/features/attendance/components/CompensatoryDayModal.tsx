@@ -5,6 +5,8 @@
  * النواة المعمارية: FE-ATT-01
  */
 
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, X, CheckCircle2, AlertTriangle, Trash2, Sparkles, Loader2 } from 'lucide-react';
@@ -149,11 +151,10 @@ export const CompensatoryDayModal: React.FC<CompensatoryDayModalProps> = ({
               <Calendar className="w-3.5 h-3.5 text-emerald-600" />
               <span>تاريخ يوم منح التعويضية</span>
             </label>
-            <input
-              type="date"
+            <DateInput
               required
               value={compDate}
-              onChange={(e) => setCompDate(e.target.value)}
+              onChange={isoDate => setCompDate(isoDate)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
             />
           </div>
@@ -182,11 +183,10 @@ export const CompensatoryDayModal: React.FC<CompensatoryDayModalProps> = ({
               </span>
               <span className="text-[10px] font-bold text-slate-400">الحد الأقصى: 30 يوماً</span>
             </label>
-            <input
-              type="date"
+            <DateInput
               required
               value={workDate}
-              onChange={(e) => setWorkDate(e.target.value)}
+              onChange={isoDate => setWorkDate(isoDate)}
               className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold focus:outline-none focus:ring-2 ${
                 ruleCheck.valid
                   ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white focus:ring-emerald-500/40 focus:border-emerald-500'
@@ -246,9 +246,9 @@ export const CompensatoryDayModal: React.FC<CompensatoryDayModalProps> = ({
                   className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-[11px]"
                 >
                   <div className="min-w-0">
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400">{item.compensatory_date}</span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400">{formatDate(item.compensatory_date)}</span>
                     <span className="text-slate-500 dark:text-slate-400 mx-1">عن</span>
-                    <span className="font-bold text-slate-700 dark:text-slate-200">{item.compensated_work_date}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">{formatDate(item.compensated_work_date)}</span>
                     <span className="text-slate-400 mx-1">•</span>
                     <span className="text-slate-600 dark:text-slate-300">{item.reason}</span>
                   </div>

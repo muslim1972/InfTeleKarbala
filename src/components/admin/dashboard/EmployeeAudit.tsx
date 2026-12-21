@@ -1,3 +1,4 @@
+import { DateInput } from '../../ui/DateInput';
 import { useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 
@@ -114,8 +115,8 @@ export function EmployeeAudit({employee,name,governorate}:{employee:string;name:
     <h3 className="font-bold">تدقيق الموظف · {name}</h3>
     <p className="text-muted-foreground">للقراءة فقط · تُسجّل عمليات الاطلاع · توقيت بغداد · حتى 31 يوماً</p>
     <fieldset disabled={busy} className="grid min-w-0 grid-cols-2 lg:grid-cols-5 gap-2 items-end">
-      <label className="min-w-0">من<input className={field} type="date" value={from} onChange={e=>{clear();setFrom(e.target.value)}}/></label>
-      <label className="min-w-0">إلى<input className={field} type="date" value={to} onChange={e=>{clear();setTo(e.target.value)}}/></label>
+      <label className="min-w-0">من<DateInput className={field} value={from} onChange={isoDate =>{clear();setFrom(isoDate)}}/></label>
+      <label className="min-w-0">إلى<DateInput className={field} value={to} onChange={isoDate =>{clear();setTo(isoDate)}}/></label>
       <label className="min-w-0">النوع<select className={field} value={kind} onChange={e=>setKind(e.target.value)}>
         <option value="">كل الأنواع</option>{[...kinds].filter(k=>!attemptsOnly || !['attempt','attendance','absent','missing','exception'].includes(k)).map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label>
       <label className="min-w-0">الحالة<select className={field} value={status} onChange={e=>setStatus(e.target.value)}>

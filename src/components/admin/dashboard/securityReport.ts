@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/formatDate';
 export type SecurityRow = { name: string | null; job: string | null };
 
 // Render Arabic with the browser's text shaping and keep employee data on-device.
@@ -10,7 +11,7 @@ export async function securityReport(title: string, scope: string, rows: Securit
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas');
   const pages = Math.max(1, Math.ceil(rows.length / 25));
-  const date = new Date().toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad' });
+  const date = formatDateTime(new Date(), true);
   for (let page = 0; page < pages; page++) {
     if (page) pdf.addPage();
     ctx.fillStyle = '#ffffff';

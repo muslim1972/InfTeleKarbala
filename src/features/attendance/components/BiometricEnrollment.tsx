@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { webauthnService, type WebAuthnCredential } from '../services/webauthnService';
@@ -142,7 +143,7 @@ export const BiometricEnrollment = () => {
                                 </div>
                                 <div>
                                     <p className="font-bold text-sm text-gray-800">{cred.finger_label}</p>
-                                    <p className="text-xs text-gray-500">{cred.device_name} - {new Date(cred.created_at).toLocaleDateString('ar-IQ')}</p>
+                                    <p className="text-xs text-gray-500">{cred.device_name} - {formatDate(new Date(cred.created_at))}</p>
                                 </div>
                             </div>
                             <button

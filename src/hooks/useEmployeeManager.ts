@@ -1,4 +1,4 @@
-import { getBaghdadTodayStr } from '../utils/employeeStatusHelpers';
+import { getBaghdadTodayStr, isEmployeeDetached } from '../utils/employeeStatusHelpers';
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../lib/supabase";
@@ -14,6 +14,13 @@ function withSavedStatus(employee: any) {
         ...employee,
         savedStatus: employee.administrative_status,
         savedDetachment: employee.admin_status_detachment_date,
+        savedStatusDetails: {
+            administrative_status: employee.administrative_status,
+            admin_status_detachment_date: employee.admin_status_detachment_date,
+            admin_status_entity: employee.admin_status_entity,
+            admin_status_order_number: employee.admin_status_order_number,
+            admin_status_order_date: employee.admin_status_order_date,
+        },
         admin_status_return_date: null,
     };
 }
@@ -26,7 +33,8 @@ export function statusTransition(employee: any) {
     const returnDate = closing
         ? (next ? employee.admin_status_detachment_date : employee.admin_status_return_date)
         : null;
-    return { next, closing, returnDate, today };
+    const locked = employee?.savedStatus !== 'deceased' && isEmployeeDetached(employee?.savedStatusDetails, today);
+    return { next, closing, returnDate, today, locked };
 }
 
 export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string) => void, detailsRef?: React.RefObject<HTMLDivElement>) => {
@@ -364,7 +372,21 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             return;
         }
 
-        const { next, closing, returnDate, today } = statusTransition(selectedEmployee);
+        const { next, closing, returnDate, today, locked } = statusTransition(selectedEmployee);
+        if (locked && next !== 'deceased' && (closing ||
+            selectedEmployee.savedDetachment !== selectedEmployee.admin_status_detachment_date)) {
+            toast.error("يتطلب إنهاء الإعفاء الساري اعتماد طلب مباشرة من تبويب الطلبات");
+            return;
+        }
+        if ((next === 'study_leave' || next === 'special_exemption') &&
+            (!selectedEmployee.admin_status_order_number?.trim() || !selectedEmployee.admin_status_order_date)) {
+            toast.error("أدخل رقم الكتاب أو الأمر الإداري وتاريخه");
+            return;
+        }
+        if (next === 'special_exemption' && !selectedEmployee.admin_status_entity?.trim()) {
+            toast.error("أدخل سبب الإعفاء من البصمة");
+            return;
+        }
         if (next && (next !== selectedEmployee.savedStatus || selectedEmployee.savedDetachment)
             && !selectedEmployee.admin_status_detachment_date) {
             toast.error("أدخل تاريخ الانفكاك لتحديد بداية الإعفاء من البصمة");
@@ -426,7 +448,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                 return;
             }
 
-            const { data: savedProfile, error: userError } = await supabase
+            const updateProfile = supabase
                 .from('profiles')
                 .update({
                     full_name, job_number, username,
@@ -456,7 +478,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                     retirement_note: selectedEmployee.retirement_note || null,
                     administrative_status: selectedEmployee.is_retired ? null : (selectedEmployee.administrative_status || null),
                     admin_status_return_date: returnDate || null,
-                    admin_status_entity: (selectedEmployee.is_retired || selectedEmployee.administrative_status !== 'secondment') ? null : (selectedEmployee.admin_status_entity || null),
+                    admin_status_entity: next === 'secondment' || next === 'special_exemption' ? selectedEmployee.admin_status_entity?.trim() || null : null,
                     admin_status_order_number: (selectedEmployee.is_retired || !selectedEmployee.administrative_status) ? null : (selectedEmployee.admin_status_order_number || null),
                     admin_status_order_date: (selectedEmployee.is_retired || !selectedEmployee.administrative_status) ? null : (selectedEmployee.admin_status_order_date || null),
                     admin_status_detachment_date: (selectedEmployee.is_retired || !selectedEmployee.administrative_status) ? null : (selectedEmployee.admin_status_detachment_date || null),
@@ -465,10 +487,17 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
                     last_modified_by_name: currentUser.full_name,
                     last_modified_at: new Date().toISOString()
                 })
-                .eq('id', selectedEmployee.id)
-                .select('administrative_status, admin_status_detachment_date, admin_status_history')
-                .single();
+                .eq('id', selectedEmployee.id);
+            // لا تُعد تفعيل إعفاء انتهى بالمباشرة أثناء فتح شاشة التعديل.
+            if (selectedEmployee.savedStatus) updateProfile.eq('administrative_status', selectedEmployee.savedStatus);
+            else updateProfile.is('administrative_status', null);
+            if (selectedEmployee.savedDetachment) updateProfile.eq('admin_status_detachment_date', selectedEmployee.savedDetachment);
+            else updateProfile.is('admin_status_detachment_date', null);
+            const { data: savedProfile, error: userError } = await updateProfile
+                .select('administrative_status, admin_status_detachment_date, admin_status_history, admin_status_entity, admin_status_order_number, admin_status_order_date')
+                .maybeSingle();
             if (userError) throw userError;
+            if (!savedProfile) throw new Error("تغيّرت الحالة الإدارية أو تعذّر حفظها. أعد فتح ملف الموظف وراجع الحالة.");
             setSelectedEmployee((current: any) => current?.id === selectedEmployee.id
                 ? withSavedStatus({ ...current, ...savedProfile, password: '' })
                 : current);

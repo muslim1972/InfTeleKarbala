@@ -460,7 +460,8 @@ export const kioskRegisterPunch = async (
   device: KioskDeviceInfo,
   code: string,
   snapshotUrl?: string,
-  matchedLocationName?: string
+  matchedLocationName?: string,
+  match?: RawPunch['kiosk_match']
 ): Promise<{ record: AttendanceRecord; prevRecord: AttendanceRecord | null }> => {
   const nowServer = getServerNow();
   const today = getBaghdadDateStr(nowServer);
@@ -522,6 +523,7 @@ export const kioskRegisterPunch = async (
   }
 
   const newPunch: RawPunch = {
+    kiosk_match: match,
     time: nowServer.toISOString(),
     location: buildKioskLocationText(device, matchedLocationName),
     device_id: `kiosk-${code.replace('KSK-', '')}`,

@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { X, CheckCircle, Clock, AlertCircle, Printer } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -216,7 +217,7 @@ export const NotificationHistoryModal = ({ onClose }: { onClose: () => void }) =
                                                 {typeInfo.label}
                                             </span>
                                             <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                                                {new Date(notif.created_at).toLocaleString('ar-IQ')}
+                                                {formatDateTime(new Date(notif.created_at), true)}
                                             </span>
                                         </div>
                                         <div>

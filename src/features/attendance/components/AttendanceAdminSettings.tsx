@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/formatDate';
 import { getTripartiteName } from '../../../utils/tripartiteName';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
@@ -1713,10 +1714,7 @@ export default function AttendanceAdminSettings() {
                           })()}
                         </td>
                         <td className="px-4 py-3 text-slate-500" dir="ltr" style={{ textAlign: 'right' }}>
-                          {new Date(req.created_at).toLocaleString('ar-IQ', {
-                            year: 'numeric', month: '2-digit', day: '2-digit',
-                            hour: '2-digit', minute: '2-digit', second: '2-digit'
-                          })}
+                          {formatDateTime(new Date(req.created_at), true)}
                         </td>
                         <td className="px-4 py-3 text-center">
                           {canManageDevices ? (

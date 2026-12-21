@@ -4,7 +4,6 @@ import { cn } from "../../lib/utils";
 import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, Network, Briefcase, UserCog, Building2, Shield } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
-import toast from "react-hot-toast";
 import { isDeveloperLevel, canAccessBiometricAdmin, canAccessHR } from "../../utils/permissions";
 
 export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'capacities' | 'hr_system' | 'manage_employees' | 'departments' | 'supervisors' | 'attendance_admin' | 'attendance_stats';
@@ -22,32 +21,6 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
     const isAdmin = user?.role === 'admin';
     const isDeveloper = isDeveloperLevel(user?.admin_role);
 
-    // التحقق المباشر من إعداد التفعيل الشامل للمحافظة
-    const [isGovAllEnabled, setIsGovAllEnabled] = useState(false);
-
-    useEffect(() => {
-        if (!user || user.can_view_requests) return;
-        const gov = user.governorate || 'karbala';
-        
-        const checkGovSetting = async () => {
-            try {
-                const { data } = await supabase
-                    .from('app_settings')
-                    .select('value')
-                    .eq('key', `requests_tab_all_enabled_${gov}`)
-                    .maybeSingle();
-
-                if (data?.value?.enabled) {
-                    setIsGovAllEnabled(true);
-                }
-            } catch (err) {
-                // Ignore silent check errors
-            }
-        };
-
-        checkGovSetting();
-    }, [user?.governorate, user?.can_view_requests]);
-
     const isBiometricOnly = Boolean(
         (user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.username === 'attend') &&
         user?.admin_role !== 'general' &&
@@ -55,17 +28,6 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
     );
 
     const hasAdminDashboard = isAdmin && !isBiometricOnly;
-
-    const isSpecialAccount = Boolean(
-        user?.full_name?.includes('تجريبي 2') ||
-        user?.full_name?.includes('مستخدم تجريبي') ||
-        user?.username?.includes('تجريبي 2') ||
-        user?.username?.includes('مستخدم تجريبي') ||
-        user?.username === 'test2' ||
-        user?.username === 'test' ||
-        user?.full_name?.includes('مسلم عقيل') ||
-        user?.full_name?.includes('مسلم قيل')
-    );
 
     // تبويبة تدريب ودورات تظهر في واجهة المستخدم فقط لمن لا يملك بطاقة إشراف ولكنه مخوّل بالترفيع أو التدريب
     const canSeeUserTrainingCourses = Boolean(
@@ -75,13 +37,6 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
             user?.is_training_supervisor === true
         )
     );
-
-    const isRequestsAllowed =
-        isAdmin ||
-        isDeveloper ||
-        Boolean(user?.can_view_requests) ||
-        isGovAllEnabled ||
-        isSpecialAccount;
 
     // تبويبة إدارة البصمة تظهر حصراً للأصناف الأربعة المعتمدة:
     // (مشرف عام general، مطور developer، مشرف بصمة biometric/attend، ومن له checkbox في تبويبة المشرفون has_attendance_access)
@@ -287,13 +242,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
                     return (
                         <button
                             key={tab.id}
-                            onClick={() => {
-                                if (tab.id === 'requests' && !isRequestsAllowed) {
-                                    toast('ستضاف هذه الميزة قريباً ... بإذن الله', { icon: '🚧' });
-                                    return;
-                                }
-                                onTabChange(tab.id as any);
-                            }}
+                            onClick={() => onTabChange(tab.id as UserDashboardTab)}
                             className={cn(
                                 "relative flex-1 min-w-fit whitespace-nowrap flex items-center justify-center gap-1.5 py-2 px-3 text-xs sm:text-[13px] font-bold rounded-lg transition-all duration-300 z-0 overflow-hidden shrink-0",
                                 isActive

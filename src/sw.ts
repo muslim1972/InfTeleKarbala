@@ -37,7 +37,7 @@ registerRoute(
 );
 
 // تخزين نواة التطبيق الساكنة فقط (HTML/JS/CSS/Fonts/Icons) دون الحزم الثقيلة أو بيانات المستخدمين
-precacheAndRoute(self.__WB_MANIFEST);
+precacheAndRoute(self.__WB_MANIFEST, { ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^boot$/] });
 
 // عند فتح أي مسار للتطبيق والإنترنت مقطوع، يُرجع الغلاف الساكن فوراً بدلاً من ERR_CONNECTION_CLOSED
 const navigationHandler = createHandlerBoundToURL('/index.html');

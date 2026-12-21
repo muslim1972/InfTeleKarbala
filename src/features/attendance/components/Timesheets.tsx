@@ -14,7 +14,7 @@ import { toast } from 'react-hot-toast';
 import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import { smoothScrollToId } from '../../../hooks/useSmoothScroll';
 import { getTripartiteName } from '../../hr/utils/printContinuityDirect';
-import { isEmployeeDetached, isDeceasedBeforeMonth, isDeceasedOnOrBeforeDate } from '../../../utils/employeeStatusHelpers';
+import { isDeceasedBeforeMonth, isDeceasedOnOrBeforeDate, detachedStatusAt, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 import { SignedImg } from '../../../components/ui/SignedImg';
 // ─── تكامل الإجازات (تقارير): عرض أيام الإجازات والدوام الإضافي فيها ───
 import {
@@ -96,7 +96,17 @@ export const sanitizeNotesForDisplay = (notes?: string | null, isDevicePending: 
 // يعرض الأحدث دائماً والبقية مطوية في المعرض (بلا تكرار لصورة الدخول).
 type PunchSource = 'kiosk' | 'mobile';
 
+const punchClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Baghdad', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+function formatPunchClock(timestamp?: string) {
+  if (!timestamp || !/[T ]\d{2}:\d{2}:\d{2}/.test(timestamp)) return 'وقت غير متاح';
+  const value = Date.parse(timestamp);
+  return Number.isFinite(value) ? punchClock.format(value) : 'وقت غير متاح';
+}
+
 interface PunchGalleryItem {
+  timestamp?: string;
   review?: boolean;
   url: string;
   time: string;
@@ -144,10 +154,9 @@ const extractPunchSnapshots = (rec: any): PunchGalleryItem[] => {
     .filter((p) => p && typeof p.snapshot_url === 'string' && p.snapshot_url)
     .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
     .map((p) => {
-      let time = '--:--';
-      try { time = format(new Date(p.time), 'HH:mm'); } catch { /* وقت غير صالح */ }
+      const time = formatPunchClock(p.time);
       const source: PunchSource = isKioskPunchMeta(p.device_id, p.location, p.notes, p.snapshot_url) ? 'kiosk' : 'mobile';
-      return { url: p.snapshot_url, time, source, review: needsFaceReview(p) };
+      return { url: p.snapshot_url, timestamp: p.time, time, source, review: needsFaceReview(p) };
     });
 };
 
@@ -211,7 +220,7 @@ export default function Timesheets() {
       });
     }
   }, [expandedEmp]);
-  const [selectedImage, setSelectedImage] = useState<{ url: string; title: string; source: PunchSource } | null>(null);
+  const [selectedImage, setSelectedImage] = useState<{ url: string; title: string; timestamp?: string; source: PunchSource } | null>(null);
   // معرض اللقطات المطوية: يفتح من مقعد الخروج عند تعدد لقطات اليوم (بدون أي حذف)
   const [punchGallery, setPunchGallery] = useState<{ items: PunchGalleryItem[]; title: string } | null>(null);
 
@@ -637,8 +646,15 @@ export default function Timesheets() {
                    });
                    continue;
                }
-               if (isEmployeeDetached(group.employee, dateStrKey)) {
-                   newRecords.push({ _isPadding: true });
+               const detachedPeriod = detachedStatusAt(group.employee, dateStrKey);
+               if (detachedPeriod) {
+                   newRecords.push({
+                       id: `detached-${group.employee.id}-${dateStrKey}`,
+                       _isDetachedRow: true,
+                       _projectedDateKey: dateStrKey,
+                       status: detachedPeriod.administrative_status,
+                       detachedLabel: getAdministrativeStatusLabel(detachedPeriod.administrative_status) || 'معفى إدارياً',
+                   });
                    continue;
                }
                const shiftInfo = getShiftInfo(empScheduleId, currentDateObj.toISOString(), group.employee?.id);
@@ -752,7 +768,7 @@ export default function Timesheets() {
        group.records = newRecords;
     });
 
-    return result.filter(group => group.records.some(record => !record._isPadding));
+    return result.filter(group => group.records.some(record => !record._isPadding && !record._isDetachedRow));
   }, [records, allEmployees, departmentId, employeeId, getShiftInfo, getDayTypeStr, year, month, dayLeavesByEmp, timeLeavesByEmp, dutiesByEmp, monthCompensatory]);
 
   const exportToPDF = async () => {
@@ -767,7 +783,7 @@ export default function Timesheets() {
     try {
 
       const lastDay = new Date(year, month, 0).getDate();
-      const printDate = new Date().toLocaleDateString('en-GB');
+      const printDate = new Date().toLocaleDateString('en-GB', { calendar: 'gregory', timeZone: 'Asia/Baghdad' });
 
       // باني HTML لصفحة موظف واحد — يُستخدم في مسار الموظف الواحد (html2pdf)
       // ومسار الدفعة الكبيرة (jsPDF مباشرة) لضمان تطابق المخرجات 100%
@@ -836,7 +852,7 @@ export default function Timesheets() {
         for (const rec of group.records) {
           if (rec._isDeceasedRow) {
              const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
-             const dStr = format(dObj, 'EEEE d / M / yyyy', { locale: arSA });
+             const dStr = format(dObj, 'EEEE dd/MM/yyyy', { locale: arSA });
              const deceasedCell = `background-color: #262626; color: #ffffff; border: 1px solid #ffffff;`;
              html += `<tr style="height: ${ROW_H}; background-color: #262626; color: #ffffff;">`;
              html += renderCell(dStr, deceasedCell, false);
@@ -844,6 +860,20 @@ export default function Timesheets() {
                  html += renderCell('—', deceasedCell, false);
              }
              html += renderCell('إنا لله وإنا إليه راجعون', `${deceasedCell} font-family: 'Amiri', 'Cairo', serif;`, false);
+             html += `</tr>`;
+             continue;
+          }
+          if (rec._isDetachedRow) {
+             const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
+             const dStr = format(dObj, 'EEEE dd/MM/yyyy', { locale: arSA });
+             const detCell = `background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;`;
+             html += `<tr style="height: ${ROW_H}; background-color: #f1f5f9; color: #334155;">`;
+             html += renderCell(dStr, detCell, false);
+             for (let c = 0; c < 12; c++) {
+                 html += renderCell('—', detCell, false);
+             }
+             html += renderCell(rec.detachedLabel || 'معفى إدارياً', `${detCell} color: #1e40af;`, false);
+             html += renderCell('معفى من البصمة', detCell, false);
              html += `</tr>`;
              continue;
           }
@@ -859,7 +889,7 @@ export default function Timesheets() {
             ? `${rec._projectedDateKey}T12:00:00`
             : (rec.check_in || rec.check_out || new Date(year, month - 1, 1).toISOString());
           const dateObj = parseISO(dateStrRaw);
-          const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
+          const dateStr = format(dateObj, 'EEEE dd/MM/yyyy', { locale: arSA });
           const scheduleId = group.employee?.work_schedule_id || rec.work_schedule_id;
           const shiftInfo = getShiftInfo(scheduleId, dateStrRaw, group.employee?.id);
           const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
@@ -1270,7 +1300,7 @@ export default function Timesheets() {
     const toastId = toast.loading('جاري تجهيز التقرير كـ PDF... يرجى الانتظار');
 
     try {
-      const printDate = new Date().toLocaleDateString('en-GB');
+      const printDate = new Date().toLocaleDateString('en-GB', { calendar: 'gregory', timeZone: 'Asia/Baghdad' });
 
       let html = `
         <div style="direction: rtl; font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, sans-serif; color: black; background: white; width: 1030px; margin: 0 auto; padding: 0 10px; box-sizing: border-box;">
@@ -1314,7 +1344,7 @@ export default function Timesheets() {
         const rec = group.records[j];
         if (rec._isDeceasedRow) {
           const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
-          const dStr = format(dObj, 'EEEE d / M / yyyy', { locale: arSA });
+          const dStr = format(dObj, 'EEEE dd/MM/yyyy', { locale: arSA });
           const tdDeceased = `padding: 1px 2px; border: 1px solid #ffffff; height: 16px; vertical-align: middle; background-color: #262626; color: #ffffff; ${textStyle}`;
           html += `
             <tr style="background-color: #262626; color: #ffffff;">
@@ -1337,6 +1367,31 @@ export default function Timesheets() {
           `;
           continue;
         }
+        if (rec._isDetachedRow) {
+          const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
+          const dStr = format(dObj, 'EEEE dd/MM/yyyy', { locale: arSA });
+          const tdDetached = `padding: 1px 2px; border: 1px solid #cbd5e1; height: 16px; vertical-align: middle; background-color: #f1f5f9; color: #334155; ${textStyle}`;
+          html += `
+            <tr style="background-color: #f1f5f9; color: #334155;">
+              <td style="${tdDetached}">${dStr}</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached}">—</td>
+              <td style="${tdDetached} color: #1e40af;">${rec.detachedLabel || 'معفى إدارياً'}</td>
+              <td style="${tdDetached}">معفى من البصمة</td>
+            </tr>
+          `;
+          continue;
+        }
         if (rec._isPadding) continue;
 
         const tdStyle = `padding: 1px 2px; border: 1px solid #d1d5db; height: 16px; vertical-align: middle; ${textStyle}`;
@@ -1346,7 +1401,7 @@ export default function Timesheets() {
           ? `${rec._projectedDateKey}T12:00:00`
           : (rec.check_in || rec.check_out || new Date(year, month - 1, j + 1).toISOString());
         const dateObj = parseISO(dateStrRaw);
-        const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
+        const dateStr = format(dateObj, 'EEEE dd/MM/yyyy', { locale: arSA });
         const scheduleId = group.employee?.work_schedule_id || rec.work_schedule_id;
         const shiftInfo = getShiftInfo(scheduleId, dateStrRaw, group.employee?.id);
         const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
@@ -1740,7 +1795,7 @@ export default function Timesheets() {
                         {group.records.map((rec, i) => {
                           if (rec._isDeceasedRow) {
                               const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
-                              const dStr = format(dObj, 'EEEE d / M / yyyy', { locale: arSA });
+                              const dStr = format(dObj, 'EEEE dd/MM/yyyy', { locale: arSA });
                               return (
                                   <tr key={rec.id || `deceased-${i}`} className="bg-[#262626] text-white border-b border-white/80">
                                       <td className="px-2 py-2.5 text-xs font-bold whitespace-nowrap border-l border-white/70">{dStr}</td>
@@ -1748,6 +1803,22 @@ export default function Timesheets() {
                                       <td className="px-3 py-2.5 text-xs sm:text-sm font-bold text-center text-white" style={{ fontFamily: "'Amiri', 'Traditional Arabic', serif" }}>
                                           إنا لله وإنا إليه راجعون
                                       </td>
+                                  </tr>
+                              );
+                          }
+                          if (rec._isDetachedRow) {
+                              const dObj = parseISO(`${rec._projectedDateKey}T12:00:00`);
+                              const dStr = format(dObj, 'EEEE dd/MM/yyyy', { locale: arSA });
+                              return (
+                                  <tr key={rec.id || `detached-${i}`} className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-700/60">
+                                      <td className="px-3 py-2.5 text-xs font-bold whitespace-nowrap text-slate-700 dark:text-slate-200">{dStr}</td>
+                                      <td colSpan={13} className="px-2 py-2.5 text-xs text-center text-slate-400">—</td>
+                                      <td className="px-3 py-2.5">
+                                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap inline-block bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                              {rec.detachedLabel || 'معفى إدارياً'}
+                                          </span>
+                                      </td>
+                                      <td className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400 font-medium">معفى من البصمة</td>
                                   </tr>
                               );
                           }
@@ -1762,7 +1833,7 @@ export default function Timesheets() {
             ? `${rec._projectedDateKey}T12:00:00`
             : (rec.check_in || rec.check_out || new Date(year, month - 1, 1).toISOString());
                           const dateObj = parseISO(dateStrRaw);
-                          const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
+                          const dateStr = format(dateObj, 'EEEE dd/MM/yyyy', { locale: arSA });
                           const scheduleId = group.employee?.work_schedule_id || rec.work_schedule_id;
                           const shiftInfo = getShiftInfo(scheduleId, dateStrRaw, group.employee?.id);
                           const dayType = getDayTypeStr(dateObj, shiftInfo.schedule);
@@ -1913,7 +1984,7 @@ export default function Timesheets() {
                           // ─── لقطات اليوم كاملة (تطابق 1:1 مع البصمات الحقيقية لليوم بلا صور خروج افتراضي) ───
                           const daySnaps: PunchGalleryItem[] = (rec._projection?.snapshots || extractPunchSnapshots(rec)).map((s: any) => ({
                             url: s.url,
-                            time: s.time,
+                            time: s.time, timestamp: s.timestamp,
                             source: s.source || resolvePunchSource(s.url, rec, s.url === rec.check_in_snapshot_url)
                           }));
                           const checkInUrl = rec.check_in_snapshot_url || '';
@@ -1930,7 +2001,7 @@ export default function Timesheets() {
                               setPunchGallery({ items: restSnaps, title: `${group.employee.full_name} — ${dateStr}` });
                             } else if (lastSnapUrl) {
                               setSelectedImage({
-                                url: lastSnapUrl,
+                                url: lastSnapUrl, timestamp: lastSnapItem?.timestamp ?? rec.check_out,
                                 title: 'بصمات أخرى',
                                 source: lastSnapItem?.source || resolvePunchSource(lastSnapUrl, rec, false)
                               });
@@ -2004,7 +2075,7 @@ export default function Timesheets() {
                               <td className="px-2 py-2 min-w-[100px]">
                                 <div className="flex items-center justify-center gap-1">
                                   {rec.check_in_snapshot_url ? (
-                                    <div role="button" tabIndex={0} onClick={() => setSelectedImage({ url: rec.check_in_snapshot_url!, title: 'بصمة حضور', source: resolvePunchSource(rec.check_in_snapshot_url!, rec, true) })} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير بصمة الحضور">
+                                    <div role="button" tabIndex={0} onClick={() => setSelectedImage({ url: rec.check_in_snapshot_url!, timestamp: daySnaps.find(s => s.url === checkInUrl)?.timestamp ?? rec.check_in, title: 'بصمة حضور', source: resolvePunchSource(rec.check_in_snapshot_url!, rec, true) })} className="relative group overflow-hidden rounded-md border-2 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all w-10 h-10 shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm cursor-pointer block" title="تكبير بصمة الحضور">
                                       <SignedImg src={rec.check_in_snapshot_url} alt="بصمة حضور" className="w-full h-full object-cover md:group-hover:scale-110 transition-transform duration-300 pointer-events-none block" loading="lazy" />
                                     </div>
                                   ) : (
@@ -2106,22 +2177,8 @@ export default function Timesheets() {
             </div>
             <div className="p-4 flex flex-col items-center gap-3 bg-slate-50 dark:bg-slate-900">
               <SignedImg src={selectedImage.url} alt={selectedImage.title} className="max-w-full rounded-xl shadow-md border border-slate-200 dark:border-slate-700" />
-              <div className={
-                selectedImage.source === 'kiosk'
-                  ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-100/80 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-200'
-                  : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200'
-              }>
-                {selectedImage.source === 'kiosk' ? (
-                  <>
-                    <Monitor className="w-3.5 h-3.5" />
-                    <span>من الطرفية</span>
-                  </>
-                ) : (
-                  <>
-                    <Smartphone className="w-3.5 h-3.5" />
-                    <span>من الهاتف الشخصي</span>
-                  </>
-                )}
+              <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                وقت البصمة <bdi dir="ltr" className="font-mono tabular-nums">{formatPunchClock(selectedImage.timestamp)}</bdi>
               </div>
             </div>
           </div>
@@ -2148,7 +2205,7 @@ export default function Timesheets() {
                     key={`${snap.url}-${idx}`}
                     role="button"
                     tabIndex={0}
-                    onClick={() => { setSelectedImage({ url: snap.url, title: 'بصمات أخرى', source: snap.source || 'mobile' }); setPunchGallery(null); }}
+                    onClick={() => { setSelectedImage({ url: snap.url, timestamp: snap.timestamp, title: 'بصمات أخرى', source: snap.source || 'mobile' }); setPunchGallery(null); }}
                     className="group cursor-pointer text-center"
                     title={`تكبير لقطة ${snap.time}`}
                   >

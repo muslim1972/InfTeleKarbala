@@ -104,7 +104,7 @@ export async function dispatchAttendanceNotifications(
     // 5. إرسال Push Notifications للمستلمين في الخلفية
     const pushPromises = newCandidates.map(c =>
       sendPushNotification(c.recipientId, c.content, {
-        title: c.title,
+        title: c.title, subjectId: c.metadata.employee_id,
         url: window?.location?.origin ? `${window.location.origin}/admin` : undefined
       }).catch(e => console.warn('Push error:', e))
     );

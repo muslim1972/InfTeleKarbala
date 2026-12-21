@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
 import { getServerNow } from '../services/serverTimeService';
@@ -65,7 +66,7 @@ export default function CompactLiveClock({ className = '' }: CompactLiveClockPro
           className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 leading-none"
           dir="ltr"
         >
-          {dateStr}
+          {formatDate(dateStr)}
         </span>
       </div>
     </div>

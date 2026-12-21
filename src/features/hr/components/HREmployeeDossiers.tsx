@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState } from 'react';
 import { FolderArchive, Search, Upload, FileText, Eye, X } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
@@ -223,7 +225,7 @@ export const HREmployeeDossiers = () => {
                                 {selectedEmployee.jobTitle} • {selectedEmployee.department}
                             </p>
                             <p className="text-[11px] text-muted-foreground mt-0.5">
-                                تاريخ المباشرة: {selectedEmployee.hireDate} • رصيد الإجازات الحالي: <span className="font-bold text-emerald-600">{selectedEmployee.leaveBalance} يوماً</span>
+                                تاريخ المباشرة: {formatDate(selectedEmployee.hireDate)} • رصيد الإجازات الحالي: <span className="font-bold text-emerald-600">{selectedEmployee.leaveBalance} يوماً</span>
                             </p>
                         </div>
                     </div>
@@ -277,7 +279,7 @@ export const HREmployeeDossiers = () => {
                                     <h4 className="font-bold text-xs text-foreground">{doc.title}</h4>
                                     {doc.documentNumber && (
                                         <p className="text-[11px] text-muted-foreground font-mono">
-                                            رقم الوثيقة: {doc.documentNumber} ({doc.documentDate})
+                                            رقم الوثيقة: {doc.documentNumber} ({formatDate(doc.documentDate)})
                                         </p>
                                     )}
                                     {doc.notes && (
@@ -376,10 +378,9 @@ export const HREmployeeDossiers = () => {
                                 </div>
                                 <div>
                                     <label className="block font-bold mb-1">تاريخ الوثيقة</label>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         value={docDate}
-                                        onChange={(e) => setDocDate(e.target.value)}
+                                        onChange={isoDate => setDocDate(isoDate)}
                                         className={cn(
                                             "w-full p-2.5 rounded-xl border focus:outline-none",
                                             isDark ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"

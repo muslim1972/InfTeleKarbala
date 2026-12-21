@@ -4,6 +4,7 @@
  * فتتغير قيم كل الحقول في التطبيق تبعاً للنسخة المختارة دون أي مساس بقاعدة البيانات الحية.
  * الحذف متاح للمطور فقط.
  */
+import { formatDate } from '../../utils/formatDate';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { X, Search, History, Check, Trash2, Loader2, Database, AlertTriangle, FileSpreadsheet, Lock, RotateCcw, Eye, Edit2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -351,7 +352,7 @@ export const SnapshotBrowser = ({ isOpen, onClose }: SnapshotBrowserProps) => {
                                                     {snap.financial_count} سجلاً مالياً
                                                 </span>
                                                 <span>• {snap.profile_count} موظفاً</span>
-                                                <span>• {new Date(snap.created_at).toLocaleDateString('ar-IQ', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                                                <span>• {formatDate(new Date(snap.created_at))}</span>
                                                 {snap.created_by_name && <span>• بواسطة {snap.created_by_name}</span>}
                                             </p>
                                         </div>

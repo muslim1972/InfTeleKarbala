@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { Bell, X, CheckCircle } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -175,7 +176,7 @@ export const EmployeeNotifications = () => {
                                                 {isApproved ? 'طلب موافق عليه' : 'طلب مرفوض'}
                                             </span>
                                             <p className="text-sm text-gray-800 dark:text-gray-200 font-medium leading-relaxed">
-                                                لقد تمت <span className={isApproved ? "text-green-600 dark:text-green-400 font-bold" : "text-orange-600 dark:text-orange-400 font-bold"}>{isApproved ? 'الموافقة على' : 'رفض'}</span> طلب الإجازة الخاص بك من تاريخ <span className="dir-ltr inline-block mx-1 font-mono">{req.start_date}</span> إلى <span className="dir-ltr inline-block mx-1 font-mono">{req.end_date}</span> (المدة: {req.days_count} يوم).
+                                                لقد تمت <span className={isApproved ? "text-green-600 dark:text-green-400 font-bold" : "text-orange-600 dark:text-orange-400 font-bold"}>{isApproved ? 'الموافقة على' : 'رفض'}</span> طلب الإجازة الخاص بك من تاريخ <span className="dir-ltr inline-block mx-1 font-mono">{formatDate(req.start_date)}</span> إلى <span className="dir-ltr inline-block mx-1 font-mono">{formatDate(req.end_date)}</span> (المدة: {req.days_count} يوم).
                                             </p>
                                         </div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400 mb-4 bg-white/50 dark:bg-black/20 p-2 rounded border border-gray-100 dark:border-slate-700">

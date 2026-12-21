@@ -1,4 +1,5 @@
 import { getAdministrativeStatusLabel, isAttendanceOnlyLeave, isFemaleOnlyLeave } from '../../../utils/employeeStatusHelpers';
+import { formatDate } from '../../../utils/formatDate';
 import { DeceasedStatusPanel } from '../../ui/DeceasedStatusPanel';
 import { statusTransition } from '../../../hooks/useEmployeeManager';
 import React from "react";
@@ -367,7 +368,7 @@ export const TabManageEmployees = ({
                                                 });
                                             }}
                                             className="flex-1 gap-2"
-                                            disabled={isFieldReadOnly('gender')}
+                                            disabled={isFieldReadOnly('gender') || (transition.locked && isFemaleOnlyLeave(selectedEmployee.savedStatus))}
                                         >
                                             ذكر
                                         </Button>
@@ -537,7 +538,7 @@ export const TabManageEmployees = ({
                                                     ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm" 
                                                     : "border-amber-400 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20"
                                             )}
-                                            disabled={!isRoleEditable}
+                                            disabled={!isRoleEditable || transition.locked}
                                         >
                                             <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center", selectedEmployee.is_retired ? "border-white" : "border-amber-500")}>
                                                 {selectedEmployee.is_retired && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
@@ -596,7 +597,7 @@ export const TabManageEmployees = ({
                                 </div>
                             )}
 
-                            {/* الحالات الإدارية الخاصة (مانعة الجمع): منسب / مجاز 5 سنوات / إجازة معيل */}
+                            {/* الحالات الإدارية الخاصة مانعة للجمع */}
                             {!selectedEmployee.is_retired && (
                                 <div className="space-y-3 pt-1">
                                     <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
@@ -606,26 +607,28 @@ export const TabManageEmployees = ({
 
                                         <div className="flex items-center gap-2 relative">
                                             <div className="hidden md:block w-6 shrink-0" />
-                                            <div className="grid grid-cols-3 gap-2 flex-1">
+                                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 flex-1">
                                                 {[
                                                     { id: 'secondment', label: 'منسب', activeCls: 'bg-indigo-600 text-white border-indigo-600 shadow-sm', ringCls: 'border-indigo-300 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30', femaleOnly: false },
                                                     { id: 'five_year_leave', label: 'مجاز 5 سنوات', activeCls: 'bg-purple-600 text-white border-purple-600 shadow-sm', ringCls: 'border-purple-300 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30', femaleOnly: false },
                                                     { id: 'caregiver_leave', label: 'إجازة معيل', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30', femaleOnly: false },
+                                                    { id: 'study_leave', label: 'إجازة دراسية', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30', femaleOnly: false },
+                                                    { id: 'special_exemption', label: 'إعفاءات خاصة', activeCls: 'bg-teal-600 text-white border-teal-600 shadow-sm', ringCls: 'border-teal-300 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30', femaleOnly: false },
                                                     { id: 'childbirth_leave', label: 'إجازة وضع', activeCls: 'bg-cyan-600 text-white border-cyan-600 shadow-sm', ringCls: 'border-cyan-300 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/30', femaleOnly: true },
                                                     { id: 'maternity_leave', label: 'إجازة أمومة', activeCls: 'bg-sky-600 text-white border-sky-600 shadow-sm', ringCls: 'border-sky-300 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/30', femaleOnly: true },
                                                     { id: 'deceased', label: 'وفاة الموظف', activeCls: 'bg-[#1C1C1E] text-white border-neutral-700 shadow-sm dark:bg-[#E8E5DC] dark:text-[#9A6700] dark:border-[#C7B07A]', ringCls: 'border-neutral-400 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800', femaleOnly: false }
                                                 ].map((opt) => {
                                                     const isChecked = selectedEmployee.administrative_status === opt.id;
                                                     const isGenderBlocked = opt.femaleOnly && selectedEmployee.gender !== 'female';
-                                                    const isDisabled = !canEditStatus || isGenderBlocked;
+                                                    const isDisabled = !canEditStatus || isGenderBlocked || (transition.locked && opt.id !== 'deceased');
                                                     return (
                                                         <label
                                                             key={opt.id}
                                                             title={isGenderBlocked ? 'متاح للإناث فقط' : undefined}
                                                             className={cn(
                                                                 "flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition-all select-none",
-                                                                isDisabled ? "opacity-45 cursor-not-allowed bg-muted/40 border-border text-muted-foreground" : "cursor-pointer",
-                                                                !isDisabled && (isChecked ? opt.activeCls : `bg-background ${opt.ringCls}`)
+                                                                isDisabled ? "cursor-not-allowed" : "cursor-pointer",
+                                                                isChecked ? opt.activeCls : isDisabled ? "opacity-45 bg-muted/40 border-border text-muted-foreground" : `bg-background ${opt.ringCls}`
                                                             )}
                                                         >
                                                             <input
@@ -635,6 +638,10 @@ export const TabManageEmployees = ({
                                                                 onChange={() => {
                                                                     if (isDisabled) return;
                                                                     if (isChecked) {
+                                                                        if (transition.locked) {
+                                                                            setSelectedEmployee({ ...selectedEmployee, ...selectedEmployee.savedStatusDetails });
+                                                                            return;
+                                                                        }
                                                                         setSelectedEmployee({
                                                                             ...selectedEmployee,
                                                                             administrative_status: null,
@@ -650,7 +657,7 @@ export const TabManageEmployees = ({
                                                                             admin_status_order_number: null,
                                                                             admin_status_order_date: null,
                                                                             admin_status_detachment_date: null,
-                                                                            admin_status_entity: opt.id === 'secondment' ? (selectedEmployee.admin_status_entity || '') : null
+                                                                            admin_status_entity: null
                                                                         });
                                                                     }
                                                                 }}
@@ -697,14 +704,15 @@ export const TabManageEmployees = ({
                                                             : 'بيانات ' + getAdministrativeStatusLabel(selectedEmployee.administrative_status)}
                                                 </span>
                                                 <span className="text-[11px] font-normal text-muted-foreground">
-                                                    {isAttendanceOnlyLeave(selectedEmployee.administrative_status) ? 'يبدأ الإعفاء من البصمة والغياب من تاريخ الانفكاك المطلوب' : '(يُحجب من البصمة والتقارير والإشعارات والطلبات اعتباراً من تاريخ الانفكاك)'}
+                                                    يبدأ الإعفاء من البصمة وتتوقف الإشعارات من تاريخ الانفكاك. ينتهي الإعفاء باعتماد طلب المباشرة.
+                                                    {!isAttendanceOnlyLeave(selectedEmployee.administrative_status) && ' يتاح طلب المباشرة فقط خلال الإعفاء.'}
                                                 </span>
                                             </div>
 
-                                            {selectedEmployee.administrative_status === 'secondment' && (
+                                            {(selectedEmployee.administrative_status === 'secondment' || selectedEmployee.administrative_status === 'special_exemption') && (
                                                 <div className="grid grid-cols-1 md:grid-cols-[132px_1fr] items-center gap-2">
                                                     <div className="flex justify-start pl-2">
-                                                        <label className="text-xs font-bold block text-muted-foreground text-right w-full">جهة التنسيب</label>
+                                                        <label className="text-xs font-bold block text-muted-foreground text-right w-full">{selectedEmployee.administrative_status === 'special_exemption' ? 'سبب الإعفاء من البصمة' : 'جهة التنسيب'}</label>
                                                     </div>
                                                     <div className="flex items-center gap-2 relative">
                                                         <div className="hidden md:block w-6 shrink-0" />
@@ -712,7 +720,7 @@ export const TabManageEmployees = ({
                                                             type="text"
                                                             value={selectedEmployee.admin_status_entity || ""}
                                                             onChange={(e) => setSelectedEmployee({ ...selectedEmployee, admin_status_entity: e.target.value })}
-                                                            placeholder="أدخل اسم الجهة / الدائرة المنسب إليها..."
+                                                            placeholder={selectedEmployee.administrative_status === 'special_exemption' ? 'أدخل سبب الإعفاء من البصمة' : 'أدخل اسم الجهة / الدائرة المنسب إليها...'}
                                                             disabled={!canEditStatus}
                                                             className="flex-1 text-right"
                                                         />
@@ -727,7 +735,7 @@ export const TabManageEmployees = ({
                                                             ? 'رقم كتاب التنسيب'
                                                             : selectedEmployee.administrative_status === 'five_year_leave'
                                                                 ? 'رقم أمر الإجازة'
-                                                                : 'رقم الأمر'}
+                                                                : selectedEmployee.administrative_status === 'special_exemption' ? 'رقم الكتاب' : 'رقم الأمر'}
                                                     </label>
                                                 </div>
                                                 <div className="flex items-center gap-2 relative">
@@ -772,7 +780,7 @@ export const TabManageEmployees = ({
                                                             value={selectedEmployee.admin_status_detachment_date || ""}
                                                             onChange={(val: string) => setSelectedEmployee({ ...selectedEmployee, admin_status_detachment_date: val })}
                                                             placeholder="dd/mm/yyyy"
-                                                            disabled={!canEditStatus}
+                                                            disabled={!canEditStatus || transition.locked}
                                                             className="text-center font-mono"
                                                         />
                                                     </div>
@@ -787,7 +795,7 @@ export const TabManageEmployees = ({
                                 <div className="rounded-xl border border-amber-400/60 bg-amber-500/5 p-3 space-y-2 text-xs">
                                     <p className="font-bold">إنهاء حالة {getAdministrativeStatusLabel(selectedEmployee.savedStatus)}</p>
                                     {transition.next ? (
-                                        <p>ينتهي الإعفاء السابق عند بدء الحالة الجديدة في تاريخ الانفكاك المحدد أعلاه.</p>
+                                        <p>ينتهي الإعفاء السابق عند بدء الحالة الجديدة في التاريخ المحدد أعلاه.</p>
                                     ) : (
                                         <>
                                             <p>تاريخ المباشرة إلزامي. يُحفظ الإعفاء حتى نهاية اليوم السابق للمباشرة.</p>
@@ -809,10 +817,10 @@ export const TabManageEmployees = ({
                                         <div key={index} className="mt-2 border-t pt-2 space-y-1">
                                             <b>{getAdministrativeStatusLabel(item.administrative_status)} {item.admin_status_entity}</b>
                                             <div className="flex flex-wrap gap-x-5 gap-y-1">
-                                                <span>الانفكاك <bdi>{item.admin_status_detachment_date || 'غير مسجل'}</bdi></span>
-                                                <span>المباشرة <bdi>{item.return_date}</bdi></span>
+                                                <span>الانفكاك <bdi>{formatDate(item.admin_status_detachment_date) || 'غير مسجل'}</bdi></span>
+                                                <span>المباشرة <bdi>{formatDate(item.return_date)}</bdi></span>
                                                 {item.admin_status_order_number && <span>الأمر <bdi>{item.admin_status_order_number}</bdi></span>}
-                                                {item.admin_status_order_date && <span>تاريخه <bdi>{item.admin_status_order_date}</bdi></span>}
+                                                {item.admin_status_order_date && <span>تاريخه <bdi>{formatDate(item.admin_status_order_date)}</bdi></span>}
                                             </div>
                                         </div>
                                     ))}
@@ -1522,13 +1530,19 @@ function EditableField({
                     )}
                 </div>
 
-                <Input
-                    type={type}
-                    value={value || ""}
-                    onChange={(e) => onChange(e.target.value)}
-                    className={cn("flex-1 text-sm", className)}
-                    disabled={isReadOnly}
-                />
+                {['appointment_date', 'leave_date', 'reinstatement_date'].includes(dbField) ? (
+                    <div className="min-w-0 flex-1">
+                        <DateInput key={recordId} value={value || ""} onChange={onChange} disabled={isReadOnly} />
+                    </div>
+                ) : (
+                    <Input
+                        type={type}
+                        value={value || ""}
+                        onChange={(e) => onChange(e.target.value)}
+                        className={cn("flex-1 text-sm", className)}
+                        disabled={isReadOnly}
+                    />
+                )}
             </div>
         </div>
     );

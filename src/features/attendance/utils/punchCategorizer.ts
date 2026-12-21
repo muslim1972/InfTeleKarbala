@@ -4,6 +4,7 @@ import { countRealPunches } from './shiftRules';
 import { resolveEffectiveDutyWindows, type ResolvedDutyWindows } from './shiftScheduleUtils';
 
 export interface RawPunch {
+  kiosk_match?: { version: string; distance: number; gap: number | null; frames: number };
   time: string;
   location?: string;
   device_id?: string;

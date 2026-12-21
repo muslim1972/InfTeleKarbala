@@ -248,7 +248,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           if (isEmployeeDetached(emp, dKey)) continue;
           const prevDateObj = new Date(year, month - 1, d - 1, 12, 0, 0);
           const prevKey = format(prevDateObj, 'yyyy-MM-dd');
-          const dateStr = format(dateObj, 'EEEE d / M / yyyy', { locale: arSA });
+          const dateStr = format(dateObj, 'EEEE dd/MM/yyyy', { locale: arSA });
           const shiftInfo = getShiftInfo(dKey + 'T12:00:00');
           const prevShiftInfo = getShiftInfo(prevKey + 'T12:00:00');
           const dayType = shiftInfo.hasExemption ? 'تفرغ' : getDayTypeStr(dateObj, shiftInfo.schedule);

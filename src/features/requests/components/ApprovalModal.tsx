@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import { useState } from 'react';
 import { User, Check, X, Calendar, FileText, AlertCircle, CheckCircle, Trash2, Loader2, AlertTriangle } from 'lucide-react';
@@ -137,7 +138,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 // 1. Request escalated to next supervisor, notify the next supervisor!
                 if (rpcResult.next_supervisor) {
                     const typeName = getLeaveTypeName(request.leave_type, request.time_off_subtype, request.is_mandatory);
-                    sendPushNotification(rpcResult.next_supervisor, `لديك طلب ${typeName} جديد يتطلب موافقتك (${request.start_date})`, { title: `طلب ${typeName} معلق`, url: `${window.location.origin}/requests` });
+                    sendPushNotification(rpcResult.next_supervisor, `لديك طلب ${typeName} جديد يتطلب موافقتك (${request.start_date})`, { subjectId: request.user_id, title: `طلب ${typeName} معلق`, url: `${window.location.origin}/requests` });
                 }
             } else {
                 // 2. Request fully processed (approved or rejected), notify the employee
@@ -152,7 +153,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 }
                 
                 // إرسال إشعار الدفع الفوري (للمتصفح أو الهاتف)
-                sendPushNotification(request.user_id, message, { title: `تحديث طلب ${typeName}`, url: `${window.location.origin}/requests` });
+                sendPushNotification(request.user_id, message, { subjectId: request.user_id, title: `تحديث طلب ${typeName}`, url: `${window.location.origin}/requests` });
                 // ملاحظة: إشعار الموظف داخل التطبيق يتم عبر جدول leave_requests (الردود على طلباتك) تلقائياً لمنع التكرار
             }
 
@@ -174,7 +175,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
 
                         // Send Push to all admins
                         for (const admin of admins) {
-                            await sendPushNotification(admin.id, hrMessage, { title: hrTitle, url: `${window.location.origin}/requests` });
+                            await sendPushNotification(admin.id, hrMessage, { subjectId: request.user_id, title: hrTitle, url: `${window.location.origin}/requests` });
                         }
                     }
                 } catch (hrError) {
@@ -237,7 +238,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 )}
                 {request.modification_type === 'cut' && (
                     <div className="absolute top-0 left-0 right-0 bg-green-500 text-white text-center py-2 font-bold text-sm shadow-sm z-10">
-                        تم قطع الإجازة (تاريخ المباشرة: {request.cut_date})
+                        تم قطع الإجازة (تاريخ المباشرة: {formatDate(request.cut_date)})
                     </div>
                 )}
 
@@ -278,7 +279,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                                 <Calendar size={12} />
                                 {request.leave_type === 'duty' ? 'تاريخ تنفيذ الواجب' : 'تاريخ البداية'}
                             </p>
-                            <p className="font-bold text-gray-900 dark:text-white dir-ltr">{request.start_date}</p>
+                            <p className="font-bold text-gray-900 dark:text-white dir-ltr">{formatDate(request.start_date)}</p>
                         </div>
                         <div className="bg-purple-50 dark:bg-purple-900/10 p-3 rounded-xl border border-purple-100 dark:border-purple-900/30">
                             <p className="text-xs text-purple-600 dark:text-purple-400 mb-1 flex items-center gap-1">
@@ -330,7 +331,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                                     </div>
                                     <div>
                                         <p className="text-xs text-amber-600 dark:text-amber-500 mb-1">تاريخ المباشرة</p>
-                                        <p className="font-bold text-amber-900 dark:text-amber-200">{request.cut_date}</p>
+                                        <p className="font-bold text-amber-900 dark:text-amber-200">{formatDate(request.cut_date)}</p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-amber-600 dark:text-amber-500 mb-1">الأيام الفعلية</p>

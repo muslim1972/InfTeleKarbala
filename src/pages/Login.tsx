@@ -267,6 +267,12 @@ export const Login = ({ onBack }: { onBack?: () => void } = {}) => {
             ? 'bg-white/80 border-gray-200 shadow-xl shadow-gray-200/50' 
             : 'bg-white/5 border-white/10 shadow-2xl ring-1 ring-white/5'
         }`}>
+          {(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
+            !(navigator as Navigator & { standalone?: boolean }).standalone && !window.matchMedia('(display-mode: standalone)').matches && (
+            <p className="rounded-xl bg-sky-50 p-3 text-sm leading-6 text-sky-950">
+              على آيفون، افتح الموقع في Safari ثم اختر «مشاركة» و«إضافة إلى الشاشة الرئيسية». افتح التطبيق من الأيقونة لتثبيت البصمة.
+            </p>
+          )}
           {changed && <div role="status" className="rounded-2xl p-4 bg-emerald-50 text-emerald-950 text-sm leading-6"><strong>تم تغيير كلمة المرور بنجاح</strong><p>تم إنهاء جلستك السابقة حفاظاً على أمان حسابك.</p><p>يرجى تسجيل الدخول مجدداً باستخدام كلمة المرور الجديدة التي أنشأتها الآن.</p></div>}
           {!mfaChallenge && (
             <>

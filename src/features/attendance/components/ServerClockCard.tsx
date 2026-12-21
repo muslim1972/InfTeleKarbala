@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { useEffect, useState } from 'react';
 import { Clock, ShieldCheck, ShieldAlert, Wifi, WifiOff } from 'lucide-react';
 import { getServerNow } from '../services/serverTimeService';
@@ -85,7 +86,7 @@ export default function ServerClockCard() {
                             className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-1"
                             dir="ltr"
                         >
-                            {dateStr}
+                            {formatDate(dateStr)}
                         </span>
                     </div>
                 </div>

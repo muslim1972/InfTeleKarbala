@@ -1,3 +1,4 @@
+import { DateInput } from '../../../components/ui/DateInput';
 import React, { useState, useEffect } from 'react';
 import { X, Search, Loader2, Trash2, Shield, User, GraduationCap } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -209,12 +210,10 @@ export const PromotionPermissionsModal: React.FC<PromotionPermissionsModalProps>
                             </div>
                             <div className="space-y-2">
                                 <label className="text-sm font-bold block">تاريخ بداية الدورة <span className="text-red-500">*</span></label>
-                                <Input
-                                    type="date"
+                                <DateInput
                                     value={selectedSubjectName}
-                                    onChange={e => setSelectedSubjectName(e.target.value)}
+                                    onChange={isoDate => setSelectedSubjectName(isoDate)}
                                     className="text-right"
-                                    dir="ltr"
                                 />
                             </div>
                         </div>

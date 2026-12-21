@@ -153,7 +153,7 @@ export async function approveLeaveConflict(
     });
     if (notifErr) throw notifErr;
 
-    sendPushNotification(employeeId, content, { title }).catch(console.warn);
+    sendPushNotification(employeeId, content, { title, subjectId: employeeId }).catch(console.warn);
 
     return {
       success: true,

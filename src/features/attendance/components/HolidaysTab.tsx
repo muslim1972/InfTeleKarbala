@@ -1,9 +1,9 @@
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState, useEffect, type FormEvent } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { Plus, Trash2, Calendar, Settings, Edit2, Save, Activity } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { format } from 'date-fns';
-import { arSA } from 'date-fns/locale';
+import { formatDate } from '../../../utils/formatDate';
 
 export default function HolidaysTab() {
   const [holidays, setHolidays] = useState<any[]>([]);
@@ -311,11 +311,11 @@ export default function HolidaysTab() {
                   <div className="text-sm text-slate-600 dark:text-slate-400 space-y-1">
                     <p>
                       <span className="font-medium text-slate-500">من:</span>{' '}
-                      {format(new Date(holiday.start_date), 'dd MMMM yyyy', { locale: arSA })}
+                      {formatDate(holiday.start_date)}
                     </p>
                     <p>
                       <span className="font-medium text-slate-500">إلى:</span>{' '}
-                      {format(new Date(holiday.end_date), 'dd MMMM yyyy', { locale: arSA })}
+                      {formatDate(holiday.end_date)}
                     </p>
                   </div>
                 </div>
@@ -362,20 +362,18 @@ export default function HolidaysTab() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">تاريخ البداية</label>
-                  <input 
-                    type="date" 
+                  <DateInput
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={isoDate => setStartDate(isoDate)}
                     className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">تاريخ النهاية</label>
-                  <input 
-                    type="date" 
+                  <DateInput
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={isoDate => setEndDate(isoDate)}
                     className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />

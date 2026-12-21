@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import React from 'react';
 import { CalendarCheck, Stethoscope, Clock, UserX, CalendarDays, ShieldCheck } from 'lucide-react';
 
@@ -68,7 +69,7 @@ export const LeaveBalanceCard: React.FC<LeaveBalanceCardProps> = ({
           {expiryDate && (
             <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700/80 border border-slate-200/70 dark:border-slate-600 text-[11px] text-slate-500 dark:text-slate-400">
               <CalendarDays size={13} className="text-slate-400" />
-              <span>مُحتسب لغاية: <strong className="font-bold text-slate-700 dark:text-slate-200">{expiryDate}</strong></span>
+              <span>مُحتسب لغاية: <strong className="font-bold text-slate-700 dark:text-slate-200">{formatDate(expiryDate)}</strong></span>
             </div>
           )}
         </div>
@@ -88,7 +89,7 @@ export const LeaveBalanceCard: React.FC<LeaveBalanceCardProps> = ({
         {expiryDate && (
           <div className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-200/70 dark:border-slate-700/60">
             <CalendarDays size={12} className="text-slate-500 dark:text-slate-400" />
-            <span>مُحتسب لغاية: <strong className="font-bold text-slate-900 dark:text-white">{expiryDate}</strong></span>
+            <span>مُحتسب لغاية: <strong className="font-bold text-slate-900 dark:text-white">{formatDate(expiryDate)}</strong></span>
           </div>
         )}
       </div>

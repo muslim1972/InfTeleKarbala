@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { invalidSubmission, blockedSubmission } from '../submissionAudit';
 /**
  * CompensatoryRequestCard.tsx
@@ -111,11 +113,10 @@ export const CompensatoryRequestCard: React.FC<CompensatoryRequestCardProps> = (
                   <Calendar className="w-3.5 h-3.5 text-emerald-600" />
                   <span>تاريخ اليوم المطلوب للتعويضية</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   required
                   value={compDate}
-                  onChange={(e) => setCompDate(e.target.value)}
+                  onChange={isoDate => setCompDate(isoDate)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
                 />
               </div>
@@ -128,11 +129,10 @@ export const CompensatoryRequestCard: React.FC<CompensatoryRequestCardProps> = (
                   </span>
                   <span className="text-[10px] font-bold text-slate-400">≤ 30 يوماً</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   required
                   value={workDate}
-                  onChange={(e) => setWorkDate(e.target.value)}
+                  onChange={isoDate => setWorkDate(isoDate)}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold focus:outline-none focus:ring-2 ${
                     ruleCheck.valid
                       ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white focus:ring-teal-500/40 focus:border-teal-500'
@@ -189,9 +189,9 @@ export const CompensatoryRequestCard: React.FC<CompensatoryRequestCardProps> = (
                       className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700 text-xs"
                     >
                       <div>
-                        <span className="font-bold text-slate-800 dark:text-white">تعويضية يوم {item.compensatory_date}</span>
+                        <span className="font-bold text-slate-800 dark:text-white">تعويضية يوم {formatDate(item.compensatory_date)}</span>
                         <span className="text-slate-500 dark:text-slate-400 mx-1.5">عن يوم</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-200">{item.compensated_work_date}</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-200">{formatDate(item.compensated_work_date)}</span>
                         <span className="text-slate-400 mx-1.5">•</span>
                         <span className="text-slate-600 dark:text-slate-300">{item.reason}</span>
                       </div>

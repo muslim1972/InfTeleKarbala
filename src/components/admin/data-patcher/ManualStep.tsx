@@ -2,6 +2,7 @@ import { Save } from 'lucide-react';
 import type { UseDataPatcherReturn } from '../../../hooks/useDataPatcher';
 import { dbFields } from '../../../utils/dataPatcherUtils';
 import { EmployeeSearch } from '../../shared/EmployeeSearch';
+import { DateInput } from '../../ui/DateInput';
 
 export function ManualStep({ patcher }: { patcher: UseDataPatcherReturn }) {
     const {
@@ -47,12 +48,17 @@ export function ManualStep({ patcher }: { patcher: UseDataPatcherReturn }) {
                             {dbFields.map((field) => (
                                 <div key={field.value} className="space-y-1">
                                     <label className="text-xs font-bold text-zinc-500 block truncate" title={field.label}>{field.label}</label>
-                                    <input
-                                        type={field.value.includes('date') ? 'date' : 'text'}
+                                    {field.value.includes('date') ? (
+                                        <DateInput
+                                            value={manualFormData[field.value] || ''}
+                                            onChange={isoDate => setManualFormData({ ...manualFormData, [field.value]: isoDate })}
+                                        />
+                                    ) : <input
+                                        type="text"
                                         className="w-full p-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-shadow text-sm font-medium text-zinc-900 dark:text-zinc-100 shadow-sm"
                                         value={manualFormData[field.value] || ''}
                                         onChange={(e) => setManualFormData({ ...manualFormData, [field.value]: e.target.value })}
-                                    />
+                                    />}
                                 </div>
                             ))}
                         </div>

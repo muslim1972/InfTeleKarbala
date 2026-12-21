@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDateTime } from '../../../utils/formatDate';
 import { EmployeeSearch } from '../../shared/EmployeeSearch';
 import { IssueRecoveryCode } from '../../auth/IssueRecoveryCode';
 import { supabase } from '../../../lib/supabase';
@@ -6,9 +7,6 @@ import { supabase } from '../../../lib/supabase';
 type Person = { id: string; full_name: string; job_number?: string };
 type Terminal = { id: string; name: string };
 type Code = { current: boolean; issued: string | null; issuer: string | null; code: string };
-const baghdad = new Intl.DateTimeFormat('ar-IQ-u-nu-lat', {
-  timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short',
-});
 
 export function MonitorEmployee({ gov }: { gov: string }) {
   const [person, select] = useState<Person>();
@@ -88,7 +86,7 @@ export function MonitorTerminals({ gov }: { gov: string }) {
         {rows.map(row => <div key={row.issued ?? 'current'} className="h-14 flex items-center justify-between gap-2 px-2">
           <div className="shrink-0"><span className={row.current ? 'text-emerald-600' : ''}>{row.current ? 'الحالي' : 'سابق'}</span>
             <code className="block font-bold" dir="ltr">******{row.code.slice(-4)}</code></div>
-          <div className="min-w-0 text-left"><div>{row.issued ? baghdad.format(new Date(row.issued)) : 'وقت الإصدار غير مسجّل'}</div>
+          <div className="min-w-0 text-left"><div>{row.issued ? formatDateTime(row.issued) : 'وقت الإصدار غير مسجّل'}</div>
             <div className="truncate" title={row.issuer ?? ''}>{row.issuer ?? 'المنشئ غير مسجّل'}</div></div>
         </div>)}
       </div> : <p>جارٍ جلب السجل…</p>

@@ -1,3 +1,4 @@
+import { formatDate } from '../../../utils/formatDate';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 ﻿import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, Scissors, XCircle } from 'lucide-react';
@@ -102,7 +103,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
                             : `طلب الموظف إلغاء الـ ${typeName} المعتمدة (بانتظار موافقة المسؤول).`;
                         
                         for (const admin of admins) {
-                            await sendPushNotification(admin.id, hrMessage, { title: `إلغاء ${typeName}`, url: `${window.location.origin}/requests` });
+                            await sendPushNotification(admin.id, hrMessage, { subjectId: request.user_id, title: `إلغاء ${typeName}`, url: `${window.location.origin}/requests` });
                         }
                     }
                 } catch (hrError) {
@@ -233,7 +234,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
                     <div className="space-y-6">
                         <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800/50">
                             <h4 className="text-sm font-bold text-blue-800 dark:text-blue-300 mb-2">تفاصيل الإجازة الأصلية</h4>
-                            <p className="text-xs text-blue-700/80 dark:text-blue-400">من <span className="font-mono">{request.start_date}</span> إلى <span className="font-mono">{request.end_date}</span> (المدة: {request.days_count} يوم)</p>
+                            <p className="text-xs text-blue-700/80 dark:text-blue-400">من <span className="font-mono">{formatDate(request.start_date)}</span> إلى <span className="font-mono">{formatDate(request.end_date)}</span> (المدة: {request.days_count} يوم)</p>
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">تاريخ المباشرة (قطع الإجازة)</label>

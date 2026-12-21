@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLiveAttendance } from '../hooks/useLiveAttendance';
 import { useGovernorate } from '../../../context/GovernorateContext';
@@ -314,7 +316,7 @@ export default function LiveAttendanceBoard() {
         <h1 className="text-base font-bold text-black">وزارة الاتصالات - الشركة العامة للاتصالات والمعلوماتية</h1>
         <h2 className="text-sm font-bold text-slate-900 mt-0.5">مديرية اتصالات ومعلوماتية {governorateLabel}</h2>
         <h3 className="text-xs font-bold text-slate-700 mt-1">
-          تقرير موقف حضور وانصراف الموظفين {isLive ? 'اللحظي' : 'المعتمد'} لتاريخ: {selectedDate} ({dutyInfo?.dayTypeLabel || ''})
+          تقرير موقف حضور وانصراف الموظفين {isLive ? 'اللحظي' : 'المعتمد'} لتاريخ: {formatDate(selectedDate)} ({dutyInfo?.dayTypeLabel || ''})
         </h3>
         <div className="w-full border-b-2 border-slate-900 mt-2 mb-2"></div>
       </div>
@@ -349,12 +351,11 @@ export default function LiveAttendanceBoard() {
 
           <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs shrink-0">
             <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-            <input
-              type="date"
+            <DateInput
               max={todayStr}
               value={selectedDate}
-              onChange={(e) => {
-                if (e.target.value) setSelectedDate(e.target.value);
+              onChange={isoDate => {
+                if (isoDate) setSelectedDate(isoDate);
               }}
               className="bg-transparent border-none outline-none font-bold text-slate-700 dark:text-slate-200 text-xs cursor-pointer"
             />

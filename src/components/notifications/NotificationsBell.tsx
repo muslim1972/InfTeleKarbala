@@ -1,5 +1,6 @@
 // NotificationsBell – مكون الجرس لعرض دعوات الاجتماعات الواردة
 // مستوحى من نظام إشعارات InfTeleKarbala (EmployeeNotifications)
+import { formatDateTime } from '../../utils/formatDate';
 import { useState, useEffect, useCallback } from 'react';
 import { Bell, X, CheckCircle, Video } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -224,7 +225,7 @@ export default function NotificationsBell({ userId }: NotificationsBellProps) {
                     </div>
 
                     <div className="text-xs text-slate-500 mb-4 bg-slate-900/50 p-2 rounded border border-slate-700/50">
-                      تاريخ الدعوة: {new Date(notif.created_at).toLocaleString('ar-IQ')}
+                      تاريخ الدعوة: {formatDateTime(new Date(notif.created_at), true)}
                     </div>
 
                     <div className="flex items-center gap-2">

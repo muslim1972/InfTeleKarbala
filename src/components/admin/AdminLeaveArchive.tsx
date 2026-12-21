@@ -1,3 +1,4 @@
+import { formatDate } from '../../utils/formatDate';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Search, Loader2, ChevronDown, ChevronUp, Printer, User } from 'lucide-react';
@@ -256,8 +257,8 @@ export function AdminLeaveArchive({ employeeId, employeeName, onPrint, isExpande
                                             {archiveRecords.length > 0 ? (
                                                 archiveRecords.map((record) => (
                                                     <tr key={record.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
-                                                        <td className="px-4 py-4 text-gray-600 dark:text-gray-300 dir-ltr text-right">{record.start_date}</td>
-                                                        <td className="px-4 py-4 text-gray-600 dark:text-gray-300 dir-ltr text-right">{record.end_date}</td>
+                                                        <td className="px-4 py-4 text-gray-600 dark:text-gray-300 dir-ltr text-right">{formatDate(record.start_date)}</td>
+                                                        <td className="px-4 py-4 text-gray-600 dark:text-gray-300 dir-ltr text-right">{formatDate(record.end_date)}</td>
                                                         <td className="px-4 py-4">
                                                             <LeaveTypeBadge type={record.leave_type} cancellationStatus={record.cancellation_status} timeOffSubtype={record.time_off_subtype} isMandatory={record.is_mandatory} />
                                                         </td>

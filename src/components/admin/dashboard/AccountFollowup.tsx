@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ShieldQuestion, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../lib/supabase';
+import { formatDateTime } from '../../../utils/formatDate';
 
 type Row = {
   id:string; name:string; dept:string|null; state:string; login:string|null;
   attempts:number|null; changed:string|null; mfa:boolean;
   history:{kind:string; at:string; by:string}[]|null;
 };
-const format = new Intl.DateTimeFormat('ar-IQ',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Baghdad'});
-const date = (v:string|null) => v ? format.format(new Date(v)) : 'غير موثّق';
+const date = (v:string|null) => v ? formatDateTime(v) : 'غير موثّق';
 export function AccountFollowup({gov,employee,theme}:{gov:string;employee?:string;theme:string}) {
   const {user}=useAuth();
   const dialog=useRef<HTMLDialogElement>(null);

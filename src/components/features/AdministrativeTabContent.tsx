@@ -5,6 +5,7 @@ import { GlassCard } from "../ui/GlassCard";
 import { cn } from "../../lib/utils";
 import { getRoleLabel } from "../../utils/formatRoles";
 import { cleanText } from "../../utils/profileUtils";
+import { formatDate } from "../../utils/formatDate";
 
 const containerVariants = {
     hidden: { opacity: 0 },
@@ -71,8 +72,8 @@ const basicInfoFields: BasicInfoField[] = [
     { key: 'unit_text', label: 'الوحدة', isProfile: true },
     { key: 'department_name', label: 'مكان العمل' },
     { key: 'direct_manager', label: 'المسؤول المباشر' },
-    { key: 'leave_date', label: 'تاريخ الترك', isProfile: true },
-    { key: 'reinstatement_date', label: 'تاريخ الإعادة', isProfile: true },
+    { key: 'leave_date', label: 'تاريخ الترك', isProfile: true, isDate: true },
+    { key: 'reinstatement_date', label: 'تاريخ الإعادة', isProfile: true, isDate: true },
     { key: 'reinstatement_type', label: 'نوع الإعادة', isProfile: true },
 ];
 
@@ -111,9 +112,8 @@ export const AdministrativeTabContent = ({
                             } else if (field.key === 'gender_display') {
                                 const g = (user as any)?.gender;
                                 val = g === 'male' || g === 'ذكر' ? 'ذكر' : g === 'female' || g === 'أنثى' ? 'أنثى' : g;
-                            } else if (field.key === 'birth_date') {
-                                const bd = (user as any)?.birth_date;
-                                val = bd ? String(bd).split('T')[0] : '';
+                            } else if (field.isDate) {
+                                val = formatDate((user as any)?.[field.key]);
                             } else if (field.key === 'section_text') {
                                 val = departmentInfo.sectionName || cleanText((user as any)?.section_text);
                             } else if (field.key === 'dept_text') {
@@ -264,7 +264,7 @@ export const AdministrativeTabContent = ({
                                             <div className="grid grid-cols-2 gap-4 bg-black/20 p-4 rounded-xl border border-white/5">
                                                 <div>
                                                     <p className="text-white/40 text-xs mb-1">تاريخ الانفكاك</p>
-                                                    <p className="text-white font-mono font-bold">{selectedLeave.start_date}</p>
+                                                    <p className="text-white font-mono font-bold">{formatDate(selectedLeave.start_date)}</p>
                                                 </div>
                                                 <div>
                                                     <p className="text-white/40 text-xs mb-1">المدة</p>
@@ -273,7 +273,7 @@ export const AdministrativeTabContent = ({
                                                 {selectedLeave.end_date && (
                                                     <div className="col-span-2 border-t border-white/5 pt-2 mt-2">
                                                         <p className="text-white/40 text-xs mb-1">تاريخ المباشرة</p>
-                                                        <p className="text-white font-mono">{selectedLeave.end_date}</p>
+                                                        <p className="text-white font-mono">{formatDate(selectedLeave.end_date)}</p>
                                                     </div>
                                                 )}
                                             </div>
@@ -304,7 +304,7 @@ export const AdministrativeTabContent = ({
                                                 <p className={cn("font-bold text-sm", selectedLeave?.id === leave.id ? "text-brand-green" : "text-foreground")}>
                                                     {leave.leave_type}
                                                 </p>
-                                                <p className="text-muted-foreground text-xs mt-0.5">{leave.start_date}</p>
+                                                <p className="text-muted-foreground text-xs mt-0.5">{formatDate(leave.start_date)}</p>
                                             </div>
                                             <div className="bg-background px-2 py-1 rounded text-xs text-foreground/70 font-mono border border-border">
                                                 {leave.duration} يوم

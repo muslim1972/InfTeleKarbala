@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../../components/ui/DateInput';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Clock, Calendar, FileText, Building2, Save, Edit3,
@@ -291,7 +293,7 @@ export default function WorkHoursModificationTab() {
           <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-bold">
-              يوجد تعديل مقترح بانتظار موافقة السيد مدير المديرية (الفترة الجديدة: من {selectedRecord.pending_revision.start_date} إلى {selectedRecord.pending_revision.end_date} — كتاب {selectedRecord.pending_revision.book_number}).
+              يوجد تعديل مقترح بانتظار موافقة السيد مدير المديرية (الفترة الجديدة: من {formatDate(selectedRecord.pending_revision.start_date)} إلى {formatDate(selectedRecord.pending_revision.end_date)} — كتاب {selectedRecord.pending_revision.book_number}).
             </p>
             <p className="text-[11px] opacity-80">يستمر العمل بالأمر المعتمد الحالي لحين موافقة المدير العام.</p>
           </div>
@@ -317,11 +319,10 @@ export default function WorkHoursModificationTab() {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 تاريخ من
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={startDate}
                 disabled={isInputsReadOnly}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={isoDate => setStartDate(isoDate)}
                 required
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-70"
               />
@@ -331,12 +332,11 @@ export default function WorkHoursModificationTab() {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 تاريخ إلى (غاية التأثير)
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={endDate}
                 disabled={isInputsReadOnly}
                 min={startDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={isoDate => setEndDate(isoDate)}
                 required
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-70"
               />
@@ -497,11 +497,10 @@ export default function WorkHoursModificationTab() {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
                 بتاريخ
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={bookDate}
                 disabled={isInputsReadOnly}
-                onChange={(e) => setBookDate(e.target.value)}
+                onChange={isoDate => setBookDate(isoDate)}
                 required
                 className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-70"
               />
@@ -624,7 +623,7 @@ export default function WorkHoursModificationTab() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-black text-slate-800 dark:text-white">
-                        من {item.start_date} إلى {item.end_date}
+                        من {formatDate(item.start_date)} إلى {formatDate(item.end_date)}
                       </span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -650,7 +649,7 @@ export default function WorkHoursModificationTab() {
                       )}
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
-                      الكتاب المرقم ({item.book_number}) بتاريخ ({item.book_date}) — الصادر من: {item.issuing_entity}
+                      الكتاب المرقم ({item.book_number}) بتاريخ ({formatDate(item.book_date)}) — الصادر من: {item.issuing_entity}
                     </p>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400" dir="ltr" style={{ textAlign: 'right' }}>
                       صباحي: {normalizeHHMM(item.morning_start)}-{normalizeHHMM(item.morning_end)} | مسائي: {normalizeHHMM(item.evening_start)}-{normalizeHHMM(item.evening_end)} | خفر: {normalizeHHMM(item.night_start)}-{normalizeHHMM(item.night_end)}

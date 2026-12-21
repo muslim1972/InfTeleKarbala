@@ -1,4 +1,5 @@
 
+import { formatDate } from '../../utils/formatDate';
 import type { LeaveRecord } from './AdminLeaveRequests';
 
 interface LeavePrintTemplateProps {
@@ -104,7 +105,7 @@ export function LeavePrintTemplate({ printingRecord, directorateManager }: Leave
                         <div style={{ display: 'flex', alignItems: 'flex-start', marginTop: '12px' }}>
                             <span style={{ marginLeft: '8px', width: '130px' }}>من تأريخ :</span>
                             <span style={{ marginRight: '8px', textAlign: 'center' }}>
-                                ( {printingRecord.start_date} )
+                                ( {formatDate(printingRecord.start_date)} )
                             </span>
                         </div>
                         

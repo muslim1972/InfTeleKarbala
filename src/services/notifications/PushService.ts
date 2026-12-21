@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 
 export interface PushNotificationOptions {
+  subjectId?: string;
   title?: string;
   url?: string;
   data?: Record<string, any>;
@@ -47,6 +48,7 @@ export const sendPushNotification = async (
       },
       body: {
         recipientId,
+        subjectId: options?.subjectId,
         title: options?.title,
         message,
         url: absoluteUrl,
@@ -64,6 +66,7 @@ export const sendPushNotification = async (
       return false;
     }
 
+    if (data?.delivered === false) return false;
     const hasErrors = Boolean(
       data?.error ||
       (Array.isArray(data?.errors) && data.errors.length > 0) ||

@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/formatDate';
 import { useEffect, useRef, useState } from 'react';
 import { LinkError, measureServerLink, type LinkResult } from './measureServerLink';
 
@@ -78,7 +79,7 @@ export function MonitorSpeed({ gov, lastRequest }: {
       const data = await measureServerLink(gov, controller.signal, setPhase);
       if (controller.signal.aborted) return;
       setResult(data);
-      setStamp(new Date().toLocaleString('ar-IQ-u-nu-lat', { timeZone: 'Asia/Baghdad' }));
+      setStamp(formatDateTime(new Date(), true));
     } catch (err) {
       if (active.current !== controller) return;
       setError(controller.signal.aborted ? 'أُلغي الفحص.' :

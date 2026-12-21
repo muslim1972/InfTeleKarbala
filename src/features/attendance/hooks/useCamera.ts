@@ -82,19 +82,19 @@ export const useCamera = () => {
       }, 100);
     });
 
-  const captureFrame = useCallback(async (canvasEl: HTMLCanvasElement): Promise<string> => {
-    const video = videoRef.current;
+  const captureFrame = useCallback(async (canvasEl: HTMLCanvasElement, matchedFrame?: HTMLCanvasElement): Promise<string> => {
+    const video = matchedFrame ?? videoRef.current;
     if (!video) throw new Error('Video not active');
 
     // لا نرسم قبل وصول أول إطار حقيقي من الكاميرا
-    await waitForVideoReady(video);
+    if (video instanceof HTMLVideoElement) await waitForVideoReady(video);
 
     const ctx = canvasEl.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Could not get canvas context');
 
     const MAX_DIM = 300;
-    let targetWidth = video.videoWidth;
-    let targetHeight = video.videoHeight;
+    let targetWidth = video instanceof HTMLVideoElement ? video.videoWidth : video.width;
+    let targetHeight = video instanceof HTMLVideoElement ? video.videoHeight : video.height;
 
     if (targetWidth > MAX_DIM || targetHeight > MAX_DIM) {
       if (targetWidth > targetHeight) {

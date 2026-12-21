@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/formatDate';
+import { DateInput } from '../../ui/DateInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowRight,
@@ -135,7 +137,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
   const formatDateAr = (isoStr: string) => {
     try {
       const d = new Date(isoStr);
-      const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+      const dateStr = formatDate(d);
       const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
       return `${dateStr} (${timeStr})`;
     } catch {
@@ -191,7 +193,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
       if (isAct) {
         const v = item as VisitorRecord;
         const d = new Date(v.last_login_at);
-        const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+        const dateStr = formatDate(d);
         const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
         const channelBadge = v.is_pwa 
           ? `<span style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 10.5px; display: inline-block; white-space: nowrap;">📱 تطبيق PWA</span>`
@@ -220,7 +222,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
         let lastActivityHtml = '';
         if (u.last_seen_at) {
           const d = new Date(u.last_seen_at);
-          const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+          const dateStr = formatDate(d);
           const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
           lastActivityHtml = `
             <div style="font-weight: 700; font-family: monospace; font-size: 11.5px; color: #334155;">${dateStr}</div>
@@ -284,7 +286,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
       <html dir="rtl" lang="ar">
       <head>
         <meta charset="utf-8" />
-        <title>${reportTitle} - ${startDate} إلى ${endDate}</title>
+        <title>${reportTitle} - ${formatDate(startDate)} إلى ${formatDate(endDate)}</title>
         <style>
           @page {
             size: A4 portrait;
@@ -411,7 +413,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
           </div>
           <div class="doc-info">
             <div>نظام الإدارة الموحد</div>
-            <div>تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad' })}</div>
+            <div>تاريخ الاستخراج: ${formatDate(new Date())}</div>
             <div style="margin-top: 2px;">الترتيب: ${sortLabels[sortBy]}</div>
           </div>
         </div>
@@ -420,7 +422,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
           <div>
             <h1>${reportTitle}</h1>
             <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
-              الفترة المحددة: من <strong>${startDate}</strong> إلى <strong>${endDate}</strong>
+              الفترة المحددة: من <strong>${formatDate(startDate)}</strong> إلى <strong>${formatDate(endDate)}</strong>
             </div>
           </div>
           <div class="stats-pills">
@@ -486,7 +488,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
         const tripleName = getSmartTripleName(v.full_name);
         const displayWorkplace = v.workplace || formatWorkplaceHierarchy(v.dept_text, v.section_text, v.unit_text, govNameAr);
         const d = new Date(v.last_login_at);
-        const dateStr = d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' });
+        const dateStr = formatDate(d);
         const timeStr = d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' });
         const channel = v.is_pwa ? 'تطبيق PWA' : 'متصفح ويب';
         csvContent += `${idx + 1},"${tripleName.replace(/"/g, '""')}","${displayWorkplace.replace(/"/g, '""')}","${dateStr}","${timeStr}","${channel}","${phoneLabel(v)}"\n`;
@@ -500,7 +502,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
         let lastActivity = 'لم يسجل أي دخول قط';
         if (u.last_seen_at) {
           const d = new Date(u.last_seen_at);
-          lastActivity = `${d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad', year: 'numeric', month: 'numeric', day: 'numeric' })} ${d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' })}`;
+          lastActivity = `${formatDate(d)} ${d.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' })}`;
         }
         csvContent += `${idx + 1},"${tripleName.replace(/"/g, '""')}","${displayWorkplace.replace(/"/g, '""')}","غير متفاعل","${lastActivity.replace(/"/g, '""')}"\n`;
       });
@@ -565,7 +567,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
                 </span>
                 {startDate && startDate === endDate && (
                   <span className="text-[10px] text-green-600 dark:text-green-400 bg-green-500/10 px-2 py-0.5 rounded-full font-normal">
-                    عرض يوم واحد ({startDate})
+                    عرض يوم واحد ({formatDate(startDate)})
                   </span>
                 )}
               </div>
@@ -573,10 +575,9 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
               <div className="grid grid-cols-2 gap-2.5 pt-0.5">
                 <div>
                   <label className="block text-[10px] text-gray-500 dark:text-gray-400 mb-0.5">من تاريخ</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={startDate}
-                    onChange={e => setStartDate(e.target.value)}
+                    onChange={isoDate => setStartDate(isoDate)}
                     className={cn(
                       "w-full px-2.5 py-1.5 rounded-lg text-xs border font-mono transition-all outline-none",
                       theme === 'light'
@@ -587,10 +588,9 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
                 </div>
                 <div>
                   <label className="block text-[10px] text-gray-500 dark:text-gray-400 mb-0.5">إلى تاريخ</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={endDate}
-                    onChange={e => setEndDate(e.target.value)}
+                    onChange={isoDate => setEndDate(isoDate)}
                     className={cn(
                       "w-full px-2.5 py-1.5 rounded-lg text-xs border font-mono transition-all outline-none",
                       theme === 'light'

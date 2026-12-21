@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { AttendanceRecord } from '../types';
+import { formatDateWithWeekday } from '../../../utils/formatDate';
 import { Calendar, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface AttendanceHistoryProps {
@@ -23,18 +24,10 @@ export default function AttendanceHistory({
 }: AttendanceHistoryProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('ar-SA', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
-
   const formatTime = (timeString?: string) => {
     if (!timeString) return '--:--';
-    return new Date(timeString).toLocaleTimeString('ar-SA', {
+    return new Date(timeString).toLocaleTimeString('ar-IQ', {
+      timeZone: 'Asia/Baghdad',
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -107,7 +100,7 @@ export default function AttendanceHistory({
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <div className="font-semibold text-gray-800 flex items-center gap-2 flex-wrap">
-                          {formatDate(record.created_at)}
+                          {formatDateWithWeekday(record.created_at)}
                           {isDevicePending && (
                             <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded-full font-bold">
                               ⚠️ جهاز جديد
