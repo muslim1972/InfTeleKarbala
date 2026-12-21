@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.114"
+  version: "0.8.115"
   last_updated: "2026-12-21"
 ---
 
@@ -4921,3 +4921,12 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - **المنفّذ:** (1) `KioskCapture.tsx` + `kioskService.ts`: قفل تداخل الاستدلال `inferenceBusy`، إعادة تقييم `best` والفارق `AMBIGUITY_GAP` في كل إطار أثناء `verifying`، التقاط صورة التقرير من نفس الإطار المطابق، وتوثيق `kiosk_match`. (2) `AuthContext.tsx` + `Login.tsx` + `mfaTrustedSession.ts` + `lib/supabase.ts` + `error-handler.js` + `vite.config.ts`: polyfill لـ `AbortSignal.timeout` على iOS القديم، تشخيص مراحل الدخول `[AUTH-${stage}]`، إرشاد تثبيت PWA عبر Safari، وحزمة بداية متماسكة في `sw.ts`. (3) `20261221110000_d249_admin_resumption.sql`: إضافة `study_leave` و`special_exemption` لقيد `profiles_administrative_status_check`، تحديث `is_employee_detached` و`is_attendance_exempt`، دورة المباشرة الإدارية `admin_resumption` (`list_pending_admin_resumptions`, `submit_return`, `review_return`, `AdminResumptions.tsx`, `useRequestsAccess.ts`, `MovementRequestForm.tsx`) مع فك قفل الإعفاء فقط بعد اعتماد المباشرة، وإيقاف إشعارات النظام والدفع للمعفيين (`d249_employee_notice` trigger، `can_deliver_employee_notice`، و`send-notification/index.ts`). (4) توحيد كافة التواريخ بالتقويم الميلادي `gregory` وبصيغة `dd/mm/yyyy` عبر `formatDate.ts` و`DateInput.tsx`، وعرض وقت البصمة بالثواني أسفل الصورة المكبّرة في `Timesheets.tsx` مع إظهار اسم الحالة الإدارية في أيام شهر الانفكاك وإخفاء الموظف في الأشهر اللاحقة.
 - **معلّق بقرار المستخدم:** تسوية سجل الأخوين (علي جبار وعبد الستار جبار) ليوم 2026-12-21، وتغيير كلمة مرور رنا جبار، وتشخيص هاتف عبد الستار.
 - **تسوية سجل الأخوين (2026-12-21):** بموافقة المستخدم، نُقلت حركة الطرفية `08:18:33` (`kiosk-12C31F07D3`) من سجل علي جبار عباس إلى سجل عبدالستار جبار عباس علي المعموري، وأُبقيت حركتا الهاتف (`08:21:44` و`12:32:18`) في سجل علي جبار عباس مع تحديث `check_in*` و`time_leave_out` وتوثيق `admin_notes`. وأُجّلت نقطتا كلمة مرور رنا وتشخيص هاتف عبدالستار.
+
+### D250 — إزالة تكرار طلب تسجيل الخروج وتأمين إلغاء الجلسة وكوكي الثقة عبر keepalive
+- **التشخيص (2026-12-21):** كشف فحص سجلات Kong ليوم 2026-12-21 وجود طلبَي `/auth/v1/logout?scope=local` متزامنَين عند انتهاء الجلسة (`1163` ناجح `204` + `277` برمز `403 Session not found` + `288` مقطوع `499`)، إضافةً إلى `76` طلباً مقطوعاً على `mfa-session` (`revoke`). السبب: `useSessionLifetime.ts` (`expire()`) كانت ترسل `fetch('/auth/v1/logout?scope=local')` يدوياً ثم تستدعي `end()` → `logout()` في `AuthContext.tsx` الذي يستدعي `supabase.auth.signOut({ scope: 'local' })` (وهو يرسل `/logout` للخادم فعلاً)، ثم تقطع `window.location.replace('/')` الطلبات الجارية بعد `100ms` أو عند `pagehide`.
+- **التنفيذ (`FE-CORE`):**
+  1. `src/lib/supabase.ts`: تمرير أي طلب `/auth/v1/logout` داخل `sessionFetch` بخيار `keepalive: true` (مع معالجة آمنة لـ `string | URL | Request`) ليصمد عند `pagehide` وإعادة تحميل الصفحة.
+  2. `src/components/auth/useSessionLifetime.ts`: حذف طلب `/auth/v1/logout` اليدوي المكرر من `expire()` والاكتفاء بالإلغاء الوحيد عبر `logout()`.
+  3. `src/utils/mfaTrustedSession.ts`: إضافة `keepalive: true` إلى `revokeTrustedMfaCookie()`.
+  4. `src/context/AuthContext.tsx`: إطلاق `void revokeTrustedMfaCookie()` متزامناً قبل `await supabase.auth.signOut({ scope: 'local' })` في `logout()` لضمان إرسال طلب إبطال الكوكي بـ `keepalive` قبل أي `await` عند إغلاق التبويب.
+- **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`، `597` بصمة)، `tsc --noEmit -p tsconfig.app.json` (صفر أخطاء)، `OPS-03` (`396/396`, `db 264/264`, `tables 112/112`, `buckets 10/10`)، `OPS-04` (`39/39 LOCAL PASS`)، `OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).

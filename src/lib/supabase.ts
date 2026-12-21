@@ -52,6 +52,11 @@ const sessionFetch: typeof fetch = async (input, init) => {
     }
     return Response.json({ ...renewed, token_type: 'bearer', refresh_token: cookieMarker });
   }
+  // D250: session revocation must survive pagehide/location.replace; one request only.
+  const reqUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (reqUrl.startsWith(supabaseUrl + '/auth/v1/logout')) {
+    return fetch(input, { ...init, keepalive: true });
+  }
   return fetch(input, init);
 };
 

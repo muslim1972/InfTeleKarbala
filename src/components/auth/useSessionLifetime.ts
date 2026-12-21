@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { AppUser } from '../../context/AuthContext';
-import { supabase, supabaseAnonKey, supabaseUrl } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { clearOfflineProfileSnapshot, saveOfflineProfileSnapshot } from '../../utils/offlineReadCache';
 import { installTrustedSession, refreshTrustedMfaCookie, viewId } from '../../utils/mfaTrustedSession';
 
@@ -8,13 +8,12 @@ export function useSessionLifetime(user: AppUser | null, end: () => void, rechec
   useEffect(() => {
     if (!user) return;
     let cookieManaged = false;
-    let stopped = false, busy = false, token = '', until = 0;
+    let stopped = false, busy = false, until = 0;
     let trusted: boolean | null = null;
     let hiddenAt = document.hidden ? Date.now() : 0;
     let nextRefresh = Date.now() + 35 * 60000;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user.id !== user.id) return;
-      token = session.access_token;
       // Only an already installed server cookie can bridge the first in-flight pulse.
       cookieManaged = session.refresh_token === 'httponly-cookie-managed';
     });
@@ -22,10 +21,7 @@ export function useSessionLifetime(user: AppUser | null, end: () => void, rechec
       if (stopped) return;
       stopped = true;
       void clearOfflineProfileSnapshot();
-      if (token) void fetch(supabaseUrl + '/auth/v1/logout?scope=local', {
-        method:'POST', keepalive:true,
-        headers:{ apikey:supabaseAnonKey, Authorization:'Bearer ' + token },
-      }).catch(() => {});
+      // D250: end() -> logout() revokes once via signOut (keepalive in sessionFetch).
       end();
     }
     function hide() {

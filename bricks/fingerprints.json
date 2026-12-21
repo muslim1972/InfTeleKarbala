@@ -1,5 +1,5 @@
 {
- "created": "2026-12-21T10:48:53.102Z",
+ "created": "2026-12-21T19:21:03.642Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -376,7 +376,7 @@
   },
   "src/components/auth/useSessionLifetime.ts": {
    "brick": "FE-CORE-02",
-   "sha": "6f98b002d6e21b0011d75e875126d79a2e5df7ce1a4375421b06c842f0a38fc5"
+   "sha": "48bff4b2c0c325b777bcc323e775499a7d0dfebf14d2fe56b8e03e941cf61d7f"
   },
   "src/components/call/CallOverlay.tsx": {
    "brick": "FE-COM-01",
@@ -716,7 +716,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "74f99a2d36caa7192b6237ed2ae20d82e6ff132e3ec135411af07d53a93c1e17"
+   "sha": "422d2278966c9a3173f270d4c4e02d269ab57f1a95b8e1b6460cd92e26de0233"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1496,7 +1496,7 @@
   },
   "src/lib/supabase.ts": {
    "brick": "FE-CORE-04",
-   "sha": "a642bf1d107c3b25f66a060891ded337a749b318100f97c54eacf75a92cf3f05"
+   "sha": "45ec29dc9933af2e64a5e84a69177b33809ddaec94c408d37cf0605945c049a7"
   },
   "src/lib/utils.ts": {
    "brick": "FE-CORE-04",
@@ -1620,7 +1620,7 @@
   },
   "src/utils/mfaTrustedSession.ts": {
    "brick": "FE-CORE-02",
-   "sha": "6866fdc96b9b906ff7dabe6ffe05238db82a2ac0499a8c438744429a7ac5adbd"
+   "sha": "f3c6b7b880cf9db2fb041b97a9a029a28f5c40cd0771d0ea2e081a81a2a57290"
   },
   "src/utils/networkErrorClassifier.ts": {
    "brick": "FE-CORE-02",

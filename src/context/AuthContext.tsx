@@ -697,15 +697,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn("Remove channels warning:", chErr);
       }
 
-      // 2. تسجيل الخروج المحلي الفوري (scope: local) لتحرير الأقفال ومسح الجلسة في الذاكرة بدون انتظار الشبكة
+      // 2. إبطال كوكي الثقة فوراً بـ keepalive قبل أي await لضمان التنفيذ حتى عند pagehide (D250)
+      void revokeTrustedMfaCookie();
+
+      // 3. إلغاء الجلسة مرة واحدة عبر signOut (يمر بـ keepalive عبر sessionFetch في supabase.ts — D250)
       try {
         await supabase.auth.signOut({ scope: 'local' });
       } catch (localErr) {
         console.warn("Local signOut warning:", localErr);
       }
-
-      // 3. إعلام الخادم في الخلفية دون حجب أو انتظار + إبطال كوكي 48 ساعة
-      void revokeTrustedMfaCookie();
 
     } catch (error) {
       console.warn("Supabase signout warning:", error);

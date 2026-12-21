@@ -93,6 +93,7 @@ export async function revokeTrustedMfaCookie(): Promise<void> {
         'Content-Type': 'application/json',
       },
       signal: AbortSignal.timeout(3500),
+      keepalive: true, // D250: survive location.replace after logout
       body: JSON.stringify({ action: 'revoke' }),
     });
   } catch {
