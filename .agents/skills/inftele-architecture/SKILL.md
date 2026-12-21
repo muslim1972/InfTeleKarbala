@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.119"
+  version: "0.8.120"
   last_updated: "2026-12-22"
 ---
 
@@ -4962,3 +4962,8 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - P0 على codex/application-gateway-isolation من 59b7e69. حفظ إعدادات الخادم والواجهات والتخزين ونسختي PostgreSQL مع مطابقة SHA-256 واستخراج الإعدادات للمقارنة وقراءة محتوى النسختين عبر pg_restore دون استيراد. إعدادات محلية DPAPI. لا تعديل على الخدمات. الإيميل الوارد من المالك بتاريخ 15/12 سياق تنسيقي، وانتظار إثبات المركز بشأن TLS وband وعنوان العميل وLiveKit.
 - اختبار استعادة P0 الكامل في PostgreSQL مؤقت بلا شبكة تعثّر حصراً عند work_schedule_days_schedule_id_fkey. المصدر والنسخة يحتويان 14 يوماً بمعرّفين غائبين من work_schedules. الاستعادة المشروطة داخل المحاكاة أعادت 174 و5 جداول مع NOT VALID لقيد واحد فقط. النسخ الفيزيائي غير متاح وفق سياسة الاتصال الحالية. لا تغيير ولا حذف في المصدر.
 - P1 ضمن OPS-06 على VPS بمقبس Unix خاص دون نشر TCP/UDP. نجح verify.py بعد التشغيل وبعد تمرين إيقاف وإعادة البوابة 27/27. خمس قراءات فعلية ثابتة فقط، API بمحاكٍ، لا تحويل. ثبات 14 حاوية إنتاجية. راجع docs/gateway/operations.md قبل التكرار. يلزم استكمال التكافؤ والذروة وحسم تحفظ النسخ وعرض النتائج ثم موافقة صريحة قبل P2 وأي إغلاق في P3.
+
+### D255 — حفظ 14 يوم مناوبة وإثبات الاستعادة (22 ديسمبر 2026، BE-ATT-01 وOPS-03)
+- بعد مراجعة بجولتين وفحص قبل/بعد، السبب المباشر للفشل معرّفان غائبان، ولكل منهما سبعة أيام. أقوى قرينة تاريخية استيراد جماعي في 27 آب 2026. لم يُثبت سبب أو توقيت غياب الأبوين. لا ربط تخميني ولا تغيير لملفات الموظفين أو حضورهم.
+- نُقلت الصفوف الـ14 بكامل حقولها إلى attendance_private.schedule_day_recovery_d255 بمعاملة مشروطة. تطابقت بصمة الاتحاد مع 917 صفاً أصلياً وCSV الأرشيف حرفياً. 903 أيام نشطة لـ129 جدولاً مكتملاً، وصفر مراجع معلّقة. نجحت الاستعادة الجديدة الصارمة لقاعدتي البيانات (175 و5 جداول) دون تأجيل قيد. فحص SCHEDULE_LINKS في OPS-03 --db. تقرير docs/gateway/D255.md.
+- يبقى تحفظ الاستعادة للنسخة السابقة D254 فقط ولنسخة D255/before. لا تحوّل الحركة ولا تغلق المنافذ. استكمل لاحقاً مصادقة التكامل والذروتين قبل موافقة P2. راجع SUPABASE-GATEWAY.md.

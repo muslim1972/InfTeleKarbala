@@ -111,6 +111,7 @@ if (process.argv.includes('--db')) {
       'docker exec -i supabase-db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt'],
       {input:'BEGIN READ ONLY;\n'+sql+'\nROLLBACK;\n',encoding:'utf8',timeout:30000,stdio:['pipe','pipe','pipe']});
     if (!out.split(/\r?\n/).includes('CONTROL|0|0')) errors.push('Missing or failing RLS/private bucket controls');
+    if (!out.split(/\r?\n/).includes('SCHEDULE_LINKS|0|1')) errors.push('[BE-ATT-01] D255: missing schedule parents or inactive/unverified schedule FK');
     if (!out.split(/\r?\n/).includes('RPC_GUARD|0|0')) errors.push('Failing catalog-wide RPC lockdown guard (unexpected anon DEFINER or exposed internal RPC)');
     if (!out.split(/\r?\n/).includes('RPC_DEFAULTS|0')) errors.push('D218 missing or unsafe RPC execution defaults');
     if (!out.split(/\r?\n/).includes('PRE_REQUEST_HOOK|0')) errors.push('D219 PostgREST pgrst.db_pre_request hook missing anon/authenticated EXECUTE privilege');
