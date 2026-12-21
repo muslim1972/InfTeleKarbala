@@ -1,5 +1,5 @@
 {
- "created": "2026-12-21T19:21:03.642Z",
+ "created": "2026-12-21T19:58:36.156Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -244,7 +244,7 @@
   },
   "src/components/admin/TipsEditor.tsx": {
    "brick": "FE-MED-01",
-   "sha": "6f77946472d3afa9fa8322b153f58043475df34ff3969bec61c4de61845656dd"
+   "sha": "aabe220c277866bfa2706e5a079df4c26a807476530d91a89e65409241db131b"
   },
   "src/components/admin/UniversalPatcher.tsx": {
    "brick": "FE-HR-02",
@@ -672,7 +672,7 @@
   },
   "src/components/ui/TipsMarquee.tsx": {
    "brick": "FE-UI-01",
-   "sha": "78a3d6739d309db63cb444924fbaa8da23f8b94390fc706ce7c8119cf3baeb43"
+   "sha": "94e00c6f49b3ffb98ed33a92f6fd7b9171827414646d16c7363f3d9f5d9cce28"
   },
   "src/components/ui/ToggleSwitch.tsx": {
    "brick": "FE-UI-01",

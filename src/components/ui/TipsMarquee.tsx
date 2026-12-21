@@ -34,10 +34,10 @@ const TipsMarquee = ({ appName = 'InfTeleKarbala', className = '', manualTips }:
         let isMounted = true;
         const fetchTips = async () => {
             try {
-                // كاش محلي 30 دقيقة لمنع ضرب admin_tips وإزالة WebSocket غير الضروري في الذروة (OPS-05)
+                // كاش محلي 10 دقائق لمنع ضرب admin_tips وإزالة WebSocket غير الضروري في الذروة (OPS-05 / D251)
                 const tipsArray = await getOrFetchStaticCache<string[]>(
                     `admin_tips_${appName}_${activeGov}`,
-                    30 * 60 * 1000,
+                    10 * 60 * 1000,
                     async () => {
                         const { data, error } = await supabase
                             .from('admin_tips')
@@ -73,8 +73,18 @@ const TipsMarquee = ({ appName = 'InfTeleKarbala', className = '', manualTips }:
 
         fetchTips();
 
+        const onTipsUpdated = (ev: Event) => {
+            const detail = (ev as CustomEvent<{ appName?: string; governorate?: string; tips?: string[] }>).detail;
+            if (!isMounted || !detail) return;
+            if (detail.appName === appName && detail.governorate === activeGov && Array.isArray(detail.tips)) {
+                setFetchedTips(detail.tips.length > 0 ? detail.tips : DEFAULT_SYSTEM_TIPS);
+            }
+        };
+        window.addEventListener('admin-tips-updated', onTipsUpdated);
+
         return () => {
             isMounted = false;
+            window.removeEventListener('admin-tips-updated', onTipsUpdated);
         };
     }, [appName, !!manualTips, activeGovernorate, user?.governorate]);
 

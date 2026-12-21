@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.115"
+  version: "0.8.116"
   last_updated: "2026-12-21"
 ---
 
@@ -4930,3 +4930,10 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   3. `src/utils/mfaTrustedSession.ts`: إضافة `keepalive: true` إلى `revokeTrustedMfaCookie()`.
   4. `src/context/AuthContext.tsx`: إطلاق `void revokeTrustedMfaCookie()` متزامناً قبل `await supabase.auth.signOut({ scope: 'local' })` في `logout()` لضمان إرسال طلب إبطال الكوكي بـ `keepalive` قبل أي `await` عند إغلاق التبويب.
 - **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`، `597` بصمة)، `tsc --noEmit -p tsconfig.app.json` (صفر أخطاء)، `OPS-03` (`396/396`, `db 264/264`, `tables 112/112`, `buckets 10/10`)، `OPS-04` (`39/39 LOCAL PASS`)، `OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).
+
+### D251 — إبطال كاش شريط الأخبار وتحديثه الفوري عند الحفظ
+- **التشخيص (2026-12-21):** عند حفظ تعديل جديد في `TipsEditor.tsx`، يُحفظ النص فعلياً في جدول `admin_tips` على قاعدة البيانات وتظهر رسالة النجاح، لكنه لا يظهر في الشريط السفلي (`TipsMarquee.tsx`) لأن `TipsMarquee` كان يقرأ من `staticDataCache` (`admin_tips_${appName}_${activeGov}`) بمدة صلاحية `30` دقيقة دون أي إبطال أو إشعار من `TipsEditor` عند الحفظ، كما كان `TipsEditor` يفتقد `activeGovernorate` في مصفوفة اعتماديات `useEffect`.
+- **التنفيذ (`FE-UI-01` / `FE-CORE`):**
+  1. `src/components/admin/TipsEditor.tsx`: إضافة `activeGovernorate` إلى `useEffect`، وبعد نجاح `update`/`insert` يتم استدعاء `invalidateStaticCache` و`writeStaticCache` بالمحتوى الجديد (TTL `10` دقائق)، وبث حدث `admin-tips-updated` على `window`.
+  2. `src/components/ui/TipsMarquee.tsx`: خفض TTL الكاش المحلي من `30` دقيقة إلى `10` دقائق (مع بقاء `getOrFetchStaticCache` وفق OPS-05)، والاستماع لحدث `admin-tips-updated` لتحديث الشريط السفلي فوراً دون إعادة تحميل الصفحة.
+- **النشر والتحقق:** `verify-bricks.mjs --snapshot` (`396/396`, `597` بصمة)، `tsc` (صفر أخطاء)، `OPS-03`/`OPS-04` (`39/39 LOCAL PASS`)/`OPS-05` (`5 PASS / 0 CRITICAL`)، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`, `HTTP/1.1 200 OK`).

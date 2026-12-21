@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import TipsMarquee from '../ui/TipsMarquee';
 import { useAuth } from '../../context/AuthContext';
 import { useGovernorate } from '../../context/GovernorateContext';
+import { invalidateStaticCache, writeStaticCache } from '../../utils/staticDataCache';
 
 interface TipsEditorProps {
     appName: string;
@@ -66,7 +67,7 @@ const TipsEditor = ({ appName }: TipsEditorProps) => {
         };
 
         fetchTip();
-    }, [appName, user?.governorate]);
+    }, [appName, activeGovernorate, user?.governorate]);
 
     const handleSave = async () => {
         if (!user?.id || content === originalContent) return;
@@ -113,6 +114,16 @@ const TipsEditor = ({ appName }: TipsEditorProps) => {
                 if (error) throw error;
                 if (data) setTipId(data.id);
             }
+
+            const cacheKey = `admin_tips_${appName}_${activeGov}`;
+            const parsedTips = content.split('\n').map((t) => t.trim()).filter(Boolean);
+            invalidateStaticCache(cacheKey);
+            if (parsedTips.length > 0) {
+                writeStaticCache(cacheKey, parsedTips, 10 * 60 * 1000);
+            }
+            window.dispatchEvent(new CustomEvent('admin-tips-updated', {
+                detail: { appName, governorate: activeGov, tips: parsedTips }
+            }));
 
             setOriginalContent(content);
             setSaveStatus('success');
