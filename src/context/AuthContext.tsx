@@ -792,7 +792,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       void checkPassword();
     }, Math.min(delay + 1000, 2147483647));
     return () => clearTimeout(timer);
-  }, [user?.id, isOfflineMode, finishing]);
+  }, [user?.id, user?.role, user?.admin_role, user?.is_training_supervisor, user?.has_kiosk_access, isOfflineMode, finishing]);
 
   useSessionLifetime(cachedUntil ? null : user, () => {
     setUser(null);

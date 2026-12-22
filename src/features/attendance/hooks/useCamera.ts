@@ -44,7 +44,8 @@ export const useCamera = () => {
       streamRequest.current++;
       console.error('Camera Error:', err);
       let notes = 'تعذر فتح الكاميرا لخلل تقني';
-      if (err.name === 'NotAllowedError') notes = 'صلاحية الكاميرا مرفوضة من المستخدم';
+      if (err.name === 'NotAllowedError') notes = 'اسمح للتطبيق باستخدام الكاميرا من الإعدادات';
+      else if (err.message === 'Camera permission timed out') notes = 'انتهت مهلة فتح الكاميرا. تحقق من الإذن ثم أعد المحاولة';
       else if (err.name === 'NotFoundError') notes = 'لا توجد كاميرا في الجهاز';
       else if (err.name === 'NotReadableError') notes = 'الكاميرا مستخدمة من تطبيق آخر';
       

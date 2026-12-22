@@ -5,7 +5,7 @@ type Profile = {
   has_attendance_access?: boolean; has_kiosk_access?: boolean;
 };
 export function isSupervisor(profile: Profile) {
-  if (profile.role === 'visitor' || profile.role === 'kiosk') return false;
+  if (profile.role !== 'user' && profile.role !== 'admin') return false;
   return Boolean(profile.role === 'admin' || profile.admin_role?.trim() ||
-    profile.is_training_supervisor || profile.has_attendance_access || profile.has_kiosk_access);
+    profile.is_training_supervisor || profile.has_kiosk_access);
 }

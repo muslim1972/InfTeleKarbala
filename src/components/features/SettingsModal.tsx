@@ -8,6 +8,7 @@ import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/Accessibilit
 import { toast } from 'react-hot-toast';
 import { requestNotificationPermission, sendPushNotification, ensurePushSubscribed } from '../../services/notifications';
 import { MfaSettingsCard } from './MfaSettingsCard';
+import { isSupervisor } from '../auth/supervision';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -645,7 +646,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
                                 {/* Two-Factor Authentication (TOTP 2FA) */}
                                 <MfaSettingsCard
-                                    isPrivilegedAdmin={['developer', 'general', 'hr', 'it_supervisor'].includes(user?.admin_role || '')}
+                                    isPrivilegedAdmin={!!user && isSupervisor(user)}
                                 />
                             </div>
                         )}
