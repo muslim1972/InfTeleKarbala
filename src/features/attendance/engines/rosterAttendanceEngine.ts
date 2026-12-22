@@ -637,10 +637,10 @@ export function evaluateRosterAttendance(
   let notes = '';
 
   if (shiftType === 'connected_night_rest' || shiftType === 'connected_night_morning') {
-    status = morningHandoverEarlyNote ? 'early_leave' : 'present';
+    status = shiftType === 'connected_night_rest' ? 'rest_day' : morningHandoverEarlyNote ? 'early_leave' : 'present';
     notes = shiftType === 'connected_night_morning'
       ? 'استكمال خفارة متصل بصباحي (حتى 14:30)'
-      : 'استكمال خفارة (حتى 08:00)';
+      : `استراحة مجدولة مع استكمال خفارة الأمس حتى ${windows.nightEnd}`;
     if (morningHandoverEarlyNote) notes = `${morningHandoverEarlyNote} | ${notes}`;
   } else if (shiftType === 'connected_night_night') {
     const nightStartPunch = filteredPunches.find(p => getBaghdadMinutes(p.time).totalMinutes >= 11 * 60);

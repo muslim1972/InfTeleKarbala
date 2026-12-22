@@ -298,8 +298,8 @@ export function evaluateOfficialDutyStatus(
   const yesterdaySched = ctx.scheduleDays.find(d => d.day_of_week === yesterdayDow);
 
   // أ. معالجة امتداد شفت الخفر عابر منتصف الليل (00:00 حتى نهاية الخفر 08:00 + 30د، أو 14:30 إذا اتصل بصباحي اليوم)
-  if (yesterdaySched?.is_night) {
-    const connectedMorningEnd = todaySched?.is_morning ? (14 * 60 + 30 + 60) : (w.nightEndMinutes + 30);
+  if (yesterdaySched?.is_night && !yesterdaySched.is_rest_day) {
+    const connectedMorningEnd = todaySched?.is_morning ? w.rosterMorningEndMinutes + 60 : w.nightCheckoutEndMinutes;
     if (currentMinutes <= connectedMorningEnd) {
       return {
         isWithinOfficialDuty: true,

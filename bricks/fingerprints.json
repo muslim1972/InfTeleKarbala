@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T07:11:36.722Z",
+ "created": "2026-12-22T08:14:30.165Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -24,7 +24,7 @@
   },
   "scripts/deploy-dist.ps1": {
    "brick": "OPS-01",
-   "sha": "31c4a874c2cc9867c2c7bf32a4d12f7aff5de63f51be322b5429ae3305824a75"
+   "sha": "26caf77a0ce1d040011a818f63405c745183b104346417d5363c6bf85c35c637"
   },
   "scripts/dist-cmp-remote.sh": {
    "brick": "OPS-01",
@@ -40,7 +40,7 @@
   },
   "scripts/ops/release-gate.mjs": {
    "brick": "OPS-01",
-   "sha": "638720ff78afd5374c5938cc04964bcdfae57fb6542d5204dec4d55447c88fec"
+   "sha": "bb97610ad72d39cebdc8d94be75199ebaab89f01d0e4b4426176c54223cca537"
   },
   "scripts/ops/security/Dockerfile": {
    "brick": "OPS-04",
@@ -572,7 +572,7 @@
   },
   "src/components/layout/AppFooter.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "5b28cad4df4d1483bef4b2f199f3f03bdc236093a9d0fdc5bc9fbeaa0c007519"
+   "sha": "24d79c5c8658dcd5338e9c47350da3e696b834ec7f31056dcd65fbc714f77b7e"
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
@@ -593,6 +593,10 @@
   "src/components/layout/Layout.tsx": {
    "brick": "FE-CORE-01",
    "sha": "767b46d1934245e3b2fcb0afcea2ce960b7140e13c078790e298a5d85f05be12"
+  },
+  "src/components/layout/ReleaseNotice.tsx": {
+   "brick": "FE-CORE-01",
+   "sha": "e5a0e1f7abcfddd3dedf220a2007a0c4ad04157fe714f71f0ef7ff345044c727"
   },
   "src/components/notifications/NotificationHistoryModal.tsx": {
    "brick": "FE-CORE-05",
@@ -756,7 +760,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "56e9e11be6c9c80d660cad460c80ccf5406285b9ace811eb2057637d5d2c8500"
+   "sha": "e7c1d3f9fe39cc0a4681e628ccbc2ac869d5e3e86efef5ab2dd66ee71e24d697"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -860,7 +864,7 @@
   },
   "src/features/attendance/engines/rosterAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "d514906b5acc7d26d2745bd8974bd273e35b47597739bcd92bc1864355b5aa5d"
+   "sha": "f6b2fc5d7afffb49723f33679f9f785b2486c2ec2893f73ac4315405f3521f12"
   },
   "src/features/attendance/hooks/useAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -868,11 +872,11 @@
   },
   "src/features/attendance/hooks/useCamera.ts": {
    "brick": "FE-ATT-01",
-   "sha": "8dbd651645a28901a61eef02bc1f6feb2120c92f3e22dd9ed7ed6271be83caa7"
+   "sha": "895eeba5e2d1e02330e504a33757932b385b304d29eae8d6a38c5bf263c0b2b9"
   },
   "src/features/attendance/hooks/useFaceDetection.ts": {
    "brick": "FE-ATT-01",
-   "sha": "a5cae4d64c98cbf2eff018b4951d3ee2476c69a39034d866c246c8a693125efc"
+   "sha": "4235a838c9a1a2f81e9a87158637bf8d913324d2c13193ee02a81da0b0f2c6ab"
   },
   "src/features/attendance/hooks/useLiveAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -896,7 +900,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "ed2fd00f67c3383f95d6ba0a86bb12699ec3333cacd5d41b7fd700a757ef10ad"
+   "sha": "39a447a3dc3d601de8e3c5aae4662bccdce4de60c5f18ae415007e932d83b3a7"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -912,7 +916,7 @@
   },
   "src/features/attendance/services/morningNotificationDispatcher.ts": {
    "brick": "FE-ATT-01",
-   "sha": "cc1745be600d6d4f0bfbe34d75b6e0fecce20dd2d51b511301b42e1366e8582a"
+   "sha": "f18f8e1f7b2d9f57a420ad6176a4d4acc168c4baf52c12d69fe6d6eed77064c5"
   },
   "src/features/attendance/services/rosterReminderService.ts": {
    "brick": "FE-ATT-01",
@@ -940,7 +944,7 @@
   },
   "src/features/attendance/types.ts": {
    "brick": "FE-ATT-01",
-   "sha": "c5e5cab766040248a6059dd799b88ea26a32b157efd9eaa871e5e720a9cbfa17"
+   "sha": "ef850d3619dea4c9f4a9cabc9b626cdc8e379c1f4a1e6d72d497c5791104e9cf"
   },
   "src/features/attendance/utils/attendanceCalc.ts": {
    "brick": "FE-ATT-01",
@@ -948,7 +952,7 @@
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1ab09ee9cf752ca8e0bd582420212c14c56e10e5b8cc483d194709bd5465efd3"
+   "sha": "1ce67903990d72485e483b3b26bd37eda41392725f86edf3f76bdb7645e05233"
   },
   "src/features/attendance/utils/imageEnhancement.ts": {
    "brick": "FE-ATT-01",
@@ -974,6 +978,10 @@
    "brick": "FE-ATT-01",
    "sha": "6146d03df64ca8ae0e1b5995f0e59f7c4fa2a2b9eb3d5f8088c08c09b32ac1a8"
   },
+  "src/features/attendance/utils/punchFailure.ts": {
+   "brick": "FE-ATT-01",
+   "sha": "69a3cfc409848909e023cfaf171500ffa79de9c15812d242709ed14971ae82a9"
+  },
   "src/features/attendance/utils/shiftRules.ts": {
    "brick": "FE-ATT-01",
    "sha": "33f58696b1f573eb6e768d580f3acc27f5668ee42fa4df8997a6659990e84ef7"
@@ -984,7 +992,7 @@
   },
   "src/features/attendance/utils/snapshotStorage.ts": {
    "brick": "FE-ATT-01",
-   "sha": "aea0b689e9827e50a7d4d1b7999987286e97be44349566f902dce1706740b47d"
+   "sha": "7f51976be78c80470b39b3ac3867fb7e66fda6b333bd483a344ba770e717af10"
   },
   "src/features/attendance/utils/timesheetPunchProjector.ts": {
    "brick": "FE-ATT-01",
@@ -1504,7 +1512,7 @@
   },
   "src/main.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "1de722933a782235850bc31501a7c27b2609b5bf7cc969903609fae392c9001d"
+   "sha": "157de62b7340ccd0b1f12a7b465e96d5c7aa667de9219f08fec5b435721eea62"
   },
   "src/pages/AdminDashboard.tsx": {
    "brick": "FE-HR-01",
@@ -1568,7 +1576,7 @@
   },
   "src/sw.ts": {
    "brick": "FE-CORE-04",
-   "sha": "29339e2b2d8321c8eb891a96b1028252ada99bc124ba57dd7c772110f6826019"
+   "sha": "0bd852e82791c91888d4406e0a6039ee265e8bece7028b4e7ca481b64be45a02"
   },
   "src/types/knowledge.ts": {
    "brick": "FE-MED-01",
@@ -2381,6 +2389,10 @@
   "supabase/migrations/20261222100000_d257_supervision_scope.sql": {
    "brick": "BE-MIG-01",
    "sha": "398324e2ddd64c0ff050455762862989be98b062bf193a0fdaa760c6ef97903e"
+  },
+  "supabase/migrations/20261222111000_d259_roster_handover.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "2cda70ba45ad74037251029ea2e5d82f155c189f58efb645cce84f0c691cc64e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

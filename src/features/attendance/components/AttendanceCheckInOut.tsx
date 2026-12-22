@@ -7,6 +7,7 @@ import { useAttendance } from '../hooks/useAttendance';
 import { getLocalDateStr, isSameDevice, FACE_REVIEW_NOTE } from '../services/attendanceService';
 import { geofenceService } from '../services/geofenceService';
 import { geolocationManager } from '../../../utils/GeolocationManager';
+import { classifyFailure, reportPunchFailure, submissionFailure, uploadFailure, type PunchFailure } from '../utils/punchFailure';
 import { uploadSnapshot } from '../utils/snapshotStorage';
 import {
   getLeaveContext,
@@ -35,7 +36,6 @@ import { FaceEnrollment } from './FaceEnrollment';
 import { cameraDeadline, useCamera } from '../hooks/useCamera';
 import { useFaceDetection } from '../hooks/useFaceDetection';
 import { getAverageBrightness, triggerScreenFlash } from '../utils/imageEnhancement';
-import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import { getDeviceFingerprint } from '../../../utils/deviceFingerprint';
 import { determineShiftType, validateEarlyCheckIn, getBaghdadDate } from '../utils/shiftRules';
 import { getServerNow } from '../services/serverTimeService';
@@ -57,21 +57,6 @@ import { OutsideDutyConfirmModal } from './OutsideDutyConfirmModal';
 // ============================================
 const CAMERA_TIMEOUT_S = 45;
 const UPLOAD_TIMEOUT_MS = 18000;
-const punchFailure = {
-  F01: 'تعذّر قراءة بصمة الوجه المسجّلة. راجع مسؤول البصمة',
-  F02: 'تعذّر فتح الكاميرا. تحقق من الإذن وأغلق التطبيقات التي تستخدمها',
-  F03: 'لم يبدأ بث الكاميرا. أعد فتح شاشة الحضور',
-  F04: 'تعذّر تجهيز نماذج الوجه. تحقق من الاتصال ثم أعد المحاولة',
-  F05: 'تعذّرت معالجة الصورة. تأكد من ثبات الكاميرا وأعد المحاولة',
-  F06: 'لم يظهر وجه واضح. واجه الكاميرا وحسّن الإضاءة',
-  F07: 'تعذّر التقاط صورة صالحة. أعد فتح الكاميرا',
-  F08: 'لم يتأكد رفع الصورة. تحقق من الاتصال ثم أعد المحاولة',
-};
-type PunchFailure = keyof typeof punchFailure;
-function reportPunchFailure(code: PunchFailure, reason = punchFailure[code]) {
-  toast.error(`لم تُسجّل البصمة (${code}). ${reason}. إذا استمر التعذّر توجّه إلى الطرفية.`, { duration: 9000 });
-}
-
 interface CameraState {
   capturing: boolean;
   message: string;
@@ -375,9 +360,9 @@ export default function AttendanceCheckInOut({
 - اللقطات المعالجة: ${stats.frames}
 - مرات رصد الوجه: ${stats.faces}
 - إطارات التطابق المستمرة: ${stats.matchFrames}
-- أفضل مسافة (التطابق): ${stats.minDistance === 999 ? 'N/A' : stats.minDistance.toFixed(3)} (المطلوب <= 0.48)
+- أفضل مسافة (التطابق): ${stats.minDistance === 999 ? 'N/A' : stats.minDistance.toFixed(3)} (المطلوب <= 0.45)
 - آخر مسافة مقاسة: ${stats.lastDistance === 999 ? 'N/A' : stats.lastDistance.toFixed(3)}
-- أفضل رمشة (EAR): ${stats.minEar === 999 ? 'N/A' : stats.minEar.toFixed(3)} (المطلوب < 0.30)
+- أفضل رمشة (EAR): ${stats.minEar === 999 ? 'N/A' : stats.minEar.toFixed(3)} (مؤشر إضافي)
 - آخر EAR: ${stats.lastEar === 999 ? 'N/A' : stats.lastEar.toFixed(3)}`;
     if (import.meta.env.DEV) {
       console.log(msg);
@@ -573,11 +558,11 @@ export default function AttendanceCheckInOut({
       failure = 'F08';
       // D246: only a completed private upload can authorize this new punch.
       const upload = await cameraDeadline(uploadSnapshot(base64Data, 'snapshot'), UPLOAD_TIMEOUT_MS, 'Upload timeout');
-      return upload.url ? { url: upload.url } : { failure };
-    } catch {
+      return upload.url ? { url: upload.url } : { failure: uploadFailure(upload) };
+    } catch (err) {
       if (session !== attempt.current) return {};
       handleStopCamera();
-      return { failure };
+      return { failure: classifyFailure(failure, err) };
     }
   }, [captureFrame, handleStopCamera]);
 
@@ -670,7 +655,7 @@ export default function AttendanceCheckInOut({
       onAttendanceUpdate();
       loadLeaveContext();
     } catch (err: any) {
-      toast.error(formatArabicErrorMessage(err, 'فشل تنفيذ عملية البصمة'));
+      toast.error(submissionFailure(err), { duration: 9000 });
     } finally {
       setProcessing(false);
       setCapturingAction(null);
@@ -694,7 +679,7 @@ export default function AttendanceCheckInOut({
       onAttendanceUpdate();
       loadLeaveContext();
     } catch (err: any) {
-      toast.error(formatArabicErrorMessage(err, 'فشل تنفيذ عملية البصمة'));
+      toast.error(submissionFailure(err), { duration: 9000 });
     } finally {
       setConfirmingPunch(false);
       setPendingLeavePunch(null);
@@ -707,14 +692,18 @@ export default function AttendanceCheckInOut({
     if (!videoRef.current || !isEnrolled || !user?.face_descriptor) throw new Error('Camera view unavailable');
     
     try {
-      setCameraState(prev => ({ ...prev, message: 'جارٍ تجهيز نماذج الوجه. تحقق من اتصالك بالشبكة' }));
+      setCameraState(prev => ({ ...prev, message: 'جارٍ تجهيز الكاميرا...' }));
       if (session !== attempt.current) return;
-      await loadModels();
+      const slow = window.setTimeout(() => {
+        if (session === attempt.current) setCameraState(prev => ({ ...prev,
+          message: 'جارٍ تحميل ملفات الوجه. أبقِ التطبيق مفتوحاً وتأكد من الاتصال. يمكنك استخدام الطرفية إذا كنت مستعجلاً.' }));
+      }, 4000);
+      try { await loadModels(); } finally { clearTimeout(slow); }
       if (session !== attempt.current) return;
-      setCameraState(prev => ({ ...prev, message: 'يرجى وضع وجهك داخل الدائرة ورمش العينين' }));
+      setCameraState(prev => ({ ...prev, message: 'ضع وجهك داخل الدائرة وانظر إلى الكاميرا' }));
     } catch (err) {
       if (session !== attempt.current) return;
-      reportPunchFailure('F04');
+      reportPunchFailure(classifyFailure('F04', err));
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
@@ -733,7 +722,7 @@ export default function AttendanceCheckInOut({
       }
     }
     if (!referenceDescriptors.length || referenceDescriptors.some(d => d.length !== 128 || !d.every(Number.isFinite))) {
-      reportPunchFailure('F01');
+      reportPunchFailure('F11');
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
@@ -766,31 +755,56 @@ export default function AttendanceCheckInOut({
         if (session !== attempt.current) return;
         handleStopCamera();
         setProcessing(true);
-        failure = 'F05';
+        failure = 'F53';
         const { detection } = await cameraDeadline(detectFaceInFrame(frame, referenceDescriptors), 10000, 'Review detection timeout');
         if (session !== attempt.current) return;
         if (!detection) {
           failure = 'F06';
           throw new Error('No face in review frame');
         }
-        failure = 'F08';
-        const { url } = await cameraDeadline(uploadSnapshot(image, 'snapshot'), UPLOAD_TIMEOUT_MS, 'Review upload timeout');
+        failure = 'F89';
+        const upload = await cameraDeadline(uploadSnapshot(image, 'snapshot'), UPLOAD_TIMEOUT_MS, 'Review upload timeout');
         if (session !== attempt.current) return;
-        if (!url) throw new Error('Review upload failed');
-        await completeAction(action, { url, notes: FACE_REVIEW_NOTE });
-      } catch {
+        if (!upload.url) {
+          failure = uploadFailure(upload, true);
+          throw new Error('Review upload failed');
+        }
+        await completeAction(action, { url: upload.url, notes: FACE_REVIEW_NOTE });
+      } catch (err) {
         if (session !== attempt.current) return;
         handleStopCamera();
         setProcessing(false);
         setCapturingAction(null);
-        reportPunchFailure(failure);
+        reportPunchFailure(classifyFailure(failure, err));
       }
+    };
+    // Compare every live frame to all enrolled references. Keep only the best
+    // matching frame in this attempt, with a short cap even on slow devices.
+    let best: { frame: HTMLCanvasElement; distance: number } | undefined;
+    let samples = 0;
+    let settle = 0;
+    const finishMatch = async () => {
+      if (!best || session !== attempt.current || capturedRef.current || !isDetecting) return;
+      window.clearTimeout(settle);
+      capturedRef.current = true;
+      isDetecting = false;
+      const { frame, distance } = best;
+      best = undefined;
+      setCameraState(prev => ({ ...prev, message: 'جارٍ حفظ الصورة وتثبيت البصمة...' }));
+      showDebugAlert();
+      const result = await captureAndUpload(session, frame);
+      if (session !== attempt.current) return;
+      await completeAction(action, {
+        ...result,
+        notes: distance > 0.42 ? FACE_REVIEW_NOTE : undefined,
+      });
     };
     countdownIntervalRef.current = window.setInterval(() => {
       if (session !== attempt.current || capturedRef.current) return;
       remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
       setCameraState(prev => ({ ...prev, countdown: remaining }));
       if (remaining <= 0) {
+        if (best) { void finishMatch(); return; }
         isDetecting = false;
         capturedRef.current = true;
         if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
@@ -835,45 +849,30 @@ export default function AttendanceCheckInOut({
           
           if (distance <= 0.45) {
             debugStatsRef.current.matchFrames++;
-            setCameraState(prev => ({ ...prev, message: 'تم رصد الوجه! يرجى الثبات أو رمش العينين...' }));
-            
             debugStatsRef.current.minEar = Math.min(debugStatsRef.current.minEar, ear);
             debugStatsRef.current.lastEar = ear;
-
-            const isPerfectMatch = distance <= 0.38 && debugStatsRef.current.matchFrames >= 3;
-            const isGoodMatchWithBlink = distance <= 0.42 && ear < 0.28;
-            const isGoodMatchWithHold = distance <= 0.45 && debugStatsRef.current.matchFrames >= 15;
-
-            if (isPerfectMatch || isGoodMatchWithBlink || isGoodMatchWithHold) {
-              isDetecting = false;
-              if (capturedRef.current) return;
-              capturedRef.current = true;
-              
-              setCameraState(prev => ({ ...prev, message: 'تم التحقق بنجاح! جاري تثبيت البصمة...' }));
-              showDebugAlert();
-              
-              try {
-                const result = await captureAndUpload(session, frame);
-                if (session === attempt.current) await completeAction(action, result);
-              } catch (actErr: any) {
-                console.error('Face verification action failed:', actErr);
-                toast.error(formatArabicErrorMessage(actErr, 'تعذر تثبيت البصمة'));
-                setProcessing(false);
-                setCapturingAction(null);
-                capturedRef.current = false;
-              }
-              return; // Stop loop
+            if (!best || distance < best.distance) {
+              if (!best) settle = window.setTimeout(() => void finishMatch(), 750);
+              best = { frame, distance };
+              // Never draw on the frozen candidate during the next inference.
+              frame = document.createElement('canvas');
             }
-          } else {
+            setCameraState(prev => ({ ...prev, message: 'تمت المطابقة، لحظة لاختيار أوضح صورة...' }));
+          } else if (!best) {
             // Reset match frames if face distance exceeds threshold
             debugStatsRef.current.matchFrames = 0;
             setCameraState(prev => ({ ...prev, message: 'وجهك غير متطابق بدقة كافية. يرجى الاقتراب وتعديل الإضاءة' }));
           }
-        } else {
+        } else if (!best) {
           setCameraState(prev => ({ ...prev, message: 'يرجى وضع وجهك داخل الإطار البيضاوي' }));
+        }
+        if (best && (++samples >= 3 || best.distance <= 0.38)) {
+          await finishMatch();
+          return;
         }
       } catch (err: any) {
         if (session !== attempt.current || !isDetecting || capturedRef.current) return;
+        if (best) { await finishMatch(); return; }
         if (err?.message === 'Face inference timeout' && activeInputSize > 224) {
           // Timed-out inference may still be reading its original canvas.
           frame = document.createElement('canvas');
@@ -886,7 +885,7 @@ export default function AttendanceCheckInOut({
           handleStopCamera();
           setProcessing(false);
           setCapturingAction(null);
-          reportPunchFailure('F05');
+          reportPunchFailure(classifyFailure('F05', err));
           return;
         }
       }
@@ -1076,7 +1075,7 @@ export default function AttendanceCheckInOut({
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
-      reportPunchFailure(failure, failure === 'F02' && err instanceof Error ? err.message : undefined);
+      reportPunchFailure(classifyFailure(failure, err));
     }
   }, [isAllowed, cameraOpen, processing, capturingAction, isEnrolled, startCamera, videoRef, startFaceDetection, handleStopCamera, verifyLocationAndGeofence, geofenceChecked, isBlockedByUnapprovedDevice]);
 

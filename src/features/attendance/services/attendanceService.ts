@@ -849,8 +849,8 @@ export const attendanceRecordService = {
     const nowServerCurrent = getServerNow();
     const baghdadNow = getBaghdadDate(nowServerCurrent);
     const currentMinutes = baghdadNow.getHours() * 60 + baghdadNow.getMinutes();
-    // استثناء ساعات الصباح حتى 10:00 ص (ساعتان بعد 08:00) إذا كان يوم أمس شفت خفر ليلي (إغلاق الخفر)
-    const isYesterdayNightFollowup = Boolean(prevScheduleDay?.is_night) && currentMinutes <= (10 * 60);
+    const isYesterdayNightFollowup = shiftType === 'shift' && Boolean(prevScheduleDay?.is_night)
+      && !prevScheduleDay.is_rest_day && currentMinutes <= dutyWindows.nightCheckoutEndMinutes;
 
     if (!isCompensatory && isRestDay && shiftType === 'shift' && !isYesterdayNightFollowup) {
       dayTypeLabel = 'يوم استراحة حسب جدول المناوبة';
@@ -1150,14 +1150,14 @@ export const attendanceRecordService = {
       updates.employee_id = employeeId;
       updates.department_id = profile?.department_id;
       updates.work_schedule_id = profile?.work_schedule_id;
-      updates.status = 'present'; // Default
+      if (updates.status !== 'rest_day') updates.status = 'present';
       savedRecord = await this.saveSecure(employeeId, null, updates);
     }
 
     // ─── حوكمة إشعارات البصمة للموظف والمسؤول والبديل (B.R.I.C.K FE-ATT-01 / OPS-03) ───
     try {
       const isMorningDuty = shiftType === 'morning' || Boolean(currentScheduleDay?.is_morning);
-      const isFollowUpAfterNightShift = Boolean(prevScheduleDay?.is_night);
+      const isFollowUpAfterNightShift = isYesterdayNightFollowup;
       const isFollowedByEveningShift = Boolean(currentScheduleDay?.is_evening);
       const isCheckInPunch = !record || (!record.check_in && Boolean(savedRecord.check_in));
       const isCheckOutPunch = Boolean(savedRecord.check_out && savedRecord.check_out !== record?.check_out);

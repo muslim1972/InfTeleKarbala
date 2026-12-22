@@ -2,7 +2,21 @@ import { resolve } from 'path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import packageJson from './package.json'
+import { readFileSync } from 'node:fs'
+
+const release = process.env.npm_lifecycle_event === 'build'
+  ? JSON.parse(readFileSync('_archive/data/release/build.json', 'utf8')).release
+  : { sequence: 0, version: 'dev' }
+const releaseMarker: Plugin = {
+  name: 'published-app-version',
+  apply: 'build',
+  transformIndexHtml() {
+    return [{ tag: 'meta', attrs: { name: 'app-release', content: release.version }, injectTo: 'head' }]
+  },
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(release) })
+  },
+}
 
 // Follow static Rollup imports so hashed dependencies are ready with the cached HTML.
 // Keep optional features (including the kiosk and face models) out of the login download.
@@ -32,6 +46,7 @@ export default defineConfig({
   plugins: [
     react(),
     startupGraph,
+    releaseMarker,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -103,7 +118,7 @@ export default defineConfig({
   },
   define: {
     // تعريف رقم النسخة ليكون متاحاً في التطبيق
-    __APP_VERSION__: JSON.stringify(packageJson.version),
+    __APP_VERSION__: JSON.stringify(release.version),
   },
   build: {
     // ===== تسريع زمن البناء وتفادي Transpilation الزائد =====

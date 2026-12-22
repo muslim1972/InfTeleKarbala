@@ -254,10 +254,10 @@ export async function processAttendancePunchNotifications(params: ProcessPunchPa
   }
 
   // إذا لم يكن الموظف مكلفاً بدوام صباحي اليوم (ليس صباحياً ولا مناوباً لديه صباحي)
-  if (!isMorningDuty) return;
+  if (!isMorningDuty || isOffDay) return;
 
   // 3. فحص البصمة قبل بداية الدوام الصباحي المزحفة للموظف الصباحي
-  if (isCheckInPunch && slots.check_in) {
+  if (!isFollowUpAfterNightShift && isCheckInPunch && slots.check_in) {
     const { totalMinutes } = getBaghdadMinutes(slots.check_in);
     if (totalMinutes < windows.morningEarlyPunchMinMinutes) {
       const earlyMorningCandidates = buildEarlyMorningPunchNotifications({

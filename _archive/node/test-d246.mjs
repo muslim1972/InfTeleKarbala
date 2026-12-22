@@ -9,7 +9,7 @@ const screen = readFileSync('src/features/attendance/components/AttendanceCheckI
 assert.match(screen, /if \(!snapshotResult\.url\) \{[^}]*handleStopCamera\(\)/);
 assert.match(screen, /if \(!isEnrolled\) \{ reportPunchFailure\('F01'\); return; \}/);
 assert.ok(!screen.includes('handleManualCapture') && !screen.includes('savePendingSnapshot('));
-assert.ok(screen.includes('إذا استمر التعذّر توجّه إلى الطرفية'));
+assert.ok(readFileSync('src/features/attendance/utils/punchFailure.ts','utf8').includes('صوّر الرسالة وتوجّه إلى الطرفية'));
 assert.match(screen, /detectFaceInFrame\(frame, referenceDescriptors, activeInputSize\)/);
 assert.match(screen, /captureAndUpload\(session, frame\)/);
 assert.match(screen, /captureFrame\(document.createElement\('canvas'\), matched\)/);
