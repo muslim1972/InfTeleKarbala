@@ -13,7 +13,7 @@
  * 7. أوزان الشفتات: صباحي=1، مسائي=1، خفر=2، مسائي+خفر=3 أيام.
  */
 
-import { resolveEffectiveDutyWindows, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
+import { isNightHandoverMinute, resolveEffectiveDutyWindows, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
 
 export type RosterShiftType =
   | 'morning'
@@ -395,105 +395,40 @@ export function evaluateRosterAttendance(
   let morningHandoverEarlyNote = '';
 
   if (filteredPunches.length > 0) {
-    if (shiftType === 'connected_night_evening') {
-      // فصل بصمات تسليم خفر الأمس (قبل 11:00 صباحاً) عن بصمات الشفت المسائي الجديد (11:00 فما فوق) لتقييم الدوام،
-      // مع تسكين الخانات الست بالترتيب الزمني التصاعدي الصارم لليوم (00:00..23:59) حتى لا تتلخبط الخانات في الجدول!
+    if (shiftType === 'connected_night_evening' || shiftType === 'connected_night_night') {
       const morningPunches = filteredPunches.filter(p => getBaghdadMinutes(p.time).totalMinutes < 11 * 60);
-      const eveningPunches = filteredPunches.filter(p => getBaghdadMinutes(p.time).totalMinutes >= 11 * 60);
-
-      for (const mp of morningPunches) {
-        const { hours, minutes } = getBaghdadMinutes(mp.time);
-        if (hours === 0 && minutes <= 30) midnightVerified = true;
-      }
-      for (const ep of eveningPunches) {
-        const { hours, minutes } = getBaghdadMinutes(ep.time);
-        if (hours === 23 && minutes >= 30) midnightVerified = true;
-      }
-
-      if (morningPunches.length > 0) {
-        const hasValidNightOut = morningPunches.some(mp => {
-          const m = getBaghdadMinutes(mp.time).totalMinutes;
-          return m >= windows.nightCheckoutStartMinutes && m <= windows.nightCheckoutEndMinutes;
-        });
-        if (!hasValidNightOut) {
-          const lastMp = morningPunches[morningPunches.length - 1];
-          const lastM = getBaghdadMinutes(lastMp.time);
+      midnightVerified = filteredPunches.some(p => {
+        const m = getBaghdadMinutes(p.time).totalMinutes;
+        return m <= 30 || m >= 23 * 60 + 30;
+      });
+      const candidates = morningPunches.filter(p => isNightHandoverMinute(getBaghdadMinutes(p.time).totalMinutes, windows));
+      const outP = candidates[candidates.length - 1];
+      if (outP) {
+        const lastM = getBaghdadMinutes(outP.time);
+        if (lastM.totalMinutes < windows.nightEndMinutes) {
           const hhmm = `${String(lastM.hours).padStart(2, '0')}:${String(lastM.minutes).padStart(2, '0')}`;
           morningHandoverEarlyNote = `خروج مبكر من خفر الأمس (${hhmm} بدل ${windows.nightEnd})`;
         }
       }
 
-      // تسكين تصاعدي صارم: أول بصمة في check_in، الأخيرة في check_out (إن وُجدت أكثر من بصمة)، والوسطى في heartbeats
-      const firstAll = filteredPunches[0];
-      slots.check_in = firstAll.time;
-      slots.check_in_location = firstAll.location;
-      slots.check_in_device_id = firstAll.device_id;
-      slots.check_in_snapshot_url = firstAll.snapshot_url;
-      slots.check_in_verified_by_biometric = firstAll.verified_by_biometric;
-
-      if (filteredPunches.length >= 2) {
-        const lastAll = filteredPunches[filteredPunches.length - 1];
-        slots.check_out = lastAll.time;
-        slots.check_out_location = lastAll.location;
-        slots.check_out_device_id = lastAll.device_id;
-        slots.check_out_snapshot_url = lastAll.snapshot_url;
-        slots.check_out_verified_by_biometric = lastAll.verified_by_biometric;
-        for (let i = 1; i < filteredPunches.length - 1; i++) {
-          heartbeats.push(filteredPunches[i]);
-        }
-      }
-    } else if (shiftType === 'connected_night_night') {
-      // يوم ثنائي المرحلة: إغلاق خفر الأمس صباحاً (قبل 11:00) + خفر اليوم الجديد (من 11:00 فما فوق)
-      const morningPunches = filteredPunches.filter(p => getBaghdadMinutes(p.time).totalMinutes < 11 * 60);
-      const nightPunches = filteredPunches.filter(p => getBaghdadMinutes(p.time).totalMinutes >= 11 * 60);
-
-      for (const mp of morningPunches) {
-        const { hours, minutes } = getBaghdadMinutes(mp.time);
-        if (hours === 0 && minutes <= 30) midnightVerified = true;
-      }
-      for (const np of nightPunches) {
-        const { hours, minutes } = getBaghdadMinutes(np.time);
-        if (hours === 23 && minutes >= 30) midnightVerified = true;
-      }
-
-      if (morningPunches.length > 0) {
-        const handoverCandidates = morningPunches.filter(mp => getBaghdadMinutes(mp.time).totalMinutes > 30);
-        if (handoverCandidates.length > 0) {
-          const lastHc = handoverCandidates[handoverCandidates.length - 1];
-          const lastM = getBaghdadMinutes(lastHc.time);
-          if (lastM.totalMinutes < windows.nightEndMinutes) {
-            const hhmm = `${String(lastM.hours).padStart(2, '0')}:${String(lastM.minutes).padStart(2, '0')}`;
-            morningHandoverEarlyNote = `خروج مبكر من خفر الأمس (${hhmm} بدل ${windows.nightEnd})`;
-          }
-        }
-      }
-
-      if (nightPunches.length === 0) {
-        // لم يبدأ خفر اليوم بعد: بصمة الصباح هي خروج خفر الأمس (توضع في check_out ولا توضع في check_in كدخول للخفر!)
-        const handoverOnly = morningPunches.filter(mp => getBaghdadMinutes(mp.time).totalMinutes > 30);
-        if (handoverOnly.length > 0) {
-          const outP = handoverOnly[handoverOnly.length - 1];
+      if (morningPunches.length === filteredPunches.length) {
+        // لا يُنشئ تسليم الأمس دخولاً لشفت لم يبدأ بعد.
+        if (outP) {
           slots.check_out = outP.time;
           slots.check_out_location = outP.location;
           slots.check_out_device_id = outP.device_id;
           slots.check_out_snapshot_url = outP.snapshot_url;
           slots.check_out_verified_by_biometric = outP.verified_by_biometric;
-          for (const mp of morningPunches) {
-            if (mp !== outP) heartbeats.push(mp);
-          }
-        } else {
-          // بصمة منتصف ليل 00:00..00:30 فقط
-          for (const mp of morningPunches) heartbeats.push(mp);
         }
+        for (const mp of morningPunches) if (mp !== outP) heartbeats.push(mp);
       } else {
-        // بدأ خفر اليوم: تسكين تصاعدي مع حفظ أول بصمة في check_in وآخر بصمة في check_out (إن تعددت)
+        // بعد بدء الشفت الجديد نحافظ على ترتيب الحركات والصور كما في السجل الأصلي.
         const firstAll = filteredPunches[0];
         slots.check_in = firstAll.time;
         slots.check_in_location = firstAll.location;
         slots.check_in_device_id = firstAll.device_id;
         slots.check_in_snapshot_url = firstAll.snapshot_url;
         slots.check_in_verified_by_biometric = firstAll.verified_by_biometric;
-
         if (filteredPunches.length >= 2) {
           const lastAll = filteredPunches[filteredPunches.length - 1];
           slots.check_out = lastAll.time;
@@ -501,9 +436,7 @@ export function evaluateRosterAttendance(
           slots.check_out_device_id = lastAll.device_id;
           slots.check_out_snapshot_url = lastAll.snapshot_url;
           slots.check_out_verified_by_biometric = lastAll.verified_by_biometric;
-          for (let i = 1; i < filteredPunches.length - 1; i++) {
-            heartbeats.push(filteredPunches[i]);
-          }
+          heartbeats.push(...filteredPunches.slice(1, -1));
         }
       }
     } else if (isSecondDayContinuation) {
@@ -528,9 +461,13 @@ export function evaluateRosterAttendance(
         }
       }
 
-      // في تعويضية بعد الخفر: إذا لم يبصم عند 08:00 ومضى وقت الخروج (isEndOfDay)، تتحول آخر بصمة إثبات صباحية إلى خروج مبكر
-      if (shiftType === 'connected_night_rest' && !slots.check_out && isEndOfDay && heartbeats.length > 0) {
-        const lastHb = heartbeats.pop()!;
+      // في استراحة بعد الخفر: إذا لم يبصم عند 08:00 ومضى وقت الخروج (isEndOfDay)، تتحول آخر بصمة إثبات صباحية إلى خروج مبكر
+      const early = isEndOfDay && !slots.check_out
+        ? heartbeats.filter(p => isNightHandoverMinute(getBaghdadMinutes(p.time).totalMinutes, windows))
+        : [];
+      const lastHb = early[early.length - 1];
+      if (lastHb) {
+        heartbeats.splice(heartbeats.indexOf(lastHb), 1);
         slots.check_out = lastHb.time;
         slots.check_out_location = lastHb.location;
         slots.check_out_device_id = lastHb.device_id;

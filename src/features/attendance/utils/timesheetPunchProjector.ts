@@ -19,7 +19,7 @@
 
 import { format, parseISO, isValid } from 'date-fns';
 import type { CompensatoryDayRecord } from '../services/compensatoryService';
-import { resolveEffectiveDutyWindows, type ResolvedDutyWindows } from './shiftScheduleUtils';
+import { isNightHandoverMinute, resolveEffectiveDutyWindows, type ResolvedDutyWindows } from './shiftScheduleUtils';
 
 export interface ProjectedPunch {
   time: string;
@@ -43,6 +43,7 @@ export interface RosterAuditFlags {
   isRosterAudit: boolean;
   prevNightAttendanceProven: boolean;
   handoverValid: boolean;
+  handoverPending?: boolean;
   handoverEarlyMins: number;
   isVirtualHandoverOut: boolean;
   handoverOutIso?: string | null;
@@ -236,7 +237,7 @@ export function bucketEmployeeRealPunchesByBaghdadDate(empRecords: any[]): Map<s
  * - خفر وحيد (20:00): بأي بصمة من 18:00 (20:00 - 2س) حتى 23:59 أو بصمة منتصف ليل 00:00..00:30 اليوم التالي.
  * - مسائي + خفر (14:00 ثم 20:00): بحضوره المسائي (12:00..16:00) أو أي بصمة من 18:00 حتى 23:59 أو 00:00..00:30.
  */
-function checkPrevNightAttendanceProven(
+export function checkPrevNightAttendanceProven(
   prevShiftInfo: any,
   prevDayPunches: ProjectedPunch[],
   todayPunches: ProjectedPunch[],
@@ -345,7 +346,7 @@ export function projectDayPunches(params: {
   const ngWinMax = ngStart + 120;
   const ngEnd = dw.nightEndMinutes; // مثال: 480 (08:00)
   const ngEndStr = dw.nightEnd; // مثال: '08:00'
-  const ngHandoverMax = ngEnd + 120; // مثال: 10:00
+  const ngHandoverMax = dw.nightCheckoutEndMinutes; // مثال: 10:00
 
   const isShiftEndDuty = Boolean(approvedDuty && approvedDuty.time_off_subtype !== 'mid_shift');
 
@@ -472,12 +473,13 @@ export function projectDayPunches(params: {
     audit.isRosterAudit = true;
     // بصمة إغلاق خفر الأمس صباحاً (بعد 00:30 وحتى نهاية الخفر + ساعتين)
     const morningHandoverPunches = realPunches.filter(
-      (p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= ngHandoverMax
+      (p) => isNightHandoverMinute(p.baghdadMinutes, dw)
     );
     const laterRestPunches = realPunches.filter((p) => p.baghdadMinutes > ngHandoverMax);
 
     if (morningHandoverPunches.length > 0) {
       const lastHandover = morningHandoverPunches[morningHandoverPunches.length - 1];
+      audit.handoverOutIso = lastHandover.time;
       if (lastHandover.baghdadMinutes < ngEnd) {
         audit.handoverEarlyMins = ngEnd - lastHandover.baghdadMinutes;
       } else {
@@ -516,7 +518,7 @@ export function projectDayPunches(params: {
         if (onlyMidnightPunches) {
           // بصمة منتصف ليل اليوم الحالي (00:00..00:30) هي إثبات لخفر الأمس وليست دواماً في الاستراحة (لا تُحسب 23 ساعة عمل!)
           audit.effectiveWorkedMins = 0;
-          audit.handoverValid = true;
+          audit.handoverPending = true;
         } else if (laterRestPunches.length > 0) {
           audit.isDocumentaryOnly = true;
         }
@@ -597,7 +599,7 @@ export function projectDayPunches(params: {
     // أ) فحص إغلاق خفر الأمس صباحاً (نهاية الخفر) — حصراً إذا ثبت حضوره في خفر الأمس!
     let handoverOutMins: number | null = null;
     if (requiresPrevNightHandover) {
-      const handoverPunches = realPunches.filter((p) => p.baghdadMinutes > 30 && p.baghdadMinutes <= ngHandoverMax);
+      const handoverPunches = realPunches.filter((p) => isNightHandoverMinute(p.baghdadMinutes, dw));
       if (handoverPunches.length > 0) {
         const lastH = handoverPunches[handoverPunches.length - 1];
         audit.handoverOutIso = lastH.time;

@@ -333,7 +333,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
 
           const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
           const isPastDay = dateObj.toDateString() !== today.toDateString();
-          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid || rec._audit?.handoverPending);
           const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent;
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const outTime = rec.check_out ? format(parseISO(rec.check_out), 'HH:mm') : (isForgotCheckout ? shiftInfo.expectedOut : '--:--');

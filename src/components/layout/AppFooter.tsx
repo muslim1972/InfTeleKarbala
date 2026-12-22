@@ -2,10 +2,11 @@ import { Code2 } from "lucide-react";
 import TipsMarquee from "../ui/TipsMarquee";
 
 interface AppFooterProps {
+    onNoticeClick?: () => void;
     onDeveloperClick?: () => void;
 }
 
-export const AppFooter = ({ onDeveloperClick }: AppFooterProps) => {
+export const AppFooter = ({ onDeveloperClick, onNoticeClick }: AppFooterProps) => {
     return (
         <footer className="fixed bottom-0 left-0 right-0 z-30 bg-slate-900/95 backdrop-blur-xl shadow-[0_-4px_20px_rgba(0,0,0,0.4)] flex flex-col">
 
@@ -60,7 +61,10 @@ export const AppFooter = ({ onDeveloperClick }: AppFooterProps) => {
 
                         {/* Right: Version */}
                         <div className="tracking-widest opacity-70 text-left flex justify-end overflow-hidden pl-14 md:pl-16">
-                            <span dir="ltr" className="truncate tabular-nums" aria-label={`الإصدار ${__APP_VERSION__}`}>{__APP_VERSION__}</span>
+                            {onNoticeClick ? (
+                                <button type="button" dir="ltr" onClick={onNoticeClick} className="pointer-events-auto truncate py-1 tabular-nums underline decoration-dotted underline-offset-4"
+                                    aria-label={`الإصدار ${__APP_VERSION__}، عرض آخر تنويه`}>{__APP_VERSION__}</button>
+                            ) : <span dir="ltr" className="truncate tabular-nums" aria-label={`الإصدار ${__APP_VERSION__}`}>{__APP_VERSION__}</span>}
                         </div>
                     </div>
                 </div>
