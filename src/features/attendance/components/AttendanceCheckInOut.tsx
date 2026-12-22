@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
-import { type LocationTelemetryResult } from '../../../utils/antiSpoofing';
+import { LocationCheckError, locationFailureMessage, type LocationTelemetryResult } from '../../../utils/antiSpoofing';
 import { useAuth } from '../../../context/AuthContext';
 import { isEmployeeDetached, isEmployeeDeceased, getDetachedBlockMessage, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 import { DeceasedAlertModal } from '../../../components/ui/DeceasedAlertModal';
@@ -371,7 +371,9 @@ export default function AttendanceCheckInOut({
 
   // Location & Geofencing
   const [loadingLocation, setLoadingLocation] = useState(false);
-  const [locationText, setLocationText] = useState('');
+  const [locationError, setLocationError] = useState('');
+  const locationRequest = useRef(0);
+  const approvedLocation = useRef<{ employee: string; text: string } | null>(null);
   const [geofenceChecked, setGeofenceChecked] = useState(false);
   const [isAllowed, setIsAllowed] = useState(false);
   const [nearestLoc, setNearestLoc] = useState<WorkLocation | undefined>(undefined);
@@ -427,13 +429,24 @@ export default function AttendanceCheckInOut({
       return isAllowedRef.current;
     }
 
+    const request = ++locationRequest.current;
+    approvedLocation.current = null;
+    lastLocationCheckTimeRef.current = 0;
     setLoadingLocation(true);
     setGeofenceChecked(false);
+    setLocationError('');
+    setIsAllowed(false);
+    setTelemetry(null);
+    setNearestLoc(undefined);
+    setNearestDistance(null);
     try {
 
       if (showToast) toast.loading('جاري فحص وتدقيق إحداثيات الموقع الجغرافي...', { id: 'geo-verify' });
-      const { position, telemetry: telResult } = await cameraDeadline(geolocationManager.getCurrentPositionWithTelemetry(), 20000, 'Position timeout');
-      setTelemetry(telResult);
+      if (!window.isSecureContext) throw new LocationCheckError('G04');
+      const { initial, position, telemetry: telResult } = await cameraDeadline(
+        geolocationManager.getCurrentPositionWithTelemetry(), 20000, 'Position timeout'
+      );
+      if (locationRequest.current !== request) return false;
 
       const { latitude, longitude } = position.coords;
       const geofenceResult = await cameraDeadline(geofenceService.checkEmployeeGeofence(
@@ -443,23 +456,27 @@ export default function AttendanceCheckInOut({
         telResult.accuracy
       ), 12000, 'Geofence timeout');
       
+      if (locationRequest.current !== request) return false;
+      if (!geofenceResult.nearestLocation) {
+        throw new LocationCheckError(geofenceResult.isAccuracyAcceptable === false ? 'G10' : 'G11');
+      }
+      if (geofenceResult.allowed && initial !== position && !geofenceService.isWithinGeofence(
+        initial.coords.latitude, initial.coords.longitude, geofenceResult.nearestLocation
+      )) throw new LocationCheckError('G12');
+      setTelemetry(telResult);
       setNearestLoc(geofenceResult.nearestLocation);
       setNearestDistance(geofenceResult.distance ?? null);
       
       const locName = geofenceResult.nearestLocation?.name || 'موقع غير محدد';
       
-      // كشف التزييف البرمجي الصريح (Fake GPS / Tamper)
-      if (telResult.source === 'mock_suspected') {
-        setIsAllowed(false);
-        setLocationText(`${latitude.toFixed(6)}, ${longitude.toFixed(6)} - اشتباه تزييف موقع (Fake GPS)`);
-        if (showToast) toast.error('تم رصد تزييف للموقع الجغرافي (Fake GPS)! البصمة مرفوضة.', { id: 'geo-verify' });
-        setGeofenceChecked(true);
-        return false;
-      } else if (geofenceResult.allowed) {
+      if (geofenceResult.allowed) {
         setIsAllowed(true);
-        lastLocationCheckTimeRef.current = Date.now();
+        lastLocationCheckTimeRef.current = position.timestamp;
         const deviceNote = telResult.isDesktop ? 'كمبيوتر' : 'هاتف';
-        setLocationText(`${latitude.toFixed(6)}, ${longitude.toFixed(6)} - ${locName} (دقة: ±${telResult.accuracy}م, ${deviceNote})`);
+        approvedLocation.current = {
+          employee: employeeId,
+          text: `${latitude.toFixed(6)}, ${longitude.toFixed(6)} - ${locName} (دقة: ±${telResult.accuracy}م, ${deviceNote})`,
+        };
         
         if (showToast) {
           if (telResult.isDesktop) {
@@ -474,32 +491,34 @@ export default function AttendanceCheckInOut({
         return true;
       } else {
         setIsAllowed(false);
-        setLocationText(`${latitude.toFixed(6)}, ${longitude.toFixed(6)} - خارج النطاق المسموح`);
-        if (showToast) toast.error('أنت خارج النطاق الجغرافي المسموح لتسجيل الحضور!', { id: 'geo-verify' });
+        if (showToast) toast.error('[G15] أنت خارج نطاق العمل المعتمد.', { id: 'geo-verify' });
         setGeofenceChecked(true);
         return false;
       }
-    } catch (err: any) {
-      console.error('Error fetching position:', err);
-      setLocationText('تعذر تحديد الموقع الجغرافي');
+    } catch (error) {
+      if (locationRequest.current !== request) return false;
+      const msg = locationFailureMessage(
+        error instanceof Error && error.message === 'Geofence timeout' ? new LocationCheckError('G10') :
+        error instanceof Error && error.message === 'Position timeout' ? new LocationCheckError('G03') : error
+      );
+      setLocationError(msg);
       setIsAllowed(false);
       setGeofenceChecked(true);
-      
-      const isUnsecureHTTP = window.location.protocol === 'http:' && window.location.hostname !== 'localhost';
-      const msg = isUnsecureHTTP
-        ? 'يتطلب GPS رابطاً آمناً (HTTPS). يرجى الوصول عبر HTTPS أو تفعيل استثناء الرابط في المتصفح.'
-        : 'تعذر تحديد موقعك. يرجى التأكد من تفعيل GPS وإذن الوصول للموقع.';
-
       if (showToast) toast.error(msg, { id: 'geo-verify' });
       return false;
     } finally {
-      setLoadingLocation(false);
+      if (locationRequest.current === request) setLoadingLocation(false);
     }
   }, [employeeId]);
 
   // فحص الموقع الأولي عند تحميل الواجهة
   useEffect(() => {
     verifyLocationAndGeofence(false);
+    return () => {
+      locationRequest.current++;
+      approvedLocation.current = null;
+      lastLocationCheckTimeRef.current = 0;
+    };
   }, [verifyLocationAndGeofence]);
 
   // إعادة الفحص الدوري كل 30 ثانية فقط في حال كان الموظف خارج النطاق (وفق المخطط الانسيابي)
@@ -588,6 +607,16 @@ export default function AttendanceCheckInOut({
       const session = attempt.current;
       const deviceId = await cameraDeadline(getDeviceFingerprint(), 7000, 'تعذر قراءة معرّف الجهاز');
       if (session !== attempt.current) throw new Error('أُلغيت محاولة التسجيل');
+      // A delayed confirmation must never reuse a previous check or another account's coordinates.
+      if (approvedLocation.current && Date.now() - lastLocationCheckTimeRef.current > 90_000) {
+        await verifyLocationAndGeofence(false);
+      }
+      const accepted = approvedLocation.current;
+      const age = Date.now() - lastLocationCheckTimeRef.current;
+      if (session !== attempt.current || !accepted || accepted.employee !== employeeId || age < 0 || age > 90_000) {
+        throw new LocationCheckError('G14');
+      }
+      const locationText = accepted.text;
       const result = registerPunch(locationText, deviceId, false, url, notes, bypass, targetSlotRef.current, controller.signal);
       const saved = await cameraDeadline(result, 30000, 'تعذر تأكيد تسجيل البصمة. تحقق من السجل قبل أي محاولة أخرى');
       if (session !== attempt.current || !url || notes?.includes(FACE_REVIEW_NOTE)) return;
@@ -606,7 +635,7 @@ export default function AttendanceCheckInOut({
       writing.current = false;
       setSubmitting(false);
     }
-  }, [locationText, registerPunch]);
+  }, [employeeId, registerPunch, verifyLocationAndGeofence]);
 
   const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string; failure?: PunchFailure }) => {
     if (!snapshotResult.url) {
@@ -655,7 +684,7 @@ export default function AttendanceCheckInOut({
       onAttendanceUpdate();
       loadLeaveContext();
     } catch (err: any) {
-      toast.error(submissionFailure(err), { duration: 9000 });
+      toast.error(err instanceof LocationCheckError ? locationFailureMessage(err) : submissionFailure(err), { duration: 9000 });
     } finally {
       setProcessing(false);
       setCapturingAction(null);
@@ -679,7 +708,7 @@ export default function AttendanceCheckInOut({
       onAttendanceUpdate();
       loadLeaveContext();
     } catch (err: any) {
-      toast.error(submissionFailure(err), { duration: 9000 });
+      toast.error(err instanceof LocationCheckError ? locationFailureMessage(err) : submissionFailure(err), { duration: 9000 });
     } finally {
       setConfirmingPunch(false);
       setPendingLeavePunch(null);
@@ -926,10 +955,7 @@ export default function AttendanceCheckInOut({
       if (session !== attempt.current) return;
     }
 
-    if (!currentAllowed) {
-      toast.error('لا يمكن التنفيذ: يجب أن تكون متواجداً في نطاق الدائرة ومطابقاً للشروط', { id: 'geo-verify' });
-      return;
-    }
+    if (!currentAllowed) return;
 
     const hasExistingPunch = Boolean(todayAttendance?.check_in);
 
@@ -1534,8 +1560,8 @@ export default function AttendanceCheckInOut({
                 ? 'الموقع الجغرافي موثق (مهلة الأمان نشطة)'
                 : loadingLocation 
                   ? 'جاري التحقق من موقعك الحالي...' 
-                  : telemetry?.source === 'mock_suspected'
-                    ? '⛔ تم رصد تزييف للموقع الجغرافي (Fake GPS)'
+                  : locationError
+                    ? 'تعذّر تأكيد الموقع'
                     : isAllowed 
                       ? `أنت الآن في: ${nearestLoc?.name || 'موقع العمل'}` 
                       : 'أنت خارج نطاق العمل المسموح'}
@@ -1547,10 +1573,10 @@ export default function AttendanceCheckInOut({
                   ? `تم تسجيل حركتك بنجاح وموقعك معتمد. يُرجى انتظار انتهاء مهلة الأمان (${cooldownRemaining} ثانية) قبل أية محاولة جديدة.`
                   : loadingLocation 
                     ? 'يرجى الانتظار لحين تحديد الإحداثيات...' 
-                    : telemetry?.source === 'mock_suspected'
-                      ? 'تم رصد إحداثيات مصمتة غير طبيعية تشير إلى استخدام تطبيق Fake GPS. تم حظر تثبيت البصمة تلقائياً.'
+                    : locationError
+                      ? locationError
                       : nearestLoc
-                        ? `أقرب موقع عمل لك هو "${nearestLoc.name}" ويبعد عنك بمسافة ${nearestDistance && nearestDistance >= 1000 ? (nearestDistance / 1000).toFixed(2) + ' كيلومتر' : Math.round(nearestDistance || 0) + ' متر'}. (النطاق المطلوب: ${nearestLoc.radius_meters} متر)`
+                        ? `[G15] أقرب موقع عمل لك هو "${nearestLoc.name}" ويبعد عنك بمسافة ${nearestDistance && nearestDistance >= 1000 ? (nearestDistance / 1000).toFixed(2) + ' كيلومتر' : Math.round(nearestDistance || 0) + ' متر'}. (النطاق المطلوب: ${nearestLoc.radius_meters} متر)`
                         : 'لم يتم ربطك بأي موقع عمل بعد. يرجى مراجعة المشرف العام.'}
               </p>
             )}
@@ -1687,15 +1713,10 @@ export default function AttendanceCheckInOut({
                 <span className="font-semibold">{telemetry.sourceLabelAr}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">مؤشر التذبذب الطبيعي:</span>
-                <span className={`font-semibold ${telemetry.isJitterValid ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {telemetry.isJitterValid ? 'طبيعي وموثوق' : 'غير طبيعي (اشتباه Fake GPS)'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">سلامة بروتوكول المتصفح:</span>
-                <span className={`font-semibold ${!telemetry.isPrototypeTampered ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {!telemetry.isPrototypeTampered ? 'أصلي (Native)' : 'معدل (Tampered)'}
+                <span className="text-slate-400 block">قراءة الموقع</span>
+                <span className="font-semibold">
+                  {telemetry.confirmation === 'retried' ? 'تأكدت بعد التحديث' :
+                    telemetry.confirmation === 'confirmed' ? 'تأكدت بقراءة إضافية' : 'قراءة حديثة'}
                 </span>
               </div>
               <div>
@@ -1875,7 +1896,7 @@ export default function AttendanceCheckInOut({
                 <div className="flex items-center justify-between mb-1.5 text-xs">
                   <div className="flex items-center gap-1.5">
                     <LogIn className={`w-4 h-4 ${
-                      displayCheckIn 
+                      displayCheckIn
                         ? (todayAttendance?.is_device_pending || isVirtualIn) ? 'text-red-500' : 'text-emerald-500'
                         : 'text-slate-400'
                     }`} />
@@ -1975,7 +1996,7 @@ export default function AttendanceCheckInOut({
                 <div className="flex items-center justify-between mb-1.5 text-xs">
                   <div className="flex items-center gap-1.5">
                     <LogOut className={`w-4 h-4 ${
-                      displayCheckOut 
+                      displayCheckOut
                         ? (todayAttendance?.is_device_pending || isVirtualOut) ? 'text-red-500' : 'text-teal-500'
                         : 'text-slate-400'
                     }`} />

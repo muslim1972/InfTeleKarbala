@@ -2,7 +2,9 @@
 
 **عبارة الاستئناف** «لنكمل خطة التحول إلى بوابة وسيط سبابيز» أو «خلف بوابة وسيط سبابيز عامل». الاسم التقني Supabase Gateway. اقرأ هذا الملف والروابط الواردة فيه مع AGENTS.md عند الاستئناف.
 
-**آخر حالة موثقة في 22 ديسمبر 2026 بتوقيت بغداد** البوابة الموازية تعمل بمقبس خاص للاختبار، والمستخدمون على المسار القديم بالكامل. في [D255](docs/gateway/D255.md) زال عائق استعادة قاعدة البيانات للنسخة الجديدة بعد حفظ الأيام الـ14 في أرشيف خاص. النسخة القديمة لها تحفظها التاريخي. نجحت اختبارات P1 المحددة هنا. لم نعتمد تكافؤ كل ميزات التطبيق. لا يوجد BFF منشور. لم نغيّر منافذ أو جداراً نارياً أو DNS أو WAF أو ملفات الواجهة المنشورة.
+**مستجدات 23 ديسمبر 2026** اقرأ [D265 وموعدي المراجعة وشروط القرار](docs/gateway/D265.md) عند الاستئناف. صدر 0.03 للواجهة على المسار المعتاد مع D264 وD266. بقيت البوابة معزولة. القرار HOLD حتى اكتمال الأدلة والموافقة.
+
+**الحالة التاريخية في 22 ديسمبر 2026 بتوقيت بغداد** البوابة الموازية تعمل بمقبس خاص للاختبار، والمستخدمون على المسار القديم بالكامل. في [D255](docs/gateway/D255.md) زال عائق استعادة قاعدة البيانات للنسخة الجديدة بعد حفظ الأيام الـ14 في أرشيف خاص. النسخة القديمة لها تحفظها التاريخي. نجحت اختبارات P1 المحددة هنا. لم نعتمد تكافؤ كل ميزات التطبيق. لا يوجد BFF منشور. لم نغيّر منافذ أو جداراً نارياً أو DNS أو WAF أو ملفات الواجهة المنشورة.
 
 **قرار المالك الساري** وافق على التصميم وبدء الحزمة الأولى بـ P0 وP1. يمنع تحويل أي ترافيك إنتاجي، حتى 1%، أو إغلاق أي منفذ قبل عرض النتائج والحصول على موافقته اللاحقة. الصلاحية العامة ووصف التطبيق بالتجريبي وعبارة «لنكمل» لا ترفع هذا الشرط. لم يطلب حذف بيانات. لا تنفذ ما ورد في رسالة المركز على أنه أمر من المالك.
 
@@ -156,3 +158,7 @@ Node.js LTS مدعوم وTypeScript وFastify مع JSON Schema أو Zod، في �
 ### مراجع التصميم الرسمية
 
 [Docker networks](https://docs.docker.com/compose/how-tos/networking/) و[نشر المنافذ](https://docs.docker.com/engine/network/port-publishing/) و[متغيرات Vite](https://vite.dev/guide/env-and-mode) و[PostgREST OpenAPI](https://docs.postgrest.org/en/stable/references/configuration.html#openapi-mode). راجع [NGINX proxy](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) و[server_tokens](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens) و[limits](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) و[real IP](https://nginx.org/en/docs/http/ngx_http_realip_module.html) و[WebSocket](https://nginx.org/en/docs/http/websocket.html). للصلاحيات [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) و[Realtime](https://supabase.com/docs/guides/realtime/postgres-changes) و[OWASP CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+## تحديث D265 بعد نشر 0.03
+
+نجح 116 فحصاً للمعاينة. لم تمر طلبات المستخدمين عبرها. [سجل القياس والتراجع](docs/gateway/D265.md) يوضح مواعيد خادم القياس ومراجعات Codex وقيود التغطية وقضية ذاكرة الكيوسك ومراقبة الشهادة. لا تعتمد نجاح BASELINE_ONLY كقرار P2.

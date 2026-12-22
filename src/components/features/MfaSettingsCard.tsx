@@ -50,6 +50,22 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
         void loadFactors();
     }, [loadFactors]);
 
+    // D266. Keep role membership separate from the server's enrollment policy.
+    // An existing verified factor always keeps its normal challenge and removal flow.
+    const [enrollmentOptional, setEnrollmentOptional] = useState(false);
+    useEffect(() => {
+        setEnrollmentOptional(false);
+        if (!isPrivilegedAdmin || onVerified || loading || verifiedFactorId) return;
+        let active = true;
+        void (async () => {
+            try {
+                const { data, error } = await supabase.rpc('my_enrollment_reason');
+                if (active && !error && data === null) setEnrollmentOptional(true);
+            } catch { /* Keep the conservative label if offline. */ }
+        })();
+        return () => { active = false; };
+    }, [isPrivilegedAdmin, onVerified, loading, verifiedFactorId]);
+
     const starting = useRef(false);
     const handleStartEnroll = async () => {
         if (starting.current) return;
@@ -203,7 +219,7 @@ export const MfaSettingsCard = ({ isPrivilegedAdmin = false, onVerified }: MfaSe
                         </div>
                         <p className={`text-xs mt-1.5 leading-relaxed ${isLight ? 'text-slate-600' : 'text-white/60'}`}>
                             حماية إضافية عبر تطبيق Google / Microsoft Authenticator بدون الحاجة للبريد الإلكتروني.
-                            {isPrivilegedAdmin && !verifiedFactorId && (
+                            {isPrivilegedAdmin && !enrollmentOptional && !verifiedFactorId && (
                                 <span className={`block font-bold mt-1 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
                                     مطلوبة لحماية الحسابات الإشرافية.
                                 </span>

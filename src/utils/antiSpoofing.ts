@@ -1,14 +1,4 @@
-/**
- * antiSpoofing.ts
- * 
- * وحدة فحص مصداقية الموقع الجغرافي وكشف تزييف الـ GPS (Anti-Fake GPS)
- * تفحص:
- * 1. دقة الإشارة (Accuracy Guard) للتمييز بين الأقمار الصناعية (3-25م) والتقدير الشبكي (50-5000م).
- * 2. التذبذب الميكروي الطبيعي للأقمار الصناعية (GPS Micro-Jitter) لكشف التجميد المصطنع (Static Mock).
- * 3. فحص سلامة دوال المتصفح الأصلية ضد التلاعب (Native Prototype Integrity).
- * 4. تمييز نوع الجهاز (Desktop PC vs Mobile Phone).
- */
-
+// D264. A repeated position calls for a fresh measurement, not an accusation.
 export interface LocationTelemetryResult {
   latitude: number;
   longitude: number;
@@ -16,10 +6,9 @@ export interface LocationTelemetryResult {
   altitude?: number | null;
   speed?: number | null;
   heading?: number | null;
-  source: 'gps_satellite' | 'network_estimate' | 'desktop_pc' | 'mock_suspected';
+  source: 'gps_satellite' | 'network_estimate' | 'desktop_pc';
   isAccuracyValid: boolean;
-  isJitterValid: boolean;
-  isPrototypeTampered: boolean;
+  confirmation: 'not_required' | 'confirmed' | 'retried';
   isDesktop: boolean;
   trustScore: number; // 0 - 100
   warningMessage?: string;
@@ -58,149 +47,105 @@ export function checkPrototypeIntegrity(): boolean {
   }
 }
 
-/**
- * خوارزمية فحص التذبذب الميكروي الطبيعي للأقمار الصناعية (Micro-Jitter)
- * تأخذ عينات سريعة وتتحقق من أن الإحداثيات ليست أرقاماً مصمتة جامدة
- */
-export async function samplePositionJitter(
-  initialPosition: GeolocationPosition,
-  sampleCount = 3
-): Promise<{ hasNaturalJitter: boolean; variance: number }> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return { hasNaturalJitter: false, variance: 0 };
-  }
 
-  // على أجهزة الكمبيوتر المكتبية لا يوجد حساس أقمار فلا نفحص التذبذب
-  if (isDesktopDevice()) {
-    return { hasNaturalJitter: true, variance: 0 };
-  }
+const locationErrors = {
+  G01: 'السماح بالموقع متوقف. فعّل إذن الموقع الدقيق للتطبيق.',
+  G02: 'تعذّر الحصول على الموقع. فعّل خدمة الموقع ثم حدّثه.',
+  G03: 'انتهت مهلة تحديد الموقع. اضغط «تحديث الموقع».',
+  G04: 'يتطلب تحديد الموقع اتصالاً آمناً. افتح الرابط الرسمي عبر HTTPS.',
+  G05: 'تعذّر التحقق من خدمة الموقع في المتصفح. أعد فتح التطبيق.',
+  G06: 'لم نحصل على قراءة حديثة. اضغط «تحديث الموقع».',
+  G07: 'تكررت قراءة الموقع ولم يتأكد القياس. فعّل الموقع الدقيق واضغط «تحديث الموقع».',
+  G08: 'لم تكتمل قراءة التأكيد. اضغط «تحديث الموقع».',
+  G09: 'قراءة الموقع غير صالحة. تَحقّق من إعدادات الموقع.',
+  G10: 'تعذّر جلب نطاق العمل. تحقق من الاتصال ثم حدّث الموقع.',
+  G11: 'لا يوجد موقع معتمد مرتبط بحسابك. راجع مسؤول البصمة.',
+  G12: 'اختلف نطاق العمل بين القراءتين. اضغط «تحديث الموقع».',
+  G13: 'تراجعت دقة قراءة التأكيد. فعّل الموقع الدقيق ثم حدّثه.',
+  G14: 'تعذّر التأكد من حداثة الموقع عند الإرسال. حدّث الموقع ثم أعد المحاولة.',
+};
+export type LocationFailure = keyof typeof locationErrors;
 
-  const samples: { lat: number; lng: number }[] = [
-    { lat: initialPosition.coords.latitude, lng: initialPosition.coords.longitude }
-  ];
-
-  try {
-    for (let i = 1; i < sampleCount; i++) {
-      // انتظار فاصل زمني قصير عبر Promise بدون setTimeout في مزامنة الواجهة
-      await new Promise<void>(resolve => {
-        let frameCount = 0;
-        const checkFrame = () => {
-          frameCount++;
-          if (frameCount >= 30) { // ~500ms at 60fps
-            resolve();
-          } else {
-            requestAnimationFrame(checkFrame);
-          }
-        };
-        requestAnimationFrame(checkFrame);
-      });
-
-      const nextPos = await new Promise<GeolocationPosition | null>(resolve => {
-        navigator.geolocation.getCurrentPosition(
-          pos => resolve(pos),
-          () => resolve(null),
-          { enableHighAccuracy: true, timeout: 3000, maximumAge: 0 }
-        );
-      });
-
-      if (nextPos) {
-        samples.push({ lat: nextPos.coords.latitude, lng: nextPos.coords.longitude });
-      }
-    }
-
-    if (samples.length < 2) {
-      return { hasNaturalJitter: true, variance: 0 };
-    }
-
-    // حساب التباين (Variance) بين القراءات في الخانات العشرية الأخيرة
-    let latDiffSum = 0;
-    let lngDiffSum = 0;
-    for (let i = 1; i < samples.length; i++) {
-      latDiffSum += Math.abs(samples[i].lat - samples[0].lat);
-      lngDiffSum += Math.abs(samples[i].lng - samples[0].lng);
-    }
-
-    const totalDiff = latDiffSum + lngDiffSum;
-
-    // إذا كانت العينات متعددة والدقة عالية جداً ولكن الفارق بين جميع القراءات هو 0.00000000 مطلق
-    // فهذا مؤشر قوي على حقن موقع جامد (Static Mock Location)
-    const isTotallyFrozen = totalDiff === 0 && initialPosition.coords.accuracy < 10;
-
-    return {
-      hasNaturalJitter: !isTotallyFrozen,
-      variance: totalDiff
-    };
-  } catch {
-    return { hasNaturalJitter: true, variance: 0 };
+export class LocationCheckError extends Error {
+  readonly reason: LocationFailure;
+  constructor(reason: LocationFailure) {
+    super(locationErrors[reason]);
+    this.reason = reason;
   }
 }
 
-/**
- * تحليل شامل لبيانات التتبع الجغرافي للموقع الحالي
- */
-export async function analyzeLocationTelemetry(
-  position: GeolocationPosition
-): Promise<LocationTelemetryResult> {
-  const { latitude, longitude, accuracy, altitude, speed, heading } = position.coords;
+export function locationFailureMessage(error: unknown): string {
+  const reason = error instanceof LocationCheckError ? error.reason : browserFailure(error);
+  return `[${reason}] ${locationErrors[reason]} إذا استمر التعذّر، توجّه إلى جهاز البصمة الطرفي.`;
+}
+
+function browserFailure(error: unknown): LocationFailure {
+  const code = (error as {code?: number} | null)?.code;
+  return code === 1 ? 'G01' : code === 3 ? 'G03' : 'G02';
+}
+
+function requireFresh(position: GeolocationPosition): void {
+  const { latitude, longitude, accuracy } = position.coords;
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+      !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
+      !Number.isFinite(accuracy) || accuracy <= 0) throw new LocationCheckError('G09');
+  const age = Date.now() - position.timestamp;
+  if (!Number.isFinite(age) || age < -1000 || age > 15_000) throw new LocationCheckError('G06');
+}
+
+// Bound the wait even if a browser ignores its own geolocation timeout.
+function readConfirmation(timeout: number): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new LocationCheckError('G08')), timeout);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        pos => { clearTimeout(timer); resolve(pos); },
+        err => {
+          clearTimeout(timer);
+          reject(new LocationCheckError(err.code === 1 ? 'G01' : 'G08'));
+        },
+        { enableHighAccuracy: true, timeout, maximumAge: 0 }
+      );
+    } catch {
+      clearTimeout(timer);
+      reject(new LocationCheckError('G08'));
+    }
+  });
+}
+
+async function confirmPosition(initial: GeolocationPosition) {
+  // Two samples on the fast path. Only repeated fixes get a third sample.
+  let previous = initial;
+  for (const retry of [false, true]) {
+    await new Promise(resolve => setTimeout(resolve, retry ? 650 : 350));
+    const next = await readConfirmation(retry ? 1300 : 2300);
+    requireFresh(next);
+    if (!checkPrototypeIntegrity()) throw new LocationCheckError('G05');
+    if (next.coords.accuracy > 20) throw new LocationCheckError('G13');
+    const newer = next.timestamp > previous.timestamp;
+    const changed = next.coords.latitude !== initial.coords.latitude || next.coords.longitude !== initial.coords.longitude;
+    if (newer && changed) return { position: next, retry };
+    if (retry) throw new LocationCheckError(newer ? 'G07' : 'G06');
+    if (newer) previous = next;
+  }
+  throw new LocationCheckError('G08');
+}
+
+export async function analyzeLocationTelemetry(initial: GeolocationPosition) {
+  if (!checkPrototypeIntegrity()) throw new LocationCheckError('G05');
+  requireFresh(initial);
   const isDesktop = isDesktopDevice();
-  const isPrototypeNative = checkPrototypeIntegrity();
-
-  let trustScore = 100;
-  let source: LocationTelemetryResult['source'] = 'gps_satellite';
-  let sourceLabelAr = 'أقمار صناعية GPS (عالي الموثوقية)';
-  let warningMessage: string | undefined;
-
-  // 1. فحص التلاعب بالنواة
-  if (!isPrototypeNative) {
-    trustScore -= 60;
-    source = 'mock_suspected';
-    warningMessage = 'تم رصد تعديل مشبوه على دوال تحديد الموقع في المتصفح.';
-  }
-
-  // 2. فحص نوع الجهاز ومصدر الإشارة
-  if (isDesktop) {
-    source = 'desktop_pc';
-    sourceLabelAr = 'كمبيوتر مكتبي (تقدير شبكي بدون حساس GPS)';
-    trustScore -= 30;
-    if (accuracy > 40) {
-      warningMessage = `الجهاز المستخدم كمبيوتر مكتبي ويعتمد على الشبكة بهامش خطأ (±${Math.round(accuracy)}م). يوصى بالبصمة من الهاتف الذكي.`;
-    }
-  } else if (accuracy > MAX_ACCEPTABLE_ACCURACY_METERS) {
-    source = 'network_estimate';
-    sourceLabelAr = 'أبراج الاتصال / شبكة Wi-Fi (دقة منخفضة)';
-    trustScore -= 40;
-    warningMessage = `دقة الموقع ضعيفة (±${Math.round(accuracy)}م). يرجى التأكد من تشغيل GPS الدقيق والابتعاد عن العوازل.`;
-  }
-
-  // 3. فحص التذبذب في الأجهزة المحمولة
-  let isJitterValid = true;
-  if (!isDesktop && accuracy <= 20) {
-    const jitterCheck = await samplePositionJitter(position, 2);
-    if (!jitterCheck.hasNaturalJitter) {
-      isJitterValid = false;
-      trustScore -= 50;
-      source = 'mock_suspected';
-      sourceLabelAr = 'تزييف موقع مشبوه (إحداثيات مصمتة Fake GPS)';
-      warningMessage = 'تم رصد إحداثيات مصمتة غير طبيعية تشير إلى تطبيق تزييف موقع (Fake GPS).';
-    }
-  }
-
+  const result = !isDesktop && initial.coords.accuracy < 10 ? await confirmPosition(initial) : null;
+  const position = result?.position ?? initial;
+  const { latitude, longitude, accuracy, altitude, speed, heading } = position.coords;
   const isAccuracyValid = accuracy <= MAX_ACCEPTABLE_ACCURACY_METERS;
-
-  return {
-    latitude,
-    longitude,
-    accuracy: Math.round(accuracy),
-    altitude,
-    speed,
-    heading,
-    source,
-    isAccuracyValid,
-    isJitterValid,
-    isPrototypeTampered: !isPrototypeNative,
-    isDesktop,
-    trustScore: Math.max(0, Math.min(100, trustScore)),
-    warningMessage,
-    sourceLabelAr
+  const telemetry: LocationTelemetryResult = {
+    latitude, longitude, altitude, speed, heading, accuracy: Math.round(accuracy),
+    isAccuracyValid, isDesktop,
+    confirmation: !result ? 'not_required' : result.retry ? 'retried' : 'confirmed',
+    source: isDesktop ? 'desktop_pc' : isAccuracyValid ? 'gps_satellite' : 'network_estimate',
+    sourceLabelAr: isDesktop ? 'كمبيوتر مكتبي' : isAccuracyValid ? 'قراءة موقع الهاتف' : 'تقدير تقريبي للموقع',
+    trustScore: isDesktop ? 70 : isAccuracyValid ? 100 : 60,
   };
+  return { initial, position, telemetry };
 }
