@@ -60,7 +60,7 @@ export const AppFooter = ({ onDeveloperClick }: AppFooterProps) => {
 
                         {/* Right: Version */}
                         <div className="tracking-widest opacity-70 text-left flex justify-end overflow-hidden pl-14 md:pl-16">
-                            <span className="truncate">V-v{__APP_VERSION__}</span>
+                            <span dir="ltr" className="truncate tabular-nums" aria-label={`الإصدار ${__APP_VERSION__}`}>{__APP_VERSION__}</span>
                         </div>
                     </div>
                 </div>

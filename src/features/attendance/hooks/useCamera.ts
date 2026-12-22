@@ -51,7 +51,9 @@ export const useCamera = () => {
       
       setCameraError(notes);
       setIsCameraOpen(false);
-      throw new Error(notes);
+      const issue = new Error(notes);
+      issue.name = err.message === 'Camera permission timed out' ? 'CameraTimeout' : err.name;
+      throw issue;
     }
   }, []);
 

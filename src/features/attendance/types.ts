@@ -38,7 +38,7 @@ export interface AttendanceRecord {
   is_auto_check_out?: boolean;
   admin_notes?: string;
   notes?: string;
-  status: 'present' | 'absent' | 'late' | 'early_leave';
+  status: 'present' | 'absent' | 'late' | 'early_leave' | 'rest_day' | 'on_leave';
   created_at: string;
   updated_at: string;
   verified_by?: string;

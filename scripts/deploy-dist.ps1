@@ -16,6 +16,18 @@ $host_ = 'muslim@10.56.3.3'
 $localDist = 'D:\InfTeleKarbala\dist'
 $root = 'D:\InfTeleKarbala'
 $remoteBase = '/home/muslim/inftelekarbala/dist'
+$release = Get-Content -LiteralPath (Join-Path $localDist 'version.json') -Raw | ConvertFrom-Json
+if ($release.version -notmatch '^[0-9]+\.[0-9]{2}$' -or [int]$release.sequence -lt 1) { throw 'Invalid release' }
+& $plink -batch -pw $pw $host_ 'mkdir /home/muslim/.inftele-dist-lock'
+if ($LASTEXITCODE -ne 0) { throw 'Deployment lock unavailable' }
+try {
+$published = & $plink -batch -pw $pw $host_ 'cd /home/muslim/inftelekarbala/dist && if test -f version.json; then cat version.json; elif test -f index.html && ! grep -q app-release index.html; then echo null; else exit 1; fi'
+if ($LASTEXITCODE -ne 0) { throw 'Cannot verify current version' }
+$previous = $published | ConvertFrom-Json
+if (($published -ne 'null' -and !$previous.sequence) -or ([int]$previous.sequence + 1) -ne $release.sequence) {
+    throw 'Release already published or stale. Rebuild before deploying.'
+}
+Write-Host "VPS release $($release.version)"
 # الملفات المولَّدة تُكتب في مجلد مؤقت — لا مخلفات في scripts/
 $tmp = Join-Path $env:TEMP 'ftth-deploy'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -45,25 +57,40 @@ if ($LASTEXITCODE -ne 0) { throw 'فشلت المقارنة البعيدة' }
 & $plink -batch -pw $pw $host_ 'cat /tmp/dist-cmp.txt' |
     Out-File $cmpLocal -Encoding utf8
 if ($LASTEXITCODE -ne 0 -or @(Get-Content $cmpLocal).Count -ne $lines.Count) { throw 'Incomplete MD5 comparison' }
-$toUpload = Get-Content $cmpLocal |
+$toUpload = @(Get-Content $cmpLocal |
     Where-Object { $_ -match '^(DIFF|MISSING) (.+)$' } |
     ForEach-Object { $Matches[2].Trim() } |
-    Sort-Object { if ($_ -match '(^|/)index\.html$') { 1 } else { 0 } }
+    Sort-Object { if ($_ -eq '/version.json') { 4 } elseif ($_ -eq '/sw.js') { 3 } elseif ($_ -eq '/index.html') { 2 } elseif ($_ -match '/index\.html$') { 1 } else { 0 } })
 Write-Host "للرفع: $($toUpload.Count) ملف"
 
-$failed = @()
-$i = 0
+# Hashed assets are immutable. Send them before exposing the entry points.
+$chunks = @($toUpload | Where-Object { $_ -match '^/assets/[A-Za-z0-9_.-]+\.(js|css)$' })
+for ($start = 0; $start -lt $chunks.Count; $start += 24) {
+    $end = [Math]::Min($start + 23, $chunks.Count - 1)
+    $batch = @($chunks[$start..$end] | ForEach-Object { Join-Path $localDist $_.TrimStart('/') })
+    & $pscp -batch -pw $pw @batch "${host_}:$remoteBase/assets/" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Asset batch upload failed' }
+    Write-Host "Assets $($end + 1)/$($chunks.Count)"
+}
+$i = $chunks.Count
 foreach ($rel in $toUpload) {
+    if ($chunks -contains $rel) { continue }
     $i++
     $localPath = Join-Path $localDist ($rel.Replace('/', '\'))
     $remotePath = "$remoteBase$rel"
     $remoteDir = (Split-Path $remotePath -Parent).Replace('\', '/')
     & $plink -batch -pw $pw $host_ "mkdir -p '$remoteDir'" | Out-Null
-    & $pscp -batch -pw $pw $localPath "${host_}:$remotePath" 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { $failed += $rel; Write-Host "فشل: $rel" -ForegroundColor Red }
-    else { Write-Host "[$i/$($toUpload.Count)] $rel" -ForegroundColor Green }
+    if ($LASTEXITCODE -ne 0) { throw "Directory failed: $rel" }
+    if ($rel -eq '/version.json') {
+        $pending = & $plink -batch -pw $pw $host_ 'bash /tmp/dist-cmp-remote.sh >/dev/null && grep -v ^SAME /tmp/dist-cmp.txt'
+        if ($LASTEXITCODE -ne 0 -or @($pending).Count -ne 1 -or $pending -notmatch '^(DIFF|MISSING) /version\.json$') { throw 'Incomplete release before marker' }
+    }
+    & $pscp -batch -pw $pw $localPath "${host_}:$remotePath.next" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Upload failed: $rel" }
+    & $plink -batch -pw $pw $host_ "mv -f '$remotePath.next' '$remotePath'"
+    if ($LASTEXITCODE -ne 0) { throw "Publish failed: $rel" }
+    Write-Host "[$i/$($toUpload.Count)] $rel" -ForegroundColor Green
 }
-if ($failed.Count -gt 0) { throw "فشل رفع $($failed.Count) ملف" }
 
 # 4) تحقق نهائي: إعادة المقارنة — يجب SAME=الكل
 Write-Host "`n=== التحقق النهائي ===" -ForegroundColor Cyan
@@ -74,3 +101,7 @@ if ($LASTEXITCODE -ne 0 -or $summary -notcontains "SAME=$($lines.Count)" -or $su
 }
 & node (Join-Path $PSScriptRoot 'ops/release-gate.mjs') postdeploy
 if ($LASTEXITCODE -ne 0) { throw 'Post-deployment checks failed. See _archive/data/release.' }
+} finally {
+    & $plink -batch -pw $pw $host_ 'rmdir /home/muslim/.inftele-dist-lock'
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Check deployment lock' }
+}

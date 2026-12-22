@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
+import { ReleaseNotice } from './components/layout/ReleaseNotice';
 import './index.css';
 import { ThemeProvider } from './context/ThemeContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
           <ChatSettingsProvider>
             <BrowserRouter>
               <App />
+              {import.meta.env.PROD && <ReleaseNotice />}
             </BrowserRouter>
           </ChatSettingsProvider>
         </AccessibilityProvider>

@@ -15,6 +15,20 @@ const now=new Date().toISOString();
 const dest=folder+'/'+now.replace(/[:.]/g,'-')+'-'+mode+'.json';
 const report={mode,started:now,ok:false,checks:[]};
 const stamp=folder+'/build.json';
+// Build attempts do not consume numbers. Only a published VPS marker advances the counter.
+function nextRelease(){
+  const remote=spawnSync('C:\\Program Files\\PuTTY\\plink.exe',
+    ['-batch','-pw',process.env.VPS_PW,'muslim@10.56.3.3',
+      'cd /home/muslim/inftelekarbala/dist && if test -f version.json; then cat version.json; elif test -f index.html && ! grep -q app-release index.html; then echo null; else exit 1; fi'],
+    {encoding:'utf8',timeout:30000,windowsHide:true});
+  if(remote.status!==0) throw Error('Cannot read published release');
+  const last=JSON.parse(remote.stdout);
+  const value=last===null ? 0 : last.sequence;
+  const display=n=>Math.floor(n/100)+'.'+String(n%100).padStart(2,'0');
+  if(!Number.isSafeInteger(value) || value<0 || (last!==null && last.version!==display(value)))
+    throw Error('Invalid published release');
+  return {sequence:value+1,version:display(value+1)};
+}
 function distHash(){
   const h=createHash('sha256');
   const walk=dir=>{
@@ -45,7 +59,9 @@ try {
   if(mode==='built'){
     const pre=JSON.parse(fs.readFileSync(stamp,'utf8'));
     if(pre.phase!=='building' || pre.candidate!==report.candidate) throw Error('Source changed during build');
-    fs.writeFileSync(stamp,JSON.stringify({phase:'ready',candidate:report.candidate,dist:distHash()}));
+    if(JSON.stringify(JSON.parse(fs.readFileSync('dist/version.json','utf8')))!==JSON.stringify(pre.release))
+      throw Error('Build release mismatch');
+    fs.writeFileSync(stamp,JSON.stringify({phase:'ready',candidate:report.candidate,dist:distHash(),release:pre.release}));
   } else {
     if(!process.env.VPS_PW && process.platform==='win32'){
       const r=spawnSync('powershell.exe',['-NoProfile','-Command',"[Environment]::GetEnvironmentVariable('VPS_PW','User')"],{encoding:'utf8'});
@@ -58,7 +74,11 @@ try {
     check('OPS-05',['scripts/verify-traffic-governance.mjs','--live'],true);
     check('TypeScript',['node_modules/typescript/bin/tsc','--noEmit','-p','tsconfig.app.json']);
     if(candidate()!==report.candidate) throw Error('Source changed during checks');
-    if(mode==='build') fs.writeFileSync(stamp,JSON.stringify({phase:'building',candidate:report.candidate}));
+    if(mode==='build') {
+      const release=nextRelease();
+      console.log('Next VPS release',release.version);
+      fs.writeFileSync(stamp,JSON.stringify({phase:'building',candidate:report.candidate,release}));
+    }
     if(mode==='deploy'||mode==='postdeploy'){
       const pre=JSON.parse(fs.readFileSync(stamp,'utf8'));
       if(pre.phase!=='ready' || pre.candidate!==report.candidate || pre.dist!==distHash())

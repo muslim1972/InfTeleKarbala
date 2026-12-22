@@ -54,19 +54,7 @@ export const useFaceDetection = () => {
           const failure = results.find(result => result.status === 'rejected');
           if (failure?.status === 'rejected') throw failure.reason;
           if (!models.every(net => net.isLoaded)) throw new Error('Incomplete face models');
-          // Warm up TinyFaceDetector + ResNet-34 shaders before camera countdown starts.
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 320;
-          try {
-            await cameraDeadline(api.detectSingleFace(
-              canvas, new api.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.1 })
-            ).withFaceLandmarks().withFaceDescriptor(), 6000, 'Face warm-up timed out');
-          } catch { /* detection on the empty canvas is optional */ }
-          try {
-            const smallCanvas = document.createElement('canvas');
-            smallCanvas.width = smallCanvas.height = 160;
-            await cameraDeadline(api.computeFaceDescriptor(smallCanvas), 6000, 'Descriptor warm-up timed out');
-          } catch { /* shader warm-up on empty canvas is optional */ }
+          // Ready immediately. The first real frame already has a separate inference budget.
           if (globalLoadingPromise === pending) globalDetectionModelsLoaded = true;
         };
         const pending: Promise<void> = cameraDeadline(Promise.resolve().then(prepare), 60000, 'Face models timed out')

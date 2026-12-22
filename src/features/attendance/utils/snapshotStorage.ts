@@ -2,6 +2,7 @@ import { supabase } from '../../../lib/supabase';
 
 export interface SnapshotUploadResult {
   url: string | null;
+  status?: number;
   /** سبب فشل الرفع بالتفصيل — يُستخدم في ملاحظات البصمة للتشخيص */
   error?: string;
 }
@@ -81,7 +82,8 @@ export const uploadSnapshot = async (base64Data: string, prefix: string = 'snaps
       if (/\b(401|403|404|unauthorized|invalid|jws|jwt|bucket|not found)\b/i.test(msg)) break;
       if (attempt < MAX_ATTEMPTS) await sleep(250 * attempt);
     }
-    return { url: null, error: String((lastError as any)?.message || lastError).slice(0, 140) };
+    return { url: null, status: Number((lastError as any)?.statusCode ?? (lastError as any)?.status),
+      error: String((lastError as any)?.message || lastError).slice(0, 140) };
   } catch (error: any) {
     console.error('Snapshot upload exception:', error);
     return { url: null, error: String(error?.message || error).slice(0, 140) };
