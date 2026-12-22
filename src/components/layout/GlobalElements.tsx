@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { StartupFooter } from "./StartupNotice";
 import { AppFooter } from "./AppFooter";
 import DeveloperCV from "../ui/DeveloperCV";
 import { AppNotifications } from "../features/AppNotifications";
@@ -7,6 +9,8 @@ import { useChat } from "../../context/ChatContext";
 
 export const GlobalElements = () => {
     const location = useLocation();
+    const { user, loading, isOfflineMode } = useAuth();
+    const home = location.pathname === '/' || location.pathname === '/login';
     const navigate = useNavigate();
     const [isCVOpen, setIsCVOpen] = useState(false);
     const { totalUnreadCount } = useChat();
@@ -19,7 +23,9 @@ export const GlobalElements = () => {
 
     return (
         <>
-            <AppFooter onDeveloperClick={() => setIsCVOpen(true)} />
+            {home && !loading && !isOfflineMode && user?.id && user.governorate && ['user', 'admin', 'employee'].includes(user.role)
+                ? <StartupFooter key={user.id + user.governorate} gov={user.governorate} user={user.id} onDeveloperClick={() => setIsCVOpen(true)} />
+                : <AppFooter onDeveloperClick={() => setIsCVOpen(true)} />}
             <AppNotifications />
             
             {/* Global Chat FAB */}

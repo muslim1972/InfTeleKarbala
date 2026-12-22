@@ -50,7 +50,7 @@ export interface ResolvedDutyWindows {
   nightEndMinutes: number;
   nightHandoverStartMinutes: number;   // نهاية الخفر - 90د (مثال: 06:30)
   nightCheckoutStartMinutes: number;   // نهاية الخفر - 30د (مثال: 07:30)
-  nightCheckoutEndMinutes: number;     // نهاية الخفر + 90د (مثال: 09:30)
+  nightCheckoutEndMinutes: number;     // نهاية الخفر + 120د (مثال: 10:00)
 }
 
 export function parseTimeToMinutes(timeStr?: string | null, fallbackMinutes: number = 0): number {
@@ -277,7 +277,7 @@ export function resolveEffectiveDutyWindows(
     nightEndMinutes,
     nightHandoverStartMinutes: Math.max(0, nightEndMinutes - 90),
     nightCheckoutStartMinutes: Math.max(0, nightEndMinutes - 30),
-    nightCheckoutEndMinutes: nightEndMinutes + 90,
+    nightCheckoutEndMinutes: nightEndMinutes + 120,
   };
 }
 
@@ -309,4 +309,9 @@ export function reportLeaveLimits(start: string, end: string, grace: number, lea
   const to=parseTimeToMinutes(end);
   return morningLeaveLimits({morningStartMinutes:from,morningEndMinutes:to,
     morningOnTimeLimitMinutes:from+grace,morningEarlyLeaveLimitMinutes:to},leaves);
+}
+
+// D262 — أول نصف ساعة لإثبات منتصف الليل. ما قبل نهاية الخفر تسليم مبكر.
+export function isNightHandoverMinute(minute: number, windows: ResolvedDutyWindows): boolean {
+  return minute > 30 && minute <= windows.nightCheckoutEndMinutes;
 }

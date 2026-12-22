@@ -695,7 +695,7 @@ export default function Timesheets() {
                    let defMins = isRestOrHoliday
                      ? (projection.audit.handoverEarlyMins || 0)
                      : computeDeficitMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftInfo.graceMinutes, shiftInfo.earlyLeaveEnd);
-                   const ovtMins = (isRestOrHoliday && !projection.audit.isDocumentaryOnly && !projection.audit.handoverValid) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
+                   const ovtMins = (isRestOrHoliday && !projection.audit.isDocumentaryOnly && !projection.audit.handoverValid && !projection.audit.handoverPending) ? netMins : computeOvertimeMinutes(rec, shiftInfo.expectedIn, shiftInfo.expectedOut, shiftKind);
 
                    if (dayLeave) {
                      rec.dayLeave = dayLeave;
@@ -947,7 +947,7 @@ export default function Timesheets() {
           const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid || rec._audit?.handoverPending);
           const isShiftEndDutyRec = isShiftEndDuty(rec._dayDuty);
           const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent && !isShiftEndDutyRec;
           
@@ -1461,7 +1461,7 @@ export default function Timesheets() {
         const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
         const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
         const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-        const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+        const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid || rec._audit?.handoverPending);
         const isShiftEndDutyBatch = isShiftEndDuty(rec._dayDuty);
         const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent && !isShiftEndDutyBatch;
         
@@ -1937,7 +1937,7 @@ export default function Timesheets() {
                           const isRestOrHoliday = dayType === 'استراحة' || dayType.startsWith('عطلة');
                           const inTime = rec.check_in ? format(parseISO(rec.check_in), 'HH:mm') : '--:--';
                           const isPastDay = dateObj.toDateString() !== new Date().toDateString();
-                          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid);
+                          const isDocOrAbsent = Boolean(rec._audit?.isDocumentaryOnly || rec._audit?.allScheduledShiftsAbsent || rec._audit?.handoverValid || rec._audit?.handoverPending);
                           const isShiftEndDutyUI = isShiftEndDuty(rec._dayDuty);
                           const isForgotCheckout = !rec.check_out && isPastDay && rec.check_in && !isRestOrHoliday && !rec._midnightVerifiedOnNextDay && !isDocOrAbsent && !isShiftEndDutyUI;
                           const expectedCheckout = shiftInfo.expectedOut;

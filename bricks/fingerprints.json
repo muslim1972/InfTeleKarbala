@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T08:14:30.165Z",
+ "created": "2026-12-22T14:20:26.585Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -208,7 +208,7 @@
   },
   "src/components/admin/MediaSupervisionPanel.tsx": {
    "brick": "FE-MED-01",
-   "sha": "5d6d168ae24647e38f545e468c093d95ae5586210e746f704f0d1024ddba7516"
+   "sha": "fdf1e3f99794512f715448f8b738caa04153241c266aca48b582801ea81742d2"
   },
   "src/components/admin/PendingCutApprovalsCard.tsx": {
    "brick": "FE-LEV-01",
@@ -244,7 +244,7 @@
   },
   "src/components/admin/TipsEditor.tsx": {
    "brick": "FE-MED-01",
-   "sha": "4f9b2c628db6b17331a86d3d80ce25b0af0aa77837645bb06841f3f9e45a2461"
+   "sha": "eb4a85f1e9de85543f15fe56f104307f04b06f0e8168eaa79599a47af424af99"
   },
   "src/components/admin/UniversalPatcher.tsx": {
    "brick": "FE-HR-02",
@@ -572,7 +572,7 @@
   },
   "src/components/layout/AppFooter.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "24d79c5c8658dcd5338e9c47350da3e696b834ec7f31056dcd65fbc714f77b7e"
+   "sha": "d4426c43399479e0ade649fbbd3472fe32170f71e43df36eae8e3f12d60043f5"
   },
   "src/components/layout/AppHeader.tsx": {
    "brick": "FE-CORE-01",
@@ -580,7 +580,7 @@
   },
   "src/components/layout/GlobalElements.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "fb502d323bb4b2837b31c8936913fcede55c27bedc518d3e0194e5b433c55133"
+   "sha": "1cdb4ba7626281332e4c3cadbee88cfd017f8fa9846406ee7049cb0286423e61"
   },
   "src/components/layout/HeaderMenu.tsx": {
    "brick": "FE-CORE-01",
@@ -596,7 +596,11 @@
   },
   "src/components/layout/ReleaseNotice.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "e5a0e1f7abcfddd3dedf220a2007a0c4ad04157fe714f71f0ef7ff345044c727"
+   "sha": "aade269218234672c3d92793acc6f0a35b0442e4d6aab097239e735b972d01a0"
+  },
+  "src/components/layout/StartupNotice.tsx": {
+   "brick": "FE-CORE-01",
+   "sha": "cf1ea1931b506f07ce85f1653e5dd8151bebf3a9a541e2ed1ffed18a05f9a9bd"
   },
   "src/components/notifications/NotificationHistoryModal.tsx": {
    "brick": "FE-CORE-05",
@@ -828,11 +832,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a5503fc9bb37985810900d3c54ad87f3f7d45ab142278cb49a9b9204704de490"
+   "sha": "5036187f4ffa0d2bef5975cada980d8b16ccd6efa9a99d51ae2a8e9eb90363b0"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "2933d226272d0ef0b944e98f0c02d2c4ef69fdb87788caacef3733bbc4af48df"
+   "sha": "02f8a2f5da61d5968de64163b12efa004c93e5ec98f1178689539ac77738acf2"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -864,7 +868,7 @@
   },
   "src/features/attendance/engines/rosterAttendanceEngine.ts": {
    "brick": "FE-ATT-01",
-   "sha": "f6b2fc5d7afffb49723f33679f9f785b2486c2ec2893f73ac4315405f3521f12"
+   "sha": "0f4af47137d0e513b3f0af57776988fddb6c9f926df47478e6b7f01799c92b5f"
   },
   "src/features/attendance/hooks/useAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -952,7 +956,7 @@
   },
   "src/features/attendance/utils/dutyScheduleValidator.ts": {
    "brick": "FE-ATT-01",
-   "sha": "1ce67903990d72485e483b3b26bd37eda41392725f86edf3f76bdb7645e05233"
+   "sha": "61c90c37f2179a79cd68b0be3733dedf3d1bc1fc93b8657094334f8a6e5421e4"
   },
   "src/features/attendance/utils/imageEnhancement.ts": {
    "brick": "FE-ATT-01",
@@ -976,7 +980,7 @@
   },
   "src/features/attendance/utils/punchCategorizer.ts": {
    "brick": "FE-ATT-01",
-   "sha": "6146d03df64ca8ae0e1b5995f0e59f7c4fa2a2b9eb3d5f8088c08c09b32ac1a8"
+   "sha": "b65aa063bba31dd877aafc9aec5e7d29bceb1ebd1047ef2e42f8f2a875bc041d"
   },
   "src/features/attendance/utils/punchFailure.ts": {
    "brick": "FE-ATT-01",
@@ -988,7 +992,7 @@
   },
   "src/features/attendance/utils/shiftScheduleUtils.ts": {
    "brick": "FE-ATT-01",
-   "sha": "6032206048dd6ae2326647de911ea807c052f61a6a18ccdddee582aa9465ae52"
+   "sha": "cffc4eb3dbde2de9aa581bce89f2961dbca64d0598e3094bba4ee0e4a014085e"
   },
   "src/features/attendance/utils/snapshotStorage.ts": {
    "brick": "FE-ATT-01",
@@ -996,11 +1000,11 @@
   },
   "src/features/attendance/utils/timesheetPunchProjector.ts": {
    "brick": "FE-ATT-01",
-   "sha": "514875d5c1aacb71da67c6f8b3c1d81199814e097057a1cbc011bdbca43bdd0e"
+   "sha": "256ab43e27d2dd895b4e77019cca6fb084baf0a7a23e20f5a46a102f31986115"
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "c4869400cf2b4127c8b7b0f5e54712f40fab8a8b1321d1f4d5009d8eccc1744f"
+   "sha": "e3f37b68d1d0739e7679a4f4cab59694590184f86a8bd2a9f8539e89602ef123"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1492,7 +1496,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "ef14b96c8d0762994728ac596562814ed2793903d666ae690e6da0849d76ea13"
+   "sha": "20634456ae915018c3b21c3c71dacf5d29b7d11547661e782b5aa9e0ccea5b82"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",
@@ -1516,7 +1520,7 @@
   },
   "src/pages/AdminDashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "37f23878cdab1a57f04b00cb261db7257225cd249b0d44febf48ff02af03ee13"
+   "sha": "76475caec0c601318a91607d325afa02d087ceaccf4080d67f466cbcc6bacf93"
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
@@ -2393,6 +2397,10 @@
   "supabase/migrations/20261222111000_d259_roster_handover.sql": {
    "brick": "BE-MIG-01",
    "sha": "2cda70ba45ad74037251029ea2e5d82f155c189f58efb645cce84f0c691cc64e"
+  },
+  "supabase/migrations/20261222114000_d263_startup_notice.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "6ba75c84ef46db3696b13ba754f2e7c280d855f490b5719b3973aa59c0d720b2"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

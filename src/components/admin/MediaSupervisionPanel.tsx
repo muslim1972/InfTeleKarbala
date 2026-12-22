@@ -29,7 +29,7 @@ export const MediaSupervisionPanel: React.FC<MediaSupervisionPanelProps> = ({ cl
       {/* 1. إدارة شريط الأخبار */}
       <AccordionSection
         id="news_bar"
-        title="إدارة شريط الاخبار"
+        title="إدارة شريط الأخبار وتنويه البداية"
         icon={FileText}
         isOpen={expandedSections.news_bar}
         color="from-teal-600 to-teal-500"

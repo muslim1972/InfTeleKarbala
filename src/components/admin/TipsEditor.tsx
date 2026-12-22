@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Save, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
+import { NoticeDialog, useStartupNotice } from '../layout/StartupNotice';
 import TipsMarquee from '../ui/TipsMarquee';
 import { useAuth } from '../../context/AuthContext';
 import { useGovernorate } from '../../context/GovernorateContext';
@@ -217,8 +218,59 @@ const TipsEditor = ({ appName }: TipsEditorProps) => {
                     />
                 </div>
             </div>
+            {user?.role === 'admin' && user.governorate && (!activeGovernorate || activeGovernorate === user.governorate) &&
+                <StartupEditor key={user.governorate + user.id} gov={user.governorate} user={user.id} />}
         </div>
     );
 };
+
+function StartupEditor({ gov, user }: { gov: string; user: string }) {
+    const { data, isLoading, isError, refetch } = useStartupNotice(gov, user);
+    const [title, setTitle] = useState('');
+    const [content, setContent] = useState('');
+    const [preview, setPreview] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const draft = { title: title.trim(), content: content.trim() };
+    const disabled = !draft.title || !draft.content || saving || isLoading || isError;
+    const publish = async (stop: boolean) => {
+        if (saving || (stop ? !data?.is_active : disabled)) return;
+        if (!window.confirm(stop ? 'إيقاف عرض التنويه الحالي عند فتح التطبيق؟' : 'نشر تنويه جديد لمستخدمي محافظتك عند فتح التطبيق؟')) return;
+        setSaving(true);
+        try {
+            // Each publication gets its own ID. A pause never deletes an acknowledgment.
+            const result = stop
+                ? await supabase.from('media_content').update({ is_active: false, updated_by: user })
+                    .eq('id', data!.id).eq('governorate', gov).eq('type', 'startup_notice').select('id').single()
+                : await supabase.from('media_content').insert({ ...draft, type: 'startup_notice',
+                    governorate: gov, updated_by: user, is_active: true }).select('id').single();
+            if (result.error) throw result.error;
+            if (!stop) { setTitle(''); setContent(''); }
+            toast.success(stop ? 'أُوقف عرض التنويه' : 'نُشر التنويه للفتح القادم');
+            await refetch();
+        } catch { toast.error('تعذّر حفظ التنويه. تحقّق من الاتصال وصلاحية النشر.'); }
+        finally { setSaving(false); }
+    };
+
+    return <section dir="rtl" className="space-y-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-right text-sm dark:text-white">
+        <h3 className="font-bold">تنويه بداية التطبيق</h3>
+        <p className="leading-6">يظهر آخر تنويه فقط عند فتح التطبيق. لكل نشر إقرار مستقل. ضع المقدمة في السطر الأول وكل توجيه في سطر جديد.</p>
+        {isError && <button type="button" onClick={() => refetch()}>تعذّر جلب التنويه. إعادة المحاولة</button>}
+        {data?.is_active && <div className="flex flex-wrap items-center justify-between gap-2">
+            <details className="min-w-0 flex-1 [overflow-wrap:anywhere]"><summary className="cursor-pointer font-bold">الحالي · {data.title}</summary>
+                <p className="whitespace-pre-line py-2 leading-7">{data.content}</p>
+            </details>
+            <button type="button" className="rounded-lg px-3 py-2 text-red-700 dark:text-red-300" disabled={saving} onClick={() => publish(true)}>إيقاف العرض</button>
+        </div>}
+        <input aria-label="عنوان التنويه الجديد" placeholder="عنوان التنويه الجديد" maxLength={90} disabled={saving}
+            className="w-full rounded-xl border p-3 dark:bg-slate-900" value={title} onChange={e => setTitle(e.target.value)} />
+        <textarea aria-label="نص التنويه" placeholder="نص التنويه" rows={5} maxLength={1500} disabled={saving}
+            className="w-full rounded-xl border p-3 leading-7 dark:bg-slate-900" value={content} onChange={e => setContent(e.target.value)} />
+        <div className="flex flex-wrap gap-2 font-bold">
+            <button type="button" className="rounded-xl border px-4 py-2 disabled:opacity-50" disabled={disabled} onClick={() => setPreview(true)}>معاينة</button>
+            <button type="button" className="rounded-xl bg-emerald-700 px-4 py-2 text-white disabled:opacity-50" disabled={disabled} onClick={() => publish(false)}>نشر تنويه جديد</button>
+        </div>
+        {preview && <NoticeDialog preview notice={draft} onClose={() => setPreview(false)} />}
+    </section>;
+}
 
 export default TipsEditor;

@@ -297,15 +297,15 @@ export function evaluateOfficialDutyStatus(
   const todaySched = ctx.scheduleDays.find(d => d.day_of_week === dow);
   const yesterdaySched = ctx.scheduleDays.find(d => d.day_of_week === yesterdayDow);
 
-  // أ. معالجة امتداد شفت الخفر عابر منتصف الليل (00:00 حتى نهاية الخفر 08:00 + 30د، أو 14:30 إذا اتصل بصباحي اليوم)
+  // أ. معالجة امتداد شفت الخفر عابر منتصف الليل (00:00 حتى نهاية الخفر + ساعتين، أو نهاية الصباحي مع السماحية إذا اتصل بصباحي اليوم)
   if (yesterdaySched?.is_night && !yesterdaySched.is_rest_day) {
     const connectedMorningEnd = todaySched?.is_morning ? w.rosterMorningEndMinutes + 60 : w.nightCheckoutEndMinutes;
     if (currentMinutes <= connectedMorningEnd) {
       return {
         isWithinOfficialDuty: true,
         reason: todaySched?.is_morning
-          ? 'ضمن ساعات الشفت المتصل (امتداد خفر الأمس + الصباحي حتى 14:30)'
-          : 'ضمن ساعات شفت الخفر الليلي (امتداد دوام الأمس حتى 08:00)',
+          ? `امتداد خفر الأمس متصل بالصباحي حتى ${w.rosterMorningEnd}`
+          : `ضمن فترة تسليم خفر الأمس الذي ينتهي عند ${w.nightEnd}`,
         badgeText: todaySched?.is_morning ? 'خفر + صباحي متصل' : 'مناوب خفر ليلي',
         shiftType: 'shift',
         shiftName: todaySched?.is_morning ? 'خفر + صباحي متصل' : 'خفر ليلي',

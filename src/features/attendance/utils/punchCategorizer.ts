@@ -152,7 +152,7 @@ export function categorizePunches(
     const isShiftEndWindow = shiftType === 'morning' 
       ? lastBaghdadMinutes >= Math.max(0, windows.morningEarlyLeaveLimitMinutes - 30)
       : (shiftType === 'shift' && hasConnectedShifts 
-          ? (lastBaghdadMinutes >= Math.max(0, windows.nightCheckoutStartMinutes - 30) && lastBaghdadMinutes <= windows.nightCheckoutEndMinutes + 30) 
+          ? (lastBaghdadMinutes >= Math.max(0, windows.nightCheckoutStartMinutes - 30) && lastBaghdadMinutes <= windows.nightCheckoutEndMinutes)
           : lastBaghdadMinutes >= Math.max(0, windows.eveningEndMinutes - 60));
 
     if (isExplicitCheckOut || isShiftEndWindow) {

@@ -117,7 +117,7 @@ export function ReleaseNotice() {
   }, []);
   if (!notice) return null;
   const done = notice.kind === 'done';
-  return <aside dir="rtl" role="status" aria-live="polite"
+  return <aside data-release={notice.kind} dir="rtl" role="status" aria-live="polite"
     className="fixed inset-x-3 mx-auto max-w-md rounded-2xl bg-white shadow-xl text-slate-900 flex gap-3 items-start p-4 text-sm leading-6"
     style={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)', zIndex: 2147483645,
       animation: 'releaseDown .3s ease-out' }}>

@@ -1,6 +1,6 @@
 import { parseISO, isValid, differenceInMinutes, format } from 'date-fns';
 import { reportLeaveLimits, parseTimeToMinutes } from './shiftScheduleUtils';
-import type { RosterAuditFlags } from './timesheetPunchProjector';
+import { getBaghdadDateParts, type RosterAuditFlags } from './timesheetPunchProjector';
 import { getDutyLabel } from '../services/leaveIntegrationService';
 
 export interface DayStatusResult {
@@ -304,7 +304,7 @@ export function getTimesheetDayStatus(params: {
   // 3. يوم استراحة أو عطلة
   if (isRestOrHoliday) {
     // حالة السبت 5/12: استراحة مسبوقة بخفر الأمس + تسليم سليم (08:00..10:00) -> استراحة صافية بلا خطأ!
-    if (audit?.handoverValid && !audit?.isDocumentaryOnly) {
+    if ((audit?.handoverValid || audit?.handoverPending) && !audit?.isDocumentaryOnly) {
       return {
         text: 'استراحة',
         badgeClass: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-bold',
@@ -644,7 +644,7 @@ export function getTimesheetSmartNotes(params: {
     return notes.length ? Array.from(new Set(notes)).join(' | ') : '--';
   }
 
-  // 3. يوم استراحة مسبوق بخفر (مثل السبت 5/12): تسليم الخفر 08:00..10:00 -> ملاحظات فارغة (--)!
+  // 3. يوم استراحة مسبوق بخفر (مثل السبت 5/12): تسليم الخفر موثق بتوقيت بغداد.
   if (isRestOrHoliday && shiftInfo?.isRoster && audit?.isRosterAudit) {
     if (rec._isEmpty && isToday && audit.prevNightAttendanceProven) {
       return 'دوام مستمر ومتصل بخفر الأمس (ينتهي 08:00 صباحاً)';
@@ -658,7 +658,11 @@ export function getTimesheetSmartNotes(params: {
     if (audit.isDocumentaryOnly) {
       notes.push('دوام في يوم استراحة');
     }
-    // في حالة handoverValid بلا أخطاء -> notes تبقى فارغة فتعود '--' تماماً!
+    if (audit.handoverPending) notes.push('إثبات منتصف الليل بانتظار تسليم خفر الأمس');
+    if (audit.handoverValid && audit.handoverOutIso) {
+      const time = getBaghdadDateParts(audit.handoverOutIso)?.hhmm;
+      if (time) notes.push(`خروج من خفارة سابقة (${time})`);
+    }
     return notes.length ? Array.from(new Set(notes)).join(' | ') : '--';
   }
 

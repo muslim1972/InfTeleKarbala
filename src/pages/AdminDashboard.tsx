@@ -364,7 +364,7 @@ export const AdminDashboard = ({ onBack }: { onBack?: () => void }) => {
                 <div className="space-y-6 mx-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                     <AccordionSection
                         id="news_bar"
-                        title="إدارة شريط الاخبار"
+                        title="إدارة شريط الأخبار وتنويه البداية"
                         icon={FileText}
                         isOpen={expandedSections.news_bar}
                         color="from-teal-600 to-teal-500"
