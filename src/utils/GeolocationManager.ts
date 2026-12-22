@@ -10,7 +10,7 @@ import {
     analyzeLocationTelemetry,
     isDesktopDevice,
     MAX_ACCEPTABLE_ACCURACY_METERS,
-    type LocationTelemetryResult
+    LocationCheckError
 } from './antiSpoofing';
 
 class GeolocationManager {
@@ -59,7 +59,7 @@ class GeolocationManager {
             const hardTimeout = setTimeout(() => {
                 if (!settled) {
                     settled = true;
-                    reject(new Error('انتهت مهلة استجابة خدمة الموقع الجغرافي'));
+                    reject(new LocationCheckError('G03'));
                 }
             }, 8500);
 
@@ -139,13 +139,8 @@ class GeolocationManager {
     /**
      * الحصول على الموقع الحالي مع إجراء فحص التيليميتري ومكافحة التزييف
      */
-    public async getCurrentPositionWithTelemetry(): Promise<{
-        position: GeolocationPosition;
-        telemetry: LocationTelemetryResult;
-    }> {
-        const position = await this.getCurrentPosition();
-        const telemetry = await analyzeLocationTelemetry(position);
-        return { position, telemetry };
+    public async getCurrentPositionWithTelemetry() {
+        return analyzeLocationTelemetry(await this.getCurrentPosition());
     }
 
     /**

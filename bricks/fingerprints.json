@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T14:20:26.585Z",
+ "created": "2026-12-22T21:14:38.491Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -512,7 +512,7 @@
   },
   "src/components/features/MfaSettingsCard.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "9413ba921eb3a4bdff863c350c285965883dcd6ff7b57b228d084f2946a98c5a"
+   "sha": "89612ebf7428d19e7f825ba83f7d9bc57cfa5dfcf430a092d67fd96939210a7c"
   },
   "src/components/features/PollItem.tsx": {
    "brick": "FE-MED-01",
@@ -764,7 +764,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "e7c1d3f9fe39cc0a4681e628ccbc2ac869d5e3e86efef5ab2dd66ee71e24d697"
+   "sha": "12ad13161151d7425ac12204120b4a9e5a4be6045862e2098b60a694d8982d97"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -1588,11 +1588,11 @@
   },
   "src/utils/GeolocationManager.ts": {
    "brick": "FE-CORE-04",
-   "sha": "aa2d892528d3a40f9a39027d167cbf00a012d43cb8c0fbca375a1b7f6c93a0db"
+   "sha": "bf0a350be435de00b56c3f61789144bcadb8097191d38a81d978ad21ffc42435"
   },
   "src/utils/antiSpoofing.ts": {
    "brick": "FE-CORE-02",
-   "sha": "beb6d26e80159fe2ee7c07b4c7e1920bbec57ebbe0005f8cbe7f57387d178e8e"
+   "sha": "610ad30f1c78793e943ae7e9978541755d259d874a289d1a2693f1c2cbf21ccb"
   },
   "src/utils/arabicShaper.ts": {
    "brick": "FE-CORE-04",
@@ -2401,6 +2401,10 @@
   "supabase/migrations/20261222114000_d263_startup_notice.sql": {
    "brick": "BE-MIG-01",
    "sha": "6ba75c84ef46db3696b13ba754f2e7c280d855f490b5719b3973aa59c0d720b2"
+  },
+  "supabase/migrations/20261223001000_d266_enrollment_policy.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "498a42b744c6d9aea8bc0656286e8b6a7a94393548496d047f7514222978ed6f"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
