@@ -161,6 +161,85 @@ export function resolveRosterShiftType(
 }
 
 /**
+ * بناء خانات العرض الست لبصمات أيام الاستراحة أو الإجازة المعتمدة (للقراءة والعرض الفوري دون تغيير حالة اليوم)
+ */
+function buildOffDaySlots(rawPunchesInput: RosterPunch[]): {
+  slots: RosterEvaluationResult['slots'];
+  hasOverflowPunches: boolean;
+} {
+  const cleanReal = (rawPunchesInput || []).filter(p => !p.is_virtual && !p.notes?.includes('افتراضي'));
+  const sorted = [...cleanReal].sort(
+    (a, b) => new Date(a.time).getTime() - new Date(b.time).getTime()
+  );
+
+  const cooldownMs = 180 * 1000;
+  const filtered: RosterPunch[] = [];
+  let idx = 0;
+  while (idx < sorted.length) {
+    let nextIdx = idx + 1;
+    while (
+      nextIdx < sorted.length &&
+      new Date(sorted[nextIdx].time).getTime() - new Date(sorted[nextIdx - 1].time).getTime() <= cooldownMs
+    ) {
+      nextIdx++;
+    }
+    filtered.push(sorted[idx]);
+    idx = nextIdx;
+  }
+
+  const slots: RosterEvaluationResult['slots'] = {
+    check_in: null,
+    check_in_location: null,
+    check_in_device_id: null,
+    check_in_snapshot_url: null,
+    check_in_verified_by_biometric: false,
+
+    check_out: null,
+    check_out_location: null,
+    check_out_device_id: null,
+    check_out_snapshot_url: null,
+    check_out_verified_by_biometric: false,
+    check_out_is_virtual: false,
+
+    time_leave_out: null,
+    time_leave_return: null,
+    time_leave_out_2: null,
+    time_leave_return_2: null
+  };
+
+  if (filtered.length >= 1) {
+    const first = filtered[0];
+    slots.check_in = first.time;
+    slots.check_in_location = first.location;
+    slots.check_in_device_id = first.device_id;
+    slots.check_in_snapshot_url = first.snapshot_url;
+    slots.check_in_verified_by_biometric = first.verified_by_biometric;
+  }
+
+  if (filtered.length >= 2) {
+    const last = filtered[filtered.length - 1];
+    slots.check_out = last.time;
+    slots.check_out_location = last.location;
+    slots.check_out_device_id = last.device_id;
+    slots.check_out_snapshot_url = last.snapshot_url;
+    slots.check_out_verified_by_biometric = last.verified_by_biometric;
+  }
+
+  if (filtered.length >= 3) {
+    const middle = filtered.slice(1, Math.min(filtered.length - 1, 5));
+    if (middle[0]) slots.time_leave_out = middle[0].time;
+    if (middle[1]) slots.time_leave_return = middle[1].time;
+    if (middle[2]) slots.time_leave_out_2 = middle[2].time;
+    if (middle[3]) slots.time_leave_return_2 = middle[3].time;
+  }
+
+  return {
+    slots,
+    hasOverflowPunches: filtered.length > 6
+  };
+}
+
+/**
  * المحرك الرئيسي لتقييم يوم مناوبة
  */
 export function evaluateRosterAttendance(
@@ -178,20 +257,14 @@ export function evaluateRosterAttendance(
 
   // 1. إذا كان يوم استراحة
   if (shiftType === 'rest') {
+    const offDay = buildOffDaySlots(rawPunchesInput);
     return {
-      slots: {
-        check_in: null,
-        check_out: null,
-        time_leave_out: null,
-        time_leave_return: null,
-        time_leave_out_2: null,
-        time_leave_return_2: null
-      },
+      slots: offDay.slots,
       rawPunches: rawPunchesInput,
       shiftType: 'rest',
       status: 'rest_day',
       notes: 'استراحة مجدولة (بدون دوام)',
-      hasOverflowPunches: false,
+      hasOverflowPunches: offDay.hasOverflowPunches,
       midnightStatus: 'not_applicable'
     };
   }
@@ -206,20 +279,14 @@ export function evaluateRosterAttendance(
   });
 
   if (coveringLeave) {
+    const offDay = buildOffDaySlots(rawPunchesInput);
     return {
-      slots: {
-        check_in: null,
-        check_out: null,
-        time_leave_out: null,
-        time_leave_return: null,
-        time_leave_out_2: null,
-        time_leave_return_2: null
-      },
+      slots: offDay.slots,
       rawPunches: rawPunchesInput,
       shiftType,
       status: 'on_leave',
       notes: `مجاز رسمياً (${coveringLeave.reason || coveringLeave.leave_type})`,
-      hasOverflowPunches: false,
+      hasOverflowPunches: offDay.hasOverflowPunches,
       midnightStatus: 'not_applicable'
     };
   }

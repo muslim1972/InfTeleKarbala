@@ -1817,12 +1817,39 @@ export default function AttendanceCheckInOut({
           const isVirtualIn = todayAttendance?.notes?.includes('دخول اولي افتراضي');
           const isVirtualOut = todayAttendance?.notes?.includes('خروج نهائي افتراضي');
 
+          const hasAnySlot = Boolean(
+            todayAttendance?.check_in ||
+            todayAttendance?.time_leave_out ||
+            todayAttendance?.time_leave_return ||
+            todayAttendance?.time_leave_out_2 ||
+            todayAttendance?.time_leave_return_2 ||
+            todayAttendance?.check_out
+          );
+
+          const fallbackPunches = (!hasAnySlot && Array.isArray(todayAttendance?.raw_punches))
+            ? [...todayAttendance.raw_punches]
+                .filter((p: any) => p?.time && !p.is_virtual && !p.notes?.includes('افتراضي'))
+                .sort((a: any, b: any) => new Date(a.time).getTime() - new Date(b.time).getTime())
+            : [];
+          const fallbackMiddle = fallbackPunches.length >= 3
+            ? fallbackPunches.slice(1, Math.min(fallbackPunches.length - 1, 5))
+            : [];
+
+          const displayCheckIn = hasAnySlot ? todayAttendance?.check_in : fallbackPunches[0]?.time;
+          const displayLeaveOut = hasAnySlot ? todayAttendance?.time_leave_out : fallbackMiddle[0]?.time;
+          const displayLeaveReturn = hasAnySlot ? todayAttendance?.time_leave_return : fallbackMiddle[1]?.time;
+          const displayLeaveOut2 = hasAnySlot ? todayAttendance?.time_leave_out_2 : fallbackMiddle[2]?.time;
+          const displayLeaveReturn2 = hasAnySlot ? todayAttendance?.time_leave_return_2 : fallbackMiddle[3]?.time;
+          const displayCheckOut = hasAnySlot
+            ? todayAttendance?.check_out
+            : (fallbackPunches.length >= 2 ? fallbackPunches[fallbackPunches.length - 1]?.time : undefined);
+
           return (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {/* 1. Main Check-In */}
               <div className={`p-4 rounded-xl border transition-all ${
-                todayAttendance?.check_in
-                  ? (todayAttendance.is_device_pending || isVirtualIn)
+                displayCheckIn
+                  ? (todayAttendance?.is_device_pending || isVirtualIn)
                       ? 'border-red-400 bg-red-50/70 dark:bg-red-950/30'
                       : 'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
@@ -1830,8 +1857,8 @@ export default function AttendanceCheckInOut({
                 <div className="flex items-center justify-between mb-1.5 text-xs">
                   <div className="flex items-center gap-1.5">
                     <LogIn className={`w-4 h-4 ${
-                      todayAttendance?.check_in 
-                        ? (todayAttendance.is_device_pending || isVirtualIn) ? 'text-red-500' : 'text-emerald-500'
+                      displayCheckIn 
+                        ? (todayAttendance?.is_device_pending || isVirtualIn) ? 'text-red-500' : 'text-emerald-500'
                         : 'text-slate-400'
                     }`} />
                     <span className="font-bold text-slate-700 dark:text-slate-300">حضور</span>
@@ -1843,86 +1870,86 @@ export default function AttendanceCheckInOut({
                   )}
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
-                  todayAttendance?.check_in
-                    ? (todayAttendance.is_device_pending || isVirtualIn) ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'
+                  displayCheckIn
+                    ? (todayAttendance?.is_device_pending || isVirtualIn) ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'
                     : 'text-slate-400 dark:text-slate-500'
                 }`}>
-                  {formatTime(todayAttendance?.check_in)}
+                  {formatTime(displayCheckIn)}
                 </div>
               </div>
 
               {/* 2. Break 1 Out */}
               <div className={`p-4 rounded-xl border transition-all ${
-                todayAttendance?.time_leave_out
+                displayLeaveOut
                   ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/20'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
-                  <LogOut className={`w-4 h-4 ${todayAttendance?.time_leave_out ? 'text-amber-500' : 'text-slate-400'}`} />
+                  <LogOut className={`w-4 h-4 ${displayLeaveOut ? 'text-amber-500' : 'text-slate-400'}`} />
                   <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 1</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
-                  todayAttendance?.time_leave_out ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-slate-500'
+                  displayLeaveOut ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-slate-500'
                 }`}>
-                  {formatTime(todayAttendance?.time_leave_out)}
+                  {formatTime(displayLeaveOut)}
                 </div>
               </div>
 
               {/* 3. Break 1 Return */}
               <div className={`p-4 rounded-xl border transition-all ${
-                todayAttendance?.time_leave_return
+                displayLeaveReturn
                   ? 'border-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/20'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
-                  <LogIn className={`w-4 h-4 ${todayAttendance?.time_leave_return ? 'text-indigo-500' : 'text-slate-400'}`} />
+                  <LogIn className={`w-4 h-4 ${displayLeaveReturn ? 'text-indigo-500' : 'text-slate-400'}`} />
                   <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 2</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
-                  todayAttendance?.time_leave_return ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'
+                  displayLeaveReturn ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'
                 }`}>
-                  {formatTime(todayAttendance?.time_leave_return)}
+                  {formatTime(displayLeaveReturn)}
                 </div>
               </div>
 
               {/* 4. Break 2 Out */}
               <div className={`p-4 rounded-xl border transition-all ${
-                todayAttendance?.time_leave_out_2
+                displayLeaveOut2
                   ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/20'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
-                  <LogOut className={`w-4 h-4 ${todayAttendance?.time_leave_out_2 ? 'text-amber-500' : 'text-slate-400'}`} />
+                  <LogOut className={`w-4 h-4 ${displayLeaveOut2 ? 'text-amber-500' : 'text-slate-400'}`} />
                   <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 3</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
-                  todayAttendance?.time_leave_out_2 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-slate-500'
+                  displayLeaveOut2 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-slate-500'
                 }`}>
-                  {formatTime(todayAttendance?.time_leave_out_2)}
+                  {formatTime(displayLeaveOut2)}
                 </div>
               </div>
 
               {/* 5. Break 2 Return */}
               <div className={`p-4 rounded-xl border transition-all ${
-                todayAttendance?.time_leave_return_2
+                displayLeaveReturn2
                   ? 'border-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/20'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
               }`}>
                 <div className="flex items-center gap-1.5 mb-1.5 text-xs">
-                  <LogIn className={`w-4 h-4 ${todayAttendance?.time_leave_return_2 ? 'text-indigo-500' : 'text-slate-400'}`} />
+                  <LogIn className={`w-4 h-4 ${displayLeaveReturn2 ? 'text-indigo-500' : 'text-slate-400'}`} />
                   <span className="font-bold text-slate-700 dark:text-slate-300">إثبات 4</span>
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
-                  todayAttendance?.time_leave_return_2 ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'
+                  displayLeaveReturn2 ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'
                 }`}>
-                  {formatTime(todayAttendance?.time_leave_return_2)}
+                  {formatTime(displayLeaveReturn2)}
                 </div>
               </div>
 
               {/* 6. Main Check-Out */}
               <div className={`p-4 rounded-xl border transition-all ${
-                todayAttendance?.check_out
-                  ? (todayAttendance.is_device_pending || isVirtualOut)
+                displayCheckOut
+                  ? (todayAttendance?.is_device_pending || isVirtualOut)
                       ? 'border-red-400 bg-red-50/70 dark:bg-red-950/30'
                       : 'border-teal-300 bg-teal-50/60 dark:bg-teal-950/20'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
@@ -1930,8 +1957,8 @@ export default function AttendanceCheckInOut({
                 <div className="flex items-center justify-between mb-1.5 text-xs">
                   <div className="flex items-center gap-1.5">
                     <LogOut className={`w-4 h-4 ${
-                      todayAttendance?.check_out 
-                        ? (todayAttendance.is_device_pending || isVirtualOut) ? 'text-red-500' : 'text-teal-500'
+                      displayCheckOut 
+                        ? (todayAttendance?.is_device_pending || isVirtualOut) ? 'text-red-500' : 'text-teal-500'
                         : 'text-slate-400'
                     }`} />
                     <span className="font-bold text-slate-700 dark:text-slate-300">خروج</span>
@@ -1943,11 +1970,11 @@ export default function AttendanceCheckInOut({
                   )}
                 </div>
                 <div className={`text-xl font-extrabold font-mono ${
-                  todayAttendance?.check_out
-                    ? (todayAttendance.is_device_pending || isVirtualOut) ? 'text-red-600 dark:text-red-400' : 'text-teal-700 dark:text-teal-300'
+                  displayCheckOut
+                    ? (todayAttendance?.is_device_pending || isVirtualOut) ? 'text-red-600 dark:text-red-400' : 'text-teal-700 dark:text-teal-300'
                     : 'text-slate-400 dark:text-slate-500'
                 }`}>
-                  {formatTime(todayAttendance?.check_out)}
+                  {formatTime(displayCheckOut)}
                 </div>
               </div>
             </div>

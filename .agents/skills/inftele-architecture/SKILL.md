@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.120"
+  version: "0.8.121"
   last_updated: "2026-12-22"
 ---
 
@@ -4967,3 +4967,10 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - بعد مراجعة بجولتين وفحص قبل/بعد، السبب المباشر للفشل معرّفان غائبان، ولكل منهما سبعة أيام. أقوى قرينة تاريخية استيراد جماعي في 27 آب 2026. لم يُثبت سبب أو توقيت غياب الأبوين. لا ربط تخميني ولا تغيير لملفات الموظفين أو حضورهم.
 - نُقلت الصفوف الـ14 بكامل حقولها إلى attendance_private.schedule_day_recovery_d255 بمعاملة مشروطة. تطابقت بصمة الاتحاد مع 917 صفاً أصلياً وCSV الأرشيف حرفياً. 903 أيام نشطة لـ129 جدولاً مكتملاً، وصفر مراجع معلّقة. نجحت الاستعادة الجديدة الصارمة لقاعدتي البيانات (175 و5 جداول) دون تأجيل قيد. فحص SCHEDULE_LINKS في OPS-03 --db. تقرير docs/gateway/D255.md.
 - يبقى تحفظ الاستعادة للنسخة السابقة D254 فقط ولنسخة D255/before. لا تحوّل الحركة ولا تغلق المنافذ. استكمل لاحقاً مصادقة التكامل والذروتين قبل موافقة P2. راجع SUPABASE-GATEWAY.md.
+
+### D256 — إظهار بصمات أيام الاستراحة والإجازة في واجهة الموظف (FE-ATT-01 / BE-ATT-04) — 2026-12-22
+- **التشخيص:** عند تسجيل موظف المناوبة بصمةً في يوم استراحة (`استراحة`) أو إجازة معتمدة وتأكيد نافذة «خارج أوقات الدوام الرسمي»، تُحفظ البصمات فعلياً في `attendance_records.raw_punches` وتظهر في تقارير `Timesheets.tsx`، لكن واجهة الموظف («حالة البصمة لليوم» في `AttendanceCheckInOut.tsx`) كانت تعرض الخانات الست فارغة (`--:--`). السبب: مسارا الإرجاع المبكر `if (shiftType === 'rest')` و`if (coveringLeave)` في `rosterAttendanceEngine.ts` كانا يفرضان `null` على جميع الخانات الست (`check_in`..`check_out`) رغم وجود بصمات في `rawPunchesInput`.
+- **التنفيذ:**
+  1. `src/features/attendance/engines/rosterAttendanceEngine.ts`: إضافة الدالة المساعدة `buildOffDaySlots(rawPunchesInput)` لتعبئة الخانات الست (`check_in`, `time_leave_out`, `time_leave_return`, `time_leave_out_2`, `time_leave_return_2`, `check_out`) وحقولها المرافقة (بما فيها `check_in_snapshot_url` المتوافقة مع مشغل D253) مع مهلة الـ 3 دقائق عند وجود بصمات حقيقية في `rest` و`coveringLeave`، دون المساس بحالة اليوم (`rest_day` / `on_leave`) أو منطق الشفتات الاعتيادية.
+  2. `src/features/attendance/components/AttendanceCheckInOut.tsx`: إضافة مسار قراءة احتياطي (Read-Only Fallback) في بطاقة «حالة البصمة لليوم» يقرأ من `raw_punches` إذا كانت الخانات الست فارغة، لعرض السجلات المحفوظة مسبقاً فوراً.
+- **التحقق والنشر:** نجحت 6 اختبارات وحدة حتمية على `evaluateRosterAttendance`، ونجح `npx tsc --noEmit -p tsconfig.app.json` (صفر أخطاء)، و`verify-bricks.mjs --snapshot` (`396/396`, `603` بصمة)، و`OPS-03 DB` (`db=264/264`, `tables=112/112`, `buckets=10/10`)، و`OPS-04` (`39/39 LOCAL PASS`)، و`OPS-05 --live` (`5 PASS / 1 WARN / 0 CRITICAL`)، وبناء `npm run build`، ونشر `deploy-dist.ps1` (`SAME=387, DIFF=0, MISSING=0`).
