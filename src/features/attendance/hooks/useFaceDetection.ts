@@ -38,10 +38,22 @@ export const useFaceDetection = () => {
           await api.tf?.ready?.();
           if (globalLoadingPromise !== pending) return;
           const { tinyFaceDetector, faceLandmark68Net, faceRecognitionNet } = api.nets;
-          await Promise.all([tinyFaceDetector, faceLandmark68Net, faceRecognitionNet]
-            .filter(net => !net.isLoaded)
-            .map(net => net.loadFromUri('/models/face-api')));
+          // A truncated binary can arrive with HTTP 200. Retry only the failed
+          // model, once, inside the shared preload (never duplicate the others).
+          const models = [tinyFaceDetector, faceLandmark68Net, faceRecognitionNet];
+          const results = await Promise.allSettled(models.filter(net => !net.isLoaded).map(async net => {
+            try {
+              await net.loadFromUri('/models/face-api');
+            } catch (error) {
+              if (!navigator.onLine || globalLoadingPromise !== pending) throw error;
+              await new Promise(resolve => window.setTimeout(resolve, 600 + Math.random() * 400));
+              if (globalLoadingPromise === pending && !net.isLoaded) await net.loadFromUri('/models/face-api');
+            }
+          }));
           if (globalLoadingPromise !== pending) return;
+          const failure = results.find(result => result.status === 'rejected');
+          if (failure?.status === 'rejected') throw failure.reason;
+          if (!models.every(net => net.isLoaded)) throw new Error('Incomplete face models');
           // Warm up TinyFaceDetector + ResNet-34 shaders before camera countdown starts.
           const canvas = document.createElement('canvas');
           canvas.width = canvas.height = 320;
@@ -57,7 +69,7 @@ export const useFaceDetection = () => {
           } catch { /* shader warm-up on empty canvas is optional */ }
           if (globalLoadingPromise === pending) globalDetectionModelsLoaded = true;
         };
-        const pending: Promise<void> = cameraDeadline(Promise.resolve().then(prepare), 30000, 'Face models timed out')
+        const pending: Promise<void> = cameraDeadline(Promise.resolve().then(prepare), 60000, 'Face models timed out')
           .finally(() => { if (globalLoadingPromise === pending) globalLoadingPromise = null; });
         globalLoadingPromise = pending;
       }

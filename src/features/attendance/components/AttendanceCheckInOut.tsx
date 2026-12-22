@@ -56,7 +56,21 @@ import { OutsideDutyConfirmModal } from './OutsideDutyConfirmModal';
 // Manual Capture Variables
 // ============================================
 const CAMERA_TIMEOUT_S = 45;
-const TERMINAL_MESSAGE = 'لم تُسجّل البصمة. تعذّر إثبات حضورك باستخدام هذا الجهاز. يرجى التوجه إلى الطرفية لإثبات حضورك.';
+const UPLOAD_TIMEOUT_MS = 18000;
+const punchFailure = {
+  F01: 'تعذّر قراءة بصمة الوجه المسجّلة. راجع مسؤول البصمة',
+  F02: 'تعذّر فتح الكاميرا. تحقق من الإذن وأغلق التطبيقات التي تستخدمها',
+  F03: 'لم يبدأ بث الكاميرا. أعد فتح شاشة الحضور',
+  F04: 'تعذّر تجهيز نماذج الوجه. تحقق من الاتصال ثم أعد المحاولة',
+  F05: 'تعذّرت معالجة الصورة. تأكد من ثبات الكاميرا وأعد المحاولة',
+  F06: 'لم يظهر وجه واضح. واجه الكاميرا وحسّن الإضاءة',
+  F07: 'تعذّر التقاط صورة صالحة. أعد فتح الكاميرا',
+  F08: 'لم يتأكد رفع الصورة. تحقق من الاتصال ثم أعد المحاولة',
+};
+type PunchFailure = keyof typeof punchFailure;
+function reportPunchFailure(code: PunchFailure, reason = punchFailure[code]) {
+  toast.error(`لم تُسجّل البصمة (${code}). ${reason}. إذا استمر التعذّر توجّه إلى الطرفية.`, { duration: 9000 });
+}
 
 interface CameraState {
   capturing: boolean;
@@ -406,7 +420,6 @@ export default function AttendanceCheckInOut({
     countdown: CAMERA_TIMEOUT_S
   });
   
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const countdownIntervalRef = useRef<number | null>(null);
   const capturedRef = useRef(false);
 
@@ -549,34 +562,22 @@ export default function AttendanceCheckInOut({
     return () => { attempt.current++; handleStopCamera(); };
   }, [handleStopCamera]);
 
-  // ---- Capture Frame & Upload (مع معمارية التأخير الذكي وتفادي الذروة) ----
-  const captureAndUpload = useCallback(async (session: number): Promise<{ url?: string; notes?: string }> => {
+  // Encode the same frame that passed matching, even if the employee has moved.
+  const captureAndUpload = useCallback(async (session: number, matched: HTMLCanvasElement): Promise<{ url?: string; failure?: PunchFailure }> => {
+    let failure: PunchFailure = 'F07';
     try {
-      if (!canvasRef.current) return { notes: '(فشل تقني في التقاط الصورة: لا توجد لوحة رسم)' };
-
       setProcessing(true);
-
-      let base64Data: string;
-      try {
-        base64Data = await captureFrame(canvasRef.current);
-        if (session !== attempt.current) return {};
-      } catch (capErr: any) {
-        if (session !== attempt.current) return {};
-        console.error('captureFrame failed:', capErr);
-        handleStopCamera();
-        return { notes: `(فشل التقاط الصورة من الكاميرا: ${capErr?.message || capErr})` };
-      }
-      handleStopCamera();
-
-      // D246: only a completed private upload can authorize this new punch.
-      const upload = await cameraDeadline(uploadSnapshot(base64Data, 'snapshot'), 9000, 'Upload timeout');
-      if (session !== attempt.current || !upload.url) return {};
-      return { url: upload.url };
-    } catch (err: any) {
+      const base64Data = await captureFrame(document.createElement('canvas'), matched);
       if (session !== attempt.current) return {};
-      console.error('Error inside captureAndUpload:', err);
       handleStopCamera();
-      return { notes: `(خطأ تقني أثناء التقاط الصورة: ${err.message || err})` };
+      failure = 'F08';
+      // D246: only a completed private upload can authorize this new punch.
+      const upload = await cameraDeadline(uploadSnapshot(base64Data, 'snapshot'), UPLOAD_TIMEOUT_MS, 'Upload timeout');
+      return upload.url ? { url: upload.url } : { failure };
+    } catch {
+      if (session !== attempt.current) return {};
+      handleStopCamera();
+      return { failure };
     }
   }, [captureFrame, handleStopCamera]);
 
@@ -622,13 +623,13 @@ export default function AttendanceCheckInOut({
     }
   }, [locationText, registerPunch]);
 
-  const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string }) => {
+  const completeAction = useCallback(async (_currentAction: 'punch', snapshotResult: { url?: string; notes?: string; failure?: PunchFailure }) => {
     if (!snapshotResult.url) {
       handleStopCamera();
       setReceiptState(prev => ({ ...prev, isOpen: false, isUploading: false }));
       setProcessing(false);
       setCapturingAction(null);
-      toast.error(TERMINAL_MESSAGE, { duration: 7000 });
+      reportPunchFailure(snapshotResult.failure ?? 'F08');
       return;
     }
     if (abortPunchRef.current) {
@@ -703,7 +704,7 @@ export default function AttendanceCheckInOut({
   // ---- Open Camera & Start Process ----
   const startFaceDetection = useCallback(async (action: 'punch') => {
     const session = attempt.current;
-    if (!videoRef.current || !isEnrolled || !user?.face_descriptor) return;
+    if (!videoRef.current || !isEnrolled || !user?.face_descriptor) throw new Error('Camera view unavailable');
     
     try {
       setCameraState(prev => ({ ...prev, message: 'جارٍ تجهيز نماذج الوجه. تحقق من اتصالك بالشبكة' }));
@@ -713,7 +714,7 @@ export default function AttendanceCheckInOut({
       setCameraState(prev => ({ ...prev, message: 'يرجى وضع وجهك داخل الدائرة ورمش العينين' }));
     } catch (err) {
       if (session !== attempt.current) return;
-      toast.error(TERMINAL_MESSAGE, { duration: 7000 });
+      reportPunchFailure('F04');
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
@@ -730,8 +731,9 @@ export default function AttendanceCheckInOut({
         // Single descriptor
         referenceDescriptors = [new Float32Array(user.face_descriptor)];
       }
-    } else {
-      toast.error('بيانات بصمة الوجه غير صالحة');
+    }
+    if (!referenceDescriptors.length || referenceDescriptors.some(d => d.length !== 128 || !d.every(Number.isFinite))) {
+      reportPunchFailure('F01');
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
@@ -757,16 +759,22 @@ export default function AttendanceCheckInOut({
     let isDetecting = true;
     // Review the frozen frame itself. Do not queue an unlinked review photo for later sync.
     const submitForReview = async () => {
+      let failure: PunchFailure = 'F07';
       try {
         const frame = document.createElement('canvas');
         const image = await captureFrame(frame);
         if (session !== attempt.current) return;
         handleStopCamera();
         setProcessing(true);
+        failure = 'F05';
         const { detection } = await cameraDeadline(detectFaceInFrame(frame, referenceDescriptors), 10000, 'Review detection timeout');
         if (session !== attempt.current) return;
-        if (!detection) throw new Error('No face in review frame');
-        const { url } = await cameraDeadline(uploadSnapshot(image, 'snapshot'), 15000, 'Review upload timeout');
+        if (!detection) {
+          failure = 'F06';
+          throw new Error('No face in review frame');
+        }
+        failure = 'F08';
+        const { url } = await cameraDeadline(uploadSnapshot(image, 'snapshot'), UPLOAD_TIMEOUT_MS, 'Review upload timeout');
         if (session !== attempt.current) return;
         if (!url) throw new Error('Review upload failed');
         await completeAction(action, { url, notes: FACE_REVIEW_NOTE });
@@ -775,7 +783,7 @@ export default function AttendanceCheckInOut({
         handleStopCamera();
         setProcessing(false);
         setCapturingAction(null);
-        toast.error(TERMINAL_MESSAGE, { duration: 7000 });
+        reportPunchFailure(failure);
       }
     };
     countdownIntervalRef.current = window.setInterval(() => {
@@ -793,16 +801,26 @@ export default function AttendanceCheckInOut({
     let errors = 0;
     let activeInputSize = 320;
     let isFirstInference = true;
+    let frame = document.createElement('canvas');
     const detectLoop = async () => {
       if (session !== attempt.current || capturedRef.current || !videoRef.current || !isDetecting) return;
 
       try {
+        const video = videoRef.current;
+        if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+          window.setTimeout(detectLoop, 150);
+          return;
+        }
+        if (frame.width !== video.videoWidth) frame.width = video.videoWidth;
+        if (frame.height !== video.videoHeight) frame.height = video.videoHeight;
+        const context = frame.getContext('2d', { willReadFrequently: true });
+        if (!context) throw new Error('Canvas unavailable');
+        context.drawImage(video, 0, 0);
         debugStatsRef.current.frames++;
         const inferenceBudgetMs = isFirstInference ? 18000 : 10000;
         isFirstInference = false;
-
         const { detection, distance, ear } = await cameraDeadline(
-          detectFaceInFrame(videoRef.current, referenceDescriptors, activeInputSize),
+          detectFaceInFrame(frame, referenceDescriptors, activeInputSize),
           inferenceBudgetMs,
           'Face inference timeout'
         );
@@ -835,7 +853,7 @@ export default function AttendanceCheckInOut({
               showDebugAlert();
               
               try {
-                const result = await captureAndUpload(session);
+                const result = await captureAndUpload(session, frame);
                 if (session === attempt.current) await completeAction(action, result);
               } catch (actErr: any) {
                 console.error('Face verification action failed:', actErr);
@@ -857,6 +875,8 @@ export default function AttendanceCheckInOut({
       } catch (err: any) {
         if (session !== attempt.current || !isDetecting || capturedRef.current) return;
         if (err?.message === 'Face inference timeout' && activeInputSize > 224) {
+          // Timed-out inference may still be reading its original canvas.
+          frame = document.createElement('canvas');
           activeInputSize = 224;
           window.setTimeout(detectLoop, 150);
           return;
@@ -866,7 +886,7 @@ export default function AttendanceCheckInOut({
           handleStopCamera();
           setProcessing(false);
           setCapturingAction(null);
-          toast.error(TERMINAL_MESSAGE, { duration: 7000 });
+          reportPunchFailure('F05');
           return;
         }
       }
@@ -894,7 +914,7 @@ export default function AttendanceCheckInOut({
     }
 
     if (writing.current || cameraOpen || processing || capturingAction) return;
-    if (!isEnrolled) { toast.error(TERMINAL_MESSAGE); return; }
+    if (!isEnrolled) { reportPunchFailure('F01'); return; }
     const session = ++attempt.current;
     // 1. فحص حداثة وصلاحية الموقع الجغرافي (TTL: 90 ثانية)
     // لمنع التحايل في حال ترك الموظف الشاشة مفتوحة في الصباح وغادر للمنزل (حالة A)
@@ -1030,8 +1050,10 @@ export default function AttendanceCheckInOut({
       countdown: 0,
     });
 
+    let failure: PunchFailure = 'F02';
     try {
       const stream = await startCamera();
+      failure = 'F03';
       if (session !== attempt.current) return;
       const ready = new Promise<HTMLVideoElement>((resolve, reject) => {
         const until = Date.now() + 3000;
@@ -1049,12 +1071,12 @@ export default function AttendanceCheckInOut({
       if (session !== attempt.current) return;
       setProcessing(false);
       await startFaceDetection(action);
-    } catch {
+    } catch (err) {
       if (session !== attempt.current) return;
       handleStopCamera();
       setProcessing(false);
       setCapturingAction(null);
-      toast.error(TERMINAL_MESSAGE, { duration: 7000 });
+      reportPunchFailure(failure, failure === 'F02' && err instanceof Error ? err.message : undefined);
     }
   }, [isAllowed, cameraOpen, processing, capturingAction, isEnrolled, startCamera, videoRef, startFaceDetection, handleStopCamera, verifyLocationAndGeofence, geofenceChecked, isBlockedByUnapprovedDevice]);
 
@@ -1438,9 +1460,6 @@ export default function AttendanceCheckInOut({
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Hidden canvas for frame capture */}
-      <canvas ref={canvasRef} className="hidden" />
 
       {/* ========== Clock Tampering Security Alert ========== */}
       {isTampered && (

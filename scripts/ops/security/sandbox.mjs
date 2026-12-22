@@ -49,11 +49,22 @@ await exec("set test.clock='2026-12-27 20:59:59+00'");
 await exec(read('202612122030').replaceAll('statement_timestamp()', "current_setting('test.clock')::timestamptz"));
 const stage = () => get("supervisor_mfa_state(auth.uid(),(auth.jwt()->>'session_id')::uuid,current_setting('test.clock')::timestamptz)");
 
-await test('notice.scope',()=>{
-  for(const p of [{role:'user'},{role:'kiosk',admin_role:'general'},{role:'visitor'}])
-    assert.equal(isSupervisor(p),false);
-  for(const p of [{role:'admin'},{admin_role:'hr'},{is_training_supervisor:true},{has_kiosk_access:true},{has_attendance_access:true}])
-    assert.equal(isSupervisor(p),true);
+await exec(read('20261222100000'));
+await test('notice.scope',async()=>{
+  const ordinary=[{role:'user'},{role:'kiosk',admin_role:'general'},{role:'visitor'},
+    {role:'user',has_attendance_access:true},{role:'user',admin_role:'   '}];
+  const supervisors=[{role:'admin'},{role:'user',is_training_supervisor:true},{role:'user',has_kiosk_access:true},
+    ...['developer','general','finance','hr','biometric','media','it_supervisor','capacities'].map(admin_role=>({role:'user',admin_role}))];
+  await exec('BEGIN');
+  try {
+    for(const p of [...ordinary,...supervisors]){
+      const expected=supervisors.includes(p);
+      assert.equal(isSupervisor(p),expected);
+      await db.query('UPDATE profiles SET role=$1,admin_role=$2,is_training_supervisor=$3,has_kiosk_access=$4,has_attendance_access=$5 WHERE id=auth.uid()',
+        [p.role,p.admin_role??null,!!p.is_training_supervisor,!!p.has_kiosk_access,!!p.has_attendance_access]);
+      assert.equal(await get('supervision_reason(auth.uid()) IS NOT NULL'),expected);
+    }
+  } finally { await exec('ROLLBACK'); }
 });
 await test('notice.boundary',async()=>{
   assert.equal(enrollmentDeadline, Date.parse('2026-12-27T21:00:00Z'));

@@ -7,9 +7,12 @@ const db = new PGlite();
 const migration = readFileSync('supabase/migrations/20261220233000_d246_mobile_snapshot.sql','utf8');
 const screen = readFileSync('src/features/attendance/components/AttendanceCheckInOut.tsx','utf8');
 assert.match(screen, /if \(!snapshotResult\.url\) \{[^}]*handleStopCamera\(\)/);
-assert.match(screen, /if \(!isEnrolled\) \{ toast\.error\(TERMINAL_MESSAGE\); return; \}/);
+assert.match(screen, /if \(!isEnrolled\) \{ reportPunchFailure\('F01'\); return; \}/);
 assert.ok(!screen.includes('handleManualCapture') && !screen.includes('savePendingSnapshot('));
-assert.ok(migration.includes(screen.match(/const TERMINAL_MESSAGE = '([^']+)'/)[1]));
+assert.ok(screen.includes('إذا استمر التعذّر توجّه إلى الطرفية'));
+assert.match(screen, /detectFaceInFrame\(frame, referenceDescriptors, activeInputSize\)/);
+assert.match(screen, /captureAndUpload\(session, frame\)/);
+assert.match(screen, /captureFrame\(document.createElement\('canvas'\), matched\)/);
 const employee = '00000000-0000-4000-8000-000000000001';
 const other = '00000000-0000-4000-8000-000000000002';
 const url = n => 'https://khr-itpc.egov.iq/storage/v1/object/public/attendance-snapshots/snapshot_20261220_a'+n+'.webp';
@@ -19,7 +22,7 @@ await db.exec(`
   create function auth.uid() returns uuid language sql as $$ select '${employee}'::uuid $$;
   create table profiles(id uuid,face_descriptor jsonb);
   insert into profiles values ('${employee}','[[1]]');
-  create table attendance_records(employee_id uuid,check_in_snapshot_url text,raw_punches jsonb,
+  create table attendance_records(employee_id uuid,check_in_snapshot_url text,check_out_snapshot_url text,raw_punches jsonb,
     check_in timestamptz,check_out timestamptz,time_leave_out timestamptz,time_leave_return timestamptz,
     time_leave_out_2 timestamptz,time_leave_return_2 timestamptz,status text default 'present',notes text);
   create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,
@@ -32,6 +35,7 @@ await db.exec(`
 `);
 await db.exec(migration);
 await db.exec(migration);
+await db.exec(readFileSync('supabase/migrations/20261221234000_d253_fix_night_shift_mobile_snapshot.sql','utf8'));
 const add = (raw,ref=null,who=employee) => db.query(
   'insert into attendance_records(employee_id,raw_punches,check_in_snapshot_url,check_in) values ($1,$2,$3,now())',
   [who,JSON.stringify(raw),ref]);

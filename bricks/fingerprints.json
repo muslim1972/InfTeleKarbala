@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T00:28:45.042Z",
+ "created": "2026-12-22T07:05:37.397Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -72,7 +72,7 @@
   },
   "scripts/ops/security/sandbox.mjs": {
    "brick": "OPS-04",
-   "sha": "41702e114c7dbf357c4b8d6a7dfb5a65d73c262e0c6f3cb4eba1768a672956fb"
+   "sha": "77b0abdeeb4c79fd7aee4163656e54ff1599160b818daedc7ddcfac3d7dda9aa"
   },
   "scripts/ops/security/verdict.mjs": {
    "brick": "OPS-04",
@@ -388,7 +388,7 @@
   },
   "src/components/auth/supervision.ts": {
    "brick": "FE-CORE-02",
-   "sha": "983fb6e2dc645a23c5670b5f469502aceec29c55db5dd786362d8501b39c5d90"
+   "sha": "5c4637fefa830a2f347784e518877e0fbad8c6aadd28214c121cad8197cc1e08"
   },
   "src/components/auth/useSessionLifetime.ts": {
    "brick": "FE-CORE-02",
@@ -544,7 +544,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "1fda33576cf8c823b849279435d4e84cc9073cd6dd62a99ee4e6af6d28516f90"
+   "sha": "e439a6a7b90a18afad3a0838ed3a63093d2ae9c5aa84db1e93e37505d64d22e9"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -732,7 +732,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "422d2278966c9a3173f270d4c4e02d269ab57f1a95b8e1b6460cd92e26de0233"
+   "sha": "c8345b9f8d8a3f01ce71496f1d71235623af22d3d8ceeab5104f90ef506745a3"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -772,7 +772,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "0d9937754ccaaacdcde4f8cc6d7d8d1db4e3c7cf7f6cb233b8138383cd31c7a1"
+   "sha": "375b5122cade96018e9cd68eaecb500d60693b7db23854b05a53fb96ed8e5614"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -884,11 +884,11 @@
   },
   "src/features/attendance/hooks/useCamera.ts": {
    "brick": "FE-ATT-01",
-   "sha": "6fbc761a544dd21aaae1c348da6af0acb2d744b94b582924fab417656a03df14"
+   "sha": "8dbd651645a28901a61eef02bc1f6feb2120c92f3e22dd9ed7ed6271be83caa7"
   },
   "src/features/attendance/hooks/useFaceDetection.ts": {
    "brick": "FE-ATT-01",
-   "sha": "4c08c8503f6b1224aeaa8e3c1b476882c07834e8d8d3080a7a9684dcab0efe11"
+   "sha": "a5cae4d64c98cbf2eff018b4951d3ee2476c69a39034d866c246c8a693125efc"
   },
   "src/features/attendance/hooks/useLiveAttendance.ts": {
    "brick": "FE-ATT-01",
@@ -2397,6 +2397,10 @@
   "supabase/migrations/20261222022000_d255_preserve_detached_schedule_days.sql": {
    "brick": "BE-MIG-01",
    "sha": "ac129d2c09e1ee142c5e7edbfcd241a2d0030495bc0f4f08d382b5e985770512"
+  },
+  "supabase/migrations/20261222100000_d257_supervision_scope.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "398324e2ddd64c0ff050455762862989be98b062bf193a0fdaa760c6ef97903e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",
