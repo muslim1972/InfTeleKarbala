@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.132"
+  version: "0.8.133"
   last_updated: "2026-12-23"
 ---
 
@@ -5024,3 +5024,10 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   2. ترقية قيد كربلاء النشط (`0d577fb6-1bfe-46d7-975e-02cdfc5ab41d`) من `10314499` إلى `103144995` في `profiles` و`available_profiles` و`auth.users` و`auth.identities` و`monthly_snapshot_profiles` (2 صفوف)، وربط 5 صفوف غير مربوطة في `official_incentive_payouts` لكربلاء بالمعرّف نفسه، وإبطال الجلسات القديمة (`revoke_user_sessions`).
 - **التحقق الحي:** صفر صفوف متبقية برقم `10314499` في `profiles`/`available_profiles`/`monthly_snapshot_profiles`، وصفر انزياح (`email_drift_count = 0`)، وتطابق `get_login_profile` بالاسم والرقم الوظيفي.
 - **مؤجّل بقرار المالك:** بناء منظومة النقل والتنسيب العابر للمحافظات («منسب إلى» / «منسب إلينا») وميزة التعديل العميق للرقم الوظيفي في الواجهة لحين تفعيل بابل بالكامل.
+
+### D268 — تجاهل صفة «بديل» بالكامل أثناء حقن ملفات الإكسل في المحدث العام، 2026-12-23
+- **السبب:** عند حقن ملفات الرواتب والموظفين الشهرية، كانت `resolvePositionAssignments` في `src/utils/universalPatcherConfig.ts` تحاول استنتاج `deputyDeptId` لصفة «بديل» وتُظهر تنبيهات تعارض (`تنبيه إداري: صفة بديل مسؤول ولكن الموظف غير مسجل ضمن تشكيل محدد`) وتعدّل `departments.deputy_manager_id`، مع أن صفة البديل إشعارية فقط ولا تؤثر في التشكيل الأصلي أو البصمة أو الراتب.
+- **التنفيذ (`FE-HR-01`):**
+  1. `src/utils/universalPatcherConfig.ts`: تجاهل أي شطر يحتوي على «بديل» في `resolvePositionAssignments` (`if (normPart.includes('بديل')) continue;`) وحذف مسار البديل وتعيين `deputyDeptId`/`deputyDeptName` للمعاون.
+  2. `src/hooks/useUniversalPatcher.ts`: قصر التحديث التلقائي لجدول `departments` أثناء الحقن على `manager_id` فقط وعدم المساس بـ `deputy_manager_id`.
+  3. `src/components/admin/universal-patcher/UP_PreviewStep.tsx`: إخفاء شارة تعيين البديل وإظهار حاوية تكليفات المنصب فقط عند وجود `managerDeptName` أو `isAmbiguous`.

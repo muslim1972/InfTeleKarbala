@@ -690,6 +690,9 @@ export function resolvePositionAssignments(
     for (const part of parts) {
         const normPart = normalizeArabicText(part);
 
+        // تجاهل صفة البديل كلياً أثناء الحقن الشهري (لا يؤثر بالبصمة أو الراتب ويُعامل الموظف وفق تشكيله الأصلي فقط)
+        if (normPart.includes('بديل')) continue;
+
         // ─── مسار المدير / المسؤول (Manager) ───
         if (normPart.includes('مدير المديرية')) {
             const dirDept = departments.find(d => normalizeArabicText(d.name).includes('مدير المديرية') && d.level === 1);
@@ -702,11 +705,6 @@ export function resolvePositionAssignments(
             if (asstDept) {
                 result.managerDeptId = asstDept.id;
                 result.managerDeptName = asstDept.name;
-            }
-            const dirDept = departments.find(d => normalizeArabicText(d.name).includes('مدير المديرية') && d.level === 1);
-            if (dirDept) {
-                result.deputyDeptId = dirDept.id;
-                result.deputyDeptName = dirDept.name;
             }
         } else if (normPart.includes('مدير قسم') || normPart.includes('مسؤول قسم')) {
             if (mainDept) {
@@ -731,53 +729,6 @@ export function resolvePositionAssignments(
             } else {
                 result.isAmbiguous = true;
                 result.ambiguityReason = 'صفة مسؤول وحدة ولكن الموظف غير مرتبط بوحدة محددة';
-            }
-        }
-
-        // ─── مسار البديل (Deputy) ───
-        if (normPart.includes('بديل')) {
-            if (normPart.includes('بديل مدير قسم') || normPart.includes('بديل مسؤول قسم')) {
-                if (mainDept) {
-                    result.deputyDeptId = mainDept.id;
-                    result.deputyDeptName = mainDept.name;
-                } else {
-                    result.isAmbiguous = true;
-                    result.ambiguityReason = 'صفة بديل مدير قسم ولكن لم يُستنتج القسم الرئيسي';
-                }
-            } else if (normPart.includes('بديل مسؤول شعبة') || normPart.includes('بديل مسؤول الشعبة') || normPart.includes('بديل مسؤول مجمع') || normPart.includes('بديل مدير شعبة')) {
-                // البحث عما إذا ذُكر اسم شعبة محددة في الشطر (مثل: بديل مسؤول شعبة التسويق)
-                const targetSec = departments.find(d => {
-                    if (d.level !== 4 && d.level !== 3) return false;
-                    const stemD = cleanDepartmentStem(d.name);
-                    return stemD.length >= 3 && normPart.includes(stemD);
-                });
-
-                if (targetSec && targetSec.id !== empDept?.id) {
-                    result.deputyDeptId = targetSec.id;
-                    result.deputyDeptName = targetSec.name;
-                } else if (result.managerDeptId && result.managerDeptId === empDept?.id && mainDept) {
-                    // الموظف مسؤول لشعبته الحالية وله منصب بديل مسؤول شعبة (حالة زينب صباح):
-                    // البحث عن الشعبة الشقيقة تحت نفس القسم
-                    const siblingSec = departments.find(d => d.parent_id === mainDept.id && d.id !== empDept.id && d.level === 4);
-                    if (siblingSec) {
-                        result.deputyDeptId = siblingSec.id;
-                        result.deputyDeptName = siblingSec.name;
-                    } else {
-                        result.isAmbiguous = true;
-                        result.ambiguityReason = 'مسؤول شعبة وبديل لشعبة شقيقة ولكن لم يُعثر على شعبة شقيقة في نفس القسم';
-                    }
-                } else if (empDept) {
-                    result.deputyDeptId = empDept.id;
-                    result.deputyDeptName = empDept.name;
-                } else {
-                    result.isAmbiguous = true;
-                    result.ambiguityReason = 'صفة بديل مسؤول ولكن الموظف غير مسجل ضمن تشكيل محدد';
-                }
-            } else if (normPart.includes('بديل مسؤول وحدة') || normPart.includes('بديل مسؤول الوحدة')) {
-                if (empDept && (empDept.level === 5 || empDept.name.includes('وحد'))) {
-                    result.deputyDeptId = empDept.id;
-                    result.deputyDeptName = empDept.name;
-                }
             }
         }
     }

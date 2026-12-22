@@ -918,25 +918,14 @@ export function useUniversalPatcher() {
                                     .eq('id', targetId);
                                 if (error) throw error;
 
-                                // 👑 تطبيق تكليفات المنصب الإداري والبديل في departments
-                                if (item.posAssignment) {
-                                    if (item.posAssignment.managerDeptId) {
-                                        try {
-                                            await supabase.from('departments')
-                                                .update({ manager_id: targetId, updated_at: new Date().toISOString() })
-                                                .eq('id', item.posAssignment.managerDeptId);
-                                        } catch (pErr) {
-                                            console.warn('تعذر تعيين مسؤول التشكيل:', pErr);
-                                        }
-                                    }
-                                    if (item.posAssignment.deputyDeptId) {
-                                        try {
-                                            await supabase.from('departments')
-                                                .update({ deputy_manager_id: targetId, updated_at: new Date().toISOString() })
-                                                .eq('id', item.posAssignment.deputyDeptId);
-                                        } catch (pErr) {
-                                            console.warn('تعذر تعيين بديل التشكيل:', pErr);
-                                        }
+                                // 👑 تطبيق تكليف المنصب الإداري الأصيل في departments (يُتجاهل البديل بالكامل أثناء الحقن)
+                                if (item.posAssignment?.managerDeptId) {
+                                    try {
+                                        await supabase.from('departments')
+                                            .update({ manager_id: targetId, updated_at: new Date().toISOString() })
+                                            .eq('id', item.posAssignment.managerDeptId);
+                                    } catch (pErr) {
+                                        console.warn('تعذر تعيين مسؤول التشكيل:', pErr);
                                     }
                                 }
 

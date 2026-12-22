@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T21:16:21.540Z",
+ "created": "2026-12-22T23:04:59.945Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -380,7 +380,7 @@
   },
   "src/components/admin/universal-patcher/UP_PreviewStep.tsx": {
    "brick": "FE-HR-02",
-   "sha": "2d20ee1a8d70bd7a8a9556847e200127fdc0b37da59062d5bbce63c0d5567ee4"
+   "sha": "df1f4eb1d0a1a9ae16668123d148cdb56a727f81c7608bbb87c0c065e89b0163"
   },
   "src/components/admin/universal-patcher/UP_UploadStep.tsx": {
    "brick": "FE-HR-02",
@@ -1516,7 +1516,7 @@
   },
   "src/hooks/useUniversalPatcher.ts": {
    "brick": "FE-HR-02",
-   "sha": "d25737d41c93f2cde40ccbc7730508c98c48cadbc97e7e3c52a96b7b142c17d9"
+   "sha": "2da0aa77b00e6e411443fdecb8d6659fba3ab34ee9becb064cb8a7b447696125"
   },
   "src/hooks/useVoiceRecorder.ts": {
    "brick": "FE-COM-01",
@@ -1728,7 +1728,7 @@
   },
   "src/utils/universalPatcherConfig.ts": {
    "brick": "FE-HR-02",
-   "sha": "5b80fca48e37deac80f49782e344f4d94224b1b5343143c48b20121d5e3fc8de"
+   "sha": "828f7e7e208de87228d3f5d798fa18d02d06b97820aeba3f934730b283b0ad0a"
   },
   "src/vite-env.d.ts": {
    "brick": "FE-CORE-01",
