@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.133"
+  version: "0.8.134"
   last_updated: "2026-12-23"
 ---
 
@@ -5031,3 +5031,12 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   1. `src/utils/universalPatcherConfig.ts`: تجاهل أي شطر يحتوي على «بديل» في `resolvePositionAssignments` (`if (normPart.includes('بديل')) continue;`) وحذف مسار البديل وتعيين `deputyDeptId`/`deputyDeptName` للمعاون.
   2. `src/hooks/useUniversalPatcher.ts`: قصر التحديث التلقائي لجدول `departments` أثناء الحقن على `manager_id` فقط وعدم المساس بـ `deputy_manager_id`.
   3. `src/components/admin/universal-patcher/UP_PreviewStep.tsx`: إخفاء شارة تعيين البديل وإظهار حاوية تكليفات المنصب فقط عند وجود `managerDeptName` أو `isAmbiguous`.
+
+### D269 — تشخيص حظر WAF لترويسة الميكروفون وإصلاح تجمّد زر التسجيل الصوتي في المحادثة (`FE-COM-01`)، 2026-12-23
+- **التشخيص الميداني:**
+  1. خادم VPS (`127.0.0.1:80`) يرسل `Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)` بشكل سليم، لكن بوابة الحماية الأمامية (WAF) لنطاق `https://khr-itpc.egov.iq/` تستبدل الترويسة بـ `Permissions-Policy: geolocation=(self), microphone=(), camera=*, fullscreen=(self)` مما يحظر الميكروفون قطعياً حتى عند منحه في إعدادات المتصفح. (يتطلب تعديل الترويسة من فريق IT المسؤول عن WAF إلى `microphone=(self)`).
+  2. في الواجهة، كان `MessageInput.tsx` يعتمد على `useEffect([error])` مع عدم تصفير `error` في `useVoiceRecorder.ts`، فتبقى قيمة الخطأ مطابقة في الضغطات التالية فيتجمّد زر الميكروفون بلا رد فعل حتى إعادة فتح التطبيق، كما كانت كتلة `catch` تعرض رسالة مضللة موحّدة لكل الأخطاء.
+- **التنفيذ (`FE-COM-01`):**
+  1. `src/hooks/useVoiceRecorder.ts`: فحص `permissionsPolicy`/`featurePolicy` للميكروفون قبل الاستدعاء، تفصيل رسائل الأخطاء بدقة (`Permissions-Policy`، `NotAllowedError`، `NotFoundError`، `NotReadableError`، `OverconstrainedError`، `SecurityError`)، إرجاع `{ ok, error }` من `startRecording` وتصفير الخطأ في كل محاولة مع `clearError`، واستدعاء `cleanup()` عند الفشل وحماية تهيئة `AudioContext` و`MediaRecorder` (`mimeType`).
+  2. `src/components/chat/MessageInput.tsx`: إزالة `useEffect([error])` وعرض الخطأ مباشرة من نتيجة `startRecording()` مع استدعاء `clearError()` لضمان استجابة الزر في كل ضغطة.
+- **النشر والتحقق:** إصدار `0.05`، مقارنة `SAME=388, DIFF=0, MISSING=0`، استجابة `https://khr-itpc.egov.iq/version.json` بـ `HTTP 200`، واجتياز بوابات `OPS-03` (100% — 399/399، بصمة 614 ملفاً)، و`OPS-04` (39/39)، و`OPS-05` (5 PASS، 1 WARN، 0 أخطاء حرجة)، و`tsc` (صفر أخطاء في الملفات المعدّلة).

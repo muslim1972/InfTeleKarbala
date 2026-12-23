@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T23:04:59.945Z",
+ "created": "2026-12-23T11:24:16.298Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -448,7 +448,7 @@
   },
   "src/components/chat/MessageInput.tsx": {
    "brick": "FE-COM-01",
-   "sha": "f6bbabd3d2d61e8f81ea2353521f89a225178fd9577886013b47615ed9b82130"
+   "sha": "1dd3812090b366b9724087e88bcaeaa425be4a1883f661cdc4e80bcb85916738"
   },
   "src/components/chat/MessageList.tsx": {
    "brick": "FE-COM-01",
@@ -1520,7 +1520,7 @@
   },
   "src/hooks/useVoiceRecorder.ts": {
    "brick": "FE-COM-01",
-   "sha": "6a0ef22f98ea3569d5c3a51a45d270de2dde2dd526f68cc0b6c8aed509208f66"
+   "sha": "58c55c56d3f2e0660bb1a1e7336848de780c748ecb04fed269584a45059d13d9"
   },
   "src/index.css": {
    "brick": "FE-CORE-01",

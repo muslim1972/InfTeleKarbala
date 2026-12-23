@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { VoiceRecorderInput } from './inputs/VoiceRecorderInput';
 import { ImagePreviewInput } from './inputs/ImagePreviewInput';
@@ -30,22 +30,19 @@ export function MessageInput({ onSend, onSendVoice, onSendImage, onSendFile, onS
         isRecording,
         formattedDuration,
         waveformData,
-        error,
         startRecording,
         stopRecording,
         cancelRecording,
+        clearError,
     } = useVoiceRecorder();
-
-    // Show error toast
-    useEffect(() => {
-        if (error) {
-            alert(error);
-        }
-    }, [error]);
 
     const handleMicClick = async () => {
         if (isRecording) return;
-        await startRecording();
+        const result = await startRecording();
+        if (!result.ok && result.error) {
+            alert(result.error);
+            clearError();
+        }
     };
 
     const handleSendVoice = async () => {
