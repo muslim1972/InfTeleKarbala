@@ -1,5 +1,5 @@
 {
- "created": "2026-12-22T21:14:38.491Z",
+ "created": "2026-12-23T18:09:06.477Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -16,7 +16,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "04e3db44626e1ef6a83e5ed17bc6ad1096b16735b34fce85a5f90f43d6a5ff5d"
+   "sha": "aa8b127adb3b99a3f97a125e62cca5cee4eb5219a1518d4683226535da7727e5"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -160,7 +160,7 @@
   },
   "src/components/admin/DepartmentsManager.tsx": {
    "brick": "FE-HR-01",
-   "sha": "79814f9c80d607e6013464ce5e81fe3608cbab1aaea71c90c061b8de5cf448e4"
+   "sha": "b53e745474d8405017931cd42c91384c74b96ce0baf566a493b381a689bacd0e"
   },
   "src/components/admin/FieldPermissionsModal.tsx": {
    "brick": "FE-HR-01",
@@ -193,6 +193,10 @@
   "src/components/admin/HistoryViewer.tsx": {
    "brick": "FE-HR-01",
    "sha": "edbeca0c3172dcd210c7bfa1b8cb253d17e5724e5fcb9e596083bb460e90727f"
+  },
+  "src/components/admin/InquiryRecipient.tsx": {
+   "brick": "FE-HR-01",
+   "sha": "3c036dee9659a6138751e9b81457fcff64c851781a9b93c2583de5cf4c554ae0"
   },
   "src/components/admin/LeavePrintTemplate.tsx": {
    "brick": "FE-LEV-01",
@@ -2405,6 +2409,10 @@
   "supabase/migrations/20261223001000_d266_enrollment_policy.sql": {
    "brick": "BE-MIG-01",
    "sha": "498a42b744c6d9aea8bc0656286e8b6a7a94393548496d047f7514222978ed6f"
+  },
+  "supabase/migrations/20261223213000_d270_inquiry_recipient.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "07fda61cf6233d2f3fcfc0fdcd0f33c25734a78cdd0b36d55a52ac46c8b4bb2a"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

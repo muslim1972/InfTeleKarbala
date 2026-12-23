@@ -7,6 +7,7 @@ import { Loader2, Plus, Edit, Trash2, Save, Network, Check, X, Edit2, Search, Ch
 import { normalizeForComparison } from "../../utils/profileUtils";
 import { smoothScrollToId } from "../../hooks/useSmoothScroll";
 import { useGovernorate } from "../../context/GovernorateContext";
+import { InquiryRecipient } from './InquiryRecipient';
 import { EmployeeSearch } from "../shared/EmployeeSearch";
 
 const searchKey = (name: string) => (name || '').replace(/[إأآ]/g, 'ا').replace(/[\s\u064B-\u065F]/g, '').toLowerCase();
@@ -17,6 +18,7 @@ interface Department {
     level: number;
     parent_id: string | null;
     manager_id: string | null;
+    inquiry_recipient_id?: string | null;
     deputy_manager_id?: string | null;
     manager_name?: string; // Fetched from profiles
     deputy_manager_name?: string;
@@ -36,6 +38,13 @@ interface DepartmentsManagerProps {
 }
 
 export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme }) => {
+    const { activeGovernorate } = useGovernorate();
+    return <DepartmentTree key={activeGovernorate} theme={theme} />;
+};
+
+const DepartmentTree: React.FC<DepartmentsManagerProps> = ({ theme }) => {
+    const [directory, setDirectory] = useState(false);
+    const [filter, setFilter] = useState('');
     const [departments, setDepartments] = useState<Department[]>([]);
     const [users, setUsers] = useState<UserProfile[]>([]);
     const toolbar = React.useRef<HTMLDivElement>(null);
@@ -81,7 +90,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         domId: string;
         deptId: string;
         deptName: string;
-        role: 'manager' | 'deputy' | 'member';
+        role: 'manager' | 'deputy' | 'recipient' | 'member';
         roleLabel: string;
     }
 
@@ -152,6 +161,12 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                     deptName: d.name,
                     role: 'deputy',
                     roleLabel: 'بديل مسؤول'
+                });
+            }
+            if (d.inquiry_recipient_id === targetUserId) {
+                matches.push({
+                    domId: `emp-rec-${d.id}-${targetUserId}`, deptId: d.id, deptName: d.name,
+                    role: 'recipient', roleLabel: 'إداري'
                 });
             }
             const deptEmps = employeesByDept[d.id] || [];
@@ -371,7 +386,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
             toast.success("تم تحديث المسؤول بنجاح");
 
             // Update local state
-            setDepartments(departments.map(d => d.id === deptId ? { ...d, manager_id: newManagerId } : d));
+            setDepartments(prev => prev.map(d => d.id === deptId ? { ...d, manager_id: newManagerId } : d));
             setEditingManagerNodeId(null);
 
             await fetchUsers();
@@ -401,7 +416,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
             toast.success("تم تحديث البديل بنجاح");
 
             // Update local state
-            setDepartments(departments.map(d => d.id === deptId ? { ...d, deputy_manager_id: newDeputyId } : d));
+            setDepartments(prev => prev.map(d => d.id === deptId ? { ...d, deputy_manager_id: newDeputyId } : d));
             setEditingDeputyNodeId(null);
 
             await fetchUsers();
@@ -429,7 +444,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
             toast.success("تم تغيير الاسم بنجاح");
 
             // Update local state without refetching immediately
-            setDepartments(departments.map(d => d.id === deptId ? { ...d, name: newName.trim() } : d));
+            setDepartments(prev => prev.map(d => d.id === deptId ? { ...d, name: newName.trim() } : d));
             setEditingNameNodeId(null);
         } catch (error: any) {
             console.error("Inline name save error:", error);
@@ -444,6 +459,15 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
         setIsEditing(false);
         setCurrentDept({ name: "", level: 3, parent_id: null, manager_id: null });
     };
+
+    const names = React.useMemo(() => new Map(users.map(u => [u.id, u.full_name])), [users]);
+    const recipient = (dept: Department) => (
+        <InquiryRecipient department={dept} name={names.get(dept.inquiry_recipient_id || '')}
+            governorate={activeGovernorate}
+            highlighted={activeMatch?.role === 'recipient' && activeMatch.deptId === dept.id}
+            onSaved={id => setDepartments(prev => prev.map(d => d.id === dept.id
+                ? { ...d, inquiry_recipient_id: id } : d))} />
+    );
 
     // Recursive function to render the tree
     const renderNode = (dept: Department, allDepts: Department[]) => {
@@ -604,6 +628,7 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                                 </div>
                             )}
                         </div>
+                        {recipient(dept)}
                     </div>
                 </div>
 
@@ -671,6 +696,31 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
     // Find top-level nodes (no parent) and render them first
     const rootNodes = departments.filter(d => !d.parent_id);
 
+    if (directory) {
+        const assigned = departments.filter(d => d.inquiry_recipient_id).length;
+        const results = departments.filter(d =>
+            searchKey(d.name + (names.get(d.inquiry_recipient_id || '') || '')).includes(searchKey(filter)));
+        return (
+            <section className="mx-auto max-w-3xl p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                    <h2 className="font-bold">إداري</h2>
+                    <button type="button" className="text-sm text-emerald-600 py-2" onClick={() => setDirectory(false)}>العودة إلى الهيكلية</button>
+                </div>
+                <p className="text-sm">مستلمو الاستيضاحات · تم تعيين {assigned} من {departments.length}</p>
+                <input className="w-full rounded-lg border p-2 bg-transparent text-sm" type="search"
+                    aria-label="بحث في التكليفات" placeholder="ابحث باسم الجهة أو الإداري"
+                    value={filter} onChange={e => setFilter(e.target.value)} />
+                {loading ? <Loader2 className="animate-spin" /> : results.map(d => (
+                    <article key={d.id} className="rounded-xl border border-slate-300/50 p-3">
+                        <h3 className="font-bold text-sm">{d.name}</h3>
+                        {recipient(d)}
+                    </article>
+                ))}
+                {!loading && !results.length && <p>لا توجد نتائج</p>}
+            </section>
+        );
+    }
+
     return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full px-2 md:container md:mx-auto items-start">
 
@@ -684,6 +734,8 @@ export const DepartmentsManager: React.FC<DepartmentsManagerProps> = ({ theme })
                             استعراض الأقسام، المجمعات، والشعب
                         </p>
                     </div>
+                    <button type="button" onClick={() => setDirectory(true)}
+                        className="rounded-lg bg-violet-100 text-violet-800 px-4 py-2 text-xs font-bold">إداري</button>
                     {/* Search Bar */}
                     <div className="relative w-full md:max-w-xs">
                         <Search className="w-4 h-4 text-gray-400 absolute right-3 top-2.5" />
