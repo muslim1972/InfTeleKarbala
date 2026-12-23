@@ -128,6 +128,7 @@
         "src/components/admin/dashboard",
         "src/components/admin/ProfileDataUpdater.tsx",
         "src/components/admin/DepartmentsManager.tsx",
+        "src/components/admin/InquiryRecipient.tsx",
         "src/components/admin/DepartmentSelector.tsx",
         "src/components/admin/FieldPermissionsModal.tsx",
         "src/components/admin/SupervisorPermissions.tsx",
@@ -497,6 +498,7 @@
       "name": "Departments & governorates",
       "status": "inventoried",
       "db": [
+        "guard_inquiry_recipient",
         "clone_departments_tree",
         "get_departments_bypass_rls",
         "enable_governorate_card",

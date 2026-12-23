@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.134"
+  version: "0.8.135"
   last_updated: "2026-12-23"
 ---
 
@@ -5040,3 +5040,7 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   1. `src/hooks/useVoiceRecorder.ts`: فحص `permissionsPolicy`/`featurePolicy` للميكروفون قبل الاستدعاء، تفصيل رسائل الأخطاء بدقة (`Permissions-Policy`، `NotAllowedError`، `NotFoundError`، `NotReadableError`، `OverconstrainedError`، `SecurityError`)، إرجاع `{ ok, error }` من `startRecording` وتصفير الخطأ في كل محاولة مع `clearError`، واستدعاء `cleanup()` عند الفشل وحماية تهيئة `AudioContext` و`MediaRecorder` (`mimeType`).
   2. `src/components/chat/MessageInput.tsx`: إزالة `useEffect([error])` وعرض الخطأ مباشرة من نتيجة `startRecording()` مع استدعاء `clearError()` لضمان استجابة الزر في كل ضغطة.
 - **النشر والتحقق:** إصدار `0.05`، مقارنة `SAME=388, DIFF=0, MISSING=0`، استجابة `https://khr-itpc.egov.iq/version.json` بـ `HTTP 200`، واجتياز بوابات `OPS-03` (100% — 399/399، بصمة 614 ملفاً)، و`OPS-04` (39/39)، و`OPS-05` (5 PASS، 1 WARN، 0 أخطاء حرجة)، و`tsc` (صفر أخطاء في الملفات المعدّلة).
+
+### D270 — إداري الهيكلية 2026-12-23
+- FE-HR-01 وBE-CORE-06. صفحة إداري داخل الهيكلية وقلم لكل عقدة، مع البحث وإزالة التكليف وحماية التعديلات المتزامنة. يحتفظ الحقل inquiry_recipient_id بدور منفصل عن المسؤول والبديل وتخضع الكتابة لسياسات الأقسام. النقل لمحافظة أخرى والتقاعد والحذف تفك التكليف.
+- طُبقت الهجرة واختُبرت مطابقة 21 جهة و21 موظفاً في كربلاء بالاسم والتبعية المباشرة أو الفرعية، ورُفض اختبار العبور إلى بابل. حُفظت التكليفات في الإنتاج فقط دون تضمين بيانات الأفراد في المستودع. بقيت 23 عقدة فارغة. الخطوة التالية الاتفاق على قواعد التوجيه والطباعة والنص، دون تغيير محركات الحضور والإشعارات في هذه المرحلة.
