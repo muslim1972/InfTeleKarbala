@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.135"
+  version: "0.8.136"
   last_updated: "2026-12-23"
 ---
 
@@ -5044,3 +5044,5 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 ### D270 — إداري الهيكلية 2026-12-23
 - FE-HR-01 وBE-CORE-06. صفحة إداري داخل الهيكلية وقلم لكل عقدة، مع البحث وإزالة التكليف وحماية التعديلات المتزامنة. يحتفظ الحقل inquiry_recipient_id بدور منفصل عن المسؤول والبديل وتخضع الكتابة لسياسات الأقسام. النقل لمحافظة أخرى والتقاعد والحذف تفك التكليف.
 - طُبقت الهجرة واختُبرت مطابقة 21 جهة و21 موظفاً في كربلاء بالاسم والتبعية المباشرة أو الفرعية، ورُفض اختبار العبور إلى بابل. حُفظت التكليفات في الإنتاج فقط دون تضمين بيانات الأفراد في المستودع. بقيت 23 عقدة فارغة. الخطوة التالية الاتفاق على قواعد التوجيه والطباعة والنص، دون تغيير محركات الحضور والإشعارات في هذه المرحلة.
+
+- نشر D270 بعد موافقة المالك بتاريخ 2026-12-23 من e4cfb90 (تعديل main في 0b3aeee). إصدار 0.06، رفع 82 ملفاً، SAME=388 DIFF=0 MISSING=0. نجح runtime-check وتطابقت ملفات الصفحة والإصدار والهيكلية وsw.js عبر النطاق العام HTTP 200. نجحت بوابتا ما قبل النشر وبعده، OPS-04 محلي 39/39 دون مراجعة مستقلة، OPS-05 تحذير تخزين واحد بلا أخطاء حرجة.
