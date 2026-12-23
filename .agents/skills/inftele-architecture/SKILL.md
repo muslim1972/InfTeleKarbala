@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.136"
-  last_updated: "2026-12-23"
+  version: "0.8.137"
+  last_updated: "2026-12-24"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -5046,3 +5046,10 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - طُبقت الهجرة واختُبرت مطابقة 21 جهة و21 موظفاً في كربلاء بالاسم والتبعية المباشرة أو الفرعية، ورُفض اختبار العبور إلى بابل. حُفظت التكليفات في الإنتاج فقط دون تضمين بيانات الأفراد في المستودع. بقيت 23 عقدة فارغة. الخطوة التالية الاتفاق على قواعد التوجيه والطباعة والنص، دون تغيير محركات الحضور والإشعارات في هذه المرحلة.
 
 - نشر D270 بعد موافقة المالك بتاريخ 2026-12-23 من e4cfb90 (تعديل main في 0b3aeee). إصدار 0.06، رفع 82 ملفاً، SAME=388 DIFF=0 MISSING=0. نجح runtime-check وتطابقت ملفات الصفحة والإصدار والهيكلية وsw.js عبر النطاق العام HTTP 200. نجحت بوابتا ما قبل النشر وبعده، OPS-04 محلي 39/39 دون مراجعة مستقلة، OPS-05 تحذير تخزين واحد بلا أخطاء حرجة.
+
+### D271 — عزل وتطوير الإجازات الزمنية للصباحي والخاص ومحرك الاستيضاحات (`FE-LEV-02` / `BE-LEV-02`)، 2026-12-24
+- **التنفيذ المعماري المعزول (دون المساس بمسار المناوبين):**
+  1. تسجيل النواة المعمارية `FE-LEV-02` و`BE-LEV-02` بعقد `bricks/LEV-02-time-off/BRICK.md` ومجلد `src/features/timeOff/` المعزول (`MorningTimeOffForm`, `TimeOffHistory`, `PunchDuringTimeOffDialog`, `InquiryCard`, `timeOffPolicy.ts`, `timeOffService.ts`).
+  2. ترحيلات قاعدة البيانات (`20261224020000_d271_tof_l1.sql`, `20261224030000_d271_tof_l2.sql`, `20261224040000_d271_tof_l3_inquiries.sql`): التوجيه الهرمي للقسم/الشعبة الرئيسية/المجمع وبديله (`tof_resolve_approvers`)، إلغاء التحويل التلقائي ورفض >120د (`tof_submit_morning`) مع دعم الأثر الرجعي، إعفاء مدير المديرية (`tof_is_director`)، التقليص الذرّي بالبصمة (`tof_on_punch_trigger`) وسجل `tof_request_adjustments` (بما فيها تحويل `shift_end`→`mid_shift`)، ومحرك الاستيضاحات العام `attendance_inquiries` مع التصعيد التلقائي بعد 24 ساعة (`tof_escalate_overdue` + `pg_cron`).
+  3. الربط الجراحي في `TimeOffRequestForm.tsx`, `AttendanceCheckInOut.tsx`, `morningAttendanceEngine.ts`, `leaveIntegrationService.ts`, `AppNotifications.tsx`, `ApprovalModal.tsx`.
+- **الاختبارات:** نجاح `ALL_POLICY_TESTS_PASSED`، ونجاح اختبارات SQL الحية داخل معاملة تراجع (`TEST_L1_ALL_PASSED`، و`T5_PASSED`, `T6_PASSED`, `T7_PASSED`, `T8_PASSED`)، ونجاح `tsc --noEmit -p tsconfig.app.json` (0 أخطاء)، و`OPS-03` (411/411، DB 279/279، tables 114/114)، و`OPS-04` (39/39)، و`OPS-05` (5 ناجح، 1 تحذير، 0 أخطاء حرجة).

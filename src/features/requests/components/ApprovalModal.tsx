@@ -146,7 +146,11 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 const typeName = getLeaveTypeName(request.leave_type, request.time_off_subtype, request.is_mandatory);
                 let message = `تم ${statusText} لطلب الـ ${typeName} الخاص بك (${request.start_date})`;
 
-                if (request.modification_type === 'canceled') {
+                if (request.leave_type === 'time_off' && !request.modification_type) {
+                    message = status === 'approved'
+                        ? 'تمت الموافقة، يمكنك التمتع بالإجازة الزمنية'
+                        : 'تم رفض طلب الإجازة الزمنية، وتستطيع مراجعة المسؤول أو الاتصال به';
+                } else if (request.modification_type === 'canceled') {
                     message = `تم ${statusText} لطلب إلغاء ${typeName} الخاص بك (${request.start_date})`;
                 } else if (request.modification_type === 'cut') {
                     message = `تم ${statusText} لطلب قطع ${typeName} الخاص بك (${request.start_date})`;

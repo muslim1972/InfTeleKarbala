@@ -1,4 +1,5 @@
 import { formatDate } from '../../../utils/formatDate';
+import { MorningTimeOffForm } from '../../timeOff';
 import { DateInput } from '../../../components/ui/DateInput';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
@@ -858,6 +859,10 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         </div>
       </div>
     );
+  }
+
+  if (!loadingSchedule && !isRosterSchedule) {
+    return <MorningTimeOffForm onSuccess={onSuccess} />;
   }
 
   return (

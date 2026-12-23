@@ -118,6 +118,8 @@ export interface TimeLeaveInfo {
   /** mid_shift | shift_start | shift_end | null */
   subtype: string | null;
   minutes: number;
+  startTime?: string | null;
+  endTime?: string | null;
   reason?: string | null;
   status?: string;
 }
@@ -193,6 +195,8 @@ function toTimeLeaveInfo(req: LeaveRequestLite): TimeLeaveInfo {
     leaveType: 'time_off',
     subtype: req.time_off_subtype || null,
     minutes: req.time_duration_minutes || 0,
+    startTime: req.leave_start_time || null,
+    endTime: req.leave_end_time || null,
     reason: req.reason,
     status: req.status,
   };
