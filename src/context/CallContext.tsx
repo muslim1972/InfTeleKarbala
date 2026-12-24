@@ -11,7 +11,11 @@ import { toast } from 'react-hot-toast';
 const CallOverlayWrapper = React.lazy(() => import('../components/call/CallOverlayWrapper').then(m => ({ default: m.CallOverlayWrapper })));
 import { globalAudioManager } from '../services/GlobalAudioManager';
 import { RingbackToneGenerator } from '../services/RingbackToneGenerator';
-import { sendPushNotification } from '../services/notifications/PushService';
+import { flushPush } from '../services/notifications';
+
+// صفحة https لا تفتح قناة ws غير المشفرة، فلا نرنّ على زميل بمكالمة لا يمكن أن تكتمل
+const LIVEKIT_URL: string | undefined = import.meta.env.VITE_LIVEKIT_URL;
+const callsReachable = () => Boolean(LIVEKIT_URL) && (window.location.protocol !== 'https:' || LIVEKIT_URL!.startsWith('wss:'));
 
 export type CallStatus = 'idle' | 'ringing' | 'active' | 'ended';
 
@@ -43,6 +47,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   // Refs
   const ringbackRef = useRef<RingbackToneGenerator | null>(null);
   const callIdRef = useRef<string | null>(null);
+  const answeringRef = useRef(false); // هذا الجهاز هو من يرد، فلا يُغلق عند وصول تحديث «active»
   const statusRef = useRef<CallStatus>(status);
   useEffect(() => {
     statusRef.current = status;
@@ -57,6 +62,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     setStatus('idle');
     setCallId(null);
     callIdRef.current = null;
+    answeringRef.current = false;
     setRemotePeer(null);
     setIsIncoming(false);
     setIsVideoCall(false);
@@ -67,11 +73,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (!user) return null;
     try {
       const { data, error } = await supabase.functions.invoke('livekit-token', {
-        body: { 
-          roomName: roomId, 
-          participantName: user.full_name || user.username || 'User',
-          participantId: user.id
-        }
+        body: { callId: roomId } // الهوية والاسم من الجلسة، والغرفة لطرفي المكالمة فقط
       });
       if (error) throw error;
       return data.token;
@@ -154,7 +156,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           }
 
           // Receiver sees that the call was accepted (by another tab/device of the same user)
-          if (isIncoming && updated.status === 'active' && status === 'ringing') {
+          if (isIncoming && updated.status === 'active' && status === 'ringing' && !answeringRef.current) {
             // This tab was ringing, but another tab/device answered it.
             globalAudioManager.stopAllAudio();
             cleanupCall();
@@ -168,6 +170,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const startCall = useCallback(async (recipientId: string, conversationId: string, isVideo = false) => {
     if (!user || status !== 'idle') return;
+    if (!callsReachable()) {
+      toast.error('خدمة المكالمات غير مفعّلة حالياً');
+      return;
+    }
 
     try {
       setStatus('ringing');
@@ -182,33 +188,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       ringbackRef.current = ringback;
       ringback.start();
 
-      const { data: callRecord, error: dbError } = await supabase
-        .from('hr_audio_calls')
-        .insert({
-          sender_id: user.id,
-          recipient_id: recipientId,
-          conversation_id: conversationId,
-          status: 'calling',
-          metadata: { is_video: isVideo }
-        })
-        .select().single();
-
+      // الخادم يستخرج الطرف الآخر من المحادثة ويضبط عدد المحاولات
+      const { data: newCallId, error: dbError } = await supabase.rpc('call_start', { p_conversation: conversationId, p_video: isVideo });
       if (dbError) throw dbError;
-      setCallId(callRecord.id);
-      callIdRef.current = callRecord.id;
-
-      const callerDisplayName = user.full_name || user.username || 'زميل';
-      sendPushNotification(recipientId, `${callerDisplayName} يتصل بك...`, {
-        title: 'مكالمة واردة 📞',
-        url: window.location.origin,
-        type: 'call',
-        data: {
-          type: 'voice_call',
-          callId: callRecord.id,
-          callerName: callerDisplayName,
-          isVideo,
-        },
-      }).catch(err => console.warn('Call push notification failed:', err));
+      setCallId(newCallId);
+      callIdRef.current = newCallId;
+      void flushPush();
 
     } catch (err: any) {
       toast.error('فشل بدء المكالمة');
@@ -221,22 +206,21 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
     try {
       globalAudioManager.stopAllAudio();
-      
+      answeringRef.current = true;
+
+      // الرد أولاً: التذكرة لا تُمنح للمستلم إلا بعد تسجيله
+      const { data: answered, error } = await supabase.rpc('call_answer', { p_call: callId });
+      if (error || !answered) throw error ?? new Error('Call no longer available');
+
       const token = await fetchToken(callId);
       if (!token) throw new Error('Token generation failed');
 
       setLivekitToken(token);
       setStatus('active');
 
-      const { error } = await supabase
-        .from('hr_audio_calls')
-        .update({ status: 'active' })
-        .eq('id', callId);
-
-      if (error) throw error;
-
     } catch (err: any) {
       toast.error('فشل قبول المكالمة');
+      void supabase.rpc('call_end', { p_call: callId }).then();
       cleanupCall();
     }
   }, [callId, user, cleanupCall]);
@@ -245,7 +229,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const currentId = callIdRef.current;
     cleanupCall();
     if (currentId) {
-      await supabase.from('hr_audio_calls').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', currentId);
+      await supabase.rpc('call_end', { p_call: currentId });
     }
   }, [cleanupCall]);
 

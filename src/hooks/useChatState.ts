@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { v4 as uuidv4 } from 'uuid';
 
-import { sendPushNotification } from '../services/notifications';
+import { flushPush } from '../services/notifications';
 
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -314,41 +314,8 @@ export function useChatState(conversationId: string) {
       // IMPORTANT: Clear sending state IMMEDIATELY so UI is responsive
       setIsSending(false);
 
-      // 3. Update conversation last_message and clear deleted_by so it revives for others
-      try {
-        await supabase
-          .from('conversations')
-          .update({
-            last_message: text,
-            last_message_at: new Date().toISOString(),
-            deleted_by: [] // إحياء المحادثة لدى الطرفين بمجرد وصول رسالة جديدة
-          })
-          .eq('id', conversationId);
-      } catch (convErr) {
-        console.error('Failed to update conversation state:', convErr);
-      }
-
-      // 5. Send Push Notification to recipients (Fire and forget in background)
-      (async () => {
-        try {
-          if (convData?.participants) {
-            const recipients = (convData.participants as string[]).filter(id => id !== user.id);
-            recipients.forEach(recipientId => {
-              // Highlight mention in push notification if the recipient is mentioned
-              const isMentioned = mentionsIds.includes(recipientId);
-              const notifTitle = isMentioned ? `🔔 أشار إليك ${user.full_name}` : user.full_name;
-              
-              sendPushNotification(recipientId, text, { 
-                title: notifTitle, 
-                url: `${window.location.origin}/chat/${conversationId}`,
-                data: { conversationId }
-              });
-            });
-          }
-        } catch (err) {
-          console.error('Background notification error:', err);
-        }
-      })();
+      // الخادم يحدّث آخر رسالة ويحيي المحادثة (chat_touch)، ويستخرج مستلمي الإشعار ونصه
+      void flushPush();
 
     } catch (error) {
       console.error('Error sending message:', error);
@@ -416,43 +383,7 @@ export function useChatState(conversationId: string) {
           : m
       ));
 
-      // 5. Update conversation
-      try {
-        await supabase
-          .from('conversations')
-          .update({
-            last_message: '🎤 رسالة صوتية',
-            last_message_at: new Date().toISOString(),
-            deleted_by: [], // إحياء المحادثة لدى الطرفين
-          })
-          .eq('id', conversationId);
-      } catch (convErr) {
-        console.error('Failed to update conversation state:', convErr);
-      }
-
-      // 6. Send Push Notification to recipients
-      (async () => {
-        try {
-          const { data: convData } = await supabase
-            .from('conversations')
-            .select('participants')
-            .eq('id', conversationId)
-            .single();
-
-          if (convData?.participants) {
-            const recipients = (convData.participants as string[]).filter(id => id !== user.id);
-            for (const recipientId of recipients) {
-              sendPushNotification(recipientId, '🎤 رسالة صوتية', {
-                title: user.full_name,
-                url: `${window.location.origin}/chat/${conversationId}`,
-                data: { conversationId }
-              });
-            }
-          }
-        } catch (err) {
-          console.error('Background notification error:', err);
-        }
-      })();
+      void flushPush();
 
     } catch (error) {
       console.error('Error sending voice message:', error);
@@ -656,43 +587,7 @@ export function useChatState(conversationId: string) {
           : m
       ));
 
-      // 8. Update conversation
-      try {
-        await supabase
-          .from('conversations')
-          .update({
-            last_message: '📷 صورة',
-            last_message_at: new Date().toISOString(),
-            deleted_by: [],
-          })
-          .eq('id', conversationId);
-      } catch (convErr) {
-        console.error('Failed to update conversation state:', convErr);
-      }
-
-      // 9. Send Push Notification
-      (async () => {
-        try {
-          const { data: convData } = await supabase
-            .from('conversations')
-            .select('participants')
-            .eq('id', conversationId)
-            .single();
-
-          if (convData?.participants) {
-            const recipients = (convData.participants as string[]).filter(id => id !== user.id);
-            for (const recipientId of recipients) {
-              sendPushNotification(recipientId, '📷 صورة', {
-                title: user.full_name,
-                url: `${window.location.origin}/chat/${conversationId}`,
-                data: { conversationId }
-              });
-            }
-          }
-        } catch (err) {
-          console.error('Background notification error:', err);
-        }
-      })();
+      void flushPush();
 
     } catch (error) {
       console.error('Error sending image message:', error);
@@ -770,41 +665,7 @@ export function useChatState(conversationId: string) {
           : m
       ));
 
-      try {
-        await supabase
-          .from('conversations')
-          .update({
-            last_message: '📄 ملف',
-            last_message_at: new Date().toISOString(),
-            deleted_by: [],
-          })
-          .eq('id', conversationId);
-      } catch (convErr) {
-        console.error('Failed to update conversation state:', convErr);
-      }
-
-      (async () => {
-        try {
-          const { data: convData } = await supabase
-            .from('conversations')
-            .select('participants')
-            .eq('id', conversationId)
-            .single();
-
-          if (convData?.participants) {
-            const recipients = (convData.participants as string[]).filter(id => id !== user.id);
-            for (const recipientId of recipients) {
-              sendPushNotification(recipientId, '📄 ملف جديد', {
-                title: user.full_name,
-                url: `${window.location.origin}/chat/${conversationId}`,
-                data: { conversationId }
-              });
-            }
-          }
-        } catch (err) {
-          console.error('Background notification error:', err);
-        }
-      })();
+      void flushPush();
 
     } catch (error) {
       console.error('Error sending file message:', error);
@@ -858,15 +719,7 @@ export function useChatState(conversationId: string) {
             if (error) throw error;
             setIsSending(false);
 
-            // Update conversation
-            await supabase.from('conversations').update({
-                last_message: text,
-                last_message_at: now,
-                deleted_by: []
-            }).eq('id', conversationId);
-            
-            // Send Push (same as before)
-            sendBuzzNotification(text);
+            void flushPush();
 
         } catch (error) {
             console.error('Error updating buzz count:', error);
@@ -904,45 +757,13 @@ export function useChatState(conversationId: string) {
 
       setIsSending(false);
 
-      // Update conversation
-      await supabase.from('conversations').update({
-        last_message: text,
-        last_message_at: new Date().toISOString(),
-        deleted_by: []
-      }).eq('id', conversationId);
-
-      sendBuzzNotification(text);
+      void flushPush();
     } catch (error) {
       console.error('Error sending buzz:', error);
       toast.error('فشل إرسال التنبيه');
       setMessages(prev => prev.filter(m => m.id !== optimisticId));
     } finally {
       setIsSending(false);
-    }
-  };
-
-  // Helper for Buzz Notifications
-  const sendBuzzNotification = async (text: string) => {
-    try {
-      const { data: convData } = await supabase
-        .from('conversations')
-        .select('participants')
-        .eq('id', conversationId)
-        .single();
-
-      if (convData?.participants && user) {
-        const recipients = (convData.participants as string[]).filter(id => id !== user.id);
-        recipients.forEach(recipientId => {
-          sendPushNotification(recipientId, text, {
-            title: user.full_name,
-            url: `${window.location.origin}/chat/${conversationId}`,
-            data: { conversationId, isBuzz: true },
-            isBuzz: true
-          });
-        });
-      }
-    } catch (err) {
-      console.error('Buzz notification error:', err);
     }
   };
 

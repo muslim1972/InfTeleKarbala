@@ -1,5 +1,5 @@
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { flushPush } from '../../../services/notifications';
 import { submitTracked } from '../../requests/submissionAudit';
 import type { TofSubmitResult } from './timeOffService';
 import type { RosterBlock, RosterTimeOffSubtype } from '../policy/rosterTimeOffPolicy';
@@ -69,9 +69,7 @@ export async function checkRosterExit(): Promise<RosterExitCheck> {
   const { data, error } = await supabase.rpc('tof_roster_exit_check');
   if (error) throw error;
   const result = data as RosterExitCheck;
-  for (const id of result.notify ?? []) {
-    void sendPushNotification(id, 'مناوب بانتظار تسليم الموقع. افتح التطبيق للاطلاع.', { title: 'تسليم المناوبة', url: '/' });
-  }
+  if (result.notify?.length) void flushPush();
   return result;
 }
 
@@ -79,24 +77,12 @@ export async function releaseRosterExit(requestId: string, reason: string): Prom
   const { data, error } = await supabase.rpc('tof_release_exit', { p_request: requestId, p_reason: reason });
   if (error) throw error;
   const result = data as { success: boolean; message?: string; employee_id?: string };
-  if (result.success && result.employee_id) {
-    void sendPushNotification(result.employee_id, 'سُمح لك بالمغادرة. ثبّت بصمة الخروج الآن.', { title: 'تسليم المناوبة', url: '/' });
-  }
+  if (result.success) void flushPush();
   return result;
 }
 
-/** بعد رد البديل: تنبيه خارجي لصاحب الطلب، ولمدير القسم وبديله عند الموافقة */
-export async function notifyAfterSubstituteReply(requestId: string): Promise<void> {
-  try {
-    const { data, error } = await supabase.rpc('tof_substitute_push_targets', { p_request: requestId });
-    if (error || !Array.isArray(data)) return;
-    await Promise.all((data as string[]).map(id =>
-      sendPushNotification(id, 'لديك تحديث على طلب إجازة. افتح التطبيق للاطلاع.', { title: 'طلبات الموظفين', url: '/' })
-    ));
-  } catch {
-    console.warn('تعذر إرسال التنبيه الخارجي بعد رد البديل.');
-  }
-}
+/** بعد رد البديل: الخادم ينبّه صاحب الطلب ومدير القسم من بطاقاتهم المحفوظة */
+export const notifyAfterSubstituteReply = (): Promise<boolean> => flushPush();
 
 // ─── إعادة التقديم بعد اعتذار البديل أو إعادة المدير ───────────────────────────────────────
 

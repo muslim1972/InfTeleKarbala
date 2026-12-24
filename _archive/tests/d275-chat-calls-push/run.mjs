@@ -1,0 +1,92 @@
+// D275: المحادثات والمكالمات والإشعار الفوري — هجوم + استعمال مشروع
+import {boot} from '../d273-regular-leave/base.mjs'; import fs from 'node:fs';
+const mig=process.argv[2]??new URL('../../../supabase/migrations/20261225050000_d275_chat_calls_push.sql',import.meta.url);
+const db=await boot(); let good=0,bad=0; const ok=(c,m,x)=>{if(c===true)good++;else{bad++;console.log('✗',m,x===undefined?'':JSON.stringify(x))}};
+const ex=async(n,s)=>{try{await db.exec(s)}catch(e){console.log('LOAD FAIL',n,e.message,e.where??'');process.exit(1)}};
+const q=async s=>{try{return (await db.query(s)).rows}catch(e){return 'ERR '+(e.code??'')+' '+e.message}};
+const U=n=>`a0000000-0000-0000-0000-00000000000${n.toString(16)}`, C=n=>`c0000000-0000-0000-0000-0000000000${String(n).padStart(2,'0')}`;
+await ex('pre',`create schema if not exists attendance_private;
+ alter table profiles add column if not exists admin_status_detachment_date date, add column if not exists admin_status_history jsonb;
+ do $$ declare r record; begin for r in select oid::regprocedure s from pg_proc where proname in ('is_employee_detached','is_attendance_exempt','was_administratively_detached') loop execute 'drop function '||r.s; end loop; end $$;`);
+await ex('live',fs.readFileSync(new URL('../d274-notifications/live.sql',import.meta.url),'utf8').replace(/\r/g,''));
+await ex('state',`
+ create table if not exists conversations(id uuid primary key default gen_random_uuid(),name text,is_group boolean default false,participants jsonb default '[]',last_message text,last_message_at timestamptz default now(),created_at timestamptz default now(),updated_at timestamptz default now(),deleted_by uuid[] default '{}');
+ create table if not exists messages(id uuid primary key default gen_random_uuid(),conversation_id uuid references conversations on delete cascade,sender_id uuid references profiles,text text not null,is_read boolean default false,created_at timestamptz default now(),read_by uuid[] not null default '{}',audio_url text,reactions jsonb default '{}',deleted_by uuid[] default '{}',image_url text,file_url text,file_name text,file_size bigint,buzz_count int default 1,mentions uuid[] default '{}');
+ create table if not exists hr_audio_calls(id uuid primary key default gen_random_uuid(),sender_id uuid not null,recipient_id uuid not null,conversation_id uuid,cf_session_id text,receiver_cf_session_id text,status text not null default 'calling',created_at timestamptz default now(),updated_at timestamptz default now(),ended_at timestamptz,receiver_track_name text,metadata jsonb default '{}');
+ create table if not exists calls(id uuid,sender_id uuid,recipient_id uuid); create table if not exists call_candidates(id uuid,call_id uuid); create table if not exists meetings(id uuid); create table if not exists meeting_participants(id uuid,user_id uuid);
+ alter table conversations enable row level security; alter table messages enable row level security; alter table hr_audio_calls enable row level security;
+ grant all on conversations,messages,hr_audio_calls,calls,call_candidates,meetings,meeting_participants,system_notifications to anon,authenticated,service_role;
+ create policy "Auth users can insert conversations" on conversations for insert with check(true);
+ create policy "Users can update conversations they are part of" on conversations for update using(participants @> to_jsonb(auth.uid()::text));
+ create policy conversations_read on conversations for select to authenticated using(participants @> to_jsonb(auth.uid()::text));
+ create policy "Users can insert messages in their conversations" on messages for insert with check(exists(select from conversations c where c.id=conversation_id));
+ create policy messages_read on messages for select to authenticated using(exists(select from conversations c where c.id=messages.conversation_id and c.participants @> to_jsonb(auth.uid()::text)));
+ create policy "Users can update their own buzz messages" on messages for update using(sender_id=auth.uid()) with check(sender_id=auth.uid());
+ create policy "Users can delete their own messages" on messages for delete using(sender_id=auth.uid());
+ create policy "Users can insert audio calls" on hr_audio_calls for insert with check(sender_id=auth.uid());
+ create policy "Users can update their audio calls" on hr_audio_calls for update using(auth.uid() in(sender_id,recipient_id));
+ create policy "Users can view their own audio calls" on hr_audio_calls for select using(auth.uid() in(sender_id,recipient_id));
+ insert into profiles(id,full_name,admin_role,governorate,role) values('${U(8)}','مشرف','biometric','karbala','admin'),('${U(11)}','موظف بابل',null,'babil','user'),('${U(12)}','جهاز',null,'karbala','kiosk');
+ update profiles set role='user' where role is null;`);
+const as=async(n,s,role='authenticated')=>{await db.exec('reset role');await q(`select set_config('request.jwt.claim.sub','${n?U(n):''}',false)`);await db.exec('set role '+role);const r=await q(s);await db.exec('reset role');return r};
+const P=(...n)=>`'${JSON.stringify(n.map(U))}'`;
+const conv=(n,id,g,name,parts)=>as(n,`insert into conversations(id,is_group,name,participants,updated_at,last_message_at) values('${C(id)}',${g},${name?`'${name}'`:'null'},${parts},now(),now()) returning id`);
+const msg=(n,c,x='',v='',sender=n,text='مرحبا')=>as(n,`insert into messages(conversation_id,sender_id,text${x}) values('${C(c)}','${U(sender)}','${text}'${v}) returning *`);
+const den=(r,m)=>ok(typeof r==='string'&&/ERR (42501|22023|54000)/.test(r),m,r);
+// إثبات الثغرات قبل الإصلاح
+await conv(1,90,true,'مجموعة',P(1,2)); ok(Array.isArray(await as(1,`insert into messages(conversation_id,sender_id,text) values('${C(90)}','${U(4)}','منتحل') returning id`)),'قبل: انتحال المرسل ممكن');
+await q('delete from conversations');
+const sql=fs.readFileSync(mig,'utf8'); await ex('D275',sql); await ex('D275 مرتين',sql);
+// ── إنشاء المحادثات
+ok((await conv(1,1,false,null,P(1,2))).length===1,'محادثة ثنائية');ok((await conv(1,2,true,'فريق العمل',P(1,2,3))).length===1,'مجموعة');
+ok((await as(2,`select * from conversations`)).length===2,'الأعضاء يرونها');ok((await as(4,'select * from conversations')).length===0,'غير العضو لا يرى');
+den(await conv(1,3,false,null,P(2,3)),'محادثة بين آخرين');den(await conv(1,3,false,null,P(1,11)),'محافظة أخرى');den(await conv(1,3,true,'س',P(1,2,11)),'مجموعة بمحافظة أخرى');den(await conv(1,3,false,null,P(1,12)),'مع جهاز بصمة');den(await conv(12,3,false,null,P(12,1)),'جهاز بصمة ينشئ');
+den(await conv(1,3,true,'مجموعة المشرفين',P(1,2)),'اسم المشرفين محجوز');den(await conv(1,3,true,'مجمـوعة  المشرفين.',P(1,2)),'اسم المشرفين بتطويل');den(await conv(1,3,true,'  ',P(1,2)),'اسم فارغ');den(await conv(1,3,false,'المدير',P(1,2)),'اسم لمحادثة ثنائية');
+den(await conv(1,3,true,'س',P(1,1,2)),'عضو مكرر');den(await conv(1,3,true,'س',`'[{"user_id":"${U(1)}"},"${U(1)}"]'`),'صيغة شاذة');den(await conv(1,3,true,'س',`'{}'`),'ليست قائمة');
+den(await as(1,`insert into conversations(is_group,name,participants,kind) values(true,'س',${P(1,2)},'supervisors')`),'kind');den(await as(1,`update conversations set participants=${P(1,2,3,4)} where id='${C(2)}'`),'تغيير الأعضاء');den(await as(1,`update conversations set last_message='x'`),'تغيير آخر رسالة');den(await as(1,'delete from conversations'),'حذف محادثة');
+// ── الرسائل
+let r=await msg(1,1,',created_at'.slice(0,0));ok(r.length===1,'رسالة عادية',r);const m1=r[0].id;
+ok((await q(`select last_message from conversations where id='${C(1)}'`))[0].last_message==='مرحبا','آخر رسالة من الخادم');
+den(await msg(1,1,'','',2),'انتحال المرسل');den(await msg(4,1),'غير عضو يكتب');den(await msg(1,1,',read_by',`,'{}'`),'read_by');den(await msg(1,1,',created_at',`,'2030-01-01'`),'تاريخ مزوّر');den(await msg(1,1,'','',1,'  '),'فارغة');den(await msg(1,1,'','',1,'ا'.repeat(4001)),'طويلة');
+const H='https://khr-itpc.egov.iq/storage/v1/object/public/';
+ok((await msg(1,1,',image_url',`,'${H}image-message/${U(1)}/a.jpeg'`)).length===1,'صورة');ok((await msg(1,1,',file_url,file_name,file_size',`,'${H}chat-files/${U(1)}/a.pdf','تقرير.pdf',10`)).length===1,'ملف');ok((await msg(1,1,',audio_url',`,'http://10.56.3.3/storage/v1/object/public/voice-messages/${U(1)}/a.webm'`)).length===1,'صوت');
+for(const [m,u] of [['ملف زميل',`${H}chat-files/${U(2)}/a.pdf`],['موقع خارجي','https://evil.example/a.pdf'],['نطاق شبيه',`https://khr-itpc.egov.iq.evil.com/storage/v1/object/public/chat-files/${U(1)}/a.pdf`],['javascript','javascript:alert(1)'],['مخزن آخر',`${H}attendance-snapshots/${U(1)}/a.pdf`],['صعود مجلد',`${H}chat-files/${U(1)}/..%2f${U(2)}`],['حقن مسار',`${H}chat-files/${U(1)}/a?x=/${U(2)}/b`]])den(await msg(1,1,',file_url',`,'${u}'`),m);
+den(await msg(1,1,',file_url,image_url',`,'${H}chat-files/${U(1)}/a','${H}image-message/${U(1)}/a'`),'مرفقان');
+for(const c of ["text='x'",`conversation_id='${C(2)}'`,`sender_id='${U(2)}'`,"file_url='x'","reactions='{}'"])den(await as(1,`update messages set ${c} where id='${m1}'`),'تعديل '+c);
+den(await as(1,`update messages set buzz_count=9 where id='${m1}'`),'تعديل عداد رسالة عادية');
+const bz=(await msg(1,1,',buzz_count',',500',1,'🚨 تنبيه عاجل 🚨'))[0];ok(bz.buzz_count===1,'عداد أولي');
+r=await as(1,`update messages set buzz_count=999,created_at='2030-01-01' where id='${bz.id}' returning buzz_count,created_at<now()+interval '1 minute' t`);ok(r.length===1&&r[0].buzz_count===2&&r[0].t,'تكرار التنبيه بعداد الخادم',r);
+ok((await as(2,`delete from messages where id='${m1}' returning id`)).length===0,'لا يحذف رسالة غيره');
+ok(!/^ERR/.test(await as(2,`select mark_chat_read('${C(1)}')`)),'قراءة');ok((await q(`select read_by from messages where id='${m1}'`))[0].read_by.length===1,'سُجلت القراءة');
+den(await as(4,`select mark_chat_read('${C(1)}')`),'قراءة غير عضو');den(await as(4,`select rpc_toggle_message_reaction('${m1}','👍')`),'تفاعل غير عضو');den(await as(2,`select rpc_toggle_message_reaction('${m1}','<b>')`),'تفاعل نص');
+await as(2,`select rpc_toggle_message_reaction('${m1}','❤️')`);ok((await q(`select reactions from messages where id='${m1}'`))[0].reactions[U(2)]==='❤️','تفاعل');
+for(const t of ['conversations','messages','hr_audio_calls','calls','call_candidates','push_log'])den(await as(0,`select * from ${t}`,'anon'),'زائر يقرأ '+t);
+den(await as(1,'select * from push_log'),'موظف يقرأ السجل');
+r=await as(8,'select get_or_create_supervisors_chat() v');ok(!!r[0]?.v?.id&&r[0].v.id===(await as(8,'select get_or_create_supervisors_chat() v'))[0].v.id,'مجموعة المشرفين',r);den(await as(1,'select get_or_create_supervisors_chat()'),'موظف يدخل المشرفين');
+// ── الإشعار الفوري
+const fl=(n,t=false)=>as(0,`select * from push_flush('${U(n)}',${t})`,'service_role');
+den(await as(1,`select * from push_flush('${U(1)}',false)`),'المتصفح لا ينادي الدالة');
+r=await fl(1);ok(Array.isArray(r)&&r.length===5&&r.every(x=>x.recipient_id===U(2)&&x.path==='/chat/'+C(1)),'رسائلي لصاحبي فقط',r);ok(r.some(x=>x.body==='📷 صورة')&&r.some(x=>x.kind==='buzz')&&r.some(x=>x.body==='مرحبا'),'النص من القاعدة',r);
+ok((await fl(1)).length===0,'مرة واحدة');await as(1,`update messages set buzz_count=2 where id='${bz.id}'`);r=await fl(1);ok(r.length===1&&r[0].kind==='buzz','تكرار التنبيه يصل',r);
+ok((await fl(4)).length===0,'من لم يفعل شيئاً لا يرسل');ok((await fl(12)).length===0,'جهاز البصمة');
+r=await fl(1,true);ok(r.length===1&&r[0].recipient_id===U(1),'التجربة لنفسه');ok((await fl(1,true)).length===0,'التجربة محدودة');
+await msg(1,2,',mentions',`,'{${U(3)}}'`);r=await fl(1);ok(r.length===2&&r.find(x=>x.recipient_id===U(3)).title.startsWith('🔔')&&!r.find(x=>x.recipient_id===U(2)).title.startsWith('🔔'),'الإشارة',r);
+await ex('fn',`create or replace function t_notice(r uuid,m jsonb) returns void language sql security definer as $$insert into system_notifications(recipient_id,type,title,content,metadata) values(r,'t','عنوان','تفصيل خاص',m)$$; grant execute on function t_notice to authenticated;`);
+await as(1,`select t_notice('${U(4)}','{"request_id":"r1"}'),t_notice('${U(5)}','{"sent_by":"x"}')`);r=await fl(1);
+ok(r.length===2&&!r.find(x=>x.recipient_id===U(4)).body.includes('خاص')&&r.find(x=>x.recipient_id===U(5)).body==='تفصيل خاص','بطاقات الخادم: عامة للطلبات',r);
+// قرار إجازة
+await db.exec('set session_replication_role=replica');const L=(await q(`insert into leave_requests(user_id,leave_type,status,start_date,end_date,supervisor_id) values('${U(7)}','sick','pending','2026-12-29','2026-12-29','${U(4)}') returning id`))[0].id;await db.exec('set session_replication_role=origin');
+await db.exec(`alter table leave_requests disable trigger user; alter table leave_requests enable trigger zz_push_on_leave`);
+await as(4,`update leave_requests set status='approved' where id='${L}'`,'supabase_admin').then(async x=>{if(typeof x==='string'){await q(`select set_config('request.jwt.claim.sub','${U(4)}',false)`);await q(`update leave_requests set status='approved' where id='${L}'`)}});
+r=await fl(4);ok(r.length===1&&r[0].recipient_id===U(7)&&/تمت الموافقة/.test(r[0].body),'قرار المدير يصل الموظف',r);
+// ── المكالمات
+den(await as(1,`insert into hr_audio_calls(sender_id,recipient_id) values('${U(1)}','${U(4)}')`),'إدراج مكالمة');den(await as(4,`select call_start('${C(1)}')`),'اتصال من غير عضو');den(await as(1,`select call_start('${C(2)}')`),'اتصال بمجموعة');
+const k=(await as(1,`select call_start('${C(1)}',true) v`))[0].v;r=(await q(`select * from hr_audio_calls where id='${k}'`))[0];ok(r.recipient_id===U(2)&&r.metadata.is_video===true,'المستلم من المحادثة',r);
+r=await fl(1);ok(r.length===1&&r[0].kind==='call'&&r[0].recipient_id===U(2)&&r[0].ref===k,'رنين',r);
+const tk=n=>as(0,`select call_ticket('${U(n)}','${k}') v`,'service_role').then(x=>x[0].v);
+den(await as(1,`select call_ticket('${U(1)}','${k}')`),'التذكرة للخادم فقط');ok(!!(await tk(1)),'تذكرة المتصل');ok(await tk(2)===null,'لا تذكرة للمستلم قبل الرد');ok(await tk(3)===null,'لا تذكرة لمتنصت');
+ok((await as(3,`select call_answer('${k}') v`))[0].v===false,'غريب لا يرد');ok((await as(1,`select call_answer('${k}') v`))[0].v===false,'المتصل لا يرد على نفسه');ok((await as(2,`select call_answer('${k}') v`))[0].v===true,'المستلم يرد');ok(!!(await tk(2)),'تذكرة بعد الرد');ok(await tk(3)===null,'متنصت أثناء المكالمة');
+ok((await as(3,`select call_end('${k}') v`))[0].v===false,'غريب لا ينهي');den(await as(1,`update hr_audio_calls set recipient_id='${U(4)}'`),'تعديل السجل');ok((await as(2,`select call_end('${k}') v`))[0].v===true,'إنهاء');ok(await tk(1)===null,'لا تذكرة بعد الإنهاء');
+for(let i=0;i<5;i++)await as(1,`select call_start('${C(1)}')`);den(await as(1,`select call_start('${C(1)}')`),'إزعاج بالاتصال');
+for(let i=0;i<41;i++)r=await msg(3,2);den(r,'سيل رسائل');
+console.log(`${good} نجح، ${bad} فشل`);process.exit(bad?1:0);

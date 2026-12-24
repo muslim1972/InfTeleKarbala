@@ -1,0 +1,22 @@
+// دالتا الخادم بخادم وهمي: هوية، إهمال النص المرسل، تذكرة المكالمة
+import fs from 'node:fs'; import crypto from 'node:crypto';
+let good=0,bad=0; const ok=(c,m,x)=>{if(c)good++;else{bad++;console.log('✗',m,x??'')}};
+const env={SUPABASE_URL:'http://sb',SUPABASE_ANON_KEY:'a',SUPABASE_SERVICE_ROLE_KEY:'s',ONESIGNAL_REST_API_KEY:'os_v2_app_x',LIVEKIT_API_KEY:'k',LIVEKIT_API_SECRET:'secret'};
+let h,calls=[],rows=[],ticket=null; globalThis.Deno={env:{get:k=>env[k]},serve:f=>{h=f}};
+globalThis.fetch=async(u,o={})=>{calls.push({u,o,b:o.body&&JSON.parse(o.body)});const j=(s,b)=>new Response(JSON.stringify(b),{status:s});
+ if(u.endsWith('/auth/v1/user'))return o.headers.Authorization==='Bearer good'?j(200,{id:'me'}):j(401,{});if(u.endsWith('push_flush'))return j(200,rows);if(u.endsWith('call_ticket'))return j(200,ticket);return j(200,{id:'os'})};
+const load=async n=>{const f=new URL(`_${n}.mjs`,import.meta.url);fs.writeFileSync(f,fs.readFileSync(new URL(`../../../supabase/functions/${n}/index.ts`,import.meta.url)));await import(f);fs.unlinkSync(f);return h};
+const go=(f,b,t)=>{calls=[];return f(new Request('http://x',{method:'POST',headers:t?{Authorization:'Bearer '+t}:{},body:JSON.stringify(b)}))};
+const push=await load('send-notification');
+ok((await go(push,{})).status===401,'بلا دخول');ok((await go(push,{},'bad')).status===401,'رمز باطل');
+const evil={recipientId:'victim',message:'حوّل راتبك',title:'المدير',url:'https://evil',data:{path:'javascript:alert(1)'}};
+let r=await go(push,evil,'good');ok((await r.json()).delivered===false&&!calls.some(c=>c.u.includes('onesignal')),'النص المزوّر لا يُرسل');
+rows=[{recipient_id:'a',kind:'chat',title:'سالم',body:'مرحبا',path:'/chat/c1',ref:'1'},{recipient_id:'b',kind:'chat',title:'سالم',body:'مرحبا',path:'/chat/c1',ref:'1'},{recipient_id:'a',kind:'buzz',title:'سالم',body:'x',path:'/chat/c1',ref:'2'}];
+r=await go(push,evil,'good');const os=calls.filter(c=>c.u.includes('onesignal')).map(c=>c.b);
+ok((await r.json()).delivered===true&&os.length===2&&os[0].include_aliases.external_id.length===2,'تجميع المستلمين',os);ok(!JSON.stringify(os).match(/victim|evil|javascript|راتبك/),'لا أثر لمدخلات المتصفح');ok(calls[1].b.p_actor==='me','الفاعل من الجلسة');
+const lk=await load('livekit-token'),id='c0000000-0000-0000-0000-000000000001';
+ok((await go(lk,{callId:id})).status===401,'تذكرة بلا دخول');ok((await go(lk,{callId:'room'},'good')).status===400,'غرفة شاذة');ok((await go(lk,{callId:id},'good')).status===403,'ليس طرفاً');
+ticket='سالم';r=await go(lk,{callId:id,participantId:'other',roomName:'z'},'good');const {token}=await r.json(),[a,b,s]=token.split('.');const p=JSON.parse(Buffer.from(b,'base64url'));
+ok(crypto.createHmac('sha256','secret').update(a+'.'+b).digest('base64url')===s,'التوقيع');ok(p.sub==='me'&&p.video.room===id&&p.name==='سالم','الهوية من الجلسة',p);
+delete env.LIVEKIT_API_KEY;ok((await go(lk,{callId:id},'good')).status===503,'غير مفعّلة');
+console.log(`edge: ${good} نجح، ${bad} فشل`);process.exit(bad?1:0);

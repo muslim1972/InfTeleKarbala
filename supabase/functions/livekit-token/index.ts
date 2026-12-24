@@ -1,62 +1,54 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { AccessToken } from "npm:livekit-server-sdk";
-
+// @ts-nocheck
+// D275: تذكرة دخول مكالمة. الهوية من الجلسة، والغرفة لا تُمنح إلا لطرفي مكالمة قائمة (call_ticket).
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://khr-itpc.egov.iq',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+}
+const json = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const enc = new TextEncoder()
 
-serve(async (req) => {
-  // Handle CORS preflight request
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+async function sign(claims, secret) {
+  const head = `${b64(enc.encode('{"alg":"HS256","typ":"JWT"}'))}.${b64(enc.encode(JSON.stringify(claims)))}`
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return `${head}.${b64(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(head))))}`
+}
 
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' })
   try {
-    const { roomName, participantName, participantId } = await req.json();
+    const url = Deno.env.get('SUPABASE_URL') ?? ''
+    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim()
+    if (!token) return json(401, { error: 'Unauthorized' })
+    const meRes = await fetch(`${url}/auth/v1/user`, { headers: { apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '', Authorization: `Bearer ${token}` } })
+    const me = meRes.ok ? await meRes.json() : null
+    if (!me?.id) return json(401, { error: 'Unauthorized' })
 
-    if (!roomName || !participantName || !participantId) {
-      return new Response(
-        JSON.stringify({ error: 'roomName, participantName, and participantId are required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+    const { callId } = await req.json().catch(() => ({}))
+    if (typeof callId !== 'string' || !UUID_RE.test(callId)) return json(400, { error: 'Invalid call' })
+    const res = await fetch(`${url}/rest/v1/rpc/call_ticket`, {
+      method: 'POST',
+      headers: { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user: me.id, p_call: callId }),
+    })
+    const name = res.ok ? await res.json() : null
+    if (typeof name !== 'string') return json(403, { error: 'Forbidden' })
 
-    const apiKey = Deno.env.get('LIVEKIT_API_KEY')?.trim();
-    const apiSecret = Deno.env.get('LIVEKIT_API_SECRET')?.trim();
-
-    if (!apiKey || !apiSecret) {
-      return new Response(
-        JSON.stringify({ error: 'LiveKit credentials not configured on the server' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Create a new token for the participant
-    const at = new AccessToken(apiKey, apiSecret, {
-      identity: participantId,
-      name: participantName,
-    });
-
-    at.addGrant({
-      roomJoin: true,
-      room: roomName,
-      canPublish: true,
-      canSubscribe: true,
-    });
-
-    const token = await at.toJwt();
-
-    return new Response(
-      JSON.stringify({ token }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
-  } catch (error: any) {
-    console.error('Error generating token:', error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    const key = Deno.env.get('LIVEKIT_API_KEY')?.trim(), secret = Deno.env.get('LIVEKIT_API_SECRET')?.trim()
+    if (!key || !secret) return json(503, { error: 'Calls are not enabled' })
+    const now = Math.floor(Date.now() / 1000)
+    return json(200, {
+      token: await sign({
+        iss: key, sub: me.id, name, nbf: now - 10, exp: now + 120, // صلاحية الدخول فقط؛ المكالمة الجارية لا تنقطع
+        video: { room: callId, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false },
+      }, secret),
+    })
+  } catch (error) {
+    console.error('livekit-token error:', error)
+    return json(500, { error: 'Internal error' })
   }
-});
+})

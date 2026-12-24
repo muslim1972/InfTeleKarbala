@@ -1,5 +1,5 @@
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { flushPush } from '../../../services/notifications';
 import { submitTracked } from '../../requests/submissionAudit';
 import type { LeaveShift, LeaveShiftKey } from '../policy/regularLeavePolicy';
 
@@ -113,7 +113,7 @@ export async function returnForSubstitute(requestId: string): Promise<void> {
   const { data, error } = await supabase.rpc('rlv_return_for_substitute', { p_request: requestId });
   if (error) throw error;
   if (!data?.success) throw new Error(data?.message || 'تعذرت إعادة الطلب');
-  void sendPushNotification(data.employee_id, 'أُعيد طلبك لتحديد موظف بديل. افتح التطبيق للاطلاع.', { title: 'طلبات الموظفين', url: '/' });
+  void flushPush();
 }
 
 // ─── البصمة أثناء الإجازة ────────────────────────────────────────────────────

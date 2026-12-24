@@ -6,7 +6,7 @@ import { validateStrongPassword } from '../../utils/passwordPolicy';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
-import { requestNotificationPermission, sendPushNotification, ensurePushSubscribed } from '../../services/notifications';
+import { requestNotificationPermission, sendTestPush, ensurePushSubscribed } from '../../services/notifications';
 import { MfaSettingsCard } from './MfaSettingsCard';
 import { isSupervisor } from '../auth/supervision';
 
@@ -121,11 +121,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                 toast.error(subCheck.reason || 'لم يكتمل الاشتراك في OneSignal');
                 return;
             }
-            const ok = await sendPushNotification(user.id, 'اختبار وصول الإشعار الفوري بنغمة النظام', {
-                title: 'تجربة إشعار مديرية اتصالات كربلاء',
-                url: window.location.origin,
-                type: 'chat',
-            });
+            const ok = await sendTestPush();
             if (ok) {
                 toast.success('تم إرسال الإشعار التجريبي؛ راقب وصوله خلال ثوانٍ');
             } else {

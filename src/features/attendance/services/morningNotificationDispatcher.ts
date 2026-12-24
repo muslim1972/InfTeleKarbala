@@ -47,12 +47,11 @@ const NOTICE_KINDS: Record<string, AttendanceNoticeKind> = {
 export async function dispatchAttendanceNotifications(candidates: AttendanceNotificationCandidate[]): Promise<number> {
   // المرشحون نسخ للموظف والمدير والبديل عن الحدث نفسه؛ يكفي نداء واحد لكل حدث
   const events = new Map((candidates || []).map(c => [c.metadata.violation_type, c.metadata]));
-  const url = window?.location?.origin ? `${window.location.origin}/admin` : undefined;
   let sent = 0;
   for (const [violation, meta] of events) {
     const kind = NOTICE_KINDS[violation];
     if (!kind) { console.warn('إشعار بصمة بلا مسار خادم:', violation); continue; }
-    sent += await sendAttendanceNotice(kind, meta.employee_id, { minutes: meta.minutes, dayLabel: meta.day_label }, url);
+    sent += await sendAttendanceNotice(kind, meta.employee_id, { minutes: meta.minutes, dayLabel: meta.day_label });
   }
   return sent;
 }

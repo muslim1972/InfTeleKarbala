@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { User, Check, X, Calendar, FileText, AlertCircle, CheckCircle, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 
-import { sendPushNotification } from '../../../services/notifications';
+import { flushPush } from '../../../services/notifications';
 import { ReturnForSubstituteButton, SHIFT_LABELS, type LeaveShiftKey } from '../../regularLeave';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
@@ -84,7 +84,6 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
         setIsOrphanedError(false);
 
         let updatePayload: any = {}; 
-        let rpcResult: any = null;
 
         try {
             if (request.modification_type === 'canceled' || request.modification_type === 'cut') {
@@ -94,7 +93,6 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 });
                 if (rpcErr) throw rpcErr;
                 if (rpcData && !rpcData.success) throw new Error(rpcData.message);
-                rpcResult = rpcData;
                 updatePayload = null;
             } else {
                 // Normally (new, or edited) - Use the new Multi-Level Approval RPC
@@ -106,7 +104,6 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                 if (rpcErr) throw rpcErr;
                 if (rpcData && !rpcData.success) throw new Error(rpcData.message);
                 
-                rpcResult = rpcData;
                 // If it escalated to the next manager, we don't need to do the regular status update
                 // because the RPC already handled it. But we skip the direct update below for normal leaves.
                 updatePayload = null; 
@@ -137,59 +134,8 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
             onProcessed();
             onClose();
 
-            // Send Push Notification logic
-            if (rpcResult && rpcResult.status === 'escalated') {
-                // 1. Request escalated to next supervisor, notify the next supervisor!
-                if (rpcResult.next_supervisor) {
-                    const typeName = getLeaveTypeName(request.leave_type, request.time_off_subtype, request.is_mandatory);
-                    sendPushNotification(rpcResult.next_supervisor, `لديك طلب ${typeName} جديد يتطلب موافقتك (${request.start_date})`, { subjectId: request.user_id, title: `طلب ${typeName} معلق`, url: `${window.location.origin}/requests` });
-                }
-            } else {
-                // 2. Request fully processed (approved or rejected), notify the employee
-                const statusText = status === 'approved' ? 'موافق عليه' : 'مرفوض';
-                const typeName = getLeaveTypeName(request.leave_type, request.time_off_subtype, request.is_mandatory);
-                let message = `تم ${statusText} لطلب الـ ${typeName} الخاص بك (${request.start_date})`;
-
-                if (request.leave_type === 'time_off' && !request.modification_type) {
-                    message = status === 'approved'
-                        ? 'تمت الموافقة، يمكنك التمتع بالإجازة الزمنية'
-                        : 'تم رفض طلب الإجازة الزمنية، وتستطيع مراجعة المسؤول أو الاتصال به';
-                } else if (request.modification_type === 'canceled') {
-                    message = `تم ${statusText} لطلب إلغاء ${typeName} الخاص بك (${request.start_date})`;
-                } else if (request.modification_type === 'cut') {
-                    message = `تم ${statusText} لطلب قطع ${typeName} الخاص بك (${request.start_date})`;
-                }
-                
-                // إرسال إشعار الدفع الفوري (للمتصفح أو الهاتف)
-                sendPushNotification(request.user_id, message, { subjectId: request.user_id, title: `تحديث طلب ${typeName}`, url: `${window.location.origin}/requests` });
-                // ملاحظة: إشعار الموظف داخل التطبيق يتم عبر جدول leave_requests (الردود على طلباتك) تلقائياً لمنع التكرار
-            }
-
-            // Notify HR/Admin if it's a cut or cancellation approval
-            if (status === 'approved' && (request.modification_type === 'canceled' || request.modification_type === 'cut')) {
-                try {
-                    // Fetch all admins/hr (avoid developer role if it's assigned to too many people incorrectly)
-                    const { data: admins } = await supabase
-                        .from('profiles')
-                        .select('id, full_name')
-                        .or('role.eq.admin,admin_role.eq.hr_supervisor');
-
-                    if (admins && admins.length > 0) {
-                        const typeName = getLeaveTypeName(request.leave_type, request.time_off_subtype, request.is_mandatory);
-                        const hrTitle = request.modification_type === 'canceled' ? `إلغاء ${typeName}` : `اعتماد قطع ${typeName}`;
-                        const hrMessage = request.modification_type === 'canceled'
-                            ? `تم إلغاء ${typeName} للموظف (${request.profiles?.full_name || 'مجهول'}) واسترجاع رصيده بالكامل.`
-                            : `توجد ${typeName} مقطوعة للموظف (${request.profiles?.full_name || 'مجهول'}) بانتظار اعتمادك لإرجاع الرصيد.`;
-
-                        // Send Push to all admins
-                        for (const admin of admins) {
-                            await sendPushNotification(admin.id, hrMessage, { subjectId: request.user_id, title: hrTitle, url: `${window.location.origin}/requests` });
-                        }
-                    }
-                } catch (hrError) {
-                    console.error('Failed to notify HR:', hrError);
-                }
-            }
+            // الخادم يحدد المستلمين: الموظف، والمسؤول التالي، والموارد عند الإلغاء أو القطع
+            void flushPush();
         } catch (err: any) {
             console.error('Error processing request:', err);
             

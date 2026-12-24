@@ -471,6 +471,18 @@
       "name": "Notifications",
       "status": "inventoried",
       "db": [
+        "call_answer",
+        "call_end",
+        "call_start",
+        "call_ticket",
+        "chat_can_create",
+        "chat_guard_conversation",
+        "chat_guard_message",
+        "chat_is_member",
+        "chat_is_staff",
+        "chat_touch_conversation",
+        "push_flush",
+        "push_on_leave",
         "ntf_admin_notice",
         "ntf_attendance",
         "ntf_is_attendance_admin",
@@ -490,6 +502,7 @@
         "trg_fn_fanout_duty_notif_to_deputy"
       ],
       "tables": [
+        "push_log",
         "system_notifications",
         "notification_audit_log"
       ],

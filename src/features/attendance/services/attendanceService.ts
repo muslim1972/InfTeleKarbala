@@ -1,6 +1,6 @@
 import { resolveMorningDuty } from '../utils/morningDutyPolicy';
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification, sendAttendanceNotice, promptSubstitute } from '../../../services/notifications';
+import { flushPush, sendAttendanceNotice, promptSubstitute } from '../../../services/notifications';
 import {
   evaluateTimeLeavePunches,
   buildLeaveDayOvertimeNote,
@@ -24,37 +24,11 @@ import { isEmployeeDetached, getDetachedBlockMessage } from '../../../utils/empl
 import { temporaryWorkHoursService } from './temporaryWorkHoursService';
 import { resolveEffectiveDutyWindows } from '../utils/shiftScheduleUtils';
 
-async function notifyAdminsForDeviceChange(employeeId: string, employeeName: string, employeeGov: string = 'karbala') {
+async function notifyAdminsForDeviceChange(employeeName: string) {
   try {
     await supabase.rpc('notify_admins_new_device', { p_employee_name: employeeName });
 
-    const supervisorIdsSet = new Set<string>();
-    try {
-      const targetGov = employeeGov || 'karbala';
-      const { data: admins } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('governorate', targetGov)
-        .in('admin_role', ['general', 'director', 'developer', 'biometric', 'attendance_supervisor']);
-      if (admins && Array.isArray(admins)) {
-        admins.forEach((p: any) => {
-          if (p.id) supervisorIdsSet.add(p.id);
-        });
-      }
-    } catch (e) {
-      console.error('Error fetching admins for device change:', e);
-    }
-
-    const supervisorIds = Array.from(supervisorIdsSet);
-
-    if (supervisorIds.length > 0) {
-      const title = 'تسجيل جهاز جديد';
-      const content = `قام الموظف (${employeeName}) بتسجيل جهازه لأول مرة بنجاح.`;
-      const pushPromises = supervisorIds.map(supId =>
-        sendPushNotification(supId, content, { title, subjectId: employeeId })
-      );
-      await Promise.allSettled(pushPromises);
-    }
+    void flushPush();
   } catch (err) {
     console.error('Error notifying admins for new device:', err);
   }
@@ -89,50 +63,7 @@ async function notifySupervisorsOfDeviceMismatch(
       console.error('[DeviceMismatch] ❌ notify_device_mismatch RPC FAILED:', notifyError);
     }
 
-    // 3. Optional Push Notifications via OneSignal Edge Function
-    try {
-      let employeeName = 'موظف';
-      let employeeGov = '';
-      const { data: userProfile } = await supabase
-        .from('profiles')
-        .select('full_name, governorate')
-        .eq('id', employeeId)
-        .maybeSingle();
-
-      if (userProfile?.full_name) {
-        employeeName = userProfile.full_name;
-      }
-      if (userProfile?.governorate) {
-        employeeGov = userProfile.governorate;
-      }
-
-      const targetGov = employeeGov || 'karbala';
-      const query = supabase
-        .from('profiles')
-        .select('id')
-        .in('admin_role', ['general', 'director', 'biometric'])
-        .eq('governorate', targetGov)
-        .neq('id', employeeId);
-
-      const { data: directProfiles } = await query;
-
-      const supervisorIds: string[] = (directProfiles || []).map(p => p.id);
-
-      if (supervisorIds.length > 0) {
-        const title = 'تنبيه: تسجيل من جهاز غير معتمد';
-        const content = `قام الموظف (${employeeName}) بتسجيل البصمة من جهاز غير معتمد، يرجى المراجعة.`;
-
-        const pushPromises = supervisorIds.map(supId =>
-          sendPushNotification(supId, content, {
-            title, subjectId: employeeId,
-            url: `${window.location.origin}/admin`
-          })
-        );
-        await Promise.allSettled(pushPromises);
-      }
-    } catch (pushErr) {
-      console.warn('[DeviceMismatch] Push notification error (non-critical):', pushErr);
-    }
+    void flushPush();
   } catch (err) {
     console.error('[DeviceMismatch] ❌ FATAL error:', err);
   }
@@ -165,7 +96,7 @@ export async function verifyAndAuthorizeDevice(
     supabase.from('profiles').update({ 
       primary_device_id: deviceId 
     }).eq('id', employeeId).then(() => {}, (err) => console.warn(err));
-    notifyAdminsForDeviceChange(employeeId, profile?.full_name || 'موظف').catch(console.warn);
+    notifyAdminsForDeviceChange(profile?.full_name || 'موظف').catch(console.warn);
     return true;
   }
 

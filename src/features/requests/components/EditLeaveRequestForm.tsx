@@ -1,21 +1,11 @@
 import { formatDate } from '../../../utils/formatDate';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, Scissors, XCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { DateInput } from '../../../components/ui/DateInput';
-import { sendPushNotification } from '../../../services/notifications';
-
-const getLeaveTypeName = (type: string) => {
-    switch (type) {
-        case 'sick': return 'إجازة مرضية';
-        case 'dispatch': return 'إيفاد';
-        case 'long_regular': return 'إجازة اعتيادية طويلة';
-        case 'long_sick': return 'إجازة مرضية طويلة';
-        default: return 'إجازة';
-    }
-};
+import { flushPush } from '../../../services/notifications';
 
 interface EditLeaveRequestFormProps {
     request: any;
@@ -84,29 +74,7 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
 
             if (rpcError) throw rpcError;
 
-            // إعادة توجيه طلب الإلغاء للمدير الأول في السلسلة وإشعار HR
-            if (type === 'canceled') {
-                // إشعار قسم الـ HR بطلب الإلغاء
-                try {
-                    const { data: admins } = await supabase
-                        .from('profiles')
-                        .select('id')
-                        .or('role.eq.admin,admin_role.eq.hr_supervisor');
-
-                    if (admins && admins.length > 0) {
-                        const typeName = getLeaveTypeName(request.leave_type);
-                        const hrMessage = request.status === 'pending'
-                            ? `قام الموظف بإلغاء طلب الـ ${typeName} الذي كان قيد الانتظار.`
-                            : `طلب الموظف إلغاء الـ ${typeName} المعتمدة (بانتظار موافقة المسؤول).`;
-                        
-                        for (const admin of admins) {
-                            await sendPushNotification(admin.id, hrMessage, { subjectId: request.user_id, title: `إلغاء ${typeName}`, url: `${window.location.origin}/requests` });
-                        }
-                    }
-                } catch (hrError) {
-                    console.error('Failed to notify HR about cancellation:', hrError);
-                }
-            }
+            void flushPush();
 
             const response = data as any;
             if (!response || !response.success) {

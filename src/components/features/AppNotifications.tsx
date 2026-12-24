@@ -647,7 +647,7 @@ export const AppNotifications = () => {
             }
 
             toast.success(res?.message || (action === 'approve' ? 'تمت الموافقة بنجاح' : 'تم الاعتذار بنجاح'));
-            void notifyAfterSubstituteReply(requestId);
+            void notifyAfterSubstituteReply();
             await handleMarkSystemNotificationRead(notificationId);
         } catch (err: any) {
             console.error('Error responding to substitute request:', err);

@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.140"
+  version: "0.8.141"
   last_updated: "2026-12-25"
 ---
 
@@ -5093,3 +5093,15 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - نصوص `morningAttendanceNotificationsEngine.ts` لم تعد تُرسل؛ المرسل منها نوع المخالفة ودقائقها. عدّل النص في الترحيل لا في المحرك.
 - الاختبار: `_archive/tests/d274-notifications/run.mjs` (63).
 - معلق للمالك: دالة Edge `send-notification` تقبل نص Push حراً بين موظفي المحافظة الواحدة. مسار منفصل لا ينشئ بطاقة داخل التطبيق.
+
+- **متابعة D274:** طُبق على القاعدة ونُشر 0.11 (الإيداع `daa56ba`) ورُفع إلى الفرعين.
+
+### D275 — المحادثات والمكالمات والإشعار الفوري (`BE-CORE-04`)، 2026-12-25
+- **Push:** `send-notification` تهمل جسم الطلب (عدا `{test:true}`) وتنادي `push_flush` بهوية الجلسة. ترسل ما أحدثه المستخدم خلال دقيقتين: رسائله، مكالمته، بطاقات `system_notifications` ذات `actor_id` له، وأحداث `push_log` لقرارات الإجازة. كل حدث مرة واحدة.
+- الواجهة: `flushPush()` بعد نجاح العملية، بلا مستلم ولا نص. لإضافة إشعار جديد أنشئ بطاقته في دالة الخادم فقط. نص البطاقة يظهر على شاشة القفل لأحداث البصمة (`sent_by`) وحدها، وغيرها عبارة عامة.
+- **المحادثات:** إدراج الرسالة باسم صاحب الجلسة العضو فقط؛ التاريخ والعدادات من الخادم (`chat_guard`)؛ آخر رسالة من `chat_touch`؛ لا تعديل للمحادثة ولا لأعضائها من المتصفح؛ المرفق من `<uid>/` للمرسل في مخزن التطبيق؛ 40 رسالة في الدقيقة.
+- مجموعة المشرفين تُعرَّف بـ`kind='supervisors'` لا بالاسم. كان من ينشئ مجموعة بالاسم نفسه يُدخل إليها المشرفين.
+- **المكالمات:** `call_start` و`call_answer` و`call_end`، والتذكرة من `livekit-token` لطرفي مكالمة قائمة فقط. `start-call` و`handle-cloudflare-call` أُلغيتا (410)، ولم تُنشرا على الخادم.
+- **المكالمات غير مفعلة فعلياً**، وكانت كذلك قبل D275: لا مسار `wss` في البوابة، ولا `LIVEKIT_API_KEY/SECRET` في بيئة دوال الخادم، و`hr_audio_calls` خارج `supabase_realtime`. التفعيل يحتاج موافقة المالك على تعديل البوابة، **ومفتاح LiveKit جديداً** (القديم ظهر في سجل جلسة عمل، وملفه `livekit.yaml` بصلاحية 664).
+- معلق للمالك: الموظف يغيّر `full_name` بنفسه من الإعدادات، وهو الاسم الظاهر في المحادثات والإشعارات.
+- الاختبار: `_archive/tests/d275-chat-calls-push/run.mjs` (96) و`edge.mjs` (12).
