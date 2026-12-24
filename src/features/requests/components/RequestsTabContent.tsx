@@ -16,6 +16,7 @@
  *  - rerender-derived-state   : `selectedOption` derived from `selectedId`
  */
 
+import { hasRosterRetry } from '../../timeOff';
 import { useState, useRef, useEffect, lazy, Suspense, useCallback } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -89,7 +90,8 @@ export const RequestsTabContent = () => {
   const regularAccess = useRequestsAccess(!isEmployeeDeceased(user) && (!isDetached || isAttendanceOnlyLeave(user?.administrative_status)));
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const initialType = (location.state as any)?.openSubtype || searchParams.get('request_type');
+  const initialType = (location.state as any)?.openSubtype || searchParams.get('request_type')
+    || (hasRosterRetry() ? 'time_off' : null);
   const [selectedId, setSelectedId] = useState<string | null>(initialType || null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);

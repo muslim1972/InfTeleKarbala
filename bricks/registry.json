@@ -242,7 +242,7 @@
     },
     {
       "id": "FE-LEV-02",
-      "name": "Morning & Special Time-Off (Isolated)",
+      "name": "Time-Off: Morning, Special & Roster (Isolated)",
       "status": "tested",
       "contract": "bricks/LEV-02-time-off/BRICK.md",
       "owns": [
@@ -779,7 +779,6 @@
       "db": [
         "submit_leave_request",
         "submit_typed_leave_request",
-        "submit_time_leave_auto_converted",
         "modify_leave_request",
         "process_leave_approval",
         "process_leave_modification_approval",
@@ -820,7 +819,7 @@
     },
     {
       "id": "BE-LEV-02",
-      "name": "Morning & Special Time-Off Engine & Inquiries",
+      "name": "Time-Off Engine & Inquiries (Morning, Special & Roster)",
       "status": "tested",
       "contract": "bricks/LEV-02-time-off/BRICK.md",
       "db": [
@@ -838,11 +837,32 @@
         "tof_inquiry_send",
         "tof_inquiry_answer",
         "tof_inquiry_ack",
-        "tof_escalate_overdue"
+        "tof_escalate_overdue",
+        "tof_is_roster",
+        "tof_roster_hours",
+        "tof_roster_blocks",
+        "tof_roster_context",
+        "tof_roster_submit",
+        "tof_roster_retry_data",
+        "tof_substitute_push_targets",
+        "tof_real_punches",
+        "tof_roster_substitute_present",
+        "tof_roster_active_exit",
+        "tof_roster_exit_check",
+        "tof_exit_gate",
+        "tof_kiosk_exit_check",
+        "tof_release_exit",
+        "tof_roster_exit_guard",
+        "tof_roster_on_punch",
+        "tof_roster_reconcile",
+        "tof_roster_on_approval",
+        "tof_roster_evaluate",
+        "tof_sync_cumulative"
       ],
       "tables": [
         "tof_request_adjustments",
-        "attendance_inquiries"
+        "attendance_inquiries",
+        "tof_exit_releases"
       ]
     },
     {

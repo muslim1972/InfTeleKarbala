@@ -211,7 +211,8 @@ export function evaluateMorningPunchAgainstTimeOff(
   nowMinutes: number,
   hasCheckIn: boolean,
   realPunchesCount: number,
-  leaves: MorningTimeLeaveCandidate[]
+  leaves: MorningTimeLeaveCandidate[],
+  isRoster = false
 ): MorningPunchAction {
   const active = leaves.filter(l => l.status === 'approved' || l.status === 'pending');
   if (active.length === 0) return { kind: 'allow' };
@@ -273,6 +274,9 @@ export function evaluateMorningPunchAgainstTimeOff(
     }
     return { kind: 'allow' };
   }
+
+  // المناوب: بصمات الإثبات الوسطى مشروعة، والعودة تُنهي الزمنية عندها ولا تحوّلها إلى وسط الدوام
+  if (isRoster) return { kind: 'allow' };
 
   // عند البصمة الثالثة فأكثر (عودة أثناء فترة نهاية الدوام أو وسط الدوام)
   if (realPunchesCount >= 2) {

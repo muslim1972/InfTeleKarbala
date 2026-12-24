@@ -15,7 +15,7 @@ import { temporaryWorkHoursService } from '../../features/attendance/services/te
 import { compensatoryService } from '../../features/attendance/services/compensatoryService';
 import { toast } from 'react-hot-toast';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
-import { InquiryCard, fetchDeciderLabels } from '../../features/timeOff';
+import { ExitReleaseCard, InquiryCard, fetchDeciderLabels, notifyAfterSubstituteReply, openRosterRetry } from '../../features/timeOff';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
     switch (type) {
@@ -374,6 +374,7 @@ export const AppNotifications = () => {
         if (notif.type === 'forgot_password' && meta.staff_request) return true;
         if (notif.type === 'device_mismatch') return true;
         if (notif.type === 'substitute_request') return true;
+        if (notif.type === 'tof_exit_blocked') return true;
         
         const isFinanceContinuity = notif.type === 'service_continuity_finance' || (notif.type === 'service_continuity_request' && meta.continuity_step === 'finance');
         if (isFinanceContinuity) return true;
@@ -644,6 +645,7 @@ export const AppNotifications = () => {
             }
 
             toast.success(res?.message || (action === 'approve' ? 'تمت الموافقة بنجاح' : 'تم الاعتذار بنجاح'));
+            void notifyAfterSubstituteReply(requestId);
             await handleMarkSystemNotificationRead(notificationId);
         } catch (err: any) {
             console.error('Error responding to substitute request:', err);
@@ -1974,6 +1976,24 @@ export const AppNotifications = () => {
                                                             </div>
                                                         </div>
                                                     );
+                                                }
+                                                if (notification.type === 'substitute_response' && meta.status === 'rejected' && meta.tof_roster) {
+                                                    return (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setShowModal(false);
+                                                                handleMarkSystemNotificationRead(notification.id);
+                                                                openRosterRetry(meta.request_id);
+                                                            }}
+                                                            className="w-full mt-2 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition"
+                                                        >
+                                                            اختيار بديل آخر وإعادة الإرسال
+                                                        </button>
+                                                    );
+                                                }
+                                                if (notification.type === 'tof_exit_blocked') {
+                                                    return <ExitReleaseCard requestId={meta.request_id} onDone={() => handleMarkSystemNotificationRead(notification.id)} />;
                                                 }
                                                 if (notification.type?.startsWith('tof_inquiry_')) {
                                                     return (

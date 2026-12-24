@@ -624,6 +624,14 @@ export const kioskRegisterPunch = async (
   });
 
   if (saveErr) {
+    // حجز خروج المناوب حتى حضور بديله: الرفض يُلغي معاملته كاملة، فيُبلَّغ المدير وبديله بنداء مستقل
+    if (saveErr.message.includes('لم يثبت حضوره')) {
+      const { data: gate } = await kioskSupabase.rpc('tof_kiosk_exit_check', {
+        p_employee_id: emp.id,
+        p_kiosk_code: code.trim().toUpperCase()
+      });
+      throw new Error((gate as { message?: string } | null)?.message || saveErr.message);
+    }
     throw new Error('فشل تسجيل البصمة على السيرفر: ' + saveErr.message);
   }
 

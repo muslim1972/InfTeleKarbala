@@ -18,13 +18,12 @@ import {
 // ─── المحرك الذكي: تمييز الواجب/الإيفاد عن الإجازات الصارمة في البانرات ───
 import { OFFICIAL_DUTY_TYPES } from '../services/attendanceRequestEngine';
 import { hasLeaveConflictNote } from '../utils/attendanceCalc';
-import { useNavigate } from 'react-router-dom';
 import type { AttendanceRecord, WorkLocation } from '../types';
 import {
   LogIn, LogOut, MapPin, CheckCircle,
   AlertTriangle, RefreshCw,
   ShieldCheck, X, User, Clock, XCircle,
-  ChevronDown, ChevronUp, Radio, Laptop, Smartphone, FileText, Trash2, Fingerprint
+  ChevronDown, ChevronUp, Radio, Laptop, Smartphone, Fingerprint
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
@@ -38,7 +37,7 @@ import { useFaceDetection } from '../hooks/useFaceDetection';
 import { getAverageBrightness, triggerScreenFlash } from '../utils/imageEnhancement';
 import { getDeviceFingerprint } from '../../../utils/deviceFingerprint';
 import { determineShiftType, validateEarlyCheckIn, getBaghdadDate, countRealPunches } from '../utils/shiftRules';
-import { useTimeOffPunchGuard, PunchDuringTimeOffDialog } from '../../timeOff';
+import { useTimeOffPunchGuard, PunchDuringTimeOffDialog, checkRosterExit } from '../../timeOff';
 import { getServerNow } from '../services/serverTimeService';
 import { useServerTime } from '../hooks/useServerTime';
 
@@ -94,18 +93,10 @@ export default function AttendanceCheckInOut({
   });
   // بصمة معلّقة بانتظار تأكيد الموظف (يوم عطلة/استراحة/إجازة أو قبل الدوام الرسمي)
   const [pendingLeavePunch, setPendingLeavePunch] = useState<{ snapshotResult: { url?: string; notes?: string }; warningMessage?: string; leaveType?: string } | null>(null);
-  const navigate = useNavigate();
   const [confirmingPunch, setConfirmingPunch] = useState(false);
-  const [pendingTimeOffWarning, setPendingTimeOffWarning] = useState(false);
-  const [conflictingTimeOff, setConflictingTimeOff] = useState<TimeLeaveInfo | null>(null);
-  const [overrideReason, setOverrideReason] = useState('');
-  const [showReasonInput, setShowReasonInput] = useState(false);
-  const [cancellingTimeOff, setCancellingTimeOff] = useState(false);
-  const hasAcknowledgedTimeOffRef = useRef(false);
-  const morningTimeOffConfirmedRef = useRef(false);
-  const userOverrideReasonRef = useRef<string>('');
+  const timeOffConfirmedRef = useRef(false);
   const abortPunchRef = useRef(false);
-  const { prompt: morningTimeOffPrompt, checkMorningPunch, dismissPrompt: dismissMorningTimeOffPrompt } = useTimeOffPunchGuard();
+  const { prompt: timeOffPrompt, checkPunch, dismissPrompt: dismissTimeOffPrompt } = useTimeOffPunchGuard();
 
   // ─── سياق أوقات وشفتات الدوام الرسمي (المرحلة A) ───
   const [dutyCtx, setDutyCtx] = useState<DutyContext | null>(null);
@@ -596,7 +587,7 @@ export default function AttendanceCheckInOut({
     setCapturingAction(null);
     capturedRef.current = false;
     bypassDutyWarningRef.current = false;
-    morningTimeOffConfirmedRef.current = false;
+    timeOffConfirmedRef.current = false;
     handleStopCamera();
     toast('تم إلغاء عملية تثبيت البصمة', { icon: '🛑' });
   }, [handleStopCamera]);
@@ -657,14 +648,8 @@ export default function AttendanceCheckInOut({
     setProcessing(true);
     try {
       try {
-        let finalNotes = snapshotResult.notes;
-        if (hasAcknowledgedTimeOffRef.current) {
-          const reasonStr = userOverrideReasonRef.current?.trim() || 'وضع طارئ';
-          const warningText = ` (تثبيت بطلب الموظف: ${reasonStr})`;
-          finalNotes = finalNotes ? finalNotes + warningText : warningText;
-        }
         const shouldBypassWarning = Boolean(bypassDutyWarningRef.current);
-        await submitPunch(snapshotResult.url, finalNotes, shouldBypassWarning);
+        await submitPunch(snapshotResult.url, snapshotResult.notes, shouldBypassWarning);
         bypassDutyWarningRef.current = false;
       } catch (err: any) {
         // تحذير يوم الإجازة أو العطلة أو قبل الدوام الرسمي: يوقف التثبيت ويعرض مودال التأكيد
@@ -690,7 +675,7 @@ export default function AttendanceCheckInOut({
     } catch (err: any) {
       toast.error(err instanceof LocationCheckError ? locationFailureMessage(err) : submissionFailure(err), { duration: 9000 });
     } finally {
-      morningTimeOffConfirmedRef.current = false;
+      timeOffConfirmedRef.current = false;
       setProcessing(false);
       setCapturingAction(null);
       capturedRef.current = false;
@@ -983,58 +968,19 @@ export default function AttendanceCheckInOut({
         null
       ) === 'shift' || (user as any)?.work_schedule?.type === 'roster';
 
-      if (!isRosterEmployee && freshCtx.timeLeaves.length > 0 && !morningTimeOffConfirmedRef.current) {
-        const realCount = countRealPunches(todayAttendance?.raw_punches);
-        const shouldPrompt = checkMorningPunch(nowMinutes, hasExistingPunch, realCount, freshCtx.timeLeaves);
-        if (shouldPrompt) {
-          return;
-        }
-        morningTimeOffConfirmedRef.current = true;
-      }
-
-      // مسار المناوبين: يبقى كما هو بدون تغيير
-      const applicableTimeLeaves = isRosterEmployee ? freshCtx.timeLeaves.filter(l => {
-        const isShiftStart = (l as any).time_off_subtype === 'shift_start' || l.reason?.includes('بداية الدوام');
-        if (!hasExistingPunch) {
-          return isShiftStart;
-        }
-        return !isShiftStart;
-      }) : [];
-
-      if (applicableTimeLeaves.length > 0 && !hasAcknowledgedTimeOffRef.current) {
-        let bypassWarning = false;
-        let conflictItem: TimeLeaveInfo | null = null;
-
-        for (const l of applicableTimeLeaves) {
-            conflictItem = l;
-            const outMatch = l.reason?.match(/ساعة الخروج:\s*(\d{2}:\d{2})/);
-            const returnMatch = l.reason?.match(/(?:ساعة العودة|نهاية الدوام):\s*(\d{2}:\d{2})/);
-            
-            if (outMatch) {
-                const [h, m] = outMatch[1].split(':').map(Number);
-                const outMins = h * 60 + m;
-                if (Math.abs(nowMinutes - outMins) <= 5) {
-                    bypassWarning = true;
-                    break;
-                }
-            }
-            if (returnMatch) {
-                const [h, m] = returnMatch[1].split(':').map(Number);
-                const retMins = h * 60 + m;
-                if (Math.abs(nowMinutes - retMins) <= 5) {
-                    bypassWarning = true;
-                    break;
-                }
-            }
-        }
-        
-        if (!bypassWarning) {
-            setConflictingTimeOff(conflictItem);
-            setPendingTimeOffWarning(true);
+      if (freshCtx.timeLeaves.length > 0 && !timeOffConfirmedRef.current) {
+        // المناوب: لا خروج قبل بصمة البديل. الخادم يفرض الشرط نفسه، وهذا الفحص يشرح السبب قبل فتح الكاميرا.
+        if (isRosterEmployee && freshCtx.timeLeaves.some(l => l.subtype === 'shift_end')) {
+          const exit = await cameraDeadline(checkRosterExit(), 9000, 'Exit check timeout');
+          if (session !== attempt.current) return;
+          if (exit.blocked) {
+            toast.error(exit.message || 'لم يثبت بديلك حضوره بعد', { duration: 9000 });
             return;
-        } else {
-            hasAcknowledgedTimeOffRef.current = true;
+          }
         }
+        const realCount = countRealPunches(todayAttendance?.raw_punches);
+        if (checkPunch(nowMinutes, hasExistingPunch, realCount, freshCtx.timeLeaves, isRosterEmployee)) return;
+        timeOffConfirmedRef.current = true;
       }
     } catch (err) {
       if (session !== attempt.current) return;
@@ -1124,7 +1070,7 @@ export default function AttendanceCheckInOut({
     setProcessing(false);
     capturedRef.current = true; // prevent further captures
     bypassDutyWarningRef.current = false;
-    morningTimeOffConfirmedRef.current = false;
+    timeOffConfirmedRef.current = false;
     attempt.current++;
     handleStopCamera();
     setCapturingAction(null);
@@ -1816,7 +1762,7 @@ export default function AttendanceCheckInOut({
             {leaveCtx.timeLeaves.map(l => (
               <div key={l.id}>
                 <p className="font-bold text-indigo-800 dark:text-indigo-300">
-                  إجازة زمنية معتمدة ({l.minutes} دقيقة){l.subtype === 'mid_shift' ? ' — وسط الدوام' : l.subtype === 'shift_start' ? ' — بداية الدوام' : l.subtype === 'shift_end' ? ' — نهاية الدوام' : ''}
+                  إجازة زمنية {l.status === 'pending' ? 'قيد المراجعة' : 'معتمدة'} ({l.minutes} دقيقة){l.subtype === 'mid_shift' ? ' — وسط الدوام' : l.subtype === 'shift_start' ? ' — بداية الدوام' : l.subtype === 'shift_end' ? ' — نهاية الدوام' : ''}
                 </p>
                 <p className="text-sm text-indigo-700/90 dark:text-indigo-400/90 leading-relaxed">
                   {l.subtype === 'shift_start'
@@ -2123,152 +2069,6 @@ export default function AttendanceCheckInOut({
         )}
       </AnimatePresence>
 
-      {/* ========== مودال تنبيه التدقيق الذكي: تعارض مع إجازة زمنية ========== */}
-      <AnimatePresence>
-        {pendingTimeOffWarning && (
-          <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 pb-28 md:pb-32 overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl border border-amber-200 dark:border-amber-900/40 max-h-[calc(100vh-6rem)] overflow-y-auto font-tajawal"
-            >
-              <div className="mx-auto w-16 h-16 bg-amber-50 dark:bg-amber-950/30 rounded-full flex items-center justify-center mb-4 text-amber-500">
-                <AlertTriangle className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-800 dark:text-white mb-2 font-tajawal">
-                تنبيه التدقيق الذكي: تعارض مع إجازة زمنية
-              </h3>
-
-              {conflictingTimeOff && (
-                <div className="mb-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-right text-xs leading-relaxed font-tajawal text-slate-700 dark:text-slate-300">
-                  <div className="font-bold text-amber-600 dark:text-amber-400 mb-1 flex items-center justify-between">
-                    <span>بيانات الإجازة الزمنية المسجلة اليوم:</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 font-bold">
-                      {conflictingTimeOff.status === 'approved' ? 'معتمدة' : 'قيد الانتظار'}
-                    </span>
-                  </div>
-                  <p className="font-medium text-slate-800 dark:text-slate-200">
-                    {conflictingTimeOff.reason || `المدة: ${conflictingTimeOff.minutes} دقيقة`}
-                  </p>
-                </div>
-              )}
-
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed font-tajawal">
-                توقيت بصمتك الحالي يختلف عن وقت الإجازة الزمنية بفارق يتجاوز 5 دقائق.
-                <br />
-                يمكنك الانتقال لإلغاء الإجازة أو تعديل وقتها في صفحة الطلبات (وفي كلتا الحالتين تتطلب انتظار موافقة المسؤول)، أو المتابعة وتثبيت البصمة الآن كدوام اعتيادي.
-              </p>
-
-              <div className="grid gap-2.5 font-tajawal">
-                {/* 1. الانتقال المباشر لتبويبة الطلبات في لوحة الموظف */}
-                <button
-                  onClick={() => {
-                    setPendingTimeOffWarning(false);
-                    window.dispatchEvent(new CustomEvent('switch_admin_view_mode', { detail: { mode: 'user' } }));
-                    window.dispatchEvent(new CustomEvent('switch_dashboard_tab', { detail: { tab: 'requests' } }));
-                    window.dispatchEvent(new CustomEvent('navigate_to_user_requests', { detail: { type: 'time_off' } }));
-                    navigate('/?mode=user&tab=requests', {
-                      replace: true,
-                      state: { adminViewMode: 'user', tab: 'requests', openSubtype: 'time_off' }
-                    });
-                  }}
-                  className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-lg shadow-amber-500/20 hover:shadow-amber-500/30 active:scale-[0.98] transition-all text-xs sm:text-sm flex items-center justify-center gap-2"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>تعديل أو إلغاء الإجازة (في تبويبة الطلبات)</span>
-                </button>
-
-                {/* 2. إلغاء الإجازة الزمنية مباشرة بنقرة واحدة */}
-                {conflictingTimeOff?.id && (
-                  <button
-                    disabled={cancellingTimeOff}
-                    onClick={async () => {
-                      if (!window.confirm('هل أنت متأكد من إلغاء الإجازة الزمنية المسجلة لليوم؟')) return;
-                      setCancellingTimeOff(true);
-                      try {
-                        const { error: rpcErr } = await supabase.rpc('modify_leave_request', {
-                          p_request_id: conflictingTimeOff.id,
-                          p_modification_type: 'canceled',
-                          p_cancellation_reason: 'إلغاء مباشر من الموظف عند تسجيل البصمة'
-                        });
-                        if (rpcErr) throw rpcErr;
-                        toast.success('تم إلغاء الإجازة الزمنية بنجاح — يمكنك تثبيت بصمتك الآن');
-                        setPendingTimeOffWarning(false);
-                        loadLeaveContext();
-                      } catch (err: any) {
-                        toast.error(err.message || 'تعذر إلغاء الإجازة');
-                      } finally {
-                        setCancellingTimeOff(false);
-                      }
-                    }}
-                    className="w-full py-2.5 rounded-2xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 font-bold hover:bg-red-50 dark:hover:bg-red-950/30 transition-all text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
-                  >
-                    {cancellingTimeOff ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                    <span>إلغاء الإجازة الزمنية فوراً دون مغادرة الشاشة</span>
-                  </button>
-                )}
-
-                {/* 3. تمشية البصمة على أية حال مع حقل كتابة السبب وتبرير الوضع الطارئ للمسؤول */}
-                {!showReasonInput ? (
-                  <button
-                    onClick={() => setShowReasonInput(true)}
-                    className="w-full py-3 rounded-2xl border-2 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-all text-xs sm:text-sm"
-                  >
-                    تمشية البصمة على أية حال (تثبيت بطلب الموظف)
-                  </button>
-                ) : (
-                  <div className="p-3.5 rounded-2xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/40 space-y-2 text-right">
-                    <label className="block text-xs font-bold text-amber-800 dark:text-amber-200">
-                      سبب تثبيت البصمة وتجاوز الزمنية (يُرفع للمسؤول في التقرير):
-                    </label>
-                    <input
-                      type="text"
-                      autoFocus
-                      value={overrideReason}
-                      onChange={(e) => setOverrideReason(e.target.value)}
-                      placeholder="مثال: وضع طارئ، تكليف عاجل، إلغاء شفوي..."
-                      className="w-full p-2.5 rounded-xl border border-amber-300 dark:border-amber-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-amber-500"
-                    />
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        onClick={() => {
-                          const reason = overrideReason.trim() || 'وضع طارئ';
-                          userOverrideReasonRef.current = reason;
-                          hasAcknowledgedTimeOffRef.current = true;
-                          setPendingTimeOffWarning(false);
-                          setShowReasonInput(false);
-                          openCamera('punch');
-                        }}
-                        className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md transition-all text-xs flex items-center justify-center gap-1.5"
-                      >
-                        <span>تثبيت البصمة مع التبرير</span>
-                      </button>
-                      <button
-                        onClick={() => setShowReasonInput(false)}
-                        className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition"
-                      >
-                        إلغاء
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  onClick={() => {
-                    setPendingTimeOffWarning(false);
-                    setShowReasonInput(false);
-                  }}
-                  className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline underline-offset-2 mt-1 py-1"
-                >
-                  تراجع وإلغاء
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {showEnrollment && (
         <FaceEnrollment
           employeeId={employeeId}
@@ -2296,17 +2096,17 @@ export default function AttendanceCheckInOut({
         }}
       />
 
-      {/* مودال تأكيد البصمة أثناء الإجازة الزمنية للصباحي والخاص (FE-LEV-02) */}
+      {/* مودال تأكيد البصمة أثناء الإجازة الزمنية (FE-LEV-02) */}
       <PunchDuringTimeOffDialog
-        prompt={morningTimeOffPrompt}
+        prompt={timeOffPrompt}
         onConfirm={() => {
-          morningTimeOffConfirmedRef.current = true;
-          dismissMorningTimeOffPrompt();
+          timeOffConfirmedRef.current = true;
+          dismissTimeOffPrompt();
           openCamera('punch');
         }}
         onCancel={() => {
-          morningTimeOffConfirmedRef.current = false;
-          dismissMorningTimeOffPrompt();
+          timeOffConfirmedRef.current = false;
+          dismissTimeOffPrompt();
         }}
       />
 

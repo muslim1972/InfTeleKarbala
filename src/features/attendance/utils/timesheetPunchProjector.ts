@@ -14,12 +14,15 @@
  *    - من 08:00 إلى 10:00 = إغلاق نظامي سليم (وفي يوم الاستراحة تبقى الملاحظات فارغة --).
  *    - عند عدم وجود بصمة صباحية وكان حضوره لخفر الأمس ثابتاً = بصمة افتراضية 08:00 لإغلاق شفت الخفر.
  * 5. أيام الاستراحة المتكاملة (استراحة + غير مسبوق بخفر) والعطل والإجازات والتعويضيات المعتمدة:
- *    تُعرض البصمة توثيقياً فقط دون بصمة افتراضية أو نقص ساعات أو تلوين أحمر.
+ *    تُعرض البصمة توثيقياً فقط دون بصمة افتراضية أو عجز أو تلوين أحمر.
  */
 
 import { format, parseISO, isValid } from 'date-fns';
 import type { CompensatoryDayRecord } from '../services/compensatoryService';
 import { isNightHandoverMinute, resolveEffectiveDutyWindows, type ResolvedDutyWindows } from './shiftScheduleUtils';
+import {
+  rosterArrivalLimit, rosterEarlyMinutes, rosterLateMinutes, type ReportTimeOff,
+} from '../../timeOff/policy/rosterTimeOffPolicy';
 
 export interface ProjectedPunch {
   time: string;
@@ -319,6 +322,8 @@ export function projectDayPunches(params: {
     leave_start_time?: string | null;
     leave_end_time?: string | null;
   } | null;
+  /** زمنيات المناوب المعتمدة لهذا اليوم (D272) */
+  approvedTimeOffs?: readonly ReportTimeOff[];
   dutyWindows?: ResolvedDutyWindows;
 }): DayPunchProjection {
   const {
@@ -332,18 +337,20 @@ export function projectDayPunches(params: {
     compensatoryDay,
     hasApprovedFullDayLeave = false,
     approvedDuty = null,
+    approvedTimeOffs = [],
   } = params;
 
   const dw: ResolvedDutyWindows = params.dutyWindows || shiftInfo?.dutyWindows || resolveEffectiveDutyWindows();
   const rmStart = dw.rosterMorningStartMinutes; // مثال: 510 (08:30)
   const rmWinMin = Math.max(0, rmStart - 120);
-  const rmWinMax = rmStart + 120;
+  // نافذة الحضور تمتد مع زمنية بداية الدوام المعتمدة حتى لا يُحسب المتأخر المرخّص غائباً
+  const rmWinMax = rosterArrivalLimit(rmStart, approvedTimeOffs) + 120;
   const evStart = dw.eveningStartMinutes; // مثال: 870 (14:30)
   const evWinMin = Math.max(0, evStart - 120);
-  const evWinMax = evStart + 120;
+  const evWinMax = rosterArrivalLimit(evStart, approvedTimeOffs) + 120;
   const ngStart = dw.nightStartMinutes; // مثال: 1200 (20:00)
   const ngWinMin = Math.max(0, ngStart - 120);
-  const ngWinMax = ngStart + 120;
+  const ngWinMax = rosterArrivalLimit(ngStart, approvedTimeOffs) + 120;
   const ngEnd = dw.nightEndMinutes; // مثال: 480 (08:00)
   const ngEndStr = dw.nightEnd; // مثال: '08:00'
   const ngHandoverMax = dw.nightCheckoutEndMinutes; // مثال: 10:00
@@ -480,8 +487,9 @@ export function projectDayPunches(params: {
     if (morningHandoverPunches.length > 0) {
       const lastHandover = morningHandoverPunches[morningHandoverPunches.length - 1];
       audit.handoverOutIso = lastHandover.time;
-      if (lastHandover.baghdadMinutes < ngEnd) {
-        audit.handoverEarlyMins = ngEnd - lastHandover.baghdadMinutes;
+      const earlyHandover = rosterEarlyMinutes(lastHandover.baghdadMinutes, ngEnd, approvedTimeOffs);
+      if (earlyHandover > 0) {
+        audit.handoverEarlyMins = earlyHandover;
       } else {
         // نهاية الخفر حتى +2س: إغلاق سليم 100% بدون أي ملاحظة خطأ!
         audit.handoverValid = true;
@@ -604,8 +612,9 @@ export function projectDayPunches(params: {
         const lastH = handoverPunches[handoverPunches.length - 1];
         audit.handoverOutIso = lastH.time;
         handoverOutMins = lastH.baghdadMinutes;
-        if (lastH.baghdadMinutes < ngEnd) {
-          audit.handoverEarlyMins = ngEnd - lastH.baghdadMinutes;
+        const earlyHandover = rosterEarlyMinutes(lastH.baghdadMinutes, ngEnd, approvedTimeOffs);
+        if (earlyHandover > 0) {
+          audit.handoverEarlyMins = earlyHandover;
         } else {
           audit.handoverValid = true;
         }
@@ -626,9 +635,7 @@ export function projectDayPunches(params: {
         morningStartPunch = realPunches.find((p) => p.baghdadMinutes >= rmWinMin && p.baghdadMinutes <= rmWinMax);
         if (morningStartPunch) {
           morningAttended = true;
-          if (morningStartPunch.baghdadMinutes > rmStart) {
-            audit.morningLateMins = morningStartPunch.baghdadMinutes - rmStart;
-          }
+          audit.morningLateMins = rosterLateMinutes(morningStartPunch.baghdadMinutes, rmStart, approvedTimeOffs);
         } else if (isPastDay || (isToday && nowBaghdad && nowBaghdad.totalMinutes > rmWinMax)) {
           audit.morningAbsent = true;
         }
@@ -650,9 +657,7 @@ export function projectDayPunches(params: {
         eveningStartPunch = realPunches.find((p) => p.baghdadMinutes >= evWinMin && p.baghdadMinutes <= evWinMax);
         if (eveningStartPunch) {
           eveningAttended = true;
-          if (eveningStartPunch.baghdadMinutes > evStart) {
-            audit.eveningLateMins = eveningStartPunch.baghdadMinutes - evStart;
-          }
+          audit.eveningLateMins = rosterLateMinutes(eveningStartPunch.baghdadMinutes, evStart, approvedTimeOffs);
         } else if (isPastDay || (isToday && nowBaghdad && nowBaghdad.totalMinutes > evWinMax)) {
           audit.eveningAbsent = true;
         }
@@ -682,9 +687,7 @@ export function projectDayPunches(params: {
         nightStartPunch = realPunches.find((p) => p.baghdadMinutes >= ngWinMin && p.baghdadMinutes <= ngWinMax);
         if (nightStartPunch) {
           nightAttended = true;
-          if (nightStartPunch.baghdadMinutes > ngStart) {
-            audit.nightLateMins = nightStartPunch.baghdadMinutes - ngStart;
-          }
+          audit.nightLateMins = rosterLateMinutes(nightStartPunch.baghdadMinutes, ngStart, approvedTimeOffs);
         } else {
           // الاستثناء المعتمد: أي بصمة بعد نافذة الخفر حتى منتصف الليل (أو 00:00..00:30 التالي) = حاضر لكن نقص بصمة حضور للخفر
           const lateNightPresence =
@@ -839,8 +842,8 @@ export function projectDayPunches(params: {
         // يوجد بصمة خروج حقيقية لهذا الشفت
         placeRealPunchesOnly(realPunches);
         audit.effectiveWorkedMins = Math.max(0, realShiftExit.baghdadMinutes - activeShiftStartMins);
-        if (!isShiftEndDuty && realShiftExit.baghdadMinutes < activeShiftExpectedOutMins) {
-          audit.shiftEarlyOutMins = activeShiftExpectedOutMins - realShiftExit.baghdadMinutes;
+        if (!isShiftEndDuty) {
+          audit.shiftEarlyOutMins = rosterEarlyMinutes(realShiftExit.baghdadMinutes, activeShiftExpectedOutMins, approvedTimeOffs);
         }
       } else if (isPastDay) {
         if (isShiftEndDuty) {

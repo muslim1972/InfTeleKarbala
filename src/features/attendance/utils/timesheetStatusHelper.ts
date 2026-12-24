@@ -407,7 +407,7 @@ export function getTimesheetDayStatus(params: {
     }
     if (audit.shiftEarlyOutMins > 60) {
       return {
-        text: 'انصراف مبكر',
+        text: 'مغادرة مبكرة',
         badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
         style: 'color: #e11d48; font-weight: bold;'
       };
@@ -421,7 +421,7 @@ export function getTimesheetDayStatus(params: {
     }
     if (audit.shiftEarlyOutMins > 0) {
       return {
-        text: 'نقص ساعات',
+        text: 'مغادرة مبكرة',
         badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold',
         style: 'color: #b45309; font-weight: bold;'
       };
@@ -558,7 +558,7 @@ export function getTimesheetDayStatus(params: {
 
   if (dynamicEarlyMins > 60) {
     return {
-      text: 'انصراف مبكر',
+      text: 'مغادرة مبكرة',
       badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300 font-bold',
       style: 'color: #e11d48; font-weight: bold;'
     };
@@ -574,7 +574,7 @@ export function getTimesheetDayStatus(params: {
 
   if (dynamicEarlyMins > 0 || deficitMins > 0) {
     return {
-      text: 'نقص ساعات',
+      text: dynamicEarlyMins > 0 ? 'مغادرة مبكرة' : 'دوام غير مكتمل',
       badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-bold',
       style: 'color: #b45309; font-weight: bold;'
     };

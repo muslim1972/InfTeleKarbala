@@ -267,6 +267,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             baseRecord: baseRec,
             compensatoryDay: compDay,
             hasApprovedFullDayLeave: Boolean(dayLeaveItem && !dayLeaveItem.is_mandatory),
+            approvedTimeOffs: dayTimeLeaves,
             dutyWindows: shiftInfo.dutyWindows
           });
           const rec = (projection.totalRealPunchCount > 0 || projection.audit.isVirtualHandoverOut)

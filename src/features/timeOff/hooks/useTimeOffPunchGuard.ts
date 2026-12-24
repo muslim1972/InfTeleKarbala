@@ -10,12 +10,13 @@ export type PunchGuardPrompt = Exclude<MorningPunchAction, { kind: 'allow' }>;
 export function useTimeOffPunchGuard() {
   const [prompt, setPrompt] = useState<PunchGuardPrompt | null>(null);
 
-  const checkMorningPunch = useCallback(
+  const checkPunch = useCallback(
     (
       nowMinutes: number,
       hasCheckIn: boolean,
       realPunchesCount: number,
-      timeLeaves: TimeLeaveInfo[]
+      timeLeaves: TimeLeaveInfo[],
+      isRoster = false
     ): boolean => {
       const action = evaluateMorningPunchAgainstTimeOff(
         nowMinutes,
@@ -29,7 +30,8 @@ export function useTimeOffPunchGuard() {
           startTime: l.startTime,
           endTime: l.endTime,
           reason: l.reason,
-        }))
+        })),
+        isRoster
       );
       if (action.kind === 'allow') {
         return false;
@@ -42,5 +44,5 @@ export function useTimeOffPunchGuard() {
 
   const dismissPrompt = useCallback(() => setPrompt(null), []);
 
-  return { prompt, checkMorningPunch, dismissPrompt };
+  return { prompt, checkPunch, dismissPrompt };
 }

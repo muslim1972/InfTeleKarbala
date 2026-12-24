@@ -13,6 +13,7 @@
  * 7. أوزان الشفتات: صباحي=1، مسائي=1، خفر=2، مسائي+خفر=3 أيام.
  */
 
+import { rosterDepartureLimit, rosterLateMinutes } from '../../timeOff/policy/rosterTimeOffPolicy';
 import { isNightHandoverMinute, resolveEffectiveDutyWindows, type ResolvedDutyWindows } from '../utils/shiftScheduleUtils';
 
 export type RosterShiftType =
@@ -364,6 +365,9 @@ export function evaluateRosterAttendance(
   );
   const startTo = validTimeOffs.find(t => t.time_off_subtype === 'shift_start');
   const endTo = validTimeOffs.find(t => t.time_off_subtype === 'shift_end');
+  // خروج زمنية نهاية الدوام المعتمدة هو الانصراف النهائي، لا بصمة إثبات وسطى
+  const licensedOut = rosterDepartureLimit(checkOutWindowStartMins, validTimeOffs);
+  if (licensedOut < checkOutWindowStartMins) checkOutWindowStartMins = licensedOut - 5;
 
   // 6. توزيع البصمات على الخانات الست
   const slots: RosterEvaluationResult['slots'] = {
@@ -598,9 +602,9 @@ export function evaluateRosterAttendance(
       }
     } else {
       const { totalMinutes } = getBaghdadMinutes(nightStartPunch.time);
-      if (totalMinutes > windows.nightStartMinutes && !startTo) {
+      const lateMins = rosterLateMinutes(totalMinutes, windows.nightStartMinutes, validTimeOffs);
+      if (lateMins > 0) {
         status = 'late';
-        const lateMins = totalMinutes - windows.nightStartMinutes;
         notes = `تأخر في الحضور (${lateMins} دقيقة)`;
       } else {
         status = 'present';
@@ -641,12 +645,11 @@ export function evaluateRosterAttendance(
       shiftExpectedStartMins = windows.nightStartMinutes; // 20:00
     }
 
-    const graceMinutes = 0; // المناوب ليس لديه سماحية 30 دقيقة
-    const allowedLimit = shiftExpectedStartMins + graceMinutes;
+    // المناوب بلا سماحية؛ والزمنية المعتمدة تنقل الحد إلى ساعة العودة ولا تُسقط التأخر بعدها
+    const lateMins = shiftStartPunch ? rosterLateMinutes(totalMinutes, shiftExpectedStartMins, validTimeOffs) : 0;
 
-    if (shiftStartPunch && totalMinutes > allowedLimit && !startTo) {
+    if (lateMins > 0) {
       status = 'late';
-      const lateMins = totalMinutes - shiftExpectedStartMins;
       notes = `تأخر في الحضور (${lateMins} دقيقة)`;
     } else {
       status = 'present';

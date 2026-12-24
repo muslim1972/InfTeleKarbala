@@ -678,6 +678,8 @@ export default function Timesheets() {
                  compensatoryDay: compDay,
                  hasApprovedFullDayLeave: Boolean(dayLeave && !dayLeave.is_mandatory),
                  approvedDuty: dayDuty,
+                 approvedTimeOffs: shiftInfo.isRoster || prevShiftInfo?.isRoster
+                   ? (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey)) : undefined,
                  dutyWindows: shiftInfo.dutyWindows
                });
 
