@@ -15,6 +15,8 @@ export const getRoleLabel = (user: any): string => {
                 return 'مطور';
             case 'it_supervisor':
                 return 'مشرف IT';
+            case 'director':
+                return 'مدير المديرية';
             case 'general':
                 return 'مشرف عام';
             case 'finance':
@@ -41,6 +43,8 @@ export const getRoleLabel = (user: any): string => {
  */
 export const roleLabelToDb = (label: string): { role: string; admin_role: string | null } => {
     switch (label) {
+        case 'مدير المديرية':
+            return { role: 'admin', admin_role: 'director' };
         case 'مشرف عام':
             return { role: 'admin', admin_role: 'general' };
         case 'مشرف مالية':
@@ -64,6 +68,7 @@ export const roleLabelToDb = (label: string): { role: string; admin_role: string
 /** All available role labels for the permission dropdown (excludes مطور) */
 export const ROLE_OPTIONS = [
     'موظف',
+    'مدير المديرية',
     'مشرف عام',
     'مشرف مالية',
     'مشرف ادارة',

@@ -11,7 +11,7 @@ import { KnowledgeTabContent } from "../components/features/knowledge/KnowledgeT
 import { useDashboardData, fetchDepartmentsCached } from "../hooks/useDashboardData";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
-import { isDeveloperLevel } from "../utils/permissions";
+import { isDeveloperLevel, isGeneralOrDirector } from "../utils/permissions";
 import { Loader2, User, Activity, Scissors, Clock } from "lucide-react";
 import { cn } from "../lib/utils";
 
@@ -37,7 +37,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
     const isAdminSupervisor = Boolean(
         user?.role === 'admin' && (
             isDeveloperLevel(user?.admin_role) ||
-            user?.admin_role === 'general' ||
+            isGeneralOrDirector(user?.admin_role) ||
             user?.admin_role === 'hr'
         )
     );

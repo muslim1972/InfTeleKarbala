@@ -37,7 +37,8 @@ import { cameraDeadline, useCamera } from '../hooks/useCamera';
 import { useFaceDetection } from '../hooks/useFaceDetection';
 import { getAverageBrightness, triggerScreenFlash } from '../utils/imageEnhancement';
 import { getDeviceFingerprint } from '../../../utils/deviceFingerprint';
-import { determineShiftType, validateEarlyCheckIn, getBaghdadDate } from '../utils/shiftRules';
+import { determineShiftType, validateEarlyCheckIn, getBaghdadDate, countRealPunches } from '../utils/shiftRules';
+import { useTimeOffPunchGuard, PunchDuringTimeOffDialog } from '../../timeOff';
 import { getServerNow } from '../services/serverTimeService';
 import { useServerTime } from '../hooks/useServerTime';
 
@@ -101,8 +102,10 @@ export default function AttendanceCheckInOut({
   const [showReasonInput, setShowReasonInput] = useState(false);
   const [cancellingTimeOff, setCancellingTimeOff] = useState(false);
   const hasAcknowledgedTimeOffRef = useRef(false);
+  const morningTimeOffConfirmedRef = useRef(false);
   const userOverrideReasonRef = useRef<string>('');
   const abortPunchRef = useRef(false);
+  const { prompt: morningTimeOffPrompt, checkMorningPunch, dismissPrompt: dismissMorningTimeOffPrompt } = useTimeOffPunchGuard();
 
   // ─── سياق أوقات وشفتات الدوام الرسمي (المرحلة A) ───
   const [dutyCtx, setDutyCtx] = useState<DutyContext | null>(null);
@@ -593,6 +596,7 @@ export default function AttendanceCheckInOut({
     setCapturingAction(null);
     capturedRef.current = false;
     bypassDutyWarningRef.current = false;
+    morningTimeOffConfirmedRef.current = false;
     handleStopCamera();
     toast('تم إلغاء عملية تثبيت البصمة', { icon: '🛑' });
   }, [handleStopCamera]);
@@ -686,6 +690,7 @@ export default function AttendanceCheckInOut({
     } catch (err: any) {
       toast.error(err instanceof LocationCheckError ? locationFailureMessage(err) : submissionFailure(err), { duration: 9000 });
     } finally {
+      morningTimeOffConfirmedRef.current = false;
       setProcessing(false);
       setCapturingAction(null);
       capturedRef.current = false;
@@ -964,32 +969,41 @@ export default function AttendanceCheckInOut({
       if (session !== attempt.current) return;
       setLeaveCtx(freshCtx);
 
-      // تراتبية وأولوية البصمة:
-      // 1. إذا لم يكن للموظف بصمة حضور للشفت (Check-in)، فالبصمة الحالية هي بصمة دوام أصلية للشفت!
-      //    ولا يُفحص التعارض إلا إذا كانت الإجازة الزمنية من نوع بداية الدوام (shift_start - نوع A).
-      // 2. أما إجازات وسط الدوام (mid_shift - نوع B) أو نهاية الدوام (shift_end - نوع C) فيُفحص تعارضها
-      //    فقط بعد أن يكون الموظف قد أثبت حضور دوامه بالفعل (hasExistingPunch = true).
-      const applicableTimeLeaves = freshCtx.timeLeaves.filter(l => {
+      const baghdadTimeStr = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Baghdad',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(getServerNow());
+      const [curH, curM] = baghdadTimeStr.split(':').map(Number);
+      const nowMinutes = (curH === 24 ? 0 : curH) * 60 + curM;
+
+      const isRosterEmployee = (dutyCtx?.shiftType === 'shift') || determineShiftType(
+        { work_schedule_id: (user as any)?.work_schedule_id, work_schedule: (user as any)?.work_schedule },
+        null
+      ) === 'shift' || (user as any)?.work_schedule?.type === 'roster';
+
+      if (!isRosterEmployee && freshCtx.timeLeaves.length > 0 && !morningTimeOffConfirmedRef.current) {
+        const realCount = countRealPunches(todayAttendance?.raw_punches);
+        const shouldPrompt = checkMorningPunch(nowMinutes, hasExistingPunch, realCount, freshCtx.timeLeaves);
+        if (shouldPrompt) {
+          return;
+        }
+        morningTimeOffConfirmedRef.current = true;
+      }
+
+      // مسار المناوبين: يبقى كما هو بدون تغيير
+      const applicableTimeLeaves = isRosterEmployee ? freshCtx.timeLeaves.filter(l => {
         const isShiftStart = (l as any).time_off_subtype === 'shift_start' || l.reason?.includes('بداية الدوام');
         if (!hasExistingPunch) {
           return isShiftStart;
         }
         return !isShiftStart;
-      });
+      }) : [];
 
       if (applicableTimeLeaves.length > 0 && !hasAcknowledgedTimeOffRef.current) {
         let bypassWarning = false;
         let conflictItem: TimeLeaveInfo | null = null;
-
-        // استخراج الوقت الحالي بالساعات والدقائق بتوقيت بغداد المعتمد
-        const baghdadTimeStr = new Intl.DateTimeFormat('en-GB', {
-          timeZone: 'Asia/Baghdad',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false
-        }).format(getServerNow());
-        const [curH, curM] = baghdadTimeStr.split(':').map(Number);
-        const nowMinutes = curH * 60 + curM;
 
         for (const l of applicableTimeLeaves) {
             conflictItem = l;
@@ -1110,6 +1124,7 @@ export default function AttendanceCheckInOut({
     setProcessing(false);
     capturedRef.current = true; // prevent further captures
     bypassDutyWarningRef.current = false;
+    morningTimeOffConfirmedRef.current = false;
     attempt.current++;
     handleStopCamera();
     setCapturingAction(null);
@@ -2278,6 +2293,20 @@ export default function AttendanceCheckInOut({
         onCancel={() => {
           setOutsideDutyModal(null);
           bypassDutyWarningRef.current = false;
+        }}
+      />
+
+      {/* مودال تأكيد البصمة أثناء الإجازة الزمنية للصباحي والخاص (FE-LEV-02) */}
+      <PunchDuringTimeOffDialog
+        prompt={morningTimeOffPrompt}
+        onConfirm={() => {
+          morningTimeOffConfirmedRef.current = true;
+          dismissMorningTimeOffPrompt();
+          openCamera('punch');
+        }}
+        onCancel={() => {
+          morningTimeOffConfirmedRef.current = false;
+          dismissMorningTimeOffPrompt();
         }}
       />
 

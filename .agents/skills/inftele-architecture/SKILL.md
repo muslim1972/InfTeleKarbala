@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.132"
-  last_updated: "2026-12-23"
+  version: "0.8.138"
+  last_updated: "2026-12-24"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -4957,6 +4957,17 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   - `supabase/migrations/20261221234000_d253_fix_night_shift_mobile_snapshot.sql`: استبدال الشرط في `require_mobile_snapshot()` بفحص `jsonb_array_length(NEW.raw_punches) <> 1` وتطابق `check_in`/`check_in_snapshot_url` و`check_out`/`check_out_snapshot_url` مع `ref` متى كانت أي منهما ممتلئة، مع الإبقاء الكامل على ضوابط `D246` (`snapshot_claims` ≤ 3 دقائق ومملوكة لـ `caller`) و`D248` (`d248_require_face`).
 - **التحقق والتطبيق الحي:** نجح اختبار `ROLLBACK` بـ 6 حالات على قاعدة البيانات الحية (4 حالات مشروعة + صدّ هجمتي تزوير)، وطُبّقت الهجرة حياً قبل منتصف الليل (`23:39` بتوقيت بغداد)، وتأكد `pg_get_functiondef` و`HTTP/1.1 200 OK`.
 
+### D254 — التحول إلى بوابة وسيط سبابيز / خلف بوابة وسيط سبابيز عامل — 2026-12-22 بتوقيت بغداد
+- عند ذكر أي من العبارتين اقرأ SUPABASE-GATEWAY.md في جذر المستودع أولاً. أُقرّ التصميم بعد جولتين. التفويض P0 وP1 فقط. لا تحويل لترافيك إنتاجي أو إغلاق منافذ أو تغيير سياسات الشبكة دون عرض الاختبارات وموافقة لاحقة.
+- P0 على codex/application-gateway-isolation من 59b7e69. حفظ إعدادات الخادم والواجهات والتخزين ونسختي PostgreSQL مع مطابقة SHA-256 واستخراج الإعدادات للمقارنة وقراءة محتوى النسختين عبر pg_restore دون استيراد. إعدادات محلية DPAPI. لا تعديل على الخدمات. الإيميل الوارد من المالك بتاريخ 15/12 سياق تنسيقي، وانتظار إثبات المركز بشأن TLS وband وعنوان العميل وLiveKit.
+- اختبار استعادة P0 الكامل في PostgreSQL مؤقت بلا شبكة تعثّر حصراً عند work_schedule_days_schedule_id_fkey. المصدر والنسخة يحتويان 14 يوماً بمعرّفين غائبين من work_schedules. الاستعادة المشروطة داخل المحاكاة أعادت 174 و5 جداول مع NOT VALID لقيد واحد فقط. النسخ الفيزيائي غير متاح وفق سياسة الاتصال الحالية. لا تغيير ولا حذف في المصدر.
+- P1 ضمن OPS-06 على VPS بمقبس Unix خاص دون نشر TCP/UDP. نجح verify.py بعد التشغيل وبعد تمرين إيقاف وإعادة البوابة 27/27. خمس قراءات فعلية ثابتة فقط، API بمحاكٍ، لا تحويل. ثبات 14 حاوية إنتاجية. راجع docs/gateway/operations.md قبل التكرار. يلزم استكمال التكافؤ والذروة وحسم تحفظ النسخ وعرض النتائج ثم موافقة صريحة قبل P2 وأي إغلاق في P3.
+
+### D255 — حفظ 14 يوم مناوبة وإثبات الاستعادة (22 ديسمبر 2026، BE-ATT-01 وOPS-03)
+- بعد مراجعة بجولتين وفحص قبل/بعد، السبب المباشر للفشل معرّفان غائبان، ولكل منهما سبعة أيام. أقوى قرينة تاريخية استيراد جماعي في 27 آب 2026. لم يُثبت سبب أو توقيت غياب الأبوين. لا ربط تخميني ولا تغيير لملفات الموظفين أو حضورهم.
+- نُقلت الصفوف الـ14 بكامل حقولها إلى attendance_private.schedule_day_recovery_d255 بمعاملة مشروطة. تطابقت بصمة الاتحاد مع 917 صفاً أصلياً وCSV الأرشيف حرفياً. 903 أيام نشطة لـ129 جدولاً مكتملاً، وصفر مراجع معلّقة. نجحت الاستعادة الجديدة الصارمة لقاعدتي البيانات (175 و5 جداول) دون تأجيل قيد. فحص SCHEDULE_LINKS في OPS-03 --db. تقرير docs/gateway/D255.md.
+- يبقى تحفظ الاستعادة للنسخة السابقة D254 فقط ولنسخة D255/before. لا تحوّل الحركة ولا تغلق المنافذ. استكمل لاحقاً مصادقة التكامل والذروتين قبل موافقة P2. راجع SUPABASE-GATEWAY.md.
+
 ### D256 — إظهار بصمات أيام الاستراحة والإجازة في واجهة الموظف (FE-ATT-01 / BE-ATT-04) — 2026-12-22
 - **التشخيص:** عند تسجيل موظف المناوبة بصمةً في يوم استراحة (`استراحة`) أو إجازة معتمدة وتأكيد نافذة «خارج أوقات الدوام الرسمي»، تُحفظ البصمات فعلياً في `attendance_records.raw_punches` وتظهر في تقارير `Timesheets.tsx`، لكن واجهة الموظف («حالة البصمة لليوم» في `AttendanceCheckInOut.tsx`) كانت تعرض الخانات الست فارغة (`--:--`). السبب: مسارا الإرجاع المبكر `if (shiftType === 'rest')` و`if (coveringLeave)` في `rosterAttendanceEngine.ts` كانا يفرضان `null` على جميع الخانات الست (`check_in`..`check_out`) رغم وجود بصمات في `rawPunchesInput`.
 - **التنفيذ:**
@@ -5006,6 +5017,48 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - D266. سياسة اختيارية لتسجيل العامل لحساب شاغل منصب محدد، مشروطة باستمرار الدور والمكتب والمحافظة وانتفاء المطلوبات الأخرى والاستعادة. إنشاء البنية دون هوية في الترحيل وإسناد إداري منفصل في الإنتاج. عينة القرار 966 ملفاً، 13 إشرافاً، 1 اختياري و12 إلزامياً. لا إزالة لعامل موثّق أو تغيير للصلاحيات. اختبرت المعاملة مع التراجع ثم طُبّقت وتحققت النتائج ونجح test-d266. نسخة خاصة قبل التنفيذ ضمن ~/gateway-d254/d266-20261222T210559Z. التراجع عن الاستثناء بإلغاء القرار إدارياً في revoked_at مع إعادة فحص النطاق.
 - نشر الواجهة الاعتيادي 0.03. SAME=388 DIFF=0 MISSING=0، فحص المحتوى الفعلي ناجح، فحص HTTPS من الخارج للواجهة والكيوسك والإصدار 200، اختبارات D259–D264 وD266 المحددة ناجحة. الفحوص المحلية لا تعني مراجعة أمنية مستقلة.
 
+### D267 — المعالجة الاستثنائية المؤقتة لتنسيب الموظف علي عبد الحسين عبد الله علي (بابل ← كربلاء)، 2026-12-23
+- **السبب:** وجود قيد خامل للموظف في محافظة بابل (`fdc92415-b783-43fd-a949-4054a0714048`) يحمل الرقم الصحيح `103144995` (لقطة آب 2026 بابل، بلا تسجيل دخول أو بصمات)، مقابل قيده النشط المنسّب إلى كربلاء (`0d577fb6-1bfe-46d7-975e-02cdfc5ab41d`) الذي أُدخل يدوياً بتاريخ `2026-11-17` برقم ناقص `10314499`؛ مما سبب تعارض تفرّد `profiles_job_number_key` و`auth.users.email` عند محاولة تصحيح الرقم، مع ظهور رسالة خطأ مضللة من `useEmployeeManager.ts` حول تعارض السجل المالي.
+- **التنفيذ على قاعدة البيانات الحية (بعد نسخة احتياطية `/home/muslim/gateway-d254/d267-ali-secondment-backup.sql` واختبار `ROLLBACK`):**
+  1. تعليق وتحرير الرقم من قيد بابل الخامل بشكل غير مدمّر وقابل للعكس: تغيير `job_number` إلى `SEC-103144995` (لتحاشي `parseInt` في `useUniversalPatcher.ts`) وتحديث `auth.users.email` و`auth.identities` إلى `sec-103144995@inftele.com`، وتفعيل `administrative_status = 'secondment'` بتاريخ انفكاك `2026-11-17` لإيقاف إشعارات التغيب اليومية لمشرفي بابل.
+  2. ترقية قيد كربلاء النشط (`0d577fb6-1bfe-46d7-975e-02cdfc5ab41d`) من `10314499` إلى `103144995` في `profiles` و`available_profiles` و`auth.users` و`auth.identities` و`monthly_snapshot_profiles` (2 صفوف)، وربط 5 صفوف غير مربوطة في `official_incentive_payouts` لكربلاء بالمعرّف نفسه، وإبطال الجلسات القديمة (`revoke_user_sessions`).
+- **التحقق الحي:** صفر صفوف متبقية برقم `10314499` في `profiles`/`available_profiles`/`monthly_snapshot_profiles`، وصفر انزياح (`email_drift_count = 0`)، وتطابق `get_login_profile` بالاسم والرقم الوظيفي.
+- **مؤجّل بقرار المالك:** بناء منظومة النقل والتنسيب العابر للمحافظات («منسب إلى» / «منسب إلينا») وميزة التعديل العميق للرقم الوظيفي في الواجهة لحين تفعيل بابل بالكامل.
+
+### D268 — تجاهل صفة «بديل» بالكامل أثناء حقن ملفات الإكسل في المحدث العام، 2026-12-23
+- **السبب:** عند حقن ملفات الرواتب والموظفين الشهرية، كانت `resolvePositionAssignments` في `src/utils/universalPatcherConfig.ts` تحاول استنتاج `deputyDeptId` لصفة «بديل» وتُظهر تنبيهات تعارض (`تنبيه إداري: صفة بديل مسؤول ولكن الموظف غير مسجل ضمن تشكيل محدد`) وتعدّل `departments.deputy_manager_id`، مع أن صفة البديل إشعارية فقط ولا تؤثر في التشكيل الأصلي أو البصمة أو الراتب.
+- **التنفيذ (`FE-HR-01`):**
+  1. `src/utils/universalPatcherConfig.ts`: تجاهل أي شطر يحتوي على «بديل» في `resolvePositionAssignments` (`if (normPart.includes('بديل')) continue;`) وحذف مسار البديل وتعيين `deputyDeptId`/`deputyDeptName` للمعاون.
+  2. `src/hooks/useUniversalPatcher.ts`: قصر التحديث التلقائي لجدول `departments` أثناء الحقن على `manager_id` فقط وعدم المساس بـ `deputy_manager_id`.
+  3. `src/components/admin/universal-patcher/UP_PreviewStep.tsx`: إخفاء شارة تعيين البديل وإظهار حاوية تكليفات المنصب فقط عند وجود `managerDeptName` أو `isAmbiguous`.
+
+### D269 — تشخيص حظر WAF لترويسة الميكروفون وإصلاح تجمّد زر التسجيل الصوتي في المحادثة (`FE-COM-01`)، 2026-12-23
+- **التشخيص الميداني:**
+  1. خادم VPS (`127.0.0.1:80`) يرسل `Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)` بشكل سليم، لكن بوابة الحماية الأمامية (WAF) لنطاق `https://khr-itpc.egov.iq/` تستبدل الترويسة بـ `Permissions-Policy: geolocation=(self), microphone=(), camera=*, fullscreen=(self)` مما يحظر الميكروفون قطعياً حتى عند منحه في إعدادات المتصفح. (يتطلب تعديل الترويسة من فريق IT المسؤول عن WAF إلى `microphone=(self)`).
+  2. في الواجهة، كان `MessageInput.tsx` يعتمد على `useEffect([error])` مع عدم تصفير `error` في `useVoiceRecorder.ts`، فتبقى قيمة الخطأ مطابقة في الضغطات التالية فيتجمّد زر الميكروفون بلا رد فعل حتى إعادة فتح التطبيق، كما كانت كتلة `catch` تعرض رسالة مضللة موحّدة لكل الأخطاء.
+- **التنفيذ (`FE-COM-01`):**
+  1. `src/hooks/useVoiceRecorder.ts`: فحص `permissionsPolicy`/`featurePolicy` للميكروفون قبل الاستدعاء، تفصيل رسائل الأخطاء بدقة (`Permissions-Policy`، `NotAllowedError`، `NotFoundError`، `NotReadableError`، `OverconstrainedError`، `SecurityError`)، إرجاع `{ ok, error }` من `startRecording` وتصفير الخطأ في كل محاولة مع `clearError`، واستدعاء `cleanup()` عند الفشل وحماية تهيئة `AudioContext` و`MediaRecorder` (`mimeType`).
+  2. `src/components/chat/MessageInput.tsx`: إزالة `useEffect([error])` وعرض الخطأ مباشرة من نتيجة `startRecording()` مع استدعاء `clearError()` لضمان استجابة الزر في كل ضغطة.
+- **النشر والتحقق:** إصدار `0.05`، مقارنة `SAME=388, DIFF=0, MISSING=0`، استجابة `https://khr-itpc.egov.iq/version.json` بـ `HTTP 200`، واجتياز بوابات `OPS-03` (100% — 399/399، بصمة 614 ملفاً)، و`OPS-04` (39/39)، و`OPS-05` (5 PASS، 1 WARN، 0 أخطاء حرجة)، و`tsc` (صفر أخطاء في الملفات المعدّلة).
+
 ### D270 — إداري الهيكلية 2026-12-23
 - FE-HR-01 وBE-CORE-06. صفحة إداري داخل الهيكلية وقلم لكل عقدة، مع البحث وإزالة التكليف وحماية التعديلات المتزامنة. يحتفظ الحقل inquiry_recipient_id بدور منفصل عن المسؤول والبديل وتخضع الكتابة لسياسات الأقسام. النقل لمحافظة أخرى والتقاعد والحذف تفك التكليف.
 - طُبقت الهجرة واختُبرت مطابقة 21 جهة و21 موظفاً في كربلاء بالاسم والتبعية المباشرة أو الفرعية، ورُفض اختبار العبور إلى بابل. حُفظت التكليفات في الإنتاج فقط دون تضمين بيانات الأفراد في المستودع. بقيت 23 عقدة فارغة. الخطوة التالية الاتفاق على قواعد التوجيه والطباعة والنص، دون تغيير محركات الحضور والإشعارات في هذه المرحلة.
+
+- نشر D270 بعد موافقة المالك بتاريخ 2026-12-23 من e4cfb90 (تعديل main في 0b3aeee). إصدار 0.06، رفع 82 ملفاً، SAME=388 DIFF=0 MISSING=0. نجح runtime-check وتطابقت ملفات الصفحة والإصدار والهيكلية وsw.js عبر النطاق العام HTTP 200. نجحت بوابتا ما قبل النشر وبعده، OPS-04 محلي 39/39 دون مراجعة مستقلة، OPS-05 تحذير تخزين واحد بلا أخطاء حرجة.
+
+### D271 — عزل وتطوير الإجازات الزمنية للصباحي والخاص ومحرك الاستيضاحات (`FE-LEV-02` / `BE-LEV-02`)، 2026-12-24
+- **التنفيذ المعماري المعزول (دون المساس بمسار المناوبين):**
+  1. تسجيل النواة المعمارية `FE-LEV-02` و`BE-LEV-02` بعقد `bricks/LEV-02-time-off/BRICK.md` ومجلد `src/features/timeOff/` المعزول (`MorningTimeOffForm`, `TimeOffHistory`, `PunchDuringTimeOffDialog`, `InquiryCard`, `timeOffPolicy.ts`, `timeOffService.ts`).
+  2. ترحيلات قاعدة البيانات (`20261224020000_d271_tof_l1.sql`, `20261224030000_d271_tof_l2.sql`, `20261224040000_d271_tof_l3_inquiries.sql`): التوجيه الهرمي للقسم/الشعبة الرئيسية/المجمع وبديله (`tof_resolve_approvers`)، إلغاء التحويل التلقائي ورفض >120د (`tof_submit_morning`) مع دعم الأثر الرجعي، إعفاء مدير المديرية (`tof_is_director`)، التقليص الذرّي بالبصمة (`tof_on_punch_trigger`) وسجل `tof_request_adjustments` (بما فيها تحويل `shift_end`→`mid_shift`)، ومحرك الاستيضاحات العام `attendance_inquiries` مع التصعيد التلقائي بعد 24 ساعة (`tof_escalate_overdue` + `pg_cron`).
+  3. الربط الجراحي في `TimeOffRequestForm.tsx`, `AttendanceCheckInOut.tsx`, `morningAttendanceEngine.ts`, `leaveIntegrationService.ts`, `AppNotifications.tsx`, `ApprovalModal.tsx`.
+- **الاختبارات:** نجاح `ALL_POLICY_TESTS_PASSED`، ونجاح اختبارات SQL الحية داخل معاملة تراجع (`TEST_L1_ALL_PASSED`، و`T5_PASSED`, `T6_PASSED`, `T7_PASSED`, `T8_PASSED`)، ونجاح `tsc --noEmit -p tsconfig.app.json` (0 أخطاء)، و`OPS-03` (411/411، DB 279/279، tables 114/114)، و`OPS-04` (39/39)، و`OPS-05` (5 ناجح، 1 تحذير، 0 أخطاء حرجة).
+
+### D271-R1 — حزمة التصحيح والتعزيز لقرار المايسترو وتوجيهات المالك (`FE-LEV-02` / `BE-LEV-02`)، 2026-12-24
+- **التعديلات المعتمدة (`20261224050000_d271_r1_fixes.sql` + الواجهة):**
+  1. استحداث صفة مدير المديرية الحصرية `admin_role = 'director'` (فصلها عن `general` لإزالة الإعفاء الخاطئ عن معاون مدير كربلاء و3 حسابات في بابل) مع دعمها في `get_my_admin_role()` والدوال والسياسات الـ 17 و`formatRoles.ts`/`permissions.ts`/`SupervisorPermissions.tsx`، وإصلاح `tof_resolve_approvers` لمعاون مدير المديرية.
+  2. المحاكمة على مرحلتين وحماية D222: `tof_on_punch_trigger` يقتصر على التقليص/التحويل والملاحظة المبدئية دون إطلاق استيضاحات أثناء الدوام؛ والمحاكمة الليلية `evaluate_morning_shift_daily_attendance` تحسم المخالفات وتطلق مسودات الاستيضاحات.
+  3. مهلة الـ 24 ساعة (`tof_calc_inquiry_window`): تبدأ من `10:30` صباح يوم العمل التالي للمخالفة وتنتهي `10:30` صباح اليوم الذي بعده (متخطيةً العطل)، وتُعرض بوضوح في `InquiryCard.tsx` مع Push Notifications.
+  4. الأثر الرجعي المحفوظ (`reconcile_morning_leave`): ينظف الملاحظات من التقرير مع حفظ سجل الاستيضاحات المرسلة والمجابة (`resolved_by_leave_id`) دون حذفها أو تصعيدها.
+  5. عزل المحافظات التام + `core_require_aal2_if_enrolled()` في `tof_inquiry_send` و`tof_inquiry_ack`، وفصل `morningTimeOffConfirmedRef` في `AttendanceCheckInOut.tsx`، وموزّع رفيع في `TimeOffRequestForm.tsx`، وتتبع `submitTracked` في `timeOffService.ts`.
+  6. مساواة فرعي `main` و`codex/application-gateway-isolation` واعتماد `main` دائماً، والنشر بالإصدار `0.08` (`SAME=389, DIFF=0, MISSING=0`).

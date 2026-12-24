@@ -23,7 +23,7 @@ export const EmployeesManagementHub = () => {
 
     const isRoleEditable = Boolean(
         isDeveloperLevel(currentUser?.admin_role) ||
-        currentUser?.admin_role === 'general' ||
+        currentUser?.admin_role === 'general' || currentUser?.admin_role === 'director' ||
         currentUser?.full_name?.includes('مسلم عقيل') ||
         currentUser?.full_name?.includes('مسلم قيل')
     );
@@ -50,9 +50,9 @@ export const EmployeesManagementHub = () => {
     const [panel,setPanel] = useState<'edit'|'audit'|'login'>('edit');
     const [search,setSearch] = useState('');
     useEffect(()=>{if(selectedEmployee) setSearch(selectedEmployee.full_name);},[selectedEmployee?.id]);
-    const canFollow = !isHistorical && currentUser?.role==='admin' && ['general','developer','it_supervisor'].includes(currentUser.admin_role||'');
+    const canFollow = !isHistorical && currentUser?.role==='admin' && ['general','director','developer','it_supervisor'].includes(currentUser.admin_role||'');
     const following = canFollow && panel==='login' && !!selectedEmployee;
-    const canAudit = currentUser?.role === "admin" && (currentUser.admin_role === "developer" || currentUser.admin_role === "general") && !isHistorical;
+    const canAudit = currentUser?.role === "admin" && (currentUser.admin_role === "developer" || currentUser.admin_role === "general" || currentUser.admin_role === "director") && !isHistorical;
     const auditing = canAudit && panel==='audit' && !!selectedEmployee;
     const [activeManageSubTab, setActiveManageSubTab] = useState<'main_info' | 'allowances_deductions' | 'admin_records'>('main_info');
     const [openRecordSection, setOpenRecordSection] = useState<string | null>(null);

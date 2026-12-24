@@ -34,7 +34,7 @@ export const TrainingAndPromotionHub = ({ isAdminDashboard = false }: TrainingAn
     const [activeChoice, setActiveChoice] = useState<'training' | 'promotion' | null>(null);
     const [studentSubTab, setStudentSubTab] = useState<'curricula' | 'exam'>('curricula');
 
-    const isDeveloperOrGeneral = Boolean(isDeveloperLevel(user?.admin_role) || user?.admin_role === 'general');
+    const isDeveloperOrGeneral = Boolean(isDeveloperLevel(user?.admin_role) || user?.admin_role === 'general' || user?.admin_role === 'director');
     const isAdminUser = user?.role === 'admin' || isDeveloperOrGeneral;
 
     // صلاحيات الظهور

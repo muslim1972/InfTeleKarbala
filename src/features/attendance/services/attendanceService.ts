@@ -35,7 +35,7 @@ async function notifyAdminsForDeviceChange(employeeId: string, employeeName: str
         .from('profiles')
         .select('id')
         .eq('governorate', targetGov)
-        .in('admin_role', ['general', 'developer', 'biometric', 'attendance_supervisor']);
+        .in('admin_role', ['general', 'director', 'developer', 'biometric', 'attendance_supervisor']);
       if (admins && Array.isArray(admins)) {
         admins.forEach((p: any) => {
           if (p.id) supervisorIdsSet.add(p.id);
@@ -69,7 +69,7 @@ async function collectSupervisorIds(employeeId: string): Promise<string[]> {
     const { data: admins } = await supabase.from('profiles')
       .select('id')
       .eq('governorate', targetGov)
-      .in('admin_role', ['general', 'developer', 'biometric', 'attendance_supervisor']);
+      .in('admin_role', ['general', 'director', 'developer', 'biometric', 'attendance_supervisor']);
     if (admins) {
       admins.forEach(a => supervisorIdsSet.add(a.id));
     }
@@ -374,7 +374,7 @@ async function notifySupervisorsOfDeviceMismatch(
       const query = supabase
         .from('profiles')
         .select('id')
-        .in('admin_role', ['general', 'biometric'])
+        .in('admin_role', ['general', 'director', 'biometric'])
         .eq('governorate', targetGov)
         .neq('id', employeeId);
 

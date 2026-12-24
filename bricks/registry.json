@@ -241,6 +241,15 @@
       ]
     },
     {
+      "id": "FE-LEV-02",
+      "name": "Morning & Special Time-Off (Isolated)",
+      "status": "tested",
+      "contract": "bricks/LEV-02-time-off/BRICK.md",
+      "owns": [
+        "src/features/timeOff"
+      ]
+    },
+    {
       "id": "FE-PRO-01",
       "name": "Promotion",
       "status": "inventoried",
@@ -810,6 +819,33 @@
       ]
     },
     {
+      "id": "BE-LEV-02",
+      "name": "Morning & Special Time-Off Engine & Inquiries",
+      "status": "tested",
+      "contract": "bricks/LEV-02-time-off/BRICK.md",
+      "db": [
+        "tof_is_director",
+        "tof_resolve_approvers",
+        "tof_my_approvers",
+        "tof_submit_morning",
+        "tof_get_my_history",
+        "tof_get_decider_labels",
+        "tof_stamp_decider",
+        "tof_on_punch_trigger",
+        "tof_find_inquiry_admin",
+        "tof_calc_inquiry_window",
+        "tof_create_inquiry_draft",
+        "tof_inquiry_send",
+        "tof_inquiry_answer",
+        "tof_inquiry_ack",
+        "tof_escalate_overdue"
+      ],
+      "tables": [
+        "tof_request_adjustments",
+        "attendance_inquiries"
+      ]
+    },
+    {
       "id": "BE-PRO-01",
       "name": "Promotion",
       "status": "inventoried",
@@ -1007,6 +1043,13 @@
       "name": "Traffic governance and live metrics",
       "status": "tested",
       "owns": ["scripts/verify-traffic-governance.mjs", "scripts/ops/monitor-traffic.py"]
+    },
+    {
+      "id": "OPS-06",
+      "name": "Parallel application gateway (P1 only)",
+      "status": "tested",
+      "contract": "bricks/OPS-06/BRICK.md",
+      "owns": ["ops/gateway-p1", "bricks/OPS-06/BRICK.md"]
     }
   ]
 }

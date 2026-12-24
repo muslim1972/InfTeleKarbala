@@ -1046,7 +1046,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             return !(isAllowedRole || hasExplicitPermission);
         }
 
-        if (currentUser?.admin_role === 'general' || currentUser?.full_name?.includes('مسلم عقيل') || currentUser?.full_name?.includes('مسلم قيل')) {
+        if (currentUser?.admin_role === 'general' || currentUser?.admin_role === 'director' || currentUser?.full_name?.includes('مسلم عقيل') || currentUser?.full_name?.includes('مسلم قيل')) {
             return false;
         }
 
@@ -1057,6 +1057,7 @@ export const useEmployeeManager = (currentUser: any, setActiveTab?: (tab: string
             case 'finance': currentUserLevel = 1; break;
             case 'hr': currentUserLevel = 2; break;
             case 'media': currentUserLevel = 3; break;
+            case 'director':
             case 'general': default: currentUserLevel = 4; break;
         }
 

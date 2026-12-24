@@ -8,6 +8,60 @@ interface VoiceRecorderState {
   error: string | null;
 }
 
+export interface StartRecordingResult {
+  ok: boolean;
+  error?: string;
+}
+
+function isMicrophoneBlockedByPolicy(): boolean {
+  if (typeof document === 'undefined') return false;
+  const doc = document as Document & {
+    permissionsPolicy?: { allowsFeature?: (feature: string) => boolean };
+    featurePolicy?: { allowsFeature?: (feature: string) => boolean };
+  };
+  const policy = doc.permissionsPolicy ?? doc.featurePolicy;
+  if (policy && typeof policy.allowsFeature === 'function') {
+    try {
+      return !policy.allowsFeature('microphone');
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function resolveMicrophoneError(err: unknown): string {
+  const errName = err instanceof Error ? err.name : '';
+  const errMsg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+
+  if (
+    isMicrophoneBlockedByPolicy() ||
+    errMsg.includes('permissions policy') ||
+    errMsg.includes('feature policy')
+  ) {
+    return 'تعذّر تشغيل الميكروفون لأن سياسة الحماية في خادم الشبكة (Permissions-Policy) تحظر الوصول إلى الميكروفون حالياً. يرجى مراجعة فريق تقنية المعلومات.';
+  }
+
+  switch (errName) {
+    case 'NotAllowedError':
+    case 'PermissionDeniedError':
+      return 'تم رفض إذن الميكروفون. يرجى السماح بالوصول إلى الميكروفون من إعدادات المتصفح أو إعدادات الخصوصية في النظام.';
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+      return 'لم يتم العثور على ميكروفون متصل أو مفعّل في هذا الجهاز.';
+    case 'NotReadableError':
+    case 'TrackStartError':
+      return 'الميكروفون قيد الاستخدام من قبل تطبيق آخر أو تعذّر قراءته حالياً.';
+    case 'OverconstrainedError':
+    case 'ConstraintNotSatisfiedError':
+      return 'إعدادات الميكروفون المطلوبة غير مدعومة على هذا الجهاز.';
+    case 'SecurityError':
+      return 'تعذّر الوصول إلى الميكروفون بسبب قيود الأمان في المتصفح أو الخادم.';
+    default:
+      return 'تعذّر بدء التسجيل الصوتي. يرجى التحقق من الميكروفون وإعادة المحاولة.';
+  }
+}
+
 export function useVoiceRecorder() {
   const [state, setState] = useState<VoiceRecorderState>({
     isRecording: false,
@@ -71,7 +125,32 @@ export function useVoiceRecorder() {
     loop();
   }, []);
 
-  const startRecording = useCallback(async () => {
+  const clearError = useCallback(() => {
+    setState(prev => (prev.error ? { ...prev, error: null } : prev));
+  }, []);
+
+  const startRecording = useCallback(async (): Promise<StartRecordingResult> => {
+    setState(prev => (prev.error ? { ...prev, error: null } : prev));
+
+    if (isMicrophoneBlockedByPolicy()) {
+      const message =
+        'تعذّر تشغيل الميكروفون لأن سياسة الحماية في خادم الشبكة (Permissions-Policy) تحظر الوصول إلى الميكروفون حالياً. يرجى مراجعة فريق تقنية المعلومات.';
+      setState(prev => ({ ...prev, isRecording: false, error: message }));
+      return { ok: false, error: message };
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      const message = 'المتصفح الحالي أو الاتصال غير الآمن لا يدعم تسجيل الصوت.';
+      setState(prev => ({ ...prev, isRecording: false, error: message }));
+      return { ok: false, error: message };
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+      const message = 'المتصفح الحالي لا يدعم واجهة التسجيل الصوتي (MediaRecorder).';
+      setState(prev => ({ ...prev, isRecording: false, error: message }));
+      return { ok: false, error: message };
+    }
+
     try {
       chunksRef.current = [];
 
@@ -84,27 +163,36 @@ export function useVoiceRecorder() {
       streamRef.current = stream;
 
       // Setup audio analyser for waveform
-      const audioContext = new AudioContext();
-      audioContextRef.current = audioContext;
-      const source = audioContext.createMediaStreamSource(stream);
-      const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-      analyserRef.current = analyser;
-
-      // Determine supported MIME type
-      let mimeType = 'audio/webm';
-      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-        mimeType = 'audio/webm;codecs=opus';
-      } else if (MediaRecorder.isTypeSupported('audio/webm')) {
-        mimeType = 'audio/webm';
-      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        mimeType = 'audio/mp4';
-      } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
-        mimeType = 'audio/ogg;codecs=opus';
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const audioContext = new AudioCtx();
+        audioContextRef.current = audioContext;
+        const source = audioContext.createMediaStreamSource(stream);
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        analyserRef.current = analyser;
       }
 
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      // Determine supported MIME type safely
+      let mimeType = '';
+      if (typeof MediaRecorder.isTypeSupported === 'function') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          mimeType = 'audio/webm;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+          mimeType = 'audio/webm';
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          mimeType = 'audio/mp4';
+        } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
+          mimeType = 'audio/ogg;codecs=opus';
+        }
+      }
+
+      const mediaRecorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (e) => {
@@ -136,14 +224,19 @@ export function useVoiceRecorder() {
       // Start waveform animation
       updateWaveform();
 
-    } catch (err: any) {
-      console.error('Microphone access denied:', err);
+      return { ok: true };
+    } catch (err: unknown) {
+      cleanup();
+      console.error('Microphone recording failed:', err);
+      const message = resolveMicrophoneError(err);
       setState(prev => ({
         ...prev,
-        error: 'لا يمكن الوصول إلى الميكروفون. يرجى السماح بالوصول من إعدادات المتصفح.',
+        isRecording: false,
+        error: message,
       }));
+      return { ok: false, error: message };
     }
-  }, [updateWaveform]);
+  }, [cleanup, updateWaveform]);
 
   const stopRecording = useCallback((): Promise<Blob | null> => {
     return new Promise((resolve) => {
@@ -214,5 +307,6 @@ export function useVoiceRecorder() {
     startRecording,
     stopRecording,
     cancelRecording,
+    clearError,
   };
 }

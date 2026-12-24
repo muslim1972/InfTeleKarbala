@@ -223,9 +223,13 @@ export function evaluateMorningAttendance(
 
   const firstParts = getBaghdadTimeParts(firstPunch.time);
   const {arrival: onTimeLimitMinutes, departure: earlyLimitMinutes} = morningLeaveLimits(windows,approvedLeaves);
+  const hasShiftStartTimeLeave = approvedLeaves.some(
+    l => l.status === 'approved' && (l.leave_type === 'time_off' || l.leave_type === 'time_leave') && l.time_off_subtype === 'shift_start'
+  );
+  const effectiveArrivalGrace = hasShiftStartTimeLeave ? onTimeLimitMinutes + 5 : onTimeLimitMinutes;
 
-  // فحص التأخير الصباحي (بعد البداية + 30د سماح) - يُعطل تماماً في أيام العطل والاستراحة والإجازات
-  if (!isOffDay && firstParts.totalMinutes > onTimeLimitMinutes) {
+  // فحص التأخير الصباحي (بعد البداية + 30د سماح، أو +5د بعد زمنية بداية الدوام) - يُعطل تماماً في أيام العطل والاستراحة والإجازات
+  if (!isOffDay && firstParts.totalMinutes > effectiveArrivalGrace) {
     const delayMins = firstParts.totalMinutes - onTimeLimitMinutes;
     const h = Math.floor(delayMins / 60);
     const m = delayMins % 60;
@@ -233,16 +237,20 @@ export function evaluateMorningAttendance(
 
     status = 'late';
     violations.push({
-      type: 'late_entry',
+      type: hasShiftStartTimeLeave ? 'time_leave_late_return' : 'late_entry',
       minutes: delayMins,
       punchTime: firstParts.timeStr,
-      text: `لديك تأخير بمقدار ${timeText} في بداية الدوام ليوم ${dateStr}`
+      text: hasShiftStartTimeLeave
+        ? `لديك تأخير عودة من الزمنية بمقدار ${timeText} ليوم ${dateStr}`
+        : `لديك تأخير بمقدار ${timeText} في بداية الدوام ليوم ${dateStr}`
     });
 
     consolidatedNotifications.push(
-      `لديك تأخير عن الدوام الصباحي ليوم ${dateStr} بمقدار ${timeText}، لذا توجب تقديم استيضاح للمسؤول المباشر خلال 24 ساعة`
+      hasShiftStartTimeLeave
+        ? `لديك تأخير عودة من الزمنية ليوم ${dateStr} بمقدار ${timeText}، وسيصلك استيضاح من الإدارة`
+        : `لديك تأخير عن الدوام الصباحي ليوم ${dateStr} بمقدار ${timeText}، لذا توجب تقديم استيضاح للمسؤول المباشر خلال 24 ساعة`
     );
-    notesList.push(`تأخير صباحي (${timeText})`);
+    notesList.push(hasShiftStartTimeLeave ? `تأخير عودة من الزمنية (${timeText})` : `تأخير صباحي (${timeText})`);
   }
 
   // 3. فحص الإجازة الزمنية المعتمدة وسط الدوام لليوم (إن وجدت)

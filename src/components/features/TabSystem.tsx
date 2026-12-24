@@ -4,7 +4,7 @@ import { cn } from "../../lib/utils";
 import { Wallet, FileText, PieChart, ChevronRight, ChevronLeft, ClipboardList, Music, GraduationCap, Fingerprint, BarChart3, Network, Briefcase, UserCog, Building2, Shield } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
-import { isDeveloperLevel, canAccessBiometricAdmin, canAccessHR } from "../../utils/permissions";
+import { isDeveloperLevel, isGeneralOrDirector, canAccessBiometricAdmin, canAccessHR } from "../../utils/permissions";
 
 export type UserDashboardTab = 'attendance_checkin' | 'financial' | 'administrative' | 'polls' | 'requests' | 'incentives' | 'training_courses' | 'audio' | 'knowledge' | 'capacities' | 'hr_system' | 'manage_employees' | 'departments' | 'supervisors' | 'attendance_admin' | 'attendance_stats';
 
@@ -23,7 +23,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
 
     const isBiometricOnly = Boolean(
         (user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.username === 'attend') &&
-        user?.admin_role !== 'general' &&
+        !isGeneralOrDirector(user?.admin_role) &&
         !isDeveloperLevel(user?.admin_role)
     );
 
@@ -54,7 +54,7 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
         // 1. فحص فوري: المشرف العام أو المطور أو مشرف السعات أو من لديه checkbox السعات في المشرفون/البيانات الأساسية
         if (
             user.has_capacities_access === true ||
-            (isAdmin && (isDeveloper || user.admin_role === 'general' || user.admin_role === 'capacities'))
+            (isAdmin && (isDeveloper || isGeneralOrDirector(user.admin_role) || user.admin_role === 'capacities'))
         ) {
             setHasCapacities(true);
             return;
@@ -113,28 +113,28 @@ export const TabSystem = ({ activeTab, onTabChange }: TabSystemProps) => {
 
     // فحص استحقاق إدارة الموارد البشرية (مشرف عام، مطور، مشرف HR، والمخوّلون)
     const canAccessHRSystem = Boolean(
-        (isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')) ||
+        (isAdmin && (isDeveloper || isGeneralOrDirector(user?.admin_role) || user?.admin_role === 'hr')) ||
         canAccessHR(user)
     );
 
     // 1. صلاحية إدارة الموظفين (المطور، المشرف العام، مشرف HR فقط)
     const canAccessManageEmployees = Boolean(
-        isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')
+        isAdmin && (isDeveloper || isGeneralOrDirector(user?.admin_role) || user?.admin_role === 'hr')
     );
 
     // 2. صلاحية الهيكلية الإدارية (المطور، المشرف العام، مشرف HR فقط)
     const canAccessDepartments = Boolean(
-        isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')
+        isAdmin && (isDeveloper || isGeneralOrDirector(user?.admin_role) || user?.admin_role === 'hr')
     );
 
     // 3. صلاحية المشرفون (المطور، المشرف العام فقط — لا يدخلها مشرف HR)
     const canAccessSupervisors = Boolean(
-        isAdmin && (isDeveloper || user?.admin_role === 'general')
+        isAdmin && (isDeveloper || isGeneralOrDirector(user?.admin_role))
     );
 
     // 4. صلاحية تدريب ودورات (المطور، المشرف العام، مشرف HR، أو من لديه صلاحية تدريب سابقة)
     const canAccessAdminTraining = Boolean(
-        isAdmin && (isDeveloper || user?.admin_role === 'general' || user?.admin_role === 'hr')
+        isAdmin && (isDeveloper || isGeneralOrDirector(user?.admin_role) || user?.admin_role === 'hr')
     );
     const canShowTraining = canAccessAdminTraining || canSeeUserTrainingCourses;
 

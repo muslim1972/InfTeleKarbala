@@ -21,6 +21,21 @@ where table_schema in ('public', 'itpc');
 
 select 'B|'||id from storage.buckets;
 
+-- D255. A validated FK is not evidence that all previously imported days have parents.
+SELECT 'SCHEDULE_LINKS|' || count(*) || '|' || (
+  SELECT count(*)
+  FROM pg_constraint c
+  WHERE c.conrelid = 'public.work_schedule_days'::regclass
+    AND c.confrelid = 'public.work_schedules'::regclass
+    AND c.contype = 'f' AND c.convalidated AND c.confdeltype = 'c'
+    AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'schedule_id')]
+    AND c.confkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.confrelid AND attname = 'id')]
+    AND 4 = (SELECT count(*) FROM pg_trigger t WHERE t.tgconstraint = c.oid AND t.tgisinternal AND t.tgenabled IN ('O','A'))
+    AND NOT row_security_active(c.conrelid) AND NOT row_security_active(c.confrelid)
+)
+FROM public.work_schedule_days d
+WHERE NOT EXISTS (SELECT FROM public.work_schedules s WHERE s.id=d.schedule_id);
+
 -- Required read-only controls. No user records are selected.
 select 'CONTROL|' || count(*) || '|' || (select count(*) from storage.buckets where public)
 from pg_class c join pg_namespace n on n.oid=c.relnamespace

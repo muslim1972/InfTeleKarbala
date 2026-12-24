@@ -10,7 +10,7 @@ export function StatsStrip({ children, todayLogins, onActivity, gov, theme }: {
   theme: 'dark' | 'light';
 }) {
   const { user } = useAuth();
-  const allowed = ['developer','it_supervisor','general'].includes(user?.admin_role || '');
+  const allowed = ['developer','it_supervisor','general','director'].includes(user?.admin_role || '');
   const [monitorOpen, setMonitorOpen] = useState(false);
   const button = 'flex flex-wrap items-center justify-center gap-x-1.5 rounded-xl shadow-sm px-1 min-h-10 text-[11px] sm:text-sm font-bold hover:ring-2 ring-emerald-500 ' +
     (theme === 'light' ? 'bg-white/80 text-slate-900' : 'bg-slate-800 text-white');

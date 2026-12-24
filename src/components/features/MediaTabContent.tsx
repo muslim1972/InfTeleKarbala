@@ -12,7 +12,7 @@ export const MediaTabContent = () => {
     // التحقق من صلاحية إشراف الإعلام (مطور، مشرف عام، أو مشرف إعلام)
     const canAccessMediaAdmin = Boolean(
         user?.admin_role === 'media' ||
-        user?.admin_role === 'general' ||
+        user?.admin_role === 'general' || user?.admin_role === 'director' ||
         isDeveloperLevel(user?.admin_role)
     );
 

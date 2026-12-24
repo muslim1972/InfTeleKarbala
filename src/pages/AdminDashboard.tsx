@@ -10,7 +10,7 @@ import { DashboardHeader } from "../components/admin/dashboard/DashboardHeader";
 import { useAuth } from "../context/AuthContext";
 import { lazy, Suspense } from "react";
 import { useTheme } from "../context/ThemeContext";
-import { isDeveloperLevel, canAccessBiometricAdmin } from "../utils/permissions";
+import { isDeveloperLevel, isGeneralOrDirector, canAccessBiometricAdmin } from "../utils/permissions";
 import { AndroidPackageCard } from "../components/admin/AndroidPackageCard";
 
 const TrainingAndPromotionHub = lazy(() => import("../features/training/components/TrainingAndPromotionHub").then(m => ({ default: m.TrainingAndPromotionHub })));
@@ -39,7 +39,7 @@ export const AdminDashboard = ({ onBack }: { onBack?: () => void }) => {
     const location = useLocation();
 
     // Strict helper just for account types (Role / Admin Role)
-    const isRoleEditable = Boolean(isDeveloperLevel(currentUser?.admin_role) || currentUser?.admin_role === 'general' || currentUser?.full_name?.includes('مسلم عقيل') || currentUser?.full_name?.includes('مسلم قيل'));
+    const isRoleEditable = Boolean(isDeveloperLevel(currentUser?.admin_role) || isGeneralOrDirector(currentUser?.admin_role) || currentUser?.full_name?.includes('مسلم عقيل') || currentUser?.full_name?.includes('مسلم قيل'));
     const canAddEmployee = isRoleEditable || currentUser?.admin_role === 'hr';
     const canAccessAttendance = canAccessBiometricAdmin(currentUser);
 

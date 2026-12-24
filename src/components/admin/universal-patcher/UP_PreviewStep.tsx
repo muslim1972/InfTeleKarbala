@@ -265,19 +265,13 @@ export function UP_PreviewStep({ patcher }: { patcher: UseUniversalPatcherReturn
                             </div>
                         )}
 
-                        {/* تكليفات المنصب الإداري والبديل */}
-                        {!isSkipped && m.posAssignment && (
+                        {/* تكليفات المنصب الإداري الأصيل */}
+                        {!isSkipped && m.posAssignment && (m.posAssignment.managerDeptName || m.posAssignment.isAmbiguous) && (
                             <div className="mt-1.5 flex flex-wrap gap-1.5 items-center">
                                 {m.posAssignment.managerDeptName && (
                                     <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-md flex items-center gap-1">
                                         <span>👑</span>
                                         <span>سيُعيّن مسؤولاً لـ: {m.posAssignment.managerDeptName}</span>
-                                    </span>
-                                )}
-                                {m.posAssignment.deputyDeptName && (
-                                    <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800 px-2 py-0.5 rounded-md flex items-center gap-1">
-                                        <span>🛡️</span>
-                                        <span>سيُعيّن بديلاً لـ: {m.posAssignment.deputyDeptName}</span>
                                     </span>
                                 )}
                                 {m.posAssignment.isAmbiguous && (

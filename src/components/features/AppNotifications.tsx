@@ -15,6 +15,7 @@ import { temporaryWorkHoursService } from '../../features/attendance/services/te
 import { compensatoryService } from '../../features/attendance/services/compensatoryService';
 import { toast } from 'react-hot-toast';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
+import { InquiryCard, fetchDeciderLabels } from '../../features/timeOff';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
     switch (type) {
@@ -100,9 +101,12 @@ export const AppNotifications = () => {
         if (error) {
             console.error('AppNotifications: Error fetching employee requests:', error);
         } else if (data && data.length > 0) {
-            const validIds = data.map(r => r.supervisor_id).filter(Boolean);
+            const validIds = data.map(r => r.decided_by || r.supervisor_id).filter(Boolean);
             const supervisorIds = [...new Set(validIds)];
             const supervisorMap: Record<string, string> = {};
+            const deciderLabels = await fetchDeciderLabels(
+                data.filter(r => r.leave_type === 'time_off').map(r => r.decided_by || r.supervisor_id).filter(Boolean)
+            );
 
             if (supervisorIds.length > 0) {
                 const { data: supervisorsData } = await supabase
@@ -110,12 +114,19 @@ export const AppNotifications = () => {
                 if (supervisorsData) supervisorsData.forEach((sup: any) => { supervisorMap[sup.id] = sup.full_name; });
             }
 
-            const formattedData = data.map(item => ({
-                ...item,
-                supervisor: item.supervisor_id && supervisorMap[item.supervisor_id]
-                    ? { full_name: supervisorMap[item.supervisor_id] }
-                    : null
-            }));
+            const formattedData = data.map(item => {
+                const dId = item.decided_by || item.supervisor_id;
+                const dInfo = dId ? deciderLabels[dId] : undefined;
+                return {
+                    ...item,
+                    supervisor: dId && supervisorMap[dId]
+                        ? { full_name: supervisorMap[dId] }
+                        : null,
+                    decider_label: dInfo
+                        ? `${dInfo.full_name} (${dInfo.position_label})`
+                        : (dId && supervisorMap[dId]) || 'المسؤول'
+                };
+            });
             setEmployeeRequests(formattedData);
             setEmployeeUnreadCount(count || 0);
         } else {
@@ -1192,7 +1203,9 @@ export const AppNotifications = () => {
                                                         ) : req.leave_type === 'duty' ? (
                                                             `لقد تم ${isApproved ? 'الموافقة على' : 'رفض'} طلب خروجك لتنفيذ واجب رسمي إلى (${req.destination || 'الجهة المحددة'}) بتاريخ (${req.start_date}).`
                                                         ) : req.leave_type === 'time_off' && requestType === 'إجازتك الزمنية' ? (
-                                                            `لقد تم ${isApproved ? 'الموافقة على' : 'رفض'} طلب ${requestType} بتاريخ (${req.start_date}) لمدة (${req.time_duration_minutes} دقيقة).`
+                                                            isApproved
+                                                                ? `تمت الموافقة، يمكنك التمتع بالإجازة الزمنية بتاريخ (${req.start_date}) لمدة (${req.time_duration_minutes} دقيقة).`
+                                                                : `تم رفض الطلب من قبل ${req.decider_label || 'المسؤول'} وتستطيع مراجعته أو الاتصال به.${req.notes ? ` (السبب: ${req.notes})` : ''}`
                                                         ) : req.leave_type === 'long_regular' ? (
                                                             isApproved
                                                                 ? `تمت الموافقة من المسؤول المباشر على طلب الإجازة الطويلة (${req.days_count} يوم). يرجى مراجعة الموارد البشرية لاستكمال براءة الذمة وإصدار الأمر.`
@@ -1960,6 +1973,14 @@ export const AppNotifications = () => {
                                                                 </button>
                                                             </div>
                                                         </div>
+                                                    );
+                                                }
+                                                if (notification.type?.startsWith('tof_inquiry_')) {
+                                                    return (
+                                                        <InquiryCard
+                                                            notification={notification}
+                                                            onActionComplete={(id) => handleMarkSystemNotificationRead(id)}
+                                                        />
                                                     );
                                                 }
                                                 if (notification.type === 'leave_response' && meta.can_acknowledge) {
