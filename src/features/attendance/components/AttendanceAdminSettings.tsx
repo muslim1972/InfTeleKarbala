@@ -28,6 +28,7 @@ import { EmployeeSearch } from '../../../components/shared/EmployeeSearch';
 import EmployeeRosterModal from './EmployeeRosterModal';
 import { CompensatoryDayModal } from './CompensatoryDayModal';
 import { rosterReminderService } from '../services/rosterReminderService';
+import { sendAdminNotice } from '../../../services/notifications';
 import { KioskAdminPanel } from '../../kiosk/KioskAdminPanel';
 
 type Tab = 'locations' | 'assignments' | 'deviceLogs' | 'deviceRequests' | 'workSchedules' | 'workHoursModification' | 'liveBoard' | 'timesheets' | 'holidays' | 'kiosks';
@@ -204,7 +205,7 @@ export default function AttendanceAdminSettings() {
   // Load Work Schedules & listen for tab switch events
   useEffect(() => {
     loadWorkSchedules();
-    rosterReminderService.checkAndSendRosterReminders().catch(console.error);
+    rosterReminderService.checkAndSendRosterReminders().catch(console.warn);
 
     const pendingSubTab = sessionStorage.getItem('attendance_pending_subtab');
     if (pendingSubTab) {
@@ -389,12 +390,7 @@ export default function AttendanceAdminSettings() {
       }
 
       // 4. Send notification
-      await supabase.from('system_notifications').insert({
-        recipient_id: req.employee_id,
-        type: 'system',
-        title: 'تم إلغاء توثيق جهازك',
-        content: 'قام المشرف بإلغاء توثيق جهازك الحالي لتسجيل البصمة. يرجى توثيق الجهاز مجدداً عند الحضور القادم.',
-      });
+      await sendAdminNotice('device_revoked', req.employee_id, { requestId: req.id });
 
       toast.success(`تم إلغاء توثيق الجهاز للموظف (${empName}) بنجاح`);
       loadDeviceLogs();
@@ -500,12 +496,7 @@ export default function AttendanceAdminSettings() {
     }
     try {
       // Notify the employee
-      await supabase.from('system_notifications').insert({
-        recipient_id: req.employee_id,
-        type: 'system',
-        title: 'مراجعة الإدارة بخصوص توثيق الجهاز',
-        content: 'لطفا ... تنسب مراجعة السيد معاون مدير المديرية . في هذا اليوم لأتمام الاجراء بشكل اصولي',
-      });
+      await sendAdminNotice('device_review', req.employee_id, { requestId: req.id });
       
       toast.success('تم إرسال إشعار للموظف للمراجعة، وبقي الطلب معلقاً');
     } catch (err: any) {

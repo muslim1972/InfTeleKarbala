@@ -6,7 +6,7 @@ import { coveredDeparture } from '../utils/morningDutyPolicy';
  */
 
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { sendAttendanceNotice, type AttendanceNoticeKind } from '../../../services/notifications';
 import type {
   AttendanceNotificationCandidate,
   HierarchySupervisors,
@@ -33,88 +33,28 @@ export async function resolveHierarchySupervisors(employeeId: string): Promise<H
   return { managerId: row?.primary_id ?? null, deputyManagerId: row?.backup_id ?? null };
 }
 
-/**
- * إرسال الإشعارات مع التحقق الصارم من عدم التكرار (Idempotency Check)
- */
-export async function dispatchAttendanceNotifications(
-  candidates: AttendanceNotificationCandidate[]
-): Promise<number> {
-  if (!candidates || candidates.length === 0) return 0;
+// المحرك يقرر وقوع المخالفة ومقدارها؛ والخادم يصوغ النص ويحدد المستلمين ويمنع التكرار (D274)
+const NOTICE_KINDS: Record<string, AttendanceNoticeKind> = {
+  morning_late: 'morning_late',
+  morning_late_after_guard: 'morning_late_after_guard',
+  morning_late_after_time_off: 'time_off_late',
+  morning_early_leave: 'morning_early',
+  morning_early_time_off: 'time_off_early',
+  off_day_punch: 'off_day',
+  early_morning_punch: 'early_morning',
+};
 
-  try {
-    // 1. تصفية المرشحين بناءً على وجود recipientId حقيقي
-    const validCandidates = candidates.filter(c => Boolean(c.recipientId));
-    if (validCandidates.length === 0) return 0;
-
-    // 2. فحص الإشعارات المسجلة مسبقاً بنفس dedupKey
-    const dedupKeys = validCandidates.map(c => c.dedupKey);
-    const recipientIds = [...new Set(validCandidates.map(c => c.recipientId))];
-
-    const { data: existingNotifs, error: checkErr } = await supabase
-      .from('system_notifications')
-      .select('id, recipient_id, metadata')
-      .in('recipient_id', recipientIds)
-      .in('metadata->>dedup_key', dedupKeys);
-
-    if (checkErr) {
-      console.warn('dispatchAttendanceNotifications: check existing error:', checkErr);
-    }
-
-    const alreadySentSet = new Set<string>();
-    if (existingNotifs) {
-      for (const n of existingNotifs) {
-        const dKey = (n.metadata as any)?.dedup_key;
-        if (dKey) {
-          alreadySentSet.add(`${n.recipient_id}|${dKey}`);
-        }
-      }
-    }
-
-    // 3. عزل المرشحين الجدد فقط
-    const newCandidates = validCandidates.filter(
-      c => !alreadySentSet.has(`${c.recipientId}|${c.dedupKey}`)
-    );
-
-    if (newCandidates.length === 0) {
-      return 0; // تم إرسال كافة الإشعارات مسبقاً
-    }
-
-    // 4. كتابة الإشعارات في system_notifications
-    const insertRows = newCandidates.map(c => ({
-      recipient_id: c.recipientId,
-      type: c.type,
-      title: c.title,
-      content: c.content,
-      is_read: false,
-      metadata: {
-        ...c.metadata,
-        dedup_key: c.dedupKey
-      }
-    }));
-
-    const { error: insertErr } = await supabase
-      .from('system_notifications')
-      .insert(insertRows);
-
-    if (insertErr) {
-      console.error('dispatchAttendanceNotifications: Insert error:', insertErr);
-      return 0;
-    }
-
-    // 5. إرسال Push Notifications للمستلمين في الخلفية
-    const pushPromises = newCandidates.map(c =>
-      sendPushNotification(c.recipientId, c.content, {
-        title: c.title, subjectId: c.metadata.employee_id,
-        url: window?.location?.origin ? `${window.location.origin}/admin` : undefined
-      }).catch(e => console.warn('Push error:', e))
-    );
-    await Promise.allSettled(pushPromises);
-
-    return newCandidates.length;
-  } catch (err) {
-    console.error('Error in dispatchAttendanceNotifications:', err);
-    return 0;
+export async function dispatchAttendanceNotifications(candidates: AttendanceNotificationCandidate[]): Promise<number> {
+  // المرشحون نسخ للموظف والمدير والبديل عن الحدث نفسه؛ يكفي نداء واحد لكل حدث
+  const events = new Map((candidates || []).map(c => [c.metadata.violation_type, c.metadata]));
+  const url = window?.location?.origin ? `${window.location.origin}/admin` : undefined;
+  let sent = 0;
+  for (const [violation, meta] of events) {
+    const kind = NOTICE_KINDS[violation];
+    if (!kind) { console.warn('إشعار بصمة بلا مسار خادم:', violation); continue; }
+    sent += await sendAttendanceNotice(kind, meta.employee_id, { minutes: meta.minutes, dayLabel: meta.day_label }, url);
   }
+  return sent;
 }
 
 /**

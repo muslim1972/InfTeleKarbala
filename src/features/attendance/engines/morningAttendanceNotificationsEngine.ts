@@ -57,6 +57,7 @@ export interface AttendanceNotificationCandidate {
     record_date: string;
     minutes?: number;
     punch_time?: string;
+    day_label?: string;
     expected_time?: string;
     requires_explanation?: boolean;
     is_missing_punch?: boolean;
@@ -843,6 +844,7 @@ export function buildOffDayPunchNotifications(params: {
       metadata: {
         type: 'morning_attendance_alert',
         violation_type: 'off_day_punch',
+        day_label: offDayLabel,
         employee_id: employeeId,
         employee_name: employeeName,
         record_date: recordDate,
@@ -867,6 +869,7 @@ export function buildOffDayPunchNotifications(params: {
       metadata: {
         type: 'morning_attendance_alert',
         violation_type: 'off_day_punch',
+        day_label: offDayLabel,
         employee_id: employeeId,
         employee_name: employeeName,
         record_date: recordDate,

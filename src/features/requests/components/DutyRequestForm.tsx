@@ -421,11 +421,6 @@ const DutyRequestForm: React.FC<Props> = ({ onSuccess }) => {
 
       if (cancelErr) throw cancelErr;
 
-      await supabase
-        .from('system_notifications')
-        .delete()
-        .eq('metadata->>request_id', requestId);
-
       toast.success('تم إلغاء طلب الواجب بنجاح');
       fetchLatestDuty();
       fetchArchive();

@@ -1,12 +1,11 @@
 import { resolveMorningDuty } from '../utils/morningDutyPolicy';
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { sendPushNotification, sendAttendanceNotice, promptSubstitute } from '../../../services/notifications';
 import {
   evaluateTimeLeavePunches,
   buildLeaveDayOvertimeNote,
   coversDate,
   mergeNote,
-  LEAVE_TYPE_LABELS,
   LeaveDayPunchWarning,
   type TimeLeaveInfo,
   type LeaveRequestLite
@@ -58,270 +57,6 @@ async function notifyAdminsForDeviceChange(employeeId: string, employeeName: str
     }
   } catch (err) {
     console.error('Error notifying admins for new device:', err);
-  }
-}
-
-/** جمع معرّفات المشرفين: الإداريون العامون + مدير قسم الموظف المباشر */
-async function collectSupervisorIds(employeeId: string): Promise<string[]> {
-  const supervisorIdsSet = new Set<string>();
-  try {
-    const { data: empProfile } = await supabase.from('profiles').select('governorate, department_id').eq('id', employeeId).single();
-    const targetGov = empProfile?.governorate || 'karbala';
-    const { data: admins } = await supabase.from('profiles')
-      .select('id')
-      .eq('governorate', targetGov)
-      .in('admin_role', ['general', 'director', 'developer', 'biometric', 'attendance_supervisor']);
-    if (admins) {
-      admins.forEach(a => supervisorIdsSet.add(a.id));
-    }
-
-    if (empProfile?.department_id) {
-      const { data: dept } = await supabase
-        .from('departments')
-        .select('manager_id')
-        .eq('id', empProfile.department_id)
-        .single();
-      if (dept?.manager_id && dept.manager_id !== employeeId) {
-        supervisorIdsSet.add(dept.manager_id);
-      }
-    }
-  } catch (err) {
-    console.error('Error finding supervisors:', err);
-  }
-
-  return Array.from(supervisorIdsSet);
-}
-
-/**
- * إشعار علمي للمشرفين عند دوام في يوم (واجب رسمي/إيفاد) معتمد — دون أي عائق
- * على الموظف لأن الدوام هو الغاية من الإجازة الرسمية.
- */
-async function notifySupervisorsOfOfficialDutyPunch(employeeId: string, employeeName: string, leaveLabel: string, recordDate: string) {
-  try {
-    const supervisorIds = await collectSupervisorIds(employeeId);
-    if (supervisorIds.length === 0) return;
-
-    const title = '📋 دوام في يوم إجازة رسمية معتمد';
-    const content = `الموظف (${employeeName}) ثبت بصمته اليوم وهو في (${leaveLabel}) معتمد — الوضع طبيعي ومتوقع.`;
-    const notifRows = supervisorIds.map(supId => ({
-      recipient_id: supId,
-      type: 'system',
-      title,
-      content,
-      is_read: false,
-      metadata: {
-        type: 'official_duty_punch',
-        employee_id: employeeId,
-        employee_name: employeeName,
-        leave_label: leaveLabel,
-        record_date: recordDate
-      }
-    }));
-    const { error: dutyNotifErr } = await supabase.from('system_notifications').insert(notifRows);
-    if (dutyNotifErr) console.warn(dutyNotifErr);
-    const pushPromises = supervisorIds.map(supId =>
-      sendPushNotification(supId, content, { title, subjectId: employeeId })
-    );
-    await Promise.allSettled(pushPromises);
-  } catch (err) {
-    console.error('Error in notifySupervisorsOfOfficialDutyPunch:', err);
-  }
-}
-
-/**
- * إشعار المشرفين عند بصمة موظف لديه طلب إجازة (يوم كامل أو زمنية) قيد المراجعة:
- * كل إشعار يحمل request_id ليفتح زر «مراجعة الطلب» نموذج الاعتماد مباشرة.
- */
-async function notifySupervisorsOfPendingRequestPunch(
-  employeeId: string,
-  employeeName: string,
-  requests: LeaveRequestLite[]
-) {
-  try {
-    const [admins, {managerId, deputyManagerId}] = await Promise.all([
-      collectSupervisorIds(employeeId),
-      import('./morningNotificationDispatcher').then(m => m.resolveHierarchySupervisors(employeeId))
-    ]);
-    const supervisorIds = Array.from(new Set([...admins, managerId, deputyManagerId]
-      .filter((id): id is string => !!id && id !== employeeId)));
-    if (supervisorIds.length === 0) return;
-
-    const title = '🕓 بصمة موظف لديه طلب قيد المراجعة';
-    const notifRows: any[] = [];
-    for (const req of requests) {
-      const label = LEAVE_TYPE_LABELS[req.leave_type] || 'إجازة';
-      const dur = req.leave_type === 'time_off' ? ` (${req.time_duration_minutes || 0} دقيقة)` : '';
-      const content = `الموظف (${employeeName}) ثبت بصمته ولديه طلب (${label})${dur} قيد المراجعة والخاص بيوم اليوم.`;
-      for (const supId of supervisorIds) {
-        notifRows.push({
-          recipient_id: supId,
-          type: 'system',
-          title,
-          content,
-          is_read: false,
-          metadata: {
-            type: 'pending_request_punch',
-            ...(supId === deputyManagerId && managerId && managerId !== supId
-              ? { deputy_for: managerId, is_deputy_copy: true } : {}),
-            request_id: req.id,
-            employee_id: employeeId,
-            employee_name: employeeName,
-            leave_label: label
-          }
-        });
-      }
-    }
-
-    // منع التكرار: بصمات لاحقة لنفس الطلب لا تولّد إشعاراً جديداً ما دام
-    // الإشعار السابق غير مقروء لدى المشرف نفسه
-    if (notifRows.length > 0) {
-      const reqIds = requests.map(r => r.id);
-      const { data: existingNotifs } = await supabase
-        .from('system_notifications')
-        .select('recipient_id, metadata')
-        .eq('is_read', false)
-        .in('recipient_id', supervisorIds)
-        .filter('metadata->>request_id', 'in', `(${reqIds.join(',')})`);
-      const alreadyNotified = new Set<string>(
-        (existingNotifs || []).map((n: any) => `${n.recipient_id}|${n.metadata?.request_id}`)
-      );
-      const freshRows = notifRows.filter(r => !alreadyNotified.has(`${r.recipient_id}|${r.metadata.request_id}`));
-      if (freshRows.length === 0) return;
-      const { error: pendNotifErr } = await supabase.from('system_notifications').insert(freshRows);
-      if (pendNotifErr) console.warn(pendNotifErr);
-      const notifiedSupIds = [...new Set(freshRows.map(r => r.recipient_id))];
-      const pushPromises = notifiedSupIds.map(supId =>
-        sendPushNotification(supId, `لدى (${employeeName}) طلب إجازة قيد المراجعة وثبّت بصمته اليوم`, { title, subjectId: employeeId })
-      );
-      await Promise.allSettled(pushPromises);
-    }
-  } catch (err) {
-    console.error('Error in notifySupervisorsOfPendingRequestPunch:', err);
-  }
-}
-
-/** إشعار علمي: موظف ثبت بصمته بعد رفض طلب إجازة يبدأ اليوم */
-async function notifySupervisorsOfRejectedLeavePunch(
-  employeeId: string,
-  employeeName: string,
-  requests: LeaveRequestLite[]
-) {
-  try {
-    const supervisorIds = await collectSupervisorIds(employeeId);
-    if (supervisorIds.length === 0) return;
-
-    const title = '↩️ بصمة بعد رفض طلب إجازة';
-    const notifRows: any[] = [];
-    for (const req of requests) {
-      const label = LEAVE_TYPE_LABELS[req.leave_type] || 'إجازة';
-      const content = `الموظف (${employeeName}) ثبت بصمته اليوم بعد رفض طلبه لـ(${label}) — للعلم والمتابعة.`;
-      for (const supId of supervisorIds) {
-        notifRows.push({
-          recipient_id: supId,
-          type: 'system',
-          title,
-          content,
-          is_read: false,
-          metadata: {
-            type: 'rejected_leave_punch',
-            request_id: req.id,
-            employee_id: employeeId,
-            employee_name: employeeName,
-            leave_label: label
-          }
-        });
-      }
-    }
-
-    if (notifRows.length > 0) {
-      const { error: rejNotifErr } = await supabase.from('system_notifications').insert(notifRows);
-      if (rejNotifErr) console.warn(rejNotifErr);
-    }
-  } catch (err) {
-    console.error('Error in notifySupervisorsOfRejectedLeavePunch:', err);
-  }
-}
-
-/**
- * إشعار المشرفين للتدقيق عبر كاميرات المراقبة عند فقدان بصمة منتصف الليل لموظف الخفر
- */
-async function notifySupervisorsOfMidnightAudit(
-  employeeId: string,
-  employeeName: string,
-  recordDate: string,
-  alertMessage: string
-) {
-  try {
-    const supervisorIds = await collectSupervisorIds(employeeId);
-    if (supervisorIds.length === 0) return;
-
-    const title = '⚠️ تدقيق حضور منتصف الليل (شفت خفر)';
-    const content = `${alertMessage} — الموظف: (${employeeName}) بتاريخ ${recordDate}.`;
-    const notifRows = supervisorIds.map(supId => ({
-      recipient_id: supId,
-      type: 'system',
-      title,
-      content,
-      is_read: false,
-      metadata: {
-        type: 'midnight_audit_alert',
-        employee_id: employeeId,
-        employee_name: employeeName,
-        record_date: recordDate
-      }
-    }));
-
-    const { error: notifErr } = await supabase.from('system_notifications').insert(notifRows);
-    if (notifErr) console.warn('notifySupervisorsOfMidnightAudit DB error:', notifErr);
-
-    const pushPromises = supervisorIds.map(supId =>
-      sendPushNotification(supId, content, { title, subjectId: employeeId })
-    );
-    await Promise.allSettled(pushPromises);
-  } catch (err) {
-    console.error('Error in notifySupervisorsOfMidnightAudit:', err);
-  }
-}
-
-/** إشعار المشرفين عند نقص بصمات الخروج/العودة المطلوبة لإجازة زمنية معتمدة */
-async function notifySupervisorsOfMissingTimeLeavePunches(employeeId: string, message: string) {
-  try {
-    const supervisorIds = await collectSupervisorIds(employeeId);
-    if (supervisorIds.length === 0) return;
-
-    let employeeName = 'موظف';
-    try {
-      const { data: p } = await supabase
-        .from('profiles')
-        .select('full_name')
-        .eq('id', employeeId)
-        .single();
-      if (p?.full_name) employeeName = p.full_name;
-    } catch { /* الاسم الافتراضي كافٍ */ }
-
-    const title = '⏱️ نقص بصمات إجازة زمنية';
-    const content = `الموظف (${employeeName}): ${message}.`;
-    const notifRows = supervisorIds.map(supId => ({
-      recipient_id: supId,
-      type: 'system',
-      title,
-      content,
-      is_read: false,
-      metadata: {
-        type: 'time_leave_missing',
-        employee_id: employeeId,
-        employee_name: employeeName,
-        message
-      }
-    }));
-    const { error: tlNotifErr } = await supabase.from('system_notifications').insert(notifRows);
-    if (tlNotifErr) console.warn(tlNotifErr);
-    const pushPromises = supervisorIds.map(supId =>
-      sendPushNotification(supId, content, { title, subjectId: employeeId })
-    );
-    await Promise.allSettled(pushPromises);
-  } catch (err) {
-    console.error('Error in notifySupervisorsOfMissingTimeLeavePunches:', err);
   }
 }
 
@@ -577,34 +312,8 @@ export const attendanceRecordService = {
       time_leave_out: now,
     });
 
-    // مطالبة الموظف البديل بالبصمة فور تثبيت مغادرة الأصيل
-    try {
-      const todayStr = getServerLocalDateStr();
-      const { data: timeOffReq } = await supabase
-        .from('leave_requests')
-        .select('id, substitute_id, leave_type, time_off_subtype')
-        .eq('user_id', employeeId)
-        .eq('status', 'approved')
-        .eq('start_date', todayStr)
-        .not('substitute_id', 'is', null)
-        .maybeSingle();
-
-      if (timeOffReq?.substitute_id) {
-        const { data: empProf } = await supabase.from('profiles').select('full_name').eq('id', employeeId).maybeSingle();
-        const empName = empProf?.full_name || 'الزميل الأصيل';
-        await supabase.from('system_notifications').insert({
-          recipient_id: timeOffReq.substitute_id,
-          sender_id: employeeId,
-          type: 'substitute_action_prompt',
-          title: '⚠️ مطالبة بالبصمة — بدء تغطية المناوبة كبديل',
-          content: `قام الزميل الأصيل (${empName}) بتثبيت بصمة مغادرة لبدء إجازته الزمنية. يرجى تثبيت بصمة حضورك لتغطية مقر المناوبة فوراً.`,
-          metadata: { request_id: timeOffReq.id, role: 'substitute', action: 'check_in' },
-          created_at: now
-        });
-      }
-    } catch (subErr) {
-      console.warn('Error notifying substitute on timeLeaveOut:', subErr);
-    }
+    // مطالبة البديل بالبصمة فور مغادرة الأصيل
+    void promptSubstitute('check_in');
 
     return result;
   },
@@ -623,35 +332,7 @@ export const attendanceRecordService = {
     });
 
     const savedRecord = { ...todayRecord, time_leave_return: now.toISOString() } as AttendanceRecord;
-    try {
-      const todayStr = getServerLocalDateStr();
-
-      // إشعار الموظف البديل بعودة الأصيل ومطالبته ببصمة الانصراف
-      const { data: timeOffReq } = await supabase
-        .from('leave_requests')
-        .select('id, substitute_id')
-        .eq('user_id', employeeId)
-        .eq('status', 'approved')
-        .eq('start_date', todayStr)
-        .not('substitute_id', 'is', null)
-        .maybeSingle();
-
-      if (timeOffReq?.substitute_id) {
-        const { data: empProf } = await supabase.from('profiles').select('full_name').eq('id', employeeId).maybeSingle();
-        const empName = empProf?.full_name || 'الزميل الأصيل';
-        await supabase.from('system_notifications').insert({
-          recipient_id: timeOffReq.substitute_id,
-          sender_id: employeeId,
-          type: 'substitute_action_prompt',
-          title: '✅ عودة الزميل الأصيل — تثبيت بصمة الانصراف',
-          content: `عاد الزميل الأصيل (${empName}) وثبّت بصمة عودته من الإجازة الزمنية. يرجى تثبيت بصمة انصرافك لإنهاء فترة التغطية كبديل.`,
-          metadata: { request_id: timeOffReq.id, role: 'substitute', action: 'check_out' },
-          created_at: now.toISOString()
-        });
-      }
-    } catch (e) {
-      console.error('Error in timeLeaveReturn post actions:', e);
-    }
+    void promptSubstitute('check_out');
 
     return savedRecord;
   },
@@ -1095,12 +776,7 @@ export const attendanceRecordService = {
         (updates as any).admin_notes = rosterResult.pdfNote;
       }
       if (rosterResult.supervisorAlert) {
-        notifySupervisorsOfMidnightAudit(
-          employeeId,
-          profile?.full_name || 'موظف مناوب',
-          today,
-          rosterResult.supervisorAlert
-        ).catch(console.warn);
+        void sendAttendanceNotice('midnight_audit', employeeId);
       }
     }
 
@@ -1117,19 +793,18 @@ export const attendanceRecordService = {
         const baseNotes = record?.notes || updates.notes || notes;
         updates.notes = mergeNote(baseNotes, buildLeaveDayOvertimeNote(leaveCtx.dayLeave.label));
       }
-      const empName = profile?.full_name || 'موظف';
       if (isOfficialDuty) {
-        notifySupervisorsOfOfficialDutyPunch(employeeId, empName, leaveCtx.dayLeave.label, today).catch(console.warn);
+        void sendAttendanceNotice('official_duty', employeeId);
       }
       // إشعارات الحضور في يوم الإجازة تُدار موحّدة عبر processAttendancePunchNotifications أدناه مع زر «اطلعت»
     }
     // طلب معلّق يغطي اليوم → بصمة عادية + إشعار مشرف يحمل request_id لزر «مراجعة الطلب»
     if (leaveCtx.pendingRequests.length > 0) {
-      notifySupervisorsOfPendingRequestPunch(employeeId, profile?.full_name || 'موظف', leaveCtx.pendingRequests).catch(console.warn);
+      void sendAttendanceNotice('pending_request', employeeId);
     }
     // طلب مرفوض يبدأ اليوم → بصمة عادية + إشعار علمي للمشرف
     if (leaveCtx.rejectedToday.length > 0) {
-      notifySupervisorsOfRejectedLeavePunch(employeeId, profile?.full_name || 'موظف', leaveCtx.rejectedToday).catch(console.warn);
+      void sendAttendanceNotice('rejected_leave', employeeId);
     }
 
     if (!isAuthorized) {
@@ -1221,7 +896,7 @@ export const attendanceRecordService = {
       const newNotes = mergeNote(record.notes, status.message);
       if (newNotes === record.notes) return record;
       // المحرك الذكي: إشعار المشرفين فوراً بنقص بصمات الخروج/العودة المطلوبة
-      notifySupervisorsOfMissingTimeLeavePunches(record.employee_id, status.message).catch(console.warn);
+      void sendAttendanceNotice('time_leave_missing', record.employee_id);
       return await this.saveSecure(record.employee_id, record.id, { notes: newNotes });
     } catch (err) {
       console.error('[LeaveIntegration] فشل إضافة تحذير بصمات الإجازة الزمنية:', err);

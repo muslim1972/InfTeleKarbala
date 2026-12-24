@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.139"
+  version: "0.8.140"
   last_updated: "2026-12-25"
 ---
 
@@ -5085,3 +5085,11 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - قرار المالك 2026-12-25: كل رفع يذهب إلى `main` و`codex/application-gateway-isolation` معاً ليبقيا متساويين دائماً.
 - معلق للمالك: 11 رصيداً سالباً قديماً في كربلاء؛ وسياسة الإدراج في `system_notifications` مفتوحة لكل مسجل دخول (خارج نطاق D273).
 - فخ: `npm run build` يفحص السجل مقابل القاعدة الحية، فيفشل قبل تطبيق الترحيل؛ للتحقق المسبق استعمل `npx vite build --outDir <مجلد مؤقت>`.
+
+### D274 — إغلاق تزوير الإشعارات (`BE-CORE-04`)، 2026-12-25
+- **الحالة: مكتوب ومختبر، والتفعيل الحي بأمر المالك** عبر `_archive/patches/d274-activate.ps1`.
+- الثغرة: سياسة إدراج `true` في `system_notifications` لكل مسجل دخول، وسياسة تعديل تسمح بتغيير نوع الإشعار ونصه وبياناته.
+- القاعدة الجديدة: المتصفح لا يكتب في الجدول؛ له القراءة وعلامة `is_read` فقط. أي إشعار جديد من الواجهة يُضاف نوعاً في `ntf_attendance` أو `ntf_admin_notice` ويُستدعى من `src/services/notifications/serverNotices.ts`، ولا يُقبل نص حر.
+- نصوص `morningAttendanceNotificationsEngine.ts` لم تعد تُرسل؛ المرسل منها نوع المخالفة ودقائقها. عدّل النص في الترحيل لا في المحرك.
+- الاختبار: `_archive/tests/d274-notifications/run.mjs` (63).
+- معلق للمالك: دالة Edge `send-notification` تقبل نص Push حراً بين موظفي المحافظة الواحدة. مسار منفصل لا ينشئ بطاقة داخل التطبيق.

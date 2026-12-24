@@ -16,7 +16,7 @@
  */
 
 import { supabase } from '../../../lib/supabase';
-import { sendPushNotification } from '../../../services/notifications';
+import { sendAdminNotice } from '../../../services/notifications';
 import {
   getLeaveContext,
   coversDate,
@@ -139,21 +139,7 @@ export async function approveLeaveConflict(
       if (updErr) throw updErr;
     }
 
-    const title = '⚠️ قرار إداري على بصمة يوم إجازتك';
-    const content =
-      'اعتمد المشرف بصمتك المسجلة في يوم إجازة معتمدة لديك، واعتُبرت ساعات هذا اليوم غير محتسبة ضمن ساعات العمل. يجب مراجعة الإدارة لحل الاشكال واحتساب البصمة اصولياً.';
-
-    const { error: notifErr } = await supabase.from('system_notifications').insert({
-      recipient_id: employeeId,
-      type: 'system',
-      title,
-      content,
-      is_read: false,
-      metadata: { type: 'conflict_approved_notice', employee_id: employeeId, record_date: recordDate }
-    });
-    if (notifErr) throw notifErr;
-
-    sendPushNotification(employeeId, content, { title, subjectId: employeeId }).catch(console.warn);
+    await sendAdminNotice('leave_conflict', employeeId, { date: recordDate });
 
     return {
       success: true,
