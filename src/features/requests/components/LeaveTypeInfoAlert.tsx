@@ -12,7 +12,7 @@ export function LeaveTypeInfoAlert({ leaveType }: LeaveTypeInfoAlertProps) {
         return {
           style: 'bg-blue-50/50 text-blue-800 border-blue-200 dark:bg-blue-900/20 dark:text-blue-200 dark:border-blue-800/50',
           iconStyle: 'text-blue-500 dark:text-blue-400',
-          text: 'الإجازة الاعتيادية: حتى 9 أيام. بعد موافقة المسؤول المباشر تصبح سارية المفعول وتُخصم من رصيدك.',
+          text: 'الإجازة الاعتيادية: من 1 إلى 9 أيام. بعد موافقة مدير القسم أو بديله تصبح سارية المفعول وتُخصم من رصيدك، بلا أمر إداري ولا براءة ذمة.',
         };
       case 'long_regular':
         return {

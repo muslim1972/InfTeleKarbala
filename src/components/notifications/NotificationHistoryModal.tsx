@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { printContinuityLetterDirect } from '../../features/hr/utils/printContinuityDirect';
 import { printAdministrativeOrderDirect, printLongLeaveOrderDirect } from '../../features/hr/utils/printAdministrativeOrderDirect';
 import { toast } from 'react-hot-toast';
+import { DossierReprintButton } from '../../features/regularLeave';
 
 export const NotificationHistoryModal = ({ onClose }: { onClose: () => void }) => {
     const { user } = useAuth();
@@ -250,6 +251,7 @@ export const NotificationHistoryModal = ({ onClose }: { onClose: () => void }) =
                                                         <span>{reprintingId === notif.id ? 'جارٍ السحب...' : 'إعادة طباعة'}</span>
                                                     </button>
                                                 )}
+                                                {notif.type === 'rlv_dossier_print' && notif.metadata?.request_id && <DossierReprintButton requestId={notif.metadata.request_id} />}
                                                 {notif.type === 'long_leave_print' && notif.metadata?.request_id && (
                                                     <button
                                                         type="button"

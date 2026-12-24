@@ -692,6 +692,8 @@ export default function AttendanceCheckInOut({
         setAlertInfo({ show: true, action: 'punch' });
       } else if (pendingLeavePunch.leaveType === 'before_six_am') {
         toast.success('تم تثبيت البصمة قبل الدوام الرسمي وإشعار المسؤول المباشر والبديل');
+      } else if (pendingLeavePunch.leaveType === 'regular') {
+        toast.success('تم تثبيت البصمة، وقُلّصت إجازتك. تفاصيل الرصيد في إشعاراتك.');
       } else {
         toast.success('تم تثبيت البصمة — سيُحتسب الدوام إضافياً وإشعار المسؤول المباشر والبديل');
       }
@@ -1694,7 +1696,7 @@ export default function AttendanceCheckInOut({
 
       {/* ========== تكامل الإجازات: بانرات حالة اليوم (ذكية حسب نوع الطلب) ========== */}
       {/* إجازة يوم كامل قبل أول بصمة: صارمة (أحمر) / واجب رسمي (أخضر) */}
-      {leaveCtx.dayLeave && !todayAttendance?.check_in && (() => {
+      {leaveCtx.dayLeave && (!todayAttendance?.check_in || leaveCtx.dayLeave.cuts) && (() => {
         const dl = leaveCtx.dayLeave!;
         const isOfficialDuty = OFFICIAL_DUTY_TYPES.includes(dl.leaveType);
         const isStrict = !isOfficialDuty;
@@ -1716,7 +1718,7 @@ export default function AttendanceCheckInOut({
                 {dl.warningMessage}
               </p>
               <p className={`text-sm mt-1 leading-relaxed ${isStrict ? "text-red-700/90 dark:text-red-400/90" : "text-emerald-700/90 dark:text-emerald-400/90"}`}>
-                {isStrict
+                {dl.cuts ? 'سيُطلب تأكيدك قبل تثبيت البصمة.' : isStrict
                   ? 'إن ثبتت البصمة رغم ذلك لن تُقبل إلا بعد موافقة المشرف من إشعاراته: تثبت بالأحمر في الجدول وساعات عمل هذه البصمة غير محتسبة ضمن دوامك.'
                   : `بصمتك اليوم تُسجل كبصمة دوام رسمية في يوم «${dl.label}» دون أي إنذار.`}
               </p>
@@ -2044,6 +2046,8 @@ export default function AttendanceCheckInOut({
               <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
                 {pendingLeavePunch.leaveType === 'before_six_am'
                   ? 'سيتم تثبيت بصمة الحضور وإرسال إشعار فوري للمسؤول المباشر والبديل للاطلاع والاعتماد.'
+                  : pendingLeavePunch.leaveType === 'regular'
+                  ? 'لا يُتراجع عن تقليص الإجازة. إن احتجت أياماً أخرى فقدّم طلباً جديداً.'
                   : `إذا ثبّت البصمة الآن سيُسجَّل دوامك كـ«دوام إضافي» ويتم إشعار المسؤول المباشر والبديل بالاطلاع.`
                 }
               </p>

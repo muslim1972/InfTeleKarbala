@@ -41,7 +41,8 @@ export async function submitRosterTimeOff(params: {
   blockKey: string;
   subtype: RosterTimeOffSubtype;
   time: string;
-  substituteId: string;
+  /** اختياري: بلا بديل يصل الطلب مباشرة إلى مدير القسم وبديله */
+  substituteId: string | null;
   reason?: string;
 }): Promise<TofSubmitResult> {
   const { data, error } = await submitTracked(params.userId, 'time_off', params.date, 'tof_roster_submit', {
@@ -90,14 +91,14 @@ export async function notifyAfterSubstituteReply(requestId: string): Promise<voi
     const { data, error } = await supabase.rpc('tof_substitute_push_targets', { p_request: requestId });
     if (error || !Array.isArray(data)) return;
     await Promise.all((data as string[]).map(id =>
-      sendPushNotification(id, 'لديك تحديث على طلب إجازة زمنية. افتح التطبيق للاطلاع.', { title: 'الإجازات الزمنية', url: '/' })
+      sendPushNotification(id, 'لديك تحديث على طلب إجازة. افتح التطبيق للاطلاع.', { title: 'طلبات الموظفين', url: '/' })
     ));
   } catch {
     console.warn('تعذر إرسال التنبيه الخارجي بعد رد البديل.');
   }
 }
 
-// ─── إعادة التقديم بعد اعتذار البديل ───────────────────────────────────────
+// ─── إعادة التقديم بعد اعتذار البديل أو إعادة المدير ───────────────────────────────────────
 
 export interface RosterRetry { date: string; subtype: RosterTimeOffSubtype; time: string }
 export const ROSTER_RETRY_EVENT = 'tof_roster_retry';
@@ -105,7 +106,7 @@ let pendingRetry: string | null = null;
 
 export const hasRosterRetry = () => pendingRetry !== null;
 
-/** يفتح نموذج الزمنية نفسه معبأً بالطلب الذي اعتذر عنه البديل */
+/** يفتح نموذج الزمنية نفسه معبأً بالطلب الذي اعتذر عنه البديل أو أعاده المدير لتحديد بديل */
 export function openRosterRetry(requestId: string) {
   pendingRetry = requestId;
   window.dispatchEvent(new CustomEvent('switch_admin_view_mode', { detail: { mode: 'user' } }));

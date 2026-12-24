@@ -17,6 +17,7 @@
  */
 
 import { hasRosterRetry } from '../../timeOff';
+import { RegularLeaveForm, hasRegularLeaveRetry } from '../../regularLeave';
 import { useState, useRef, useEffect, lazy, Suspense, useCallback } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -62,6 +63,10 @@ function SelectedForm({ typeId, leaveType, label, onSuccess }: {
     return <TimeOffRequestForm key={typeId} onSuccess={onSuccess} />;
   }
 
+  if (typeId === 'regular') {
+    return <RegularLeaveForm key={typeId} />;
+  }
+
   if (typeId === 'duty') {
     return <DutyRequestForm key={typeId} onSuccess={onSuccess} />;
   }
@@ -75,7 +80,7 @@ function SelectedForm({ typeId, leaveType, label, onSuccess }: {
   }
 
   if (leaveType) {
-    // All other leave-based types use the existing LeaveRequestForm
+    // المرضية والطويلة والإيفاد
     return <LeaveRequestForm key={typeId} initialLeaveType={leaveType as any} onSuccess={onSuccess} />;
   }
 
@@ -91,7 +96,7 @@ export const RequestsTabContent = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialType = (location.state as any)?.openSubtype || searchParams.get('request_type')
-    || (hasRosterRetry() ? 'time_off' : null);
+    || (hasRosterRetry() ? 'time_off' : hasRegularLeaveRetry() ? 'regular' : null);
   const [selectedId, setSelectedId] = useState<string | null>(initialType || null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);

@@ -14,7 +14,7 @@ export async function createLetterPdf(html: string) {
         const doc = frame.contentDocument!;
         const page = doc.querySelector<HTMLElement>('.page-container')!;
         await Promise.all([doc.fonts.ready, ...Array.from(doc.images, img => img.decode())]);
-        if (!page?.offsetHeight || !page.innerText.trim()) throw new Error('تعذر تجهيز نص التأييد');
+        if (!page?.offsetHeight || !page.innerText.trim()) throw new Error('تعذر تجهيز نص المستند');
         page.style.maxHeight = 'none';
         const canvas = await capture(page, {scale: 3, backgroundColor: '#ffffff', logging: false, windowWidth: 794, windowHeight: 1123});
         const ctx = canvas.getContext('2d')!;
@@ -77,13 +77,13 @@ function mountDesktopPrint(html: string) {
     };
 }
 
-export async function printContinuityDocument(html: string, confirmReceipt = false): Promise<boolean> {
+export async function printContinuityDocument(html: string, confirmReceipt = false, docName = 'تأييد'): Promise<boolean> {
     const { jpeg, file } = await createLetterPdf(html);
-    if (document.getElementById('continuity-pdf-dialog')) throw new Error('يوجد تأييد مفتوح بالفعل');
+    if (document.getElementById('continuity-pdf-dialog')) throw new Error('يوجد مستند مفتوح للطباعة بالفعل');
     const dialog = document.createElement('dialog');
     dialog.id = 'continuity-pdf-dialog';
     dialog.dir = 'rtl';
-    dialog.setAttribute('aria-label', 'معاينة كتاب التأييد');
+    dialog.setAttribute('aria-label', `معاينة ${docName}`);
     dialog.style.cssText = 'margin:auto;border:0;padding:0;border-radius:14px;background:#e2e8f0;width:min(96vw,780px);height:92dvh;max-height:94vh;color:#0f172a';
     dialog.innerHTML = `<section style="display:flex;flex-direction:column;height:100%">
         <style>
@@ -92,7 +92,7 @@ export async function printContinuityDocument(html: string, confirmReceipt = fal
             #continuity-pdf-dialog [hidden] { display:none!important }
         </style>
         <header style="display:flex;align-items:center;justify-content:space-between;background:white;padding:8px 12px">
-            <strong>معاينة التأييد • A4</strong><button type="button" data-close>إغلاق ✕</button>
+            <strong>معاينة ${docName} • A4</strong><button type="button" data-close>إغلاق ✕</button>
         </header>
         <div style="overflow:auto;flex:1;padding:10px"><img alt="معاينة الكتاب" style="width:100%;background:white;padding:5% 6%;box-sizing:border-box"></div>
         <footer style="background:white;padding:12px;text-align:center;font-size:14px;max-height:48%;overflow:auto">
@@ -100,7 +100,7 @@ export async function printContinuityDocument(html: string, confirmReceipt = fal
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
                 <button type="button" data-print style="background:#1d4ed8;color:white">طباعة مباشرة</button>
                 <a target="_blank" rel="noopener" style="border:1px solid #64748b">فتح PDF</a>
-                <a download="تأييد.pdf" style="background:#0f766e;color:white">تنزيل PDF</a>
+                <a download="${docName}.pdf" style="background:#0f766e;color:white">تنزيل PDF</a>
                 <button type="button" data-share style="background:#1d4ed8;color:white">مشاركة PDF</button>
                 <button type="button" data-confirm disabled style="border:1px solid #64748b">أؤكد إتمام الطباعة</button>
             </div>
@@ -124,7 +124,7 @@ export async function printContinuityDocument(html: string, confirmReceipt = fal
             link.href = url;
             link.onclick = enableReceipt;
         });
-        const payload = { files: [new File([file], 'تأييد.pdf', { type: 'application/pdf' })] };
+        const payload = { files: [new File([file], `${docName}.pdf`, { type: 'application/pdf' })] };
         share.hidden = !navigator.share || !navigator.canShare?.(payload);
         share.onclick = async () => {
             try {

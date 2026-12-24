@@ -1,0 +1,1 @@
+export const useEmployeeData = () => ({ data: { financialData: { remaining_leaves_balance: 2, sick_leaves_balance: 30, unpaid_leaves_total: 0, leaves_balance_expiry_date: '2026-12-31' } }, isLoading: false, invalidateCache: async () => {} });

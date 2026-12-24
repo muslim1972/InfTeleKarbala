@@ -1,7 +1,7 @@
-import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { Suspense } from 'react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import LeaveRequestForm from '../components/LeaveRequestForm';
+import { RegularLeaveForm } from '../../regularLeave';
 import { Layout } from '../../../components/layout/Layout';
 
 const LeaveRequestPage: React.FC = () => {
@@ -23,7 +23,9 @@ const LeaveRequestPage: React.FC = () => {
           </div>
         </div>
 
-        <LeaveRequestForm onSuccess={() => { }} />
+        <Suspense fallback={<Loader2 className="mx-auto animate-spin text-blue-500" />}>
+          <RegularLeaveForm />
+        </Suspense>
       </div>
     </Layout>
   );

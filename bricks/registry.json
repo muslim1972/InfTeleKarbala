@@ -250,6 +250,15 @@
       ]
     },
     {
+      "id": "FE-LEV-03",
+      "name": "Regular Leave 1-9 days (Isolated)",
+      "status": "tested",
+      "contract": "bricks/LEV-03-regular-leave/BRICK.md",
+      "owns": [
+        "src/features/regularLeave"
+      ]
+    },
+    {
       "id": "FE-PRO-01",
       "name": "Promotion",
       "status": "inventoried",
@@ -777,12 +786,10 @@
       "name": "Leave requests & state machine",
       "status": "inventoried",
       "db": [
-        "submit_leave_request",
         "submit_typed_leave_request",
         "modify_leave_request",
         "process_leave_approval",
         "process_leave_modification_approval",
-        "process_leave_cancellation",
         "process_hr_leave_cut",
         "handle_leave_state_machine",
         "cleanup_orphaned_leave_request",
@@ -863,6 +870,50 @@
         "tof_request_adjustments",
         "attendance_inquiries",
         "tof_exit_releases"
+      ]
+    },
+    {
+      "id": "BE-LEV-03",
+      "name": "Regular Leave Engine 1-9 days, Auto-Cut & Dossier",
+      "status": "tested",
+      "contract": "bricks/LEV-03-regular-leave/BRICK.md",
+      "db": [
+        "rlv_apply_cut",
+        "rlv_can_return",
+        "rlv_context",
+        "rlv_end_at",
+        "rlv_finalize",
+        "rlv_finance",
+        "rlv_finance_approve",
+        "rlv_finance_can",
+        "rlv_first_punch",
+        "rlv_gov",
+        "rlv_guard_direct",
+        "rlv_hit",
+        "rlv_is_printer",
+        "rlv_mark_printed",
+        "rlv_min_date",
+        "rlv_modify",
+        "rlv_off_reason",
+        "rlv_on_approval",
+        "rlv_on_punch",
+        "rlv_period",
+        "rlv_prepare",
+        "rlv_print_data",
+        "rlv_punch_preview",
+        "rlv_remainder",
+        "rlv_retry_data",
+        "rlv_return_for_substitute",
+        "rlv_scheduled",
+        "rlv_shift_covered",
+        "rlv_submit",
+        "rlv_today",
+        "rlv_touches",
+        "rlv_windows"
+      ],
+      "tables": [
+        "rlv_cuts",
+        "rlv_documents"
       ]
     },
     {

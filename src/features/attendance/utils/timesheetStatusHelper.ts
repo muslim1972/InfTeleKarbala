@@ -706,6 +706,8 @@ export function getTimesheetSmartNotes(params: {
     }
   }
 
+  if (shiftInfo?.partialLeaveLabel) notes.push(`إجازة اعتيادية (${shiftInfo.partialLeaveLabel})`);
+
   // 5. الإجازات الزمنية المعتمدة والواجب الرسمي المعتمد
   if (dutyNoteText) {
     notes.push(dutyNoteText);

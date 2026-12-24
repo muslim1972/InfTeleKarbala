@@ -1,8 +1,7 @@
-import { formatDate } from '../../../utils/formatDate';
 import { invalidSubmission, blockedSubmission, submitTracked } from '../submissionAudit';
 import { formatArabicErrorMessage } from '../../../utils/errorMessageFormatter';
 import React, { useState, useEffect } from 'react';
-import { FileText, AlertCircle, AlertTriangle, CheckCircle, Clock, Edit2, Search, ChevronDown, ChevronUp, Printer, List, Network, UserCheck, Info } from 'lucide-react';
+import { FileText, AlertCircle, CheckCircle, Clock, Edit2, ChevronDown, ChevronUp, Network, UserCheck, Info } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useEmployeeData } from '../../../hooks/useEmployeeData';
 import { supabase } from '../../../lib/supabase';
@@ -17,14 +16,11 @@ import { LeaveBalanceCard } from './LeaveBalanceCard';
 import { LeavePayToggle } from './LeavePayToggle';
 import { LeaveTypeInfoAlert } from './LeaveTypeInfoAlert';
 import { SubstituteSelector, type SubstituteEmployee } from './SubstituteSelector';
-import { CompensatoryRequestCard } from './CompensatoryRequestCard';
+import { LeaveArchiveList } from './LeaveArchiveList';
 
 const getLeaveTypeName = (type: string) => {
   switch (type) {
-      case 'regular': return 'إجازة اعتيادية';
       case 'sick': return 'إجازة مرضية';
-      case 'time_off': return 'إجازة زمنية';
-      case 'duty': return 'واجب';
       case 'dispatch': return 'إيفاد';
       case 'long_regular': return 'إجازة اعتيادية طويلة';
       case 'long_sick': return 'إجازة مرضية طويلة';
@@ -59,7 +55,8 @@ const isProhibitedDay = (dateStr: string) => {
 
 interface LeaveRequestFormProps {
   onSuccess?: () => void;
-  initialLeaveType?: LeaveType;
+  /** الاعتيادية 1–9 والزمنية والواجب لها نماذجها المستقلة */
+  initialLeaveType: Exclude<LeaveType, 'regular' | 'time_off' | 'duty'>;
 }
 
 const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialLeaveType }) => {
@@ -68,11 +65,9 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
   const financialData = employeeData?.financialData;
 
   const [formData, setFormData] = useState({
-    leaveType: (initialLeaveType || 'regular') as LeaveType,
+    leaveType: initialLeaveType as LeaveType,
     startDate: initialLeaveType === 'long_regular' ? '' : new Date().toISOString().split('T')[0],
-    startTime: '', // Must be entered manually by the employee
     daysCount: initialLeaveType === 'long_regular' ? 10 : 1,
-    timeDurationMinutes: 30, // For time_off (default 30 mins)
     destination: '', // For dispatch/duty
     withPay: true, // For long leaves
     supportingImageUrls: [] as string[],
@@ -85,7 +80,6 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showBalanceError, setShowBalanceError] = useState(false);
-  const [showRosterSubstituteModal, setShowRosterSubstituteModal] = useState(false);
   const [balanceErrorMessage, setBalanceErrorMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -146,7 +140,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     if (isRest) {
       setRosterNotice({
         type: 'warning',
-        text: '⚠️ هذا اليوم هو يوم تعويضية في جدول مناوبتك ولا يتطلب تقديم إجازة اعتيادية.'
+        text: '⚠️ هذا اليوم هو يوم تعويضية في جدول مناوبتك ولا يتطلب تقديم إجازة.'
       });
       setAvailableShiftOptions([]);
       setSelectedShiftOptionId(null);
@@ -254,13 +248,6 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
   const [isEditing, setIsEditing] = useState(false);
   const [isCancelingEdit, setIsCancelingEdit] = useState(false);
 
-  // Personal Archive State
-  const [isArchiveExpanded, setIsArchiveExpanded] = useState(false);
-  const [archiveStartDate, setArchiveStartDate] = useState('');
-  const [archiveEndDate, setArchiveEndDate] = useState('');
-  const [isLoadingArchive, setIsLoadingArchive] = useState(false);
-  const [archiveRecords, setArchiveRecords] = useState<any[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
   const [isFormExpanded, setIsFormExpanded] = useState(false);
 
   useEffect(() => {
@@ -273,16 +260,6 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     }
   }, [isFormExpanded]);
 
-  useEffect(() => {
-    if (isArchiveExpanded) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          smoothScrollToId('leave-request-archive-header', 15);
-        });
-      });
-    }
-  }, [isArchiveExpanded]);
-
   // مزامنة نوع الإجازة الأولي عند تغييره من الخارج
   useEffect(() => {
     if (initialLeaveType && initialLeaveType !== formData.leaveType) {
@@ -290,83 +267,12 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     }
   }, [initialLeaveType]);
 
-  // تصفير نتائج البحث عند تغيير نوع الإجازة لضمان عزل البيانات
-  useEffect(() => {
-    setArchiveRecords([]);
-    setHasSearched(false);
-  }, [formData.leaveType]);
-
-  const handleArchiveSearch = async () => {
-    if (!user) return;
-    setIsLoadingArchive(true);
-    setHasSearched(true);
-
-    try {
-      const currentType = formData.leaveType;
-      const relevantTypes = (currentType === 'sick' || currentType === 'long_sick')
-        ? ['sick', 'long_sick']
-        : (currentType === 'regular' || currentType === 'long_regular')
-        ? ['regular', 'long_regular']
-        : [currentType];
-
-      let query = supabase
-        .from('leave_requests')
-        .select(`
-          id, start_date, end_date, days_count, status, cancellation_status, created_at, unpaid_days, with_pay, leave_type,
-          leave_history(new_balance, action_type)
-        `)
-        .eq('user_id', user.id)
-        .in('leave_type', relevantTypes)
-        .in('status', ['approved', 'canceled']);
-
-      if (archiveStartDate) query = query.gte('start_date', archiveStartDate);
-      if (archiveEndDate) query = query.lte('start_date', archiveEndDate);
-      query = query.order('start_date', { ascending: false });
-
-      const { data, error } = await query;
-
-      if (error) throw error;
-      setArchiveRecords(data || []);
-    } catch (err) {
-      console.error("Error fetching personal archive", err);
-    } finally {
-      setIsLoadingArchive(false);
-    }
-  };
-
-  const handlePrintList = async () => {
-    try {
-      setIsLoadingArchive(true);
-      const { generateArchiveListPDF } = await import('../../../utils/pdfListGenerator');
-      const pdfBlobUrl = await generateArchiveListPDF(
-          user?.full_name || 'غير معروف',
-          archiveStartDate,
-          archiveEndDate
-      );
-      
-      // Use a temporary download link instead of window.open to avoid popup blocker
-      const link = document.createElement('a');
-      link.href = pdfBlobUrl as unknown as string;
-      link.download = `قائمة_اجازات_${user?.full_name || 'موظف'}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } catch (e: any) {
-      console.error('PDF generation error:', e);
-      alert(`حدث خطأ أثناء إنشاء ملف PDF: ${e?.message || 'خطأ غير معروف'}`);
-    } finally {
-      setIsLoadingArchive(false);
-    }
-  };
-
   const fetchLatestRequest = async () => {
     if (!user) return;
     try {
       const currentType = formData.leaveType;
       const relevantTypes = (currentType === 'sick' || currentType === 'long_sick')
         ? ['sick', 'long_sick']
-        : (currentType === 'regular' || currentType === 'long_regular')
-        ? ['regular', 'long_regular']
         : [currentType];
 
       const { data, error } = await supabase
@@ -460,26 +366,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
 
   // Calculate expected return date automatically (with auto-adjustment)
   useEffect(() => {
-    if (formData.leaveType === 'time_off') {
-      if (!formData.startTime) {
-        setEndDate('');
-        return;
-      }
-      const [hours, minutes] = formData.startTime.split(':').map(Number);
-      const totalMinutes = hours * 60 + minutes + formData.timeDurationMinutes;
-      const returnHours = Math.floor(totalMinutes / 60) % 24;
-      const returnMinutes = totalMinutes % 60;
-      const formattedReturnTime = `${returnHours.toString().padStart(2, '0')}:${returnMinutes.toString().padStart(2, '0')}`;
-      setEndDate(formattedReturnTime);
-      return;
-    }
-
     if (formData.startDate) {
-      if (formData.leaveType === 'duty') {
-        // Same day return for time-off and duty
-        setEndDate(formData.startDate);
-        return;
-      }
       if (formData.leaveType === 'dispatch') {
         // Dispatch duration is unknown initially, but we can set a placeholder or same day
         setEndDate(formData.startDate);
@@ -497,7 +384,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     } else {
       setEndDate('');
     }
-  }, [formData.startDate, formData.daysCount, formData.leaveType, formData.startTime, formData.timeDurationMinutes, userSchedule]);
+  }, [formData.startDate, formData.daysCount, formData.leaveType, userSchedule]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -514,7 +401,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     }
     
     // Validate based on type
-    if (['regular', 'long_regular', 'sick', 'long_sick'].includes(formData.leaveType) && formData.daysCount <= 0) {
+    if (['long_regular', 'sick', 'long_sick'].includes(formData.leaveType) && formData.daysCount <= 0) {
       blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
       setError('يرجى إدخال عدد أيام صحيح.');
       return;
@@ -523,11 +410,6 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
     if (!isLongRegular && formData.startDate < today) {
       blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'timing');
       setError('لا يمكن أن يكون تاريخ بدء الإجازة في الماضي.');
-      return;
-    }
-    if (formData.leaveType === 'regular' && formData.daysCount > 9) {
-      blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'duration');
-      setError('لا يمكن للإجازة الاعتيادية أن تتجاوز 9 أيام. للمدد الأطول، يرجى اختيار إجازة اعتيادية طويلة.');
       return;
     }
     if (formData.leaveType === 'long_regular' && formData.daysCount < 10) {
@@ -545,7 +427,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       setError('الإجازة المرضية الطويلة يجب أن تتجاوز 21 يوماً.');
       return;
     }
-    if ((formData.leaveType === 'dispatch' || formData.leaveType === 'duty') && !formData.destination) {
+    if (formData.leaveType === 'dispatch' && !formData.destination) {
       blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'required');
       setError('يرجى إدخال الجهة أو المكان.');
       return;
@@ -561,59 +443,11 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
         return;
       }
 
-      if (['regular', 'sick'].includes(formData.leaveType) && endDate) {
+      if (formData.leaveType === 'sick' && endDate) {
         const endCheck = isProhibitedDay(endDate);
         if (endCheck.prohibited) {
           blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
           setError(`لا يجوز أن ينتهي آخر يوم في الإجازة بيوم عطلة (${endCheck.reason}). يمكن أن تقع العطلة في منتصف الإجازة، أما نهايتها فيجب أن تكون في يوم دوام رسمي — يرجى تعديل عدد الأيام.`);
-          return;
-        }
-      }
-    } else if (!isLongRegular && isRosterUser && formData.leaveType === 'regular') {
-      // ─── عقل التحقق الذكي لشفتات المناوب ───
-      const startObj = new Date(formData.startDate);
-      const dow = startObj.getDay();
-      const daySchedule = userSchedule.days?.find((d: any) => d.day_of_week === dow);
-      const isMorning = daySchedule?.is_morning ?? false;
-      const isEvening = daySchedule?.is_evening ?? false;
-      const isNight = daySchedule?.is_night ?? false;
-      const hasShifts = isMorning || isEvening || isNight;
-      const isRest = daySchedule?.is_rest_day ?? !hasShifts;
-
-      if (isRest) {
-        blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
-        setError('لا يمكن تقديم إجازة اعتيادية في يوم تعويضية في جدول المناوبة.');
-        return;
-      }
-
-      // 1. اعتراض حالة مسائي + خفر (حالة المستخدم الأساسية)
-      if (isEvening && isNight && !isMorning) {
-        if (formData.daysCount === 2 && selectedShiftOptionId !== 'night_only') {
-          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
-          setError('تنبيه جدول المناوبة: لديك في هذا اليوم شفت (مسائي + خفر): فإما أن تكون الإجازة يوماً واحداً لتعفى من المسائي ويبقى شفت الخفر مطلوباً منك، أو يومين لتعفى من الخفر ويبقى المسائي مطلوباً منك، أو ثلاثة أيام لتشمل المسائي والخفر معاً وتعفى من الحضور لهذا اليوم بالكامل. يرجى تحديد الشفت المطلوب بدقة.');
-          return;
-        }
-        if (formData.daysCount !== 1 && formData.daysCount !== 2 && formData.daysCount !== 3 && formData.daysCount <= 3) {
-          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
-          setError('تنبيه: مجموع شفتات هذا اليوم (مسائي + خفر) يعادل 3 أيام كحد أقصى. يرجى اختيار 1 أو 2 أو 3 أيام.');
-          return;
-        }
-      }
-
-      // 2. اعتراض شفت الخفر المنفرد
-      if (isNight && !isMorning && !isEvening) {
-        if (formData.daysCount === 1) {
-          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
-          setError('تنبيه جدول المناوبة: شفت الخفر هو نوبة ممتدة تعادل يومين قانونيين (2 يوم) ولا تتجزأ إلى يوم واحد. يجب أن تكون الإجازة يومين (2) لإعفائك من شفت الخفر.');
-          return;
-        }
-      }
-
-      // 3. اعتراض شفت صباحي أو مسائي منفرد
-      if ((isMorning && !isEvening && !isNight) || (isEvening && !isMorning && !isNight)) {
-        if (formData.daysCount > 1 && formData.leaveType === 'regular' && formData.daysCount <= 3) {
-          blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'schedule');
-          setError(`تنبيه جدول المناوبة: يتضمن جدولك لهذا اليوم شفت (${isMorning ? 'صباحي' : 'مسائي'}) واحد فقط وزنه يوم إجازة واحد (1 يوم).`);
           return;
         }
       }
@@ -623,93 +457,6 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       blockedSubmission(user?.id, formData.leaveType, formData.startDate, 'manager');
       setError('يرجى اختيار المسؤول المباشر لإرسال الطلب إليه.');
       return;
-    }
-
-    // ─── التحقق من وجود مناوب بديل (Flowchart 2) لموظف المناوبة ───
-    if (isRosterUser && user?.id && ['regular', 'long_regular'].includes(formData.leaveType)) {
-      try {
-        const { data: myLoc } = await supabase
-          .from('work_location_employees')
-          .select('location_id')
-          .eq('employee_id', user.id)
-          .maybeSingle();
-
-        if (myLoc?.location_id) {
-          const { data: colleagues } = await supabase
-            .from('work_location_employees')
-            .select('employee_id')
-            .eq('location_id', myLoc.location_id)
-            .neq('employee_id', user.id);
-
-          const colleagueIds = (colleagues || []).map(c => c.employee_id);
-          let colleagueScheduleDays: any[] = [];
-
-          if (colleagueIds.length > 0) {
-            const { data: colProfiles } = await supabase
-              .from('profiles')
-              .select('work_schedule_id')
-              .in('id', colleagueIds);
-
-            const schedIds = (colProfiles || []).map(p => p.work_schedule_id).filter(Boolean);
-            if (schedIds.length > 0) {
-              const { data: sDays } = await supabase
-                .from('work_schedule_days')
-                .select('*')
-                .in('schedule_id', schedIds);
-              colleagueScheduleDays = sDays || [];
-            }
-          }
-
-          let hasUncoveredShift = false;
-          const totalDays = formData.daysCount || 1;
-
-          for (let i = 0; i < totalDays; i++) {
-            const curD = new Date(formData.startDate);
-            curD.setDate(curD.getDate() + i);
-            const dow = curD.getDay(); // 0=Sun .. 6=Sat
-
-            const myDay = userSchedule.days?.find((d: any) => d.day_of_week === dow);
-            if (!myDay || myDay.is_rest_day) continue;
-
-            let neededShifts: Array<'morning' | 'evening' | 'night'> = [];
-            if (totalDays === 1) {
-              // A- إجازة ليوم واحد: تسقط أول شفت فقط
-              if (myDay.is_morning) neededShifts = ['morning'];
-              else if (myDay.is_evening) neededShifts = ['evening'];
-              else if (myDay.is_night) neededShifts = ['night'];
-            } else {
-              // B- إجازة متعددة الأيام: تشمل كل الشفتات المحددة في هذا اليوم
-              if (myDay.is_morning) neededShifts.push('morning');
-              if (myDay.is_evening) neededShifts.push('evening');
-              if (myDay.is_night) neededShifts.push('night');
-            }
-
-            for (const shift of neededShifts) {
-              const isCovered = colleagueScheduleDays.some(cd => {
-                if (cd.day_of_week !== dow || cd.is_rest_day) return false;
-                if (shift === 'morning' && cd.is_morning) return true;
-                if (shift === 'evening' && cd.is_evening) return true;
-                if (shift === 'night' && cd.is_night) return true;
-                return false;
-              });
-
-              if (!isCovered) {
-                hasUncoveredShift = true;
-                break;
-              }
-            }
-
-            if (hasUncoveredShift) break;
-          }
-
-          if (hasUncoveredShift) {
-            setShowRosterSubstituteModal(true);
-            return;
-          }
-        }
-      } catch (checkErr) {
-        console.warn('Error checking roster substitute coverage:', checkErr);
-      }
     }
 
     if (!substitute) {
@@ -739,23 +486,17 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
         }
       }
 
-      if (formData.leaveType === 'time_off') {
-        finalReason = `(ساعة الخروج: ${formData.startTime}) ${formData.reason ? '- ' + formData.reason : ''}`;
-        finalStartDate = new Date().toISOString().split('T')[0]; // force today
-        finalEndDate = finalStartDate; // force today for db
-      }
-
       // Use RPC function instead of direct insert
       const { data, error: rpcError } = await submitTracked(user?.id, formData.leaveType, finalStartDate, 'submit_typed_leave_request', {
         p_leave_type: formData.leaveType,
         p_start_date: finalStartDate,
         p_end_date: finalEndDate,
-        p_days_count: (formData.leaveType === 'duty' || formData.leaveType === 'time_off' || formData.leaveType === 'dispatch') ? 1 : formData.daysCount,
+        p_days_count: formData.leaveType === 'dispatch' ? 1 : formData.daysCount,
         p_reason: finalReason,
         p_supervisor_id: formData.supervisorId, // First supervisor in the chain
         p_approval_chain: (formData as any).approvalChain || [formData.supervisorId], // Pass the whole chain
-        p_time_duration_minutes: formData.leaveType === 'time_off' ? formData.timeDurationMinutes : null,
-        p_destination: (formData.leaveType === 'dispatch' || formData.leaveType === 'duty') ? formData.destination : null,
+        p_time_duration_minutes: null,
+        p_destination: formData.leaveType === 'dispatch' ? formData.destination : null,
         p_with_pay: formData.withPay,
         p_supporting_image_urls: formData.supportingImageUrls,
         p_substitute_id: substitute?.id || null
@@ -784,7 +525,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
       if (onSuccess) onSuccess();
 
       // Reset form on success
-      setFormData(prev => ({ ...prev, startDate: new Date().toISOString().split('T')[0], startTime: '', daysCount: 1, reason: '' }));
+      setFormData(prev => ({ ...prev, startDate: new Date().toISOString().split('T')[0], daysCount: 1, reason: '' }));
       setEndDate('');
 
     } catch (err: any) {
@@ -842,7 +583,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
 
   const showLatestRequest = latestRequest && isActiveRequest(latestRequest);
   const canModifyLatest = showLatestRequest && latestRequest.status !== 'rejected' && latestRequest.modification_type !== 'canceled' && (!latestRequest.end_date || parseDateObj(latestRequest.end_date).getTime() >= todayDate.getTime());
-  const isLongRegularLocked = (formData.leaveType === 'long_regular' || formData.leaveType === 'regular')
+  const isLongRegularLocked = formData.leaveType === 'long_regular'
     && Boolean(latestRequest && latestRequest.leave_type === 'long_regular' && isActiveRequest(latestRequest));
 
   if (isEditing && latestRequest) {
@@ -871,7 +612,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
               <Clock size={14} className="text-indigo-500" />
               {formData.leaveType === 'sick' || formData.leaveType === 'long_sick' ? (
                 <span>{latestRequest.status === 'pending' ? 'طلب إجازة مرضية (قيد الانتظار)' : 'إجازة مرضية حالية معتمدة'}</span>
-              ) : formData.leaveType === 'regular' || formData.leaveType === 'long_regular' ? (
+              ) : formData.leaveType === 'long_regular' ? (
                 <span>{latestRequest.status === 'pending' ? 'طلب إجازة اعتيادية (قيد الانتظار)' : 'إجازة اعتيادية حالية معتمدة'}</span>
               ) : (
                 <span>أحدث طلب إجازة ({getLeaveTypeName(latestRequest.leave_type)})</span>
@@ -1051,23 +792,9 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
               {/* Start Date / Time (محذوف في الإجازة الاعتيادية الطويلة لأن تاريخها يُحدد لاحقاً بطلب الانفكاك) */}
               {formData.leaveType !== 'long_regular' && (
               <div>
-                {formData.leaveType === 'time_off' ? (
                   <>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      ساعة البداية (الخروج)
-                    </label>
-                    <input
-                      type="time"
-                      value={formData.startTime}
-                      onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                      required
-                      className="w-full px-4 py-3 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition dir-ltr text-left"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      تاريخ {formData.leaveType === 'dispatch' ? 'الإيفاد' : formData.leaveType === 'duty' ? 'الواجب' : 'البداية'}
+                      تاريخ {formData.leaveType === 'dispatch' ? 'الإيفاد' : 'البداية'}
                     </label>
                     <DateInput
                       value={formData.startDate}
@@ -1124,12 +851,11 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
                       </div>
                     )}
                   </>
-                )}
               </div>
               )}
 
               {/* Days Count */}
-              {!['duty', 'time_off', 'dispatch'].includes(formData.leaveType) && (
+              {formData.leaveType !== 'dispatch' && (
                 <div className={`space-y-4 ${formData.leaveType === 'long_regular' ? 'md:col-span-2' : ''}`}>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -1160,7 +886,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
               )}
 
               {/* Destination */}
-              {['dispatch', 'duty'].includes(formData.leaveType) && (
+              {formData.leaveType === 'dispatch' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     الجهة أو المكان
@@ -1175,38 +901,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
                   />
                 </div>
               )}
-
-              {/* Time Duration */}
-              {formData.leaveType === 'time_off' && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    المدة الزمنية
-                  </label>
-                  <select
-                    value={formData.timeDurationMinutes}
-                    onChange={(e) => setFormData({ ...formData, timeDurationMinutes: parseInt(e.target.value) })}
-                    className="w-full px-4 py-3 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-[position:left_1rem_center] pr-4 pl-10"
-                  >
-                    <option value={30}>نصف ساعة</option>
-                    <option value={60}>ساعة واحدة</option>
-                    <option value={90}>ساعة ونصف</option>
-                    <option value={120}>ساعتان</option>
-                  </select>
-                </div>
-              )}
             </div>
-
-            {/* ساعة العودة المتوقعة — للإجازة الزمنية بالساعات فقط؛ الإجازات اليومية تعتمد (من - إلى) دون حقل المباشرة المتوقعة */}
-            {formData.leaveType === 'time_off' && (
-              <div className="bg-blue-50 dark:bg-slate-700/50 p-4 rounded-xl flex justify-between items-center border border-blue-100 dark:border-slate-600">
-                <span className="text-sm text-gray-600 dark:text-gray-300">
-                  ساعة العودة المتوقعة:
-                </span>
-                <span className="font-bold text-lg text-blue-700 dark:text-blue-300 dir-ltr">
-                  {formatDate(endDate) || '-'}
-                </span>
-              </div>
-            )}
 
             {/* Substitute Employee Selection */}
             <div className="pt-2">
@@ -1235,12 +930,10 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
             </div>
 
             {/* Images Uploader (Optional) */}
-            {formData.leaveType !== 'time_off' && (
               <LeaveSupportingImages 
                 maxImages={3}
                 onImagesChange={(urls) => setFormData({ ...formData, supportingImageUrls: urls })} 
               />
-            )}
 
             {error && (
               <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm flex items-center gap-2">
@@ -1336,167 +1029,7 @@ const LeaveRequestForm: React.FC<LeaveRequestFormProps> = ({ onSuccess, initialL
         </div>
       )}
 
-      {/* Roster Substitute Warning Modal (Flowchart 2) */}
-      {showRosterSubstituteModal && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 pb-28 md:pb-32 overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 md:p-8 w-full max-w-lg shadow-2xl border-2 border-amber-500/30 max-h-[calc(100vh-9rem)] overflow-y-auto font-tajawal">
-            <div className="w-16 h-16 bg-amber-100 dark:bg-amber-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-amber-300 dark:border-amber-700 shadow-md">
-              <AlertTriangle size={36} className="text-amber-600 dark:text-amber-400" />
-            </div>
-            <h3 className="text-xl font-black text-gray-900 dark:text-white mb-3 text-center">
-              تنبيه: لا يمكن تقديم الإجازة
-            </h3>
-            <p className="text-gray-700 dark:text-gray-200 mb-8 text-center text-sm md:text-base leading-relaxed font-medium bg-amber-50 dark:bg-amber-950/30 p-4 rounded-2xl border border-amber-200 dark:border-amber-900/50">
-              الاجازة لا يمكن ارسالها بسبب ان المناوبة الواقعة في فترة الاجازة ستبقى بدون مناوب. يرجى تعيين المناوب البديل في جدول الدوام ثم قم بتقديم الاجازة مجددا
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowRosterSubstituteModal(false)}
-              className="w-full px-6 py-3.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black rounded-2xl transition-all shadow-lg shadow-amber-600/30 active:scale-[0.98] text-base"
-            >
-              «سأراجع لأصلح الخلل»
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* نموذج طلب تعويضية — داخل قسم الإجازات الاعتيادية أقل من 9 أيام */}
-      {formData.leaveType === 'regular' && (
-        <CompensatoryRequestCard userId={user?.id} />
-      )}
-
-      {/* Personal Archive Section (Collapsible) */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
-          <button
-              id="leave-request-archive-header"
-              onClick={() => setIsArchiveExpanded(!isArchiveExpanded)}
-              className="w-full flex items-center justify-between p-5 focus:outline-none hover:bg-gray-50/50 dark:hover:bg-slate-700/30 transition-colors print:hidden"
-          >
-              <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-                      <List size={18} />
-                  </div>
-                  <div className="text-right">
-                      <h2 className="text-base font-bold text-gray-800 dark:text-white">
-                        {formData.leaveType === 'sick' || formData.leaveType === 'long_sick' ? 'قائمة إجازاتك المرضية' : 'قائمة إجازاتك'}
-                      </h2>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {formData.leaveType === 'sick' || formData.leaveType === 'long_sick'
-                          ? 'ابحث عن إجازاتك المرضية السابقة واطبعها كقائمة'
-                          : 'ابحث عن إجازاتك السابقة واطبعها كقائمة'}
-                      </p>
-                  </div>
-              </div>
-              <div className={`p-2 rounded-full transition-all duration-300 ${isArchiveExpanded ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600' : 'bg-gray-100 dark:bg-slate-700 text-gray-500'}`}>
-                  {isArchiveExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </div>
-          </button>
-
-          {(isArchiveExpanded || (typeof window !== 'undefined' && window.matchMedia('print').matches)) && (
-              <div className="mt-6 animate-in slide-in-from-top-4 duration-300">
-                  {/* Date Filters + Search Button */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-gray-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-gray-100 dark:border-slate-700 print:hidden">
-                      <div>
-                          <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">من تاريخ</label>
-                          <DateInput
-                              value={archiveStartDate}
-                              onChange={isoDate => setArchiveStartDate(isoDate)}
-                              className="w-full text-sm border-gray-200 dark:border-slate-600 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 outline-none transition"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-1">إلى تاريخ</label>
-                          <DateInput
-                              value={archiveEndDate}
-                              onChange={isoDate => setArchiveEndDate(isoDate)}
-                              className="w-full text-sm border-gray-200 dark:border-slate-600 rounded-lg p-2.5 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 outline-none transition"
-                          />
-                      </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-3 mb-8 print:hidden">
-                      <button
-                          type="button"
-                          onClick={handleArchiveSearch}
-                          disabled={isLoadingArchive}
-                          className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-bold transition shadow-md shadow-blue-500/20 disabled:opacity-50 flex justify-center items-center gap-2"
-                      >
-                          {isLoadingArchive ? <AlertCircle size={18} className="animate-spin" /> : <Search size={18} />}
-                          بحث
-                      </button>
-                      <button
-                          type="button"
-                          onClick={handlePrintList}
-                          disabled={archiveRecords.length === 0}
-                          className="flex-1 bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white py-2.5 rounded-xl font-bold transition shadow-md disabled:opacity-50 flex justify-center items-center gap-2"
-                      >
-                          <Printer size={18} /> طباعة القائمة
-                      </button>
-                  </div>
-
-                  {/* Archive Table Preview */}
-                  <div className="archive-preview-section mt-4">
-                      {hasSearched && archiveRecords.length === 0 && !isLoadingArchive ? (
-                          <div className="text-center py-8 text-gray-500 bg-gray-50 dark:bg-slate-900/30 rounded-xl border border-dashed border-gray-300 dark:border-slate-700">
-                              لا توجد إجازات بهذه المعايير
-                          </div>
-                      ) : null}
-
-                      {archiveRecords.length > 0 && (
-                          <div className="overflow-x-hidden w-full">
-                              <table id="archive-table" className="w-full text-sm text-right text-black border-2 border-black" style={{ tableLayout: 'fixed' }}>
-                                  <thead className="text-sm text-black font-bold uppercase bg-gray-100 border-b-2 border-black">
-                                      <tr>
-                                          <th scope="col" className="px-2 py-3 border-l-2 border-black text-center" style={{ width: '18%' }}>تاريخ البداية</th>
-                                          <th scope="col" className="px-2 py-3 border-l-2 border-black text-center" style={{ width: '18%' }}>تاريخ النهاية</th>
-                                          <th scope="col" className="px-2 py-3 border-l-2 border-black text-center" style={{ width: '13%' }}>عدد الأيام</th>
-                                          <th scope="col" className="px-2 py-3 border-l-2 border-black text-center" style={{ width: '13%' }}>بدون راتب</th>
-                                          <th scope="col" className="px-2 py-3 border-l-2 border-black text-center" style={{ width: '15%' }}>الحالة</th>
-                                          <th scope="col" className="px-2 py-3 text-center" style={{ width: '23%' }}>الرصيد المتبقي (وقتها)</th>
-                                      </tr>
-                                  </thead>
-                                  <tbody>
-                                      {archiveRecords.map((record) => {
-                                          const isCancelled = record.cancellation_status === 'approved';
-                                          // Find the balance at the exact time of approval
-                                          const approvalHistory = record.leave_history?.find((h: any) => h.action_type === 'leave_approved');
-                                          const historicBalance = approvalHistory?.new_balance ?? '-';
-                                          const isUnpaid = (record.unpaid_days && record.unpaid_days > 0) || record.with_pay === false || record.leave_type === 'unpaid';
-
-                                          return (
-                                              <tr key={record.id} className="bg-white border-b-2 border-black hover:bg-gray-50">
-                                                  <td className="px-2 py-4 font-mono dir-ltr text-center font-bold border-l-2 border-black text-black">{formatDate(record.start_date)}</td>
-                                                  <td className="px-2 py-4 font-mono dir-ltr text-center font-bold border-l-2 border-black text-black">{formatDate(record.end_date)}</td>
-                                                  <td className="px-2 py-4 font-bold border-l-2 border-black text-center text-black text-lg">{record.days_count}</td>
-                                                  <td className="px-2 py-4 border-l-2 border-black text-center text-black font-bold">
-                                                      {isUnpaid ? (
-                                                          <span className="text-red-700 font-bold">نعم</span>
-                                                      ) : (
-                                                          <span className="text-black font-bold">كلا</span>
-                                                      )}
-                                                  </td>
-
-                                                  <td className="px-2 py-4 border-l-2 border-black text-center">
-                                                      {isCancelled ? (
-                                                          <span className="text-black font-bold">ملغاة</span>
-                                                      ) : (
-                                                          <span className="text-black font-bold">معتمد</span>
-                                                      )}
-                                                  </td>
-                                                  <td className="px-2 py-4 text-center font-bold text-black text-lg">
-                                                      {historicBalance}
-                                                  </td>
-                                              </tr>
-                                          );
-                                      })}
-                                  </tbody>
-                              </table>
-                          </div>
-                      )}
-                  </div>
-              </div>
-          )}
-      </div>
+      <LeaveArchiveList kind={formData.leaveType === 'sick' || formData.leaveType === 'long_sick' ? 'sick' : 'regular'} />
     </div>
   );
 };

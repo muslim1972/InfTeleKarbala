@@ -1,5 +1,5 @@
 {
- "created": "2026-12-24T20:52:19.920Z",
+ "created": "2026-12-24T22:48:18.870Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -20,7 +20,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "49c3061f51df3ad7094228c50c75b61f458b20c8bd2dc448e7fcf1c21432ac84"
+   "sha": "77b95dca02f97798178f3d067165f34eecdbee43d90278d6f5a00c4f1d763770"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -164,7 +164,7 @@
   },
   "src/components/admin/AdminLeaveRequests.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "332e282a29a73712fd26c8efded80495818481cdddcf459f0be393120e566f1e"
+   "sha": "3baea04859b60b371f31b24f02315bc6e34ad415e6f181b30233839ecf481772"
   },
   "src/components/admin/AndroidPackageCard.tsx": {
    "brick": "FE-HR-01",
@@ -508,7 +508,7 @@
   },
   "src/components/features/AppNotifications.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "836d71943b18a637b7ac2ca75a86c897ce72b3569b3052a04d6504ba6c2ec7a6"
+   "sha": "f1497fa49b16d79a7d2bfeddcac1e3f0429fbe0551aa4566040a2161c78412bb"
   },
   "src/components/features/AudioHub.tsx": {
    "brick": "FE-MED-01",
@@ -640,7 +640,7 @@
   },
   "src/components/notifications/NotificationHistoryModal.tsx": {
    "brick": "FE-CORE-05",
-   "sha": "5f26c815af55facd83be79aee7e04c4ba45c4bc2915bcb077feb793e2910421e"
+   "sha": "9d352062b4221ce8234474313bbc863715107734ccf8ecd4b55cb4afe839ddd4"
   },
   "src/components/notifications/NotificationsBell.tsx": {
    "brick": "FE-CORE-05",
@@ -800,7 +800,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "d2eb75459c33abea14700d3d82c322b6bfbbeddfc2936ecc0c025bd37c839124"
+   "sha": "658d79fbc6ddf8839aa0b7a21eb29f4c5524e2162a5f66233ca6d5b9acd0fd5c"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -868,11 +868,11 @@
   },
   "src/features/attendance/components/SupervisedEmployeeReportModal.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "a739ebc4f3375d140d5aeb500981e1e7b05edc6d71430452842dfc1473b6245f"
+   "sha": "1fc3de99e0b45ae55c720e001749ab6d868391d94607350ad14666c745795bd9"
   },
   "src/features/attendance/components/Timesheets.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "5854cbda633e9e3f1642cb0bd1f1d779366a9467d85364538b33d8a323a4be63"
+   "sha": "25a610c15ebd86c0049f9b59362fd5e6a3ac2eaea76f71755e30dbe7a774f5a0"
   },
   "src/features/attendance/components/WeeklyExemptionsSection.tsx": {
    "brick": "FE-ATT-01",
@@ -940,7 +940,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "dbcf85db2e844272ee8526a904901db59558d28edb78e697c68cb03e5d472bf9"
+   "sha": "4cfa17aa002ef08369a1c93d423f1fb135641aa11def5e12eb240d30216b1e91"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -952,7 +952,7 @@
   },
   "src/features/attendance/services/leaveIntegrationService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "9fb02df80130fd986f306be595281c8ac700e15346a10f3f38388ca8e94a2f02"
+   "sha": "befaa1cdfa643e215202b24ae864cc6cc2b5f5aea3b54e6bc1b908575f4cd529"
   },
   "src/features/attendance/services/morningNotificationDispatcher.ts": {
    "brick": "FE-ATT-01",
@@ -1040,7 +1040,7 @@
   },
   "src/features/attendance/utils/timesheetStatusHelper.ts": {
    "brick": "FE-ATT-01",
-   "sha": "bef571b7d3070897f532d1713525918e14cbde0f3d87223b92ba386347a2d8ee"
+   "sha": "82425cad3920668b1e1791c8dae6461bcb45653e8337d855a86fb5209ca6e258"
   },
   "src/features/fiber-simulator/FiberSimulatorLauncher.tsx": {
    "brick": "FE-FIB-01",
@@ -1204,7 +1204,7 @@
   },
   "src/features/hr/components/HRRequestsHub.tsx": {
    "brick": "FE-HR-01",
-   "sha": "2967cf8a130a51472dd3e88e02a2114922e2065b275ab2416c5338459339fa8e"
+   "sha": "42094d03a57480274ee81022ccf1d4a2f624bc26dc6d681341b7486e7f0eef3f"
   },
   "src/features/hr/components/IssuedContinuityCard.tsx": {
    "brick": "FE-HR-01",
@@ -1224,7 +1224,7 @@
   },
   "src/features/hr/utils/continuityPdf.ts": {
    "brick": "FE-HR-01",
-   "sha": "36c02965291889eb0569352ae029b4759787f2ef169a697aabeffbb431963427"
+   "sha": "8236458fe2ad010d3944225e2d5cbf2c468060892664d3d97fad598f36054e7e"
   },
   "src/features/hr/utils/continuityPrintAssets.ts": {
    "brick": "FE-HR-01",
@@ -1244,7 +1244,7 @@
   },
   "src/features/kiosk/KioskCapture.tsx": {
    "brick": "FE-ATT-02",
-   "sha": "87efe8ed90705f8565477c0009b95e349c528a937ac46830c980a11e2566e0b6"
+   "sha": "d872941c1549e16b689f5b22bb15aa3497b74d39197240965cd97b90fbadc05e"
   },
   "src/features/kiosk/KioskGuestManager.tsx": {
    "brick": "FE-ATT-02",
@@ -1294,6 +1294,46 @@
    "brick": "FE-PRO-01",
    "sha": "cc5a8db68f7e1df247c20e6228f37661800e21ae4bcd9481b030a5a18cc9f0da"
   },
+  "src/features/regularLeave/components/ActiveLeaveCard.tsx": {
+   "brick": "FE-LEV-03",
+   "sha": "8735b188767fc037c3cc2ac9f25b47f61d9c60bb2f4271c7e1bbedf6689a7e37"
+  },
+  "src/features/regularLeave/components/DossierCard.tsx": {
+   "brick": "FE-LEV-03",
+   "sha": "d10749672d7467ca2bf99346bafdfaed4378c433f326b98c024d68d3ab6f5705"
+  },
+  "src/features/regularLeave/components/RegularLeaveForm.tsx": {
+   "brick": "FE-LEV-03",
+   "sha": "7e42142de3231f4fc0e6259a8ac5ee5ec1e7edcf9b12ca1154026e44983335de"
+  },
+  "src/features/regularLeave/components/ReturnForSubstituteButton.tsx": {
+   "brick": "FE-LEV-03",
+   "sha": "b08d31b31ac66b534ea6a0b656b711cc079a389b68d667b8aa29447696d8ba4a"
+  },
+  "src/features/regularLeave/components/ShiftPicker.tsx": {
+   "brick": "FE-LEV-03",
+   "sha": "cc9886541e00a03abdfb9b2c2b749efa4b266160a12bddffd25b76c0dc7e04d9"
+  },
+  "src/features/regularLeave/hooks/useRegularLeaveForm.ts": {
+   "brick": "FE-LEV-03",
+   "sha": "ce67d9cef5817fa3799c4f5b9642a5f3c2f6fae45500c0fa9cdf1f023e826287"
+  },
+  "src/features/regularLeave/index.ts": {
+   "brick": "FE-LEV-03",
+   "sha": "2c8a16a7b827366da4afac5b3e2eadf6e07a7f46b7040c688a4efa4fdd6533f4"
+  },
+  "src/features/regularLeave/policy/regularLeavePolicy.ts": {
+   "brick": "FE-LEV-03",
+   "sha": "4fcacf4fb901b7768c9a24a31d92d2b04471208969a9c7c849c759471ebe5571"
+  },
+  "src/features/regularLeave/services/printRegularLeave.ts": {
+   "brick": "FE-LEV-03",
+   "sha": "2a4adc14c384b14c640d90b07f6cdbbb595c10639483170bf2fd58894aa1cbfa"
+  },
+  "src/features/regularLeave/services/regularLeaveService.ts": {
+   "brick": "FE-LEV-03",
+   "sha": "3724a0f33e6300daf058d8f9f6ae7c86589719952871aba129099f8f683ac604"
+  },
   "src/features/requests/RequestsPage.tsx": {
    "brick": "FE-LEV-01",
    "sha": "6290b33e9dda5f89511eabc92c56c343eed5c12ec649a6130959b046dd785e38"
@@ -1304,7 +1344,7 @@
   },
   "src/features/requests/components/ApprovalModal.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "1ccf5260c08efc72f3b314e3bc21d2340d32c9c0713dff7b6344cee9f3f3e359"
+   "sha": "480abed23f4dc01cde3ce654b2695551a7c75b3fd81512a4516419b7b88ecb61"
   },
   "src/features/requests/components/CompensatoryRequestCard.tsx": {
    "brick": "FE-LEV-01",
@@ -1316,7 +1356,7 @@
   },
   "src/features/requests/components/EditLeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "7e748a989146514779ae17540ad388a4091184f329d03a941348f3b4adf1589a"
+   "sha": "a7367e63259dcdbf3595c9401b40edd908cc3cb0d494a836563897044f2eff2e"
   },
   "src/features/requests/components/EmployeeNotifications.tsx": {
    "brick": "FE-LEV-01",
@@ -1325,6 +1365,10 @@
   "src/features/requests/components/HRLeaveNotifications.tsx": {
    "brick": "FE-LEV-01",
    "sha": "512d89240410b21025d370e955fd732f932a5731c8f26794768a6b301590f128"
+  },
+  "src/features/requests/components/LeaveArchiveList.tsx": {
+   "brick": "FE-LEV-01",
+   "sha": "8743821c339dc53eab05cb7597525673e315042777c882afaab5b54f1264f196"
   },
   "src/features/requests/components/LeaveBalanceCard.tsx": {
    "brick": "FE-LEV-01",
@@ -1336,7 +1380,7 @@
   },
   "src/features/requests/components/LeaveRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "5f385a973fd276311898eaa5ae3a8e01a722878fe184f48ea37ce7016184d309"
+   "sha": "a47304a7d76d1e3b8a8270c7137f2203e9c524ae54503044b3cf864779a6da75"
   },
   "src/features/requests/components/LeaveSupportingImages.tsx": {
    "brick": "FE-LEV-01",
@@ -1344,7 +1388,7 @@
   },
   "src/features/requests/components/LeaveTypeInfoAlert.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "0aad766c2c17d5b0a96b1dc8eed8df1c5bceb2aaa35a6ce35164740511489772"
+   "sha": "9aca311b4f81c542bee57cadfb03feebd7532546a50ccdbf1600f2bb8e1be173"
   },
   "src/features/requests/components/LeaveTypeSelector.tsx": {
    "brick": "FE-LEV-01",
@@ -1356,7 +1400,7 @@
   },
   "src/features/requests/components/RequestsTabContent.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "dbcc721b816565108995151bcd4e5b64f76193f3a8ade5f2493718f08ba11fad"
+   "sha": "9e6a465649bb814da5c373d7d318007d476a4e93767693a38a207c5e63b03bf0"
   },
   "src/features/requests/components/ServiceContinuityRequestForm.tsx": {
    "brick": "FE-LEV-01",
@@ -1388,7 +1432,7 @@
   },
   "src/features/requests/pages/LeaveRequestPage.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "296b62f672dcd92b36600a776a69d5c302ed7261faabfd97272930cd4dbe3012"
+   "sha": "8f4ab51269c208df85e5fa201ac3b86e764bf5a9f90ce68679e366e2f89582ea"
   },
   "src/features/requests/submissionAudit.ts": {
    "brick": "FE-LEV-01",
@@ -1420,7 +1464,7 @@
   },
   "src/features/timeOff/components/RosterTimeOffForm.tsx": {
    "brick": "FE-LEV-02",
-   "sha": "9d205e868afc0cff57ace8b42780e8615797178844fc9fa8a8136bcf983f2466"
+   "sha": "a5ba1d81487e87d715d35bae324d4e9d6734cb946331e3f3d6438feb3ac8b96f"
   },
   "src/features/timeOff/components/TimeOffHistory.tsx": {
    "brick": "FE-LEV-02",
@@ -1436,7 +1480,7 @@
   },
   "src/features/timeOff/hooks/useRosterTimeOffForm.ts": {
    "brick": "FE-LEV-02",
-   "sha": "05c472a06a8a0a85a7cc19f96dd84fc32035f501d76710fb503f579df20e01c8"
+   "sha": "c76638860e7da6969194b45f3c212645fce0e7ddc1a6a5e7d3b12229f9b026fc"
   },
   "src/features/timeOff/hooks/useTimeOffForm.ts": {
    "brick": "FE-LEV-02",
@@ -1464,7 +1508,7 @@
   },
   "src/features/timeOff/services/rosterTimeOffService.ts": {
    "brick": "FE-LEV-02",
-   "sha": "fbb84bebce764c49d13beb98ecb788978b4b1a1672b7a472891b07fe1e92a6e7"
+   "sha": "8e115405208279a7a37ed19f9fdd4d633f86edf0e7f989934c4d41463fc30d0d"
   },
   "src/features/timeOff/services/timeOffService.ts": {
    "brick": "FE-LEV-02",
@@ -1600,7 +1644,7 @@
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
-   "sha": "20634456ae915018c3b21c3c71dacf5d29b7d11547661e782b5aa9e0ccea5b82"
+   "sha": "56466ce197863bb9eeb769b60a8ecda48dfc3144d7646c4446c9280b5aee7740"
   },
   "src/lib/chatUtils.ts": {
    "brick": "FE-COM-01",
@@ -2541,6 +2585,10 @@
   "supabase/migrations/20261225020000_d272_morning_fixes.sql": {
    "brick": "BE-MIG-01",
    "sha": "ebba3caecf4bc4cd040becc5ea5d853a1313001e114a71f969c063e5ff92a36c"
+  },
+  "supabase/migrations/20261225030000_d273_regular_leave.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "0d98f81395e9de1d17fd176c31356bb0f106e9ab0cd7f311ac99d07bbd9b687e"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

@@ -1,3 +1,4 @@
+import { partialShiftLeave, withoutLeaveShifts } from '../../regularLeave';
 import { needsFaceReview } from '../services/attendanceService';
 import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 /**
@@ -151,9 +152,16 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           const isRoster = schedule?.type === 'roster';
           const daySchedule = schedule?.days?.find((d: any) => d.day_of_week === dayOfWeek);
 
-          const isMorning = daySchedule?.is_morning ?? (!daySchedule?.is_rest_day && daySchedule?.start_time?.startsWith('08'));
-          const isEvening = daySchedule?.is_evening ?? (daySchedule?.start_time?.startsWith('14') || daySchedule?.end_time?.startsWith('20'));
-          const isNight = daySchedule?.is_night ?? (daySchedule?.start_time?.startsWith('20') || daySchedule?.end_time?.startsWith('08'));
+          const schedMorning = daySchedule?.is_morning ?? (!daySchedule?.is_rest_day && daySchedule?.start_time?.startsWith('08'));
+          const schedEvening = daySchedule?.is_evening ?? (daySchedule?.start_time?.startsWith('14') || daySchedule?.end_time?.startsWith('20'));
+          const schedNight = daySchedule?.is_night ?? (daySchedule?.start_time?.startsWith('20') || daySchedule?.end_time?.startsWith('08'));
+          const partial = partialShiftLeave(
+            { isRoster, isMorning: schedMorning, isEvening: schedEvening, isNight: schedNight },
+            dayLeaves.filter(l => coversDate(l, dateOnlyStr))
+          );
+          const isMorning = partial ? partial.day.isMorning : schedMorning;
+          const isEvening = partial ? partial.day.isEvening : schedEvening;
+          const isNight = partial ? partial.day.isNight : schedNight;
           const hasShifts = isMorning || isEvening || isNight;
           const isRest = hasExemption ? true : (isRoster ? !hasShifts : (daySchedule?.is_rest_day ?? false));
 
@@ -206,7 +214,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             graceMinutes = 0;
           }
 
-          return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, dutyWindows: dw, isRest, isRoster, isMorning, isEvening, isNight, hasExemption };
+          return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, dutyWindows: dw, isRest, isRoster, isMorning, isEvening, isNight, hasExemption, partialLeaveLabel: partial?.label ?? null };
         };
 
         const getDayTypeStr = (dateObj: Date, schedule: any) => {
@@ -252,7 +260,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
           const shiftInfo = getShiftInfo(dKey + 'T12:00:00');
           const prevShiftInfo = getShiftInfo(prevKey + 'T12:00:00');
           const dayType = shiftInfo.hasExemption ? 'تفرغ' : getDayTypeStr(dateObj, shiftInfo.schedule);
-          const dayLeaveItem = dayLeaves.find(l => coversDate(l, dKey));
+          const dayLeaveItem = shiftInfo.partialLeaveLabel ? undefined : dayLeaves.find(l => coversDate(l, dKey));
           const dayTimeLeaves = timeLeaves.filter(l => coversDate(l, dKey));
 
           const baseRec = baseRecordByDate.get(dKey);
@@ -262,7 +270,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             currentDateObj: dateObj,
             dayType,
             shiftInfo,
-            prevShiftInfo,
+            prevShiftInfo: withoutLeaveShifts(prevShiftInfo, dayLeaves.filter(l => coversDate(l, prevKey))),
             punchesByDate,
             baseRecord: baseRec,
             compensatoryDay: compDay,

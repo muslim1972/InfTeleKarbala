@@ -2,8 +2,8 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.138"
-  last_updated: "2026-12-24"
+  version: "0.8.139"
+  last_updated: "2026-12-25"
 ---
 
 # InfTeleKarbala — ذاكرة المشروع المعمارية (اقرأها أولاً في كل جلسة)
@@ -5074,3 +5074,13 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - الكشك: رفض خروج المناوب يُبلِّغ مدير القسم وبديله عبر `tof_kiosk_exit_check` بنداء مستقل، لأن الرفض يلغي معاملته كاملة. التنبيه داخل التطبيق فقط (Edge ترفض Push من حساب الكشك).
 - أُلغيت حالة «نقص ساعات» من التقرير: «مغادرة مبكرة» أو «متأخر» حسب الواقع، و«دوام غير مكتمل» لما عداهما.
 - فخ: حذف ملف مسجل البصمة يُفشل `--snapshot`، فأُعيد `rosterTimeOffRules.ts` إلى مكانه بلا مستورد. واختبار `t4.sql` يعتمد على الساعة ويفشل قرب منتصف الليل فقط.
+
+### D273 — الإجازة الاعتيادية 1–9 أيام نواةً معزولة (`FE-LEV-03` / `BE-LEV-03`)، 2026-12-25
+- **الحالة: مكتوب ومفحوص، والتفعيل الحي بأمر المالك** عبر `_archive/patches/d273-activate.ps1` (نسخة احتياطية، تجربة بتراجع، تطبيق، بصمة، بناء، نشر، إيداع). العقد `bricks/LEV-03-regular-leave/BRICK.md` (R1–R13، S1–S5).
+- الاعتيادية خرجت من `LeaveRequestForm.tsx` كلياً، وبقي للمرضية والطويلة والإيفاد. حُذفت من القاعدة `submit_leave_request` و`process_leave_cancellation` (بلا مستدعٍ).
+- البديل اختياري في الاعتيادية وزمنيات المناوبين. زر «إعادة لتحديد بديل» يظهر بقرار الخادم `rlv_can_return`.
+- `leave_shifts` فارغ = اليوم كله. كل شاشة تقيّم دوام المناوب تمر عبر `partialShiftLeave` / `withoutLeaveShifts` من فهرس النواة، ولا تعيد كتابة المنطق.
+- القطع بالبصمة في القاعدة (`zz_rlv_on_punch`)، والواجهة تعرض تأكيداً فقط. الطرفية العامة تؤكد بلمسة صالحة نصف دقيقة لصاحبها.
+- الإضبارة: `rlv_finalize` كل ساعة. محافظتا النجف والمقر بلا مدير قسم مالي وإداري، فتنتظر بطاقاتهما ثم تُرسل عند تعيينه.
+- معلق للمالك: 11 رصيداً سالباً قديماً في كربلاء؛ وسياسة الإدراج في `system_notifications` مفتوحة لكل مسجل دخول (خارج نطاق D273).
+- فخ: `npm run build` يفحص السجل مقابل القاعدة الحية، فيفشل قبل تطبيق الترحيل؛ للتحقق المسبق استعمل `npx vite build --outDir <مجلد مؤقت>`.

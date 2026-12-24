@@ -15,6 +15,7 @@ import { temporaryWorkHoursService } from '../../features/attendance/services/te
 import { compensatoryService } from '../../features/attendance/services/compensatoryService';
 import { toast } from 'react-hot-toast';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
+import { DossierCard, LEGACY_PRINT_QUEUE_FILTER, openRegularLeaveRetry } from '../../features/regularLeave';
 import { ExitReleaseCard, InquiryCard, fetchDeciderLabels, notifyAfterSubstituteReply, openRosterRetry } from '../../features/timeOff';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
@@ -222,7 +223,7 @@ export const AppNotifications = () => {
             .from('leave_requests')
             .select('*, profiles!inner(governorate)')
             .eq('is_read_by_hr', false)
-            .or('and(status.eq.approved,is_archived.eq.false),hr_cut_status.eq.pending,cancellation_status.eq.approved');
+            .or(`and(status.eq.approved,is_archived.eq.false,or(${LEGACY_PRINT_QUEUE_FILTER})),hr_cut_status.eq.pending,cancellation_status.eq.approved`);
 
         if (targetGov && targetGov !== 'all') {
             req = req.eq('profiles.governorate', targetGov);
@@ -375,6 +376,7 @@ export const AppNotifications = () => {
         if (notif.type === 'device_mismatch') return true;
         if (notif.type === 'substitute_request') return true;
         if (notif.type === 'tof_exit_blocked') return true;
+        if (['rlv_returned', 'rlv_dossier_finance', 'rlv_dossier_print'].includes(notif.type)) return true;
         
         const isFinanceContinuity = notif.type === 'service_continuity_finance' || (notif.type === 'service_continuity_request' && meta.continuity_step === 'finance');
         if (isFinanceContinuity) return true;
@@ -1990,6 +1992,31 @@ export const AppNotifications = () => {
                                                         >
                                                             اختيار بديل آخر وإعادة الإرسال
                                                         </button>
+                                                    );
+                                                }
+                                                if (notification.type === 'rlv_returned' || (notification.type === 'substitute_response' && meta.status === 'rejected' && meta.rlv)) {
+                                                    return (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setShowModal(false);
+                                                                handleMarkSystemNotificationRead(notification.id);
+                                                                if (meta.leave_type === 'time_off') openRosterRetry(meta.request_id);
+                                                                else openRegularLeaveRetry(meta.request_id);
+                                                            }}
+                                                            className="w-full mt-2 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition"
+                                                        >
+                                                            {notification.type === 'rlv_returned' ? 'تحديد البديل وإعادة الإرسال' : 'تعديل البديل وإعادة الإرسال'}
+                                                        </button>
+                                                    );
+                                                }
+                                                if (notification.type === 'rlv_dossier_finance' || notification.type === 'rlv_dossier_print') {
+                                                    return (
+                                                        <DossierCard
+                                                            step={notification.type === 'rlv_dossier_finance' ? 'finance' : 'print'}
+                                                            requestId={meta.request_id}
+                                                            onDone={fetchSystemNotifications}
+                                                        />
                                                     );
                                                 }
                                                 if (notification.type === 'tof_exit_blocked') {

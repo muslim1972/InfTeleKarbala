@@ -9,10 +9,7 @@ import { sendPushNotification } from '../../../services/notifications';
 
 const getLeaveTypeName = (type: string) => {
     switch (type) {
-        case 'regular': return 'إجازة اعتيادية';
         case 'sick': return 'إجازة مرضية';
-        case 'time_off': return 'إجازة زمنية';
-        case 'duty': return 'واجب';
         case 'dispatch': return 'إيفاد';
         case 'long_regular': return 'إجازة اعتيادية طويلة';
         case 'long_sick': return 'إجازة مرضية طويلة';
@@ -262,8 +259,10 @@ const EditLeaveRequestForm: React.FC<EditLeaveRequestFormProps> = ({ request, in
                             className="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-70 flex items-center justify-center gap-2"
                         >
                             إرسال طلب قطع الإجازة
-                        </button>
-
+                        </button>
+
+
+
                         {today === request.start_date && (
                             <div className="pt-3 border-t border-gray-200 dark:border-slate-700">
                                 {isCanceling ? (

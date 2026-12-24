@@ -18,6 +18,7 @@
 
 import { supabase } from '../../../lib/supabase';
 import type { AttendanceRecord } from '../types';
+import { previewPunchDuringLeave } from '../../regularLeave';
 
 // ─── ثوابت أنواع الإجازات ───────────────────────────────────────────────────
 
@@ -68,6 +69,8 @@ export interface LeaveRequestLite {
   is_mandatory?: boolean | null;
   status: string;
   reason?: string | null;
+  /** شفتات المناوب المجازة ('m','e','n')؛ فارغ = اليوم كله (D273) */
+  leave_shifts?: string[] | null;
 }
 
 /** معلومات إجازة تغطي يوماً كاملاً */
@@ -78,6 +81,8 @@ export interface DayLeaveInfo {
   label: string;
   /** رسالة التنبيه الجاهزة للعرض عند محاولة البصم */
   warningMessage: string;
+  /** تثبيت البصمة الآن يقطع هذه الإجازة ويعيد الفرق إلى الرصيد (D273) */
+  cuts?: boolean;
 }
 
 /**
@@ -162,6 +167,12 @@ export function coversDate(req: LeaveRequestLite, dateStr: string): boolean {
   return dateStr <= end;
 }
 
+/** اليوم السابق بصيغة YYYY-MM-DD */
+const previousDate = (dateStr: string): string => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+};
+
 /** دمج ملاحظة جديدة مع الملاحظات الحالية دون تكرار */
 export function mergeNote(existing: string | undefined | null, addition: string): string {
   if (!existing) return addition;
@@ -203,7 +214,7 @@ function toTimeLeaveInfo(req: LeaveRequestLite): TimeLeaveInfo {
 }
 
 const LEAVE_SELECT_FIELDS =
-  'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, leave_start_time, leave_end_time, destination, with_request, is_mandatory, status, reason';
+  'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, leave_start_time, leave_end_time, destination, with_request, is_mandatory, status, reason, leave_shifts';
 
 // ─── فحوصات وقت البصمة ──────────────────────────────────────────────────────
 
@@ -231,17 +242,25 @@ export async function getLeaveContext(
       .eq('user_id', employeeId)
       .in('status', ['approved', 'pending'])
       .lte('start_date', dateStr)
-      .or(`end_date.gte.${dateStr},end_date.is.null`);
+      // يوم سابق أيضاً: خفر الأمس المجاز يمتد إلى صباح اليوم
+      .or(`end_date.gte.${previousDate(dateStr)},end_date.is.null`);
 
     if (error) throw error;
 
     const all = (data || []) as LeaveRequestLite[];
     const requested = all.filter(r => isRequestedLeave(r) && coversDate(r, dateStr));
 
-    // إجازة اليوم الكامل تشترط الاعتماد الصريح (approved) لتفعيل التحذير الإداري
-    const dayLeaveReq = requested.find(r => r.status === 'approved' && DAY_LEAVE_TYPES.includes(r.leave_type));
+    // الاعتيادية: الخادم وحده يقرر هل تقطعها البصمة الآن، فهو يعرف الشفتات وساعاتها
+    const mayCut = all.some(r => r.leave_type === 'regular' && r.status === 'approved' && !r.is_mandatory);
+    const cut = mayCut ? await previewPunchDuringLeave(employeeId) : null;
+
+    // إجازة اليوم الكامل تشترط الاعتماد الصريح (approved) لتفعيل التحذير الإداري.
+    // إجازة المناوب على شفت محدد لا تجعل بقية يومه إجازة.
+    const dayLeaveReq = requested.find(r => r.status === 'approved' && DAY_LEAVE_TYPES.includes(r.leave_type) && !r.leave_shifts?.length);
     return {
-      dayLeave: dayLeaveReq ? toDayLeaveInfo(dayLeaveReq) : null,
+      dayLeave: cut
+        ? { id: cut.requestId, leaveType: 'regular', label: LEAVE_TYPE_LABELS.regular, warningMessage: cut.message, cuts: true }
+        : dayLeaveReq ? toDayLeaveInfo(dayLeaveReq) : null,
       timeLeaves: requested.filter(r => r.leave_type === 'time_off').map(toTimeLeaveInfo),
     };
   } catch (err) {

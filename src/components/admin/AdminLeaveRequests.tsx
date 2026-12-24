@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { generateLeavePDF } from '../../utils/pdfGenerator';
 import { LeavePrintTemplate } from './LeavePrintTemplate';
+import { LEGACY_PRINT_QUEUE_FILTER } from '../../features/regularLeave';
 import { PendingCutApprovalsCard } from './PendingCutApprovalsCard';
 import { ApprovedRequestsCard } from './ApprovedRequestsCard';
 import { CanceledRequestsCard } from './CanceledRequestsCard';
@@ -154,6 +155,7 @@ export const AdminLeaveRequests = ({ employeeId, employeeName, highlightRequestI
                 .select('id, user_id, start_date, end_date, status, days_count, reason, supervisor_id, created_at, is_archived, unpaid_days, cancellation_status, leave_type, destination, time_duration_minutes, time_off_subtype, is_mandatory')
                 .eq('status', 'approved')
                 .eq('is_archived', false) // Only fetch unarchived for the pending queue
+                .or(LEGACY_PRINT_QUEUE_FILTER)
                 .order('created_at', { ascending: false });
 
             if (data && data.length > 0) {

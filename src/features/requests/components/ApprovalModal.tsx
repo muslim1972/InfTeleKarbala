@@ -5,6 +5,7 @@ import { User, Check, X, Calendar, FileText, AlertCircle, CheckCircle, Trash2, L
 import { supabase } from '../../../lib/supabase';
 
 import { sendPushNotification } from '../../../services/notifications';
+import { ReturnForSubstituteButton, SHIFT_LABELS, type LeaveShiftKey } from '../../regularLeave';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
     switch (type) {
@@ -47,6 +48,9 @@ interface LeaveRequest {
     is_mandatory?: boolean;
     cancellation_reason?: string;
     unpaid_days?: number;
+    with_pay?: boolean;
+    leave_shifts?: LeaveShiftKey[] | null;
+    substitute_id?: string | null;
     cut_date?: string;
     destination?: string;
     time_duration_minutes?: number;
@@ -293,7 +297,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                             <p className="font-bold text-gray-900 dark:text-white">
                                 {request.leave_type === 'duty' ? (request.destination || 'غير محدد') : 
                                  request.leave_type === 'time_off' ? `${request.time_duration_minutes || 0} دقيقة` : 
-                                 `${request.days_count} يوم`}
+                                 `${request.days_count} يوم${request.leave_shifts?.length ? ` (${request.leave_shifts.map(k => SHIFT_LABELS[k]).join(' + ')})` : ''}`}
                             </p>
                         </div>
                     </div>
@@ -350,6 +354,13 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                         );
                     })()}
 
+                    {request.leave_type === 'regular' && request.with_pay === false && (
+                        <p className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-xl text-sm font-bold text-amber-800 dark:text-amber-300">طلب الموظف هذه الإجازة بدون راتب.</p>
+                    )}
+                    {request.leave_type === 'time_off' && request.time_off_subtype === 'shift_end' && !request.substitute_id && request.modification_type !== 'canceled' && !request.is_mandatory && (
+                        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">زمنية نهاية دوام بلا بديل: لا تنتظر بصمة الخروج حضور أحد.</p>
+                    )}
+
                     {/* Unpaid days note */}
                     {(request.unpaid_days ?? 0) > 0 && (
                         <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-xl text-sm flex items-start gap-2 text-amber-800 dark:text-amber-300">
@@ -391,6 +402,14 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
 
                 {/* Action Buttons + Optional Rejection Reason Input */}
                 <div className="shrink-0 pt-3 border-t border-gray-100 dark:border-slate-700 space-y-2.5">
+                    {(request.leave_type === 'regular' || request.leave_type === 'time_off') && !request.substitute_id && (
+                        <ReturnForSubstituteButton
+                            requestId={request.id}
+                            disabled={isProcessing}
+                            onReturned={() => { onProcessed(); onClose(); }}
+                            onError={setError}
+                        />
+                    )}
                     <div className="flex gap-3">
                         <button
                             type="button"

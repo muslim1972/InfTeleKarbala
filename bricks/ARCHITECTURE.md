@@ -119,7 +119,7 @@ bricks/<ID>-<slug>/
 | P2 | ~200 سكربت مؤقت في `scripts/` (check_*, debug_*, fix_*) تخلط الأدوات المعتمدة بالمخلفات | OPS-01 (أرشفة إلى `scripts/_archive/` بعد موافقتك، دون حذف) |
 | P3 | ملفات-وحوش 80–117KB | FE-ATT، FE-FIN، FE-INC، FE-PRO، FE-TRN |
 | P4 | 110 ملف في `components/` خارج المجالات | نقل تدريجي إلى `features/<domain>` |
-| P5 | دوال `submit_leave_request` ×3 و`modify_leave_request` ×2 و`process_leave_approval` ×2 (overloads) | BE-LEV |
+| P5 | ~~دوال `submit_leave_request` ×3~~ (حُذفت في D273) و`modify_leave_request` ×2 و`process_leave_approval` ×2 (overloads) | BE-LEV |
 | P6 | امتداد `pageinspect` مكشوف في public (bt_page_items, heap_page_items…) | BE-CORE-03 (أمني) |
 | P7 | منطق الحضور مكرر بين العميل وDB | BE-ATT-03/04 |
 | P8 | أخطاء الأنواع التاريخية | فحص مستقل قبل البناء عبر tsconfig.app.json |

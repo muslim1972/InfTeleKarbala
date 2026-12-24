@@ -1,3 +1,4 @@
+import { LEGACY_PRINT_QUEUE_FILTER } from '../../regularLeave';
 import { formatDate } from '../../../utils/formatDate';
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -199,6 +200,7 @@ export const HRRequestsHub = ({ highlightRequestId }: HRRequestsHubProps) => {
                 .select('id, user_id, start_date, end_date, status, days_count, reason, supervisor_id, created_at, is_archived, unpaid_days, cancellation_status, leave_type, destination, time_duration_minutes, time_off_subtype, is_mandatory')
                 .eq('status', 'approved')
                 .eq('is_archived', false)
+                .or(LEGACY_PRINT_QUEUE_FILTER)
                 .order('created_at', { ascending: false });
 
             if (data && data.length > 0) {

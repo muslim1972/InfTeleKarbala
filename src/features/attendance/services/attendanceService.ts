@@ -11,6 +11,7 @@ import {
   type TimeLeaveInfo,
   type LeaveRequestLite
 } from './leaveIntegrationService';
+import { partialShiftLeave, withoutLeaveShifts } from '../../regularLeave';
 import { resolvePunchRequestContext, OFFICIAL_DUTY_TYPES } from './attendanceRequestEngine';
 import type {
   FingerprintTemplate,
@@ -715,7 +716,8 @@ export const attendanceRecordService = {
     // ─── المحرك الذكي: فحص إجازات وطلبات اليوم قبل تثبيت أول بصمة حضور ───
     // (اعتيادية/مرضية → تحذير واعتماد | واجب/إيفاد → مرور مباشر | معلّق/مرفوض → إشعار مشرف)
     const leaveCtx = await resolvePunchRequestContext(employeeId, today);
-    if (leaveCtx.strictDayLeave && !record && !bypassLeaveWarning) {
+    // بصمة تقطع إجازة اعتيادية تستوجب التأكيد ولو سبقتها بصمة اليوم (المناوب في شفت لاحق)
+    if (leaveCtx.strictDayLeave && (!record || leaveCtx.dayLeave?.cuts) && !bypassLeaveWarning) {
       throw new LeaveDayPunchWarning(leaveCtx.dayLeave!);
     }
 
@@ -1017,15 +1019,18 @@ export const attendanceRecordService = {
     // 9. Run categorizer with shift rules
     const { data: rawApprovedLeavesData, error: leaveReadError } = await supabase
       .from('leave_requests')
-      .select('id, user_id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, with_request, status, reason')
+      .select('id, user_id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, with_request, status, reason, leave_shifts')
       .eq('user_id', employeeId)
       .eq('status', 'approved')
       .lte('start_date', today)
-      .or(`end_date.gte.${today},end_date.is.null`);
+      .or(`end_date.gte.${yesterdayDateStr},end_date.is.null`);
 
     // تصفية حتمية عبر coversDate لضمان عدم تسلل أي إجازة لا تغطي تاريخ اليوم الفعلي
     const deferReview = missingSchedule || !!leaveReadError;
-    const approvedLeavesData = (rawApprovedLeavesData || []).filter((l: any) => coversDate(l as LeaveRequestLite, today));
+    // الإجازة التي تقطعها هذه البصمة لم تعد عذراً لليوم (D273)
+    const cutLeaveId = leaveCtx.dayLeave?.cuts ? leaveCtx.dayLeave.id : null;
+    const approvedAround = ((rawApprovedLeavesData || []) as LeaveRequestLite[]).filter(l => l.id !== cutLeaveId);
+    const approvedLeavesData = approvedAround.filter(l => coversDate(l, today));
 
     let updates: Partial<AttendanceRecord>;
     if (shiftType === 'morning') {
@@ -1053,16 +1058,20 @@ export const attendanceRecordService = {
       // ── محرك المناوبين المستقل (Roster Engine) ──
       const { evaluateRosterAttendance } = await import('../engines/rosterAttendanceEngine');
 
+      const dayLeaves = approvedLeavesData.filter(l => l.leave_type !== 'time_off');
+      const shiftFlags = (d: any) => ({ isRoster: true, isMorning: Boolean(d?.is_morning), isEvening: Boolean(d?.is_evening), isNight: Boolean(d?.is_night) });
+      const partial = partialShiftLeave(shiftFlags(currentScheduleDay), dayLeaves);
+      const duty = partial?.day ?? shiftFlags(currentScheduleDay);
       const rosterSchedule = {
-        is_morning: Boolean(currentScheduleDay?.is_morning),
-        is_evening: Boolean(currentScheduleDay?.is_evening),
-        is_night: Boolean(currentScheduleDay?.is_night),
+        is_morning: duty.isMorning,
+        is_evening: duty.isEvening,
+        is_night: duty.isNight,
         is_rest_day: Boolean(isRestDay)
       };
       const prevRosterSchedule = {
-        is_night: Boolean(prevScheduleDay?.is_night)
+        is_night: withoutLeaveShifts(shiftFlags(prevScheduleDay), approvedAround.filter(l => coversDate(l, yesterdayDateStr))).isNight
       };
-      const approvedLeavesList = (approvedLeavesData || []).filter((l: any) => l.leave_type !== 'time_off');
+      const approvedLeavesList = partial ? dayLeaves.filter(l => !l.leave_shifts?.length) : dayLeaves;
       const approvedTimeOffsList = (approvedLeavesData || []).filter((l: any) => l.leave_type === 'time_off');
 
       const rosterResult = evaluateRosterAttendance(
@@ -1104,7 +1113,7 @@ export const attendanceRecordService = {
     // ─── المحرك الذكي (2): بصمة في يوم إجازة/طلب → ملاحظات الحساب التلقائي ───
     if (leaveCtx.dayLeave) {
       const isOfficialDuty = OFFICIAL_DUTY_TYPES.includes(leaveCtx.dayLeave.leaveType);
-      if (!isOfficialDuty) {
+      if (!isOfficialDuty && !leaveCtx.dayLeave.cuts) {
         const baseNotes = record?.notes || updates.notes || notes;
         updates.notes = mergeNote(baseNotes, buildLeaveDayOvertimeNote(leaveCtx.dayLeave.label));
       }

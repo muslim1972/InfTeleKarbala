@@ -1,3 +1,4 @@
+import { partialShiftLeave, withoutLeaveShifts } from '../../regularLeave';
 import { needsFaceReview } from '../services/attendanceService';
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { timesheetService } from '../services/timesheetService';
@@ -354,6 +355,26 @@ export default function Timesheets() {
     };
   }, [loadData]);
 
+  // ─── تكامل الإجازات والواجبات الرسمية (تقارير): فصل إجازات اليوم الكامل عن الواجبات والزمنيات ───
+  const { dayLeavesByEmp, timeLeavesByEmp, dutiesByEmp } = useMemo(() => {
+    const dayLeaves: Record<string, LeaveRequestLite[]> = {};
+    const timeLeaves: Record<string, LeaveRequestLite[]> = {};
+    const duties: Record<string, LeaveRequestLite[]> = {};
+    monthLeaves.forEach(l => {
+      if (l.leave_type === 'duty') {
+        if (!duties[l.user_id]) duties[l.user_id] = [];
+        duties[l.user_id].push(l);
+      } else if (DAY_LEAVE_TYPES.includes(l.leave_type)) {
+        if (!dayLeaves[l.user_id]) dayLeaves[l.user_id] = [];
+        dayLeaves[l.user_id].push(l);
+      } else if (l.leave_type === 'time_off') {
+        if (!timeLeaves[l.user_id]) timeLeaves[l.user_id] = [];
+        timeLeaves[l.user_id].push(l);
+      }
+    });
+    return { dayLeavesByEmp: dayLeaves, timeLeavesByEmp: timeLeaves, dutiesByEmp: duties };
+  }, [monthLeaves]);
+
   const getShiftInfo = useCallback((empScheduleId: string | undefined, dateStr: string, empId?: string) => {
     const defaultSchedule = workSchedules.find(s => s.is_default) || workSchedules[0];
     const schedule = empScheduleId ? workSchedules.find(s => s.id === empScheduleId) : defaultSchedule;
@@ -371,9 +392,18 @@ export default function Timesheets() {
     const isRoster = schedule?.type === 'roster';
     const daySchedule = schedule?.days?.find((d: any) => d.day_of_week === dayOfWeek);
 
-    const isMorning = daySchedule?.is_morning ?? (!daySchedule?.is_rest_day && daySchedule?.start_time?.startsWith('08'));
-    const isEvening = daySchedule?.is_evening ?? (daySchedule?.start_time?.startsWith('14') || daySchedule?.end_time?.startsWith('20'));
-    const isNight = daySchedule?.is_night ?? (daySchedule?.start_time?.startsWith('20') || daySchedule?.end_time?.startsWith('08'));
+    const schedMorning = daySchedule?.is_morning ?? (!daySchedule?.is_rest_day && daySchedule?.start_time?.startsWith('08'));
+    const schedEvening = daySchedule?.is_evening ?? (daySchedule?.start_time?.startsWith('14') || daySchedule?.end_time?.startsWith('20'));
+    const schedNight = daySchedule?.is_night ?? (daySchedule?.start_time?.startsWith('20') || daySchedule?.end_time?.startsWith('08'));
+
+    // إجازة المناوب على شفت محدد: يبقى باقي اليوم مطلوباً ويُقيَّم وحده (D273)
+    const partial = empId ? partialShiftLeave(
+      { isRoster, isMorning: schedMorning, isEvening: schedEvening, isNight: schedNight },
+      (dayLeavesByEmp[empId] || []).filter(l => coversDate(l, dateOnlyStr))
+    ) : null;
+    const isMorning = partial ? partial.day.isMorning : schedMorning;
+    const isEvening = partial ? partial.day.isEvening : schedEvening;
+    const isNight = partial ? partial.day.isNight : schedNight;
 
     const hasShifts = isMorning || isEvening || isNight;
     const isRest = hasExemption ? true : (isRoster ? !hasShifts : (daySchedule?.is_rest_day ?? false));
@@ -493,9 +523,10 @@ export default function Timesheets() {
       graceMinutes,
       earlyLeaveEnd,
       dutyWindows: dw,
-      hasExemption: Boolean(hasExemption)
+      hasExemption: Boolean(hasExemption),
+      partialLeaveLabel: partial?.label ?? null
     };
-  }, [workSchedules, monthExemptions, monthOverrides]);
+  }, [workSchedules, monthExemptions, monthOverrides, dayLeavesByEmp]);
 
   const getDayTypeStr = useCallback((dateObj: Date, schedule: any) => {
     const isRoster = schedule?.type === 'roster';
@@ -525,26 +556,6 @@ export default function Timesheets() {
 
     return 'يوم عمل';
   }, [globalHolidays, globalSettings]);
-
-  // ─── تكامل الإجازات والواجبات الرسمية (تقارير): فصل إجازات اليوم الكامل عن الواجبات والزمنيات ───
-  const { dayLeavesByEmp, timeLeavesByEmp, dutiesByEmp } = useMemo(() => {
-    const dayLeaves: Record<string, LeaveRequestLite[]> = {};
-    const timeLeaves: Record<string, LeaveRequestLite[]> = {};
-    const duties: Record<string, LeaveRequestLite[]> = {};
-    monthLeaves.forEach(l => {
-      if (l.leave_type === 'duty') {
-        if (!duties[l.user_id]) duties[l.user_id] = [];
-        duties[l.user_id].push(l);
-      } else if (DAY_LEAVE_TYPES.includes(l.leave_type)) {
-        if (!dayLeaves[l.user_id]) dayLeaves[l.user_id] = [];
-        dayLeaves[l.user_id].push(l);
-      } else if (l.leave_type === 'time_off') {
-        if (!timeLeaves[l.user_id]) timeLeaves[l.user_id] = [];
-        timeLeaves[l.user_id].push(l);
-      }
-    });
-    return { dayLeavesByEmp: dayLeaves, timeLeavesByEmp: timeLeaves, dutiesByEmp: duties };
-  }, [monthLeaves]);
 
   const groupedData = useMemo(() => {
     const groups: Record<string, { employee: any, records: any[], totalWorkMins: number, totalDeficit: number, totalOvertime: number, lateCount: number, absenceCount: number, leaveCount: number }> = {};
@@ -662,7 +673,7 @@ export default function Timesheets() {
                const isExemption = shiftInfo.hasExemption;
                const dayType = isExemption ? 'تفرغ' : getDayTypeStr(currentDateObj, shiftInfo.schedule);
                const isRestOrHoliday = isExemption || dayType === 'استراحة' || dayType.startsWith('عطلة') || dayType === 'تفرغ';
-               const dayLeave = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+               const dayLeave = shiftInfo.partialLeaveLabel ? undefined : (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
                const dayDuty = (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey)) || null;
                const compDay = empCompByDate.get(dateStrKey);
 
@@ -672,7 +683,7 @@ export default function Timesheets() {
                  currentDateObj,
                  dayType,
                  shiftInfo,
-                 prevShiftInfo,
+                 prevShiftInfo: withoutLeaveShifts(prevShiftInfo, (dayLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, format(prevDateObj, 'yyyy-MM-dd')))),
                  punchesByDate,
                  baseRecord: baseRec,
                  compensatoryDay: compDay,
@@ -899,7 +910,7 @@ export default function Timesheets() {
           if (rec._isEmpty) {
              const isLeaveDay = rec.status === 'leave';
              const dateStrKey = format(dateObj, 'yyyy-MM-dd');
-             const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+             const dayLeaveItem = shiftInfo.partialLeaveLabel ? undefined : (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
              const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
              const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
@@ -1012,7 +1023,7 @@ export default function Timesheets() {
           const overtimeColor = overtimeMins > 0 ? 'color: #059669; font-weight: bold;' : '';
           
           const dateStrKey = format(dateObj, 'yyyy-MM-dd');
-          const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+          const dayLeaveItem = shiftInfo.partialLeaveLabel ? undefined : (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
           const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
           const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
@@ -1412,7 +1423,7 @@ export default function Timesheets() {
             const isWorking = dayType === 'يوم عمل';
             const isLeaveDay = rec.status === 'leave';
             const dateStrKey = format(dateObj, 'yyyy-MM-dd');
-            const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+            const dayLeaveItem = shiftInfo.partialLeaveLabel ? undefined : (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
             const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
             const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
@@ -1521,7 +1532,7 @@ export default function Timesheets() {
         const overtimeColor = overtimeMins > 0 ? 'color: #059669; font-weight: bold;' : '';
         
         const dateStrKey = format(dateObj, 'yyyy-MM-dd');
-        const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+        const dayLeaveItem = shiftInfo.partialLeaveLabel ? undefined : (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
         const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
         const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 
@@ -2011,7 +2022,7 @@ export default function Timesheets() {
                           };
 
                           const dateStrKey = format(dateObj, 'yyyy-MM-dd');
-                          const dayLeaveItem = (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
+                          const dayLeaveItem = shiftInfo.partialLeaveLabel ? undefined : (dayLeavesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
                           const dayDutyItem = rec._dayDuty || (dutiesByEmp[group.employee.id] || []).find(l => coversDate(l, dateStrKey));
                           const dayTimeLeaves = (timeLeavesByEmp[group.employee.id] || []).filter(l => coversDate(l, dateStrKey));
 

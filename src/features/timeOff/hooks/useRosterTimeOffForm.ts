@@ -62,7 +62,7 @@ export function useRosterTimeOffForm(initial: RosterContext, onSuccess?: () => v
     setSuccess(null);
   }, []);
 
-  // اعتذر البديل: نفس الطلب معبأ، والمطلوب بديل آخر فقط
+  // اعتذر البديل أو أعاد المدير الطلب: نفس الطلب معبأ، والمطلوب البديل فقط
   useEffect(() => {
     let alive = true;
     const apply = async () => {
@@ -72,7 +72,7 @@ export function useRosterTimeOffForm(initial: RosterContext, onSuccess?: () => v
       setSubtype(retry.subtype);
       setTime(retry.time);
       setSubstitute(null);
-      setError('اعتذر البديل السابق. اختر بديلاً آخر ثم أرسل الطلب من جديد.');
+      setError('يحتاج هذا الطلب إلى موظف بديل. اختره ثم أرسل الطلب من جديد.');
     };
     void apply();
     window.addEventListener(ROSTER_RETRY_EVENT, apply);
@@ -95,16 +95,15 @@ export function useRosterTimeOffForm(initial: RosterContext, onSuccess?: () => v
     if (objection) return setError(objection);
     if (!window_) return setError(subtype === 'shift_start' ? 'حدد ساعة الحضور' : 'حدد ساعة المغادرة');
     if (overLimit) return setError(ROSTER_LIMIT_MESSAGE);
-    if (!substitute) return setError('حدد الموظف البديل، فلا يجوز ترك مقر العمل فارغاً');
     setError(null);
     setSubmitting(true);
     try {
       const result = await submitRosterTimeOff({
-        userId: user?.id, date, blockKey: block.block_key, subtype, time, substituteId: substitute.id, reason,
+        userId: user?.id, date, blockKey: block.block_key, subtype, time, substituteId: substitute?.id ?? null, reason,
       });
       if (!result?.success) return setError(result?.message || 'تعذر إرسال الطلب');
       void notifyRequestRecipients(result.request_id);
-      const message = result.message || 'أُرسل الطلب إلى البديل';
+      const message = result.message || 'أُرسل الطلب';
       toast.success(message);
       setSuccess(message);
       setTime('');

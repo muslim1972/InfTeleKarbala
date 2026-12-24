@@ -13,7 +13,7 @@ import { TimeOffHistory } from './TimeOffHistory';
 
 const SUBTYPES: { key: RosterTimeOffSubtype; label: string; icon: string; hint: string }[] = [
   { key: 'shift_start', label: 'بداية الدوام', icon: '🌅', hint: 'البداية ثابتة عند بدء مناوبتك. حدد ساعة حضورك فقط.' },
-  { key: 'shift_end', label: 'نهاية الدوام', icon: '🌇', hint: 'النهاية ثابتة عند انتهاء آخر شفت متصل. حدد ساعة مغادرتك فقط، ولا تُقبل بصمة خروجك قبل بصمة بديلك.' },
+  { key: 'shift_end', label: 'نهاية الدوام', icon: '🌇', hint: 'النهاية ثابتة عند انتهاء آخر شفت متصل. حدد ساعة مغادرتك فقط. إن حددت بديلاً فلا تُقبل بصمة خروجك قبل بصمته.' },
 ];
 
 const stage = (r: RosterDayRequest) => {
@@ -145,8 +145,8 @@ export const RosterTimeOffForm: React.FC<{ initial: RosterContext; onSuccess?: (
                   {f.overLimit ? ROSTER_LIMIT_MESSAGE : <>المدة {formatMinutesToArabic(f.window.minutes)}، يوم {formatDate(f.window.date)} من {f.window.start} إلى {f.window.end}</>}
                 </Notice>
               )}
-              <SubstituteSelector required selectedSubstitute={f.substitute} onSelect={f.setSubstitute}
-                label="الموظف البديل خلال الزمنية" helpText="يصله الطلب أولاً. بعد موافقته يصل إلى مدير القسم وبديله." />
+              <SubstituteSelector selectedSubstitute={f.substitute} onSelect={f.setSubstitute}
+                label="الموظف البديل (اختياري)" helpText="إن حددته يصله الطلب أولاً، ثم مدير القسم وبديله. وإن تركته فارغاً يصل الطلب إلى المدير مباشرة، وله أن يعيده لتحديد بديل." />
               <input type="text" maxLength={250} value={f.reason} onChange={e => f.setReason(e.target.value)} aria-label="ملاحظة اختيارية" placeholder="ملاحظة (اختياري)"
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
             </>
@@ -166,7 +166,7 @@ export const RosterTimeOffForm: React.FC<{ initial: RosterContext; onSuccess?: (
 
       <button type="button" onClick={f.submit} disabled={f.submitting || f.loading || locked || !f.context.lead_id || Boolean(f.objection)}
         className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 disabled:opacity-50 flex items-center justify-center gap-2 transition">
-        {f.submitting && <Loader2 className="w-4 h-4 animate-spin" />}إرسال الطلب إلى البديل
+        {f.submitting && <Loader2 className="w-4 h-4 animate-spin" />}{f.substitute ? 'إرسال الطلب إلى البديل' : 'إرسال الطلب إلى مدير القسم'}
       </button>
 
       <TimeOffHistory userId={user?.id} refreshSignal={f.historyTick} />

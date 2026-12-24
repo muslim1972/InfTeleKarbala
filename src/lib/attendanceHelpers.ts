@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { getOrFetchStaticCache } from '../utils/staticDataCache';
+import { partialShiftLeave } from '../features/regularLeave';
 import { temporaryWorkHoursService } from '../features/attendance/services/temporaryWorkHoursService';
 import {
   isNightHandoverMinute,
@@ -202,7 +203,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       : Promise.resolve({ data: [] as any[] }),
     supabase
       .from('leave_requests')
-      .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status')
+      .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status, leave_shifts')
       .eq('status', 'approved')
       .lte('start_date', dateStr)
       .gte('end_date', dateStr),
@@ -339,6 +340,13 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     isNightShift?: boolean;
   }> = [];
 
+  // إجازة المناوب على شفت محدد: يبقى مطالباً بباقي شفتات اليوم (D273)
+  const shiftLeaves = new Map<string, any[]>();
+  for (const l of (leavesRes.data || []) as any[]) {
+    if (l.leave_shifts?.length) shiftLeaves.set(l.user_id, [...(shiftLeaves.get(l.user_id) || []), l]);
+  }
+  const partlyOnLeave = new Set<string>();
+
   const provenNights = new Set<string>();
   const punchesToday = new Map<string, ProjectedPunch[]>();
   for (const p of allProfiles) {
@@ -346,7 +354,14 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
     const schedMeta = schedId ? workScheduleMetaMap.get(schedId) : null;
     const isRoster = schedMeta?.type === 'roster';
     const isSpecial = schedMeta?.type === 'special' || Boolean(schedMeta?.name?.includes('دوام خاص'));
-    const daySched = schedId ? scheduleDaysMap.get(schedId) : null;
+    let daySched = schedId ? scheduleDaysMap.get(schedId) : null;
+    const partial = isRoster && daySched && shiftLeaves.has(p.id) ? partialShiftLeave(
+      { isRoster: true, isMorning: daySched.is_morning, isEvening: daySched.is_evening, isNight: daySched.is_night }, shiftLeaves.get(p.id)!
+    ) : null;
+    if (partial) {
+      daySched = { ...daySched, is_morning: partial.day.isMorning, is_evening: partial.day.isEvening, is_night: partial.day.isNight };
+      partlyOnLeave.add(p.id);
+    }
     const prevDaySched = schedId ? prevScheduleDaysMap.get(schedId) : null;
     const prevHadNight = Boolean(isRoster && prevDaySched && !prevDaySched.is_rest_day && prevDaySched.is_night);
 
@@ -480,6 +495,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
   const leavesMap = new Map<string, any>();
   const leavesByUser = new Map<string, any[]>();
   (leavesRes.data || []).forEach((l: any) => {
+    if (l.leave_shifts?.length && partlyOnLeave.has(l.user_id)) return;
     if (!leavesMap.has(l.user_id) || (l.leave_type !== 'time_off' && leavesMap.get(l.user_id)?.leave_type === 'time_off')) {
       leavesMap.set(l.user_id, l);
     }

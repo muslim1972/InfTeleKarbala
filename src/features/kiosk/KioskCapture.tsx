@@ -22,6 +22,8 @@ import { useCamera } from '../attendance/hooks/useCamera';
 import { useFaceDetection } from '../attendance/hooks/useFaceDetection';
 import { uploadSnapshot } from '../attendance/utils/snapshotStorage';
 import { getServerNow } from '../attendance/services/serverTimeService';
+import { previewPunchDuringLeave } from '../regularLeave';
+import { kioskSupabase } from './kioskService';
 import { geolocationManager } from '../../utils/GeolocationManager';
 import type { AttendanceRecord } from '../attendance/types';
 import {
@@ -173,8 +175,11 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   const [hint, setHint] = useState('ضع وجهك بهدوء داخل الإطار البيضاوي');
   const [result, setResult] = useState<ResultInfo | null>(null);
   const [objection, setObjection] = useState<string | null>(null);
-  const [objectionType, setObjectionType] = useState<'cooldown' | 'geo' | 'camera' | 'general'>('general');
+  const [objectionType, setObjectionType] = useState<'cooldown' | 'geo' | 'camera' | 'general' | 'leave'>('general');
   const [objectionCountdown, setObjectionCountdown] = useState(6);
+  // المجاز يؤكد مباشرته بلمسة قبل أن تقطع البصمة إجازته؛ التأكيد لصاحبه ولنصف دقيقة
+  const leaveConfirmRef = useRef<{ id: string; until: number } | null>(null);
+  const leaveCandidateRef = useRef<string | null>(null);
   const [clock, setClock] = useState(formatClock(null));
   const [countdown, setCountdown] = useState(20);
   const [showSupervisorModal, setShowSupervisorModal] = useState(false);
@@ -451,7 +456,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
   // ── إدارة العداد التنازلي 6 ثوانٍ لشاشة الاعتراض/مهلة الأمان للعودة التلقائية ──
   useEffect(() => {
     if (mode === 'objection') {
-      setObjectionCountdown(6);
+      setObjectionCountdown(objectionType === 'leave' ? 15 : 6);
       objectionCountdownIntervalRef.current = window.setInterval(() => {
         setObjectionCountdown((prev) => {
           if (prev <= 1) {
@@ -473,7 +478,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
         objectionCountdownIntervalRef.current = null;
       }
     };
-  }, [mode, backToSearch]);
+  }, [mode, backToSearch, objectionType]);
 
   // ── تثبيت البصمة بعد التحقق الصارم ──
   const processPunch = useCallback(async (emp: KioskEmployee, frame: HTMLCanvasElement, distance: number, gap: number | null, frames: number) => {
@@ -519,6 +524,19 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
         setModeSafe('objection');
         return;
       }
+
+      const confirmed = leaveConfirmRef.current;
+      if (!(confirmed?.id === emp.id && confirmed.until > nowMs)) {
+        const cut = await previewPunchDuringLeave(emp.id, kioskSupabase);
+        if (cut) {
+          leaveCandidateRef.current = emp.id;
+          setObjectionType('leave');
+          setObjection(cut.message);
+          setModeSafe('objection');
+          return;
+        }
+      }
+      leaveConfirmRef.current = null;
 
       setModeSafe('processing');
       setHint('جاري تثبيت البصمة...');
@@ -1129,7 +1147,7 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
                 <h2 className={`text-base font-black ${
                   objectionType === 'cooldown' ? 'text-amber-300' : 'text-rose-300'
                 }`}>
-                  {objectionType === 'cooldown' ? 'مهلة الأمان نشطة (3 دقائق)' : 'تنبيه البصمة'}
+                  {objectionType === 'cooldown' ? 'مهلة الأمان نشطة (3 دقائق)' : objectionType === 'leave' ? 'أنت مجاز اليوم' : 'تنبيه البصمة'}
                 </h2>
                 <p className="text-xs text-slate-200 mt-1 leading-relaxed font-semibold">{objection}</p>
               </div>
@@ -1144,12 +1162,24 @@ export const KioskCapture = ({ activation, onDeactivate }: KioskCaptureProps) =>
               ) : (
                 <>
                   <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-400" />
-                  <span>لا يُسمح بتثبيت البصمة إلا في مقر العمل الرسمي المصرح به للمنتسب.</span>
+                  <span>{objectionType === 'leave' ? 'لم تُثبَّت أي بصمة. إن لم ترد المباشرة فانصرف وتبقى إجازتك كما هي.' : 'لا يُسمح بتثبيت البصمة إلا في مقر العمل الرسمي المصرح به للمنتسب.'}</span>
                 </>
               )}
             </div>
 
-            <div className="text-center pt-2">
+            <div className="text-center pt-2 space-y-2">
+              {objectionType === 'leave' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (leaveCandidateRef.current) leaveConfirmRef.current = { id: leaveCandidateRef.current, until: Date.now() + 30_000 };
+                    backToSearch();
+                  }}
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-sm transition-colors"
+                >
+                  أباشر دوامي الآن، ثم انظر إلى الكاميرا
+                </button>
+              )}
               <button
                 onClick={(e) => { e.stopPropagation(); backToSearch(); }}
                 className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-2xl font-black text-xs transition-colors border border-slate-600 flex items-center justify-center gap-2"
