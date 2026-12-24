@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.137"
+  version: "0.8.138"
   last_updated: "2026-12-24"
 ---
 
@@ -5053,3 +5053,12 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
   2. ترحيلات قاعدة البيانات (`20261224020000_d271_tof_l1.sql`, `20261224030000_d271_tof_l2.sql`, `20261224040000_d271_tof_l3_inquiries.sql`): التوجيه الهرمي للقسم/الشعبة الرئيسية/المجمع وبديله (`tof_resolve_approvers`)، إلغاء التحويل التلقائي ورفض >120د (`tof_submit_morning`) مع دعم الأثر الرجعي، إعفاء مدير المديرية (`tof_is_director`)، التقليص الذرّي بالبصمة (`tof_on_punch_trigger`) وسجل `tof_request_adjustments` (بما فيها تحويل `shift_end`→`mid_shift`)، ومحرك الاستيضاحات العام `attendance_inquiries` مع التصعيد التلقائي بعد 24 ساعة (`tof_escalate_overdue` + `pg_cron`).
   3. الربط الجراحي في `TimeOffRequestForm.tsx`, `AttendanceCheckInOut.tsx`, `morningAttendanceEngine.ts`, `leaveIntegrationService.ts`, `AppNotifications.tsx`, `ApprovalModal.tsx`.
 - **الاختبارات:** نجاح `ALL_POLICY_TESTS_PASSED`، ونجاح اختبارات SQL الحية داخل معاملة تراجع (`TEST_L1_ALL_PASSED`، و`T5_PASSED`, `T6_PASSED`, `T7_PASSED`, `T8_PASSED`)، ونجاح `tsc --noEmit -p tsconfig.app.json` (0 أخطاء)، و`OPS-03` (411/411، DB 279/279، tables 114/114)، و`OPS-04` (39/39)، و`OPS-05` (5 ناجح، 1 تحذير، 0 أخطاء حرجة).
+
+### D271-R1 — حزمة التصحيح والتعزيز لقرار المايسترو وتوجيهات المالك (`FE-LEV-02` / `BE-LEV-02`)، 2026-12-24
+- **التعديلات المعتمدة (`20261224050000_d271_r1_fixes.sql` + الواجهة):**
+  1. استحداث صفة مدير المديرية الحصرية `admin_role = 'director'` (فصلها عن `general` لإزالة الإعفاء الخاطئ عن معاون مدير كربلاء و3 حسابات في بابل) مع دعمها في `get_my_admin_role()` والدوال والسياسات الـ 17 و`formatRoles.ts`/`permissions.ts`/`SupervisorPermissions.tsx`، وإصلاح `tof_resolve_approvers` لمعاون مدير المديرية.
+  2. المحاكمة على مرحلتين وحماية D222: `tof_on_punch_trigger` يقتصر على التقليص/التحويل والملاحظة المبدئية دون إطلاق استيضاحات أثناء الدوام؛ والمحاكمة الليلية `evaluate_morning_shift_daily_attendance` تحسم المخالفات وتطلق مسودات الاستيضاحات.
+  3. مهلة الـ 24 ساعة (`tof_calc_inquiry_window`): تبدأ من `10:30` صباح يوم العمل التالي للمخالفة وتنتهي `10:30` صباح اليوم الذي بعده (متخطيةً العطل)، وتُعرض بوضوح في `InquiryCard.tsx` مع Push Notifications.
+  4. الأثر الرجعي المحفوظ (`reconcile_morning_leave`): ينظف الملاحظات من التقرير مع حفظ سجل الاستيضاحات المرسلة والمجابة (`resolved_by_leave_id`) دون حذفها أو تصعيدها.
+  5. عزل المحافظات التام + `core_require_aal2_if_enrolled()` في `tof_inquiry_send` و`tof_inquiry_ack`، وفصل `morningTimeOffConfirmedRef` في `AttendanceCheckInOut.tsx`، وموزّع رفيع في `TimeOffRequestForm.tsx`، وتتبع `submitTracked` في `timeOffService.ts`.
+  6. مساواة فرعي `main` و`codex/application-gateway-isolation` واعتماد `main` دائماً، والنشر بالإصدار `0.08` (`SAME=389, DIFF=0, MISSING=0`).

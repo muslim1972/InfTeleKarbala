@@ -11,6 +11,16 @@ export function isDeveloperLevel(adminRole?: string | null): boolean {
     return adminRole === 'developer' || adminRole === 'it_supervisor';
 }
 
+/** هل الدور هو صفة مدير المديرية الحصرية؟ */
+export function isDirectorRole(adminRole?: string | null): boolean {
+    return adminRole === 'director';
+}
+
+/** هل الدور ضمن المشرف العام أو مدير المديرية؟ */
+export function isGeneralOrDirector(adminRole?: string | null): boolean {
+    return adminRole === 'general' || adminRole === 'director';
+}
+
 /** هل يحق للمستخدم الوصول لبطاقة / واجهة الموارد البشرية؟ */
 export function canAccessHR(user: any): boolean {
     if (!user) return false;
@@ -18,7 +28,7 @@ export function canAccessHR(user: any): boolean {
     // عزل قطعي: بطاقة الموارد البشرية مخصصة للمشرفين الإداريين حصراً (role === 'admin')
     if (user.role === 'admin') {
         if (isDeveloperLevel(user.admin_role)) return true;
-        if (user.admin_role === 'hr' || user.admin_role === 'general') return true;
+        if (user.admin_role === 'hr' || isGeneralOrDirector(user.admin_role)) return true;
     }
 
     // حسابات خاصة وتجريبية ومسؤولة شعبة الموارد البشرية
@@ -51,8 +61,8 @@ export function canAccessBiometricAdmin(user: any): boolean {
     if (!user) return false;
     const role = user.admin_role;
 
-    // 1. المشرف العام
-    if (role === 'general') return true;
+    // 1. المشرف العام أو مدير المديرية
+    if (isGeneralOrDirector(role)) return true;
 
     // 2. المطور ومشرف IT
     if (isDeveloperLevel(role)) return true;

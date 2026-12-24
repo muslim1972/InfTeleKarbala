@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { DateInput } from '../../../components/ui/DateInput';
 import { formatDate } from '../../../utils/formatDate';
+import { isEmployeeDetached, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 import { useTimeOffForm } from '../hooks/useTimeOffForm';
 import { formatMinutesToArabic, type MorningTimeOffSubtype } from '../policy/timeOffPolicy';
 import { TimeOffHistory } from './TimeOffHistory';
@@ -21,25 +22,10 @@ interface Props {
   onSuccess?: () => void;
 }
 
-const SUBTYPE_CARDS: { key: MorningTimeOffSubtype; label: string; icon: string; hint: string }[] = [
-  {
-    key: 'shift_start',
-    label: 'بداية الدوام',
-    icon: '🌅',
-    hint: 'الخروج هو بداية الدوام الرسمي (08:30 بعد السماحية). حدد ساعة العودة فقط، وبحد أقصى ساعتان.',
-  },
-  {
-    key: 'mid_shift',
-    label: 'وسط الدوام',
-    icon: '🔄',
-    hint: 'حدد ساعة المغادرة وساعة العودة داخل الدوام الرسمي، وبحد أقصى ساعتان.',
-  },
-  {
-    key: 'shift_end',
-    label: 'نهاية الدوام',
-    icon: '🌇',
-    hint: 'حدد ساعة المغادرة فقط، والعودة ثابتة عند نهاية الدوام (14:30). الحد الأقصى ساعتان.',
-  },
+const SUBTYPE_CARDS: { key: MorningTimeOffSubtype; label: string; icon: string }[] = [
+  { key: 'shift_start', label: 'بداية الدوام', icon: '🌅' },
+  { key: 'mid_shift', label: 'وسط الدوام', icon: '🔄' },
+  { key: 'shift_end', label: 'نهاية الدوام', icon: '🌇' },
 ];
 
 export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
@@ -78,7 +64,15 @@ export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
   } = useTimeOffForm(onSuccess);
 
   const activeConfig = SUBTYPE_CARDS.find(c => c.key === subtype) || SUBTYPE_CARDS[0];
+  const dynamicHint =
+    subtype === 'shift_start'
+      ? `الخروج ثابت عند بداية الدوام الفعلي (${effectiveLeaveTime || shiftStart}). حدد ساعة العودة فقط، وبحد أقصى ساعتان في اليوم.`
+      : subtype === 'shift_end'
+        ? `حدد ساعة المغادرة فقط، والعودة ثابتة عند نهاية الدوام الفعلي (${effectiveReturnTime || shiftEnd}). الحد الأقصى ساعتان في اليوم.`
+        : `حدد ساعة المغادرة وساعة العودة داخل وقت الدوام (${shiftStart} – ${shiftEnd})، وبحد أقصى ساعتان في اليوم.`;
   const isRetroactive = Boolean(requestDate && requestDate < todayStr);
+  const isRetired = Boolean(user?.is_retired);
+  const isDetached = isEmployeeDetached(user, requestDate || todayStr);
 
   if (approvers?.is_director) {
     return (
@@ -99,6 +93,16 @@ export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
 
   return (
     <div className="space-y-4 font-tajawal">
+      {(isRetired || isDetached) && (
+        <div className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-900 dark:text-amber-200 text-center space-y-1">
+          <div className="font-extrabold text-sm">
+            {isRetired ? '🎖️ الحساب في وضع الأرشيف (محال للتقاعد)' : `الحساب في حالة: ${getAdministrativeStatusLabel(user?.administrative_status)}`}
+          </div>
+          <p className="text-xs font-semibold">
+            أنتم معفون رسمياً من الدوام ولا يمكن تقديم طلبات زمنية جديدة. يمكنكم استعراض سجلاتكم السابقة فقط.
+          </p>
+        </div>
+      )}
       {/* الطلبات النشطة أعلى الواجهة (تختفي تلقائياً للمرفوض وبعد انقضاء ساعة العودة R7) */}
       {visibleTopRequests.length > 0 && (
         <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 p-3.5 space-y-2">
@@ -174,10 +178,10 @@ export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
         </div>
       </div>
 
-      {/* تلميح النوع المختار */}
+      {/* تلميح النوع المختار (ديناميكي حسب جدول اليوم الفعلي) */}
       <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 p-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed font-semibold">
         <span className="font-extrabold">{activeConfig.icon} {activeConfig.label}: </span>
-        {activeConfig.hint}
+        {dynamicHint}
       </div>
 
       {/* بطاقة التوجيه التلقائي للقسم وبديله */}
@@ -309,9 +313,20 @@ export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
 
       {/* رسائل التحقق أو النجاح */}
       {(error || (!validation.valid && durationMinutes > 0 && validation.exceedsLimit)) && (
-        <div className="rounded-xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-3 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error || validation.error}</span>
+        <div className="rounded-xl border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40 p-3 text-xs font-bold text-rose-700 dark:text-rose-300 space-y-2">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error || validation.error}</span>
+          </div>
+          {validation.exceedsLimit && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('navigate_to_user_requests', { detail: { type: 'regular' } }))}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold transition"
+            >
+              <span>الانتقال لتقديم إجازة اعتيادية</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -324,9 +339,9 @@ export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
 
       <button
         type="button"
-        disabled={submitting || loadingApprovers || !approvers?.lead_id}
+        disabled={submitting || loadingApprovers || !approvers?.lead_id || isRetired || isDetached}
         onClick={handleSubmit}
-        className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-lg shadow-amber-500/25 disabled:opacity-50 flex items-center justify-center gap-2 transition"
+        className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 disabled:opacity-50 flex items-center justify-center gap-2 transition"
       >
         {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
         <span>إرسال الطلب للمسؤول</span>

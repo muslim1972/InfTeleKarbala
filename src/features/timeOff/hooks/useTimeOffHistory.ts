@@ -7,9 +7,14 @@ export function useTimeOffHistory(userId: string | undefined) {
     []
   );
   const monthStartStr = useMemo(() => `${todayStr.slice(0, 7)}-01`, [todayStr]);
+  const futureEndStr = useMemo(() => {
+    const [y, m, d] = todayStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + 30));
+    return dt.toISOString().slice(0, 10);
+  }, [todayStr]);
 
   const [fromDate, setFromDate] = useState(monthStartStr);
-  const [toDate, setToDate] = useState(todayStr);
+  const [toDate, setToDate] = useState(futureEndStr);
   const [rows, setRows] = useState<TofHistoryRow[]>([]);
   const [loading, setLoading] = useState(false);
 

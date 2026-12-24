@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Calendar, Clock, CheckCircle2, XCircle, Hourglass, Ban, Sparkles, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Calendar, Clock, CheckCircle2, XCircle, Hourglass, Ban, Sparkles, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatDate } from '../../../utils/formatDate';
 import { DateInput } from '../../../components/ui/DateInput';
 import { useTimeOffHistory } from '../hooks/useTimeOffHistory';
@@ -18,6 +18,7 @@ const SUBTYPE_LABELS: Record<string, string> = {
 
 export const TimeOffHistory: React.FC<Props> = ({ userId, refreshSignal = 0 }) => {
   const { fromDate, setFromDate, toDate, setToDate, rows, loading, reload } = useTimeOffHistory(userId);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (refreshSignal > 0) reload();
@@ -25,23 +26,38 @@ export const TimeOffHistory: React.FC<Props> = ({ userId, refreshSignal = 0 }) =
 
   return (
     <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-4 sm:p-5 shadow-sm">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          <h3 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
-            سجل الإجازات الزمنية
-          </h3>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
           type="button"
-          onClick={reload}
-          disabled={loading}
-          className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+          onClick={() => setExpanded(v => !v)}
+          className="flex items-center justify-between sm:justify-start gap-2 text-right w-full sm:w-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>تحديث السجل</span>
+          <span className="flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <span className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
+              سجل الإجازات الزمنية
+            </span>
+            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+              {rows.length}
+            </span>
+          </span>
+          {expanded ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
         </button>
+        {expanded && (
+          <button
+            type="button"
+            onClick={reload}
+            disabled={loading}
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>تحديث السجل</span>
+          </button>
+        )}
       </div>
+
+      {expanded && (
+        <div className="mt-4">
 
       {/* فلتر الفترة */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -132,6 +148,8 @@ export const TimeOffHistory: React.FC<Props> = ({ userId, refreshSignal = 0 }) =
               </div>
             );
           })}
+        </div>
+      )}
         </div>
       )}
     </div>

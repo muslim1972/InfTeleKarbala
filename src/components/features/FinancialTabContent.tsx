@@ -55,7 +55,7 @@ export const FinancialTabContent = ({
     const canManageIncentives = Boolean(
         (user?.role === 'admin' && (
             isDeveloperLevel(user?.admin_role) ||
-            user?.admin_role === 'general' ||
+            user?.admin_role === 'general' || user?.admin_role === 'director' ||
             user?.admin_role === 'finance' ||
             user?.admin_role === 'financial'
         )) ||

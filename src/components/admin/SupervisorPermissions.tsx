@@ -5,12 +5,15 @@ import { toast } from "react-hot-toast";
 import { cn } from "../../lib/utils";
 import { getRoleLabel, roleLabelToDb, ROLE_OPTIONS } from "../../utils/formatRoles";
 import { useEmployeeSearch } from "../../hooks/useEmployeeSearch";
+import { useAuth } from "../../context/AuthContext";
+import { isDeveloperLevel } from "../../utils/permissions";
 
 interface SupervisorPermissionsProps {
     theme: 'light' | 'dark';
 }
 
 export const SupervisorPermissions = ({ theme }: SupervisorPermissionsProps) => {
+    const { user: currentUser } = useAuth();
     // DEVELOPER_JOB_NUMBER to exclude from search
     const DEVELOPER_JOB_NUMBER = "103130486";
 
@@ -370,7 +373,7 @@ export const SupervisorPermissions = ({ theme }: SupervisorPermissionsProps) => 
                                         ? "bg-white border-amber-200/60"
                                         : "bg-slate-900 border-white/10"
                                 )}>
-                                    {ROLE_OPTIONS.map((option) => (
+                                    {ROLE_OPTIONS.filter(opt => opt !== 'مدير المديرية' || isDeveloperLevel(currentUser?.admin_role)).map((option) => (
                                         <button
                                             key={option}
                                             onClick={() => {

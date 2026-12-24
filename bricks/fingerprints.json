@@ -1,5 +1,5 @@
 {
- "created": "2026-12-23T23:10:01.017Z",
+ "created": "2026-12-24T00:00:21.649Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -20,7 +20,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "cdec7b82e2264fbb3dfae6b0de000a72a80f650abfbf5121b431608f5bc5b7e3"
+   "sha": "b5f377fd0a540670de6ca7aaa7c8b0de7e8cd8a973de2183fa93a96d28570c2b"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -144,7 +144,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "82031a8933860d0a0e0bac99ea391dc20a22b10ced4edef561c9c7b489041686"
+   "sha": "4530c2b1d6e91b142680f0c9efdafb340ad093b58a233039c22b68f5dbda17d6"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -168,7 +168,7 @@
   },
   "src/components/admin/AndroidPackageCard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "0a74e2824b926049a1d9e9317056965307f3c5f10653bc647351dec96aa4ba3e"
+   "sha": "25b0f0a843ece2d8b49ffe0a25e01bec74299dbdce13088027961440409ad074"
   },
   "src/components/admin/ApprovedRequestsCard.tsx": {
    "brick": "FE-LEV-01",
@@ -272,7 +272,7 @@
   },
   "src/components/admin/SupervisorPermissions.tsx": {
    "brick": "FE-HR-01",
-   "sha": "7e2dbbbb7d1bb09fb2bd20f035b4240fe8c16510e58eb368325e40bfe65c2c29"
+   "sha": "61d05b8b7a9e108beaee48b3ea5fcd855f55b489b03fa98f5805947ee6f7b793"
   },
   "src/components/admin/SupervisorsHub.tsx": {
    "brick": "FE-HR-01",
@@ -288,7 +288,7 @@
   },
   "src/components/admin/dashboard/AccountFollowup.tsx": {
    "brick": "FE-HR-01",
-   "sha": "0da9ec6c59e01f548abc72735c7b1c6ddebbe65ead58733a074e3a3f6b03e88e"
+   "sha": "2c8b40554aa8c516884e6259f43bcb9cd700710c2665c7e08517eda72b1c0b57"
   },
   "src/components/admin/dashboard/ActiveVisitorsModal.tsx": {
    "brick": "FE-HR-01",
@@ -312,7 +312,7 @@
   },
   "src/components/admin/dashboard/EmployeesManagementHub.tsx": {
    "brick": "FE-HR-01",
-   "sha": "2144ee39b90bdcc8528c9fb720d45c149e4903374f77568288b62fcc344fa1bc"
+   "sha": "aa7a570fb3093a64228b30148ab4129ecd5f3bc823b0f8d2aa776b9d6450cb2d"
   },
   "src/components/admin/dashboard/MonitorSearch.tsx": {
    "brick": "FE-HR-01",
@@ -328,7 +328,7 @@
   },
   "src/components/admin/dashboard/StatsStrip.tsx": {
    "brick": "FE-HR-01",
-   "sha": "134d1ec9e5bad274778c9b3e0473db2671e253100091b1e74663362cac0cedcb"
+   "sha": "24228330fd4af76d473edc61e6867a77076ec0a24288fb4c391d80b890a3dea2"
   },
   "src/components/admin/dashboard/TabAddEmployee.tsx": {
    "brick": "FE-HR-01",
@@ -344,7 +344,7 @@
   },
   "src/components/admin/dashboard/TabManageEmployees.tsx": {
    "brick": "FE-HR-01",
-   "sha": "e7fee2957ce23b4c267aaccd97fbf1fc3f7265ae7bb07c60734d83bf261426de"
+   "sha": "457237e7e5488f9cf3d876431fbf72157a5d123144c2546a548d9b6072c34533"
   },
   "src/components/admin/dashboard/measureServerLink.ts": {
    "brick": "FE-HR-01",
@@ -528,7 +528,7 @@
   },
   "src/components/features/FinancialTabContent.tsx": {
    "brick": "FE-FIN-01",
-   "sha": "12455ee7cfac05ba3ee2b7fb8a233ed24454a512e325afe85ed184fb2bef55fd"
+   "sha": "1260ef92636fc41867de2f59a7e7e735ce481027136dd8d585bbb2d45192b5f9"
   },
   "src/components/features/FloatingAudioPlayer.tsx": {
    "brick": "FE-MED-01",
@@ -540,11 +540,11 @@
   },
   "src/components/features/IncentivesTabContent.tsx": {
    "brick": "FE-INC-01",
-   "sha": "876daeb9eec4a9ecc2d0c0f86909ab562023721fb26098d539baeefd07ae0e2d"
+   "sha": "b70127060a0a9a5da55579109e17ea728d9d77946c87d8f3e48297b37fca4237"
   },
   "src/components/features/MediaTabContent.tsx": {
    "brick": "FE-MED-01",
-   "sha": "065c251736b89c62e2faa062f36dd2209651d9774c98ca5e018d7f17cc169ee3"
+   "sha": "58c6f0c72a0ab39f9aace7e28dbab84d76ebc93f252a7aa9ce08dad648fd298f"
   },
   "src/components/features/MfaSettingsCard.tsx": {
    "brick": "FE-CORE-03",
@@ -572,7 +572,7 @@
   },
   "src/components/features/TabSystem.tsx": {
    "brick": "FE-UI-01",
-   "sha": "ff91b3fe9ab45286b96da4e8865f723b31d3b81c416af56ba4df4545771c5c10"
+   "sha": "da9ac88beb7b9558f15751a34c522d0222d41cb3914aa6c38d891e87c4e33b66"
   },
   "src/components/features/TrainingPollsList.tsx": {
    "brick": "FE-TRN-01",
@@ -800,7 +800,7 @@
   },
   "src/features/attendance/components/AttendanceCheckInOut.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "79dafe646a61c1a026fd2679e4232283a9b78dab6827b2652e8bde295c2e151c"
+   "sha": "b2802383379a02d15fe9a20ea0c935b13430e95d63cf6c7902813eab8c1a6e7a"
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
@@ -940,7 +940,7 @@
   },
   "src/features/attendance/services/attendanceService.ts": {
    "brick": "FE-ATT-01",
-   "sha": "39a447a3dc3d601de8e3c5aae4662bccdce4de60c5f18ae415007e932d83b3a7"
+   "sha": "dbcf85db2e844272ee8526a904901db59558d28edb78e697c68cb03e5d472bf9"
   },
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
@@ -1256,7 +1256,7 @@
   },
   "src/features/kiosk/kioskService.ts": {
    "brick": "FE-ATT-02",
-   "sha": "c989057f20879261aca71de2adab37abd0f23d9a22bd2153da846611d068419c"
+   "sha": "43edd23a25141831afc26f7d04cdf5ca22fec44957715f22a0366139b6bbbd49"
   },
   "src/features/promotion/PromotionCoursesPage.tsx": {
    "brick": "FE-PRO-01",
@@ -1376,7 +1376,7 @@
   },
   "src/features/requests/components/TimeOffRequestForm.tsx": {
    "brick": "FE-LEV-01",
-   "sha": "9e5d15136cf0634fdbb3f006888c4f03e815349c160dda99712aa752a5550bf2"
+   "sha": "ed59f580a6413d7f631161449782ec5c53472e216c82fc89d0555bc00c0f5f17"
   },
   "src/features/requests/components/requestTypes.ts": {
    "brick": "FE-LEV-01",
@@ -1404,11 +1404,11 @@
   },
   "src/features/timeOff/components/InquiryCard.tsx": {
    "brick": "FE-LEV-02",
-   "sha": "02965cf23a8d227e5a3f29d206fcc711b2038007915fe2210bee4c849c8b134f"
+   "sha": "44548f18e4d7be5cdb65277266300e92fe82af3ecff687680991d8bd2cb4eab9"
   },
   "src/features/timeOff/components/MorningTimeOffForm.tsx": {
    "brick": "FE-LEV-02",
-   "sha": "3ac3f362879ea4847dbe9ca6146e50616387407cb1c4329f5d97bdd723efab2a"
+   "sha": "414f523d2454737d0fc255159940b689f0db53ca128d3bdbb9f334c193b0d18e"
   },
   "src/features/timeOff/components/PunchDuringTimeOffDialog.tsx": {
    "brick": "FE-LEV-02",
@@ -1416,19 +1416,19 @@
   },
   "src/features/timeOff/components/TimeOffHistory.tsx": {
    "brick": "FE-LEV-02",
-   "sha": "7f67218297654683555610d3d77728a28e4417a1bb28d2688302469cdcc0632f"
+   "sha": "2adda8a9808b576c9a699653678553522a7c25450265130f620e05f4b6a0017e"
   },
   "src/features/timeOff/hooks/useInquiries.ts": {
    "brick": "FE-LEV-02",
-   "sha": "66953b635843a17019f5b31ea12d9ebca15c82171dccba1f865529dd8d85234f"
+   "sha": "014fee83c21c8d241c0d761d6aa7ad6eebf05a471b18ce43c7a59e9e76eb3ba9"
   },
   "src/features/timeOff/hooks/useTimeOffForm.ts": {
    "brick": "FE-LEV-02",
-   "sha": "0129bb9bb32f19ef21f5dbe51ab4233d8c2c96e91ce58b12e7addacc47ec9938"
+   "sha": "55441b8c2fbd9c2276682a6af15cfad0293a47bd26cd833e257918819da8756d"
   },
   "src/features/timeOff/hooks/useTimeOffHistory.ts": {
    "brick": "FE-LEV-02",
-   "sha": "689c13e22886684465c78602df4ba0d5fee3a80fa00b86cfdc7f1ce8779cc149"
+   "sha": "d809ca07a2690310d22d72aa2271ff83390b362a4012361e52210b7ff639ee7f"
   },
   "src/features/timeOff/hooks/useTimeOffPunchGuard.ts": {
    "brick": "FE-LEV-02",
@@ -1440,11 +1440,11 @@
   },
   "src/features/timeOff/policy/timeOffPolicy.ts": {
    "brick": "FE-LEV-02",
-   "sha": "e4db1be2f56f2014e2329e58367d3e727af4f932ffdd085d5408a9d1e20c472f"
+   "sha": "3dcab9c56558a8e5624f4319defb292ba4786953e3544082432c6ad2745e847e"
   },
   "src/features/timeOff/services/timeOffService.ts": {
    "brick": "FE-LEV-02",
-   "sha": "6c1c938dbf95a57592c2f3e00fa368046324ab0e93583e541c26111dbca51948"
+   "sha": "6b1914f4108d0c59aa8a66c0f9ff991c52b6baed34a5e7de496b473a4ddc4ef9"
   },
   "src/features/training/components/AdminTrainingTab.tsx": {
    "brick": "FE-TRN-01",
@@ -1456,7 +1456,7 @@
   },
   "src/features/training/components/SummerTrainingPage.tsx": {
    "brick": "FE-TRN-01",
-   "sha": "43d58636b8a324c8f2be7da4dccd57509a1b70078169d0445d7e387677cf8bf6"
+   "sha": "d2478ae2557fc1e599a8dcc9d7d76dcc072bd1126caace3ae02379a1d733016c"
   },
   "src/features/training/components/TraineeExamSession.tsx": {
    "brick": "FE-TRN-01",
@@ -1480,7 +1480,7 @@
   },
   "src/features/training/components/TrainingAndPromotionHub.tsx": {
    "brick": "FE-TRN-01",
-   "sha": "51c72ed281ff61bc2da37063cfb291ff1fa5c79cb071ebcab2044f5c6fd0349e"
+   "sha": "386d73bd37098fbe1f3a3ad45953c2f5dd5dc203a7347b5e6ab712e4e75436f2"
   },
   "src/features/training/components/TrainingStudentsModal.tsx": {
    "brick": "FE-TRN-01",
@@ -1524,7 +1524,7 @@
   },
   "src/hooks/useEmployeeManager.ts": {
    "brick": "FE-HR-01",
-   "sha": "bcd3a15a2241aa832194c709695dd5d99dbcb3ec11a3ff372811a2b7321e14e4"
+   "sha": "ce293bf95bb187c69b8809f5fd9f39baf74589091825ca632ce7981a05d95a22"
   },
   "src/hooks/useEmployeeSearch.ts": {
    "brick": "FE-UI-01",
@@ -1600,11 +1600,11 @@
   },
   "src/pages/AdminDashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "76475caec0c601318a91607d325afa02d087ceaccf4080d67f466cbcc6bacf93"
+   "sha": "048d78ef5b932de767ad4bf5ada04dc71b3012efed43c75dbac029a779e1cd6a"
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "9b497746e67a0753058dcfa2623cabc995d1e3ab4b20cf185bd241766b788c7d"
+   "sha": "dffca995c257e7fd66b5a8124785c34bbdcf14d7bbc214374553181b90203d58"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",
@@ -1704,7 +1704,7 @@
   },
   "src/utils/formatRoles.ts": {
    "brick": "FE-CORE-02",
-   "sha": "958118aeebb3f29d2113fef152334989e88f41ea16efb3e2e13a510ca326b38d"
+   "sha": "df3df5b75c999e846851736081b63176cf23d6e2ac55d92e07dc6d0ff22b6db6"
   },
   "src/utils/formatters.ts": {
    "brick": "FE-CORE-04",
@@ -1740,7 +1740,7 @@
   },
   "src/utils/permissions.ts": {
    "brick": "FE-CORE-02",
-   "sha": "dd13b6d759b984b72e9a1a92284c9d843eb00b68e45c29301718da913ad7268a"
+   "sha": "b363cdce00a79822e22733213b41f6b4c2d846a54d8b26324de0f9e27d7d1c8f"
   },
   "src/utils/profileUtils.ts": {
    "brick": "FE-HR-01",
@@ -2505,6 +2505,10 @@
   "supabase/migrations/20261224040000_d271_tof_l3_inquiries.sql": {
    "brick": "BE-MIG-01",
    "sha": "1fce0af1a0d34256df5ef363b23c2d49d438521d97f4e674a4b2fc83fe3a2761"
+  },
+  "supabase/migrations/20261224050000_d271_r1_fixes.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "3ef6d5515faae3837852691fd71b18955341707ce4cc8642e61e382100162535"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

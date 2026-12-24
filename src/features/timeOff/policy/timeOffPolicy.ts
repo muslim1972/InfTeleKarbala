@@ -238,14 +238,14 @@ export function evaluateMorningPunchAgainstTimeOff(
           : `أنت الآن ضمن فترة الزمنية التي تنتهي الساعة ${hhmm(startLeave.endTime)}. هل تريد تثبيت العودة على أي حال؟ (سيتم تعديل وقت العودة في الطلب إلى وقت بصمتك تلقائياً)`,
       };
     }
-    if (nowMinutes <= s && isPending) {
+    if (nowMinutes <= s) {
       return {
         kind: 'confirm_shrink_return',
         request: startLeave,
-        isPending: true,
+        isPending,
         endTimeDisplay: hhmm(startLeave.endTime),
-        title: 'إجازة زمنية قيد المراجعة',
-        message: `لديك إجازة زمنية غير معتمدة تبدأ الساعة ${hhmm(startLeave.startTime)}. هل تريد تثبيت الحضور الآن وإلغاء الطلب تلقائياً؟`,
+        title: isPending ? 'إجازة زمنية قيد المراجعة' : 'إلغاء تلقائي للإجازة الزمنية',
+        message: `لديك إجازة زمنية بداية دوام تبدأ الساعة ${hhmm(startLeave.startTime)}. عند تثبيت حضورك الآن سيُلغى الطلب تلقائياً لعدم الحاجة. هل تريد المتابعة؟`,
       };
     }
     return { kind: 'allow' };

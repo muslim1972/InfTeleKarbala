@@ -165,7 +165,7 @@ export const TabManageEmployees = ({
     // حالة التحقق بخطوتين (2FA) للموظف المحدد وإعادة تعيينها للمشرفين المخوّلين
     const canEditStatus = isRoleEditable || (currentUser?.role === 'admin' && currentUser.admin_role === 'hr');
     const transition = statusTransition(selectedEmployee);
-    const canManageMfa = ['developer', 'it_supervisor', 'general'].includes(currentUser?.admin_role || '');
+    const canManageMfa = ['developer', 'it_supervisor', 'general', 'director'].includes(currentUser?.admin_role || '');
     const [mfaStatus, setMfaStatus] = React.useState<{ loading: boolean; hasMfa: boolean; canReset: boolean; error: string | null }>({
         loading: false,
         hasMfa: false,

@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
+import { sendPushNotification } from '../../../services/notifications';
 import { sendInquiry, answerInquiry, acknowledgeInquiry } from '../services/timeOffService';
 
 export function useInquiries(onDone?: () => void) {
@@ -15,6 +16,13 @@ export function useInquiries(onDone?: () => void) {
           return false;
         }
         toast.success('تم إرسال الاستيضاح للمنتسب (مهلة 24 ساعة)');
+        if (res.employee_id) {
+          void sendPushNotification(
+            res.employee_id,
+            'لديك استيضاح إداري يتطلب الرد خلال 24 ساعة (تنتهي 10:30 صباحاً)',
+            { subjectId: res.employee_id, title: 'استيضاح إداري جديد' }
+          );
+        }
         onDone?.();
         return true;
       } catch (e: any) {
@@ -46,6 +54,22 @@ export function useInquiries(onDone?: () => void) {
           return false;
         }
         toast.success('تم إرسال إجابتك إلى الإداري ومشرف البصمة');
+        if (res.admin_recipient_id) {
+          void sendPushNotification(
+            res.admin_recipient_id,
+            `أجاب الموظف (${res.employee_name || 'موظف'}) على الاستيضاح`,
+            { title: 'رد موظف على الاستيضاح' }
+          );
+        }
+        if (Array.isArray(res.biometric_ids)) {
+          for (const bioId of res.biometric_ids) {
+            void sendPushNotification(
+              bioId,
+              `نسخة مشرف البصمة — رد الموظف (${res.employee_name || 'موظف'}) على الاستيضاح`,
+              { title: 'رد موظف على الاستيضاح' }
+            );
+          }
+        }
         onDone?.();
         return true;
       } catch (e: any) {

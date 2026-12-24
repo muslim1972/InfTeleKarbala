@@ -16,7 +16,7 @@ export const AndroidPackageCard: React.FC<AndroidPackageCardProps> = ({ theme, c
         currentUser?.full_name?.includes('مسلم عقيل') ||
         currentUser?.full_name?.includes('مسلم قيل') ||
         currentUser?.username === 'test2' ||
-        currentUser?.admin_role === 'general'
+        currentUser?.admin_role === 'general' || currentUser?.admin_role === 'director'
     );
 
     if (!isAuthorized) {

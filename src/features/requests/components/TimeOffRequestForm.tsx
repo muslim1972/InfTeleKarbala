@@ -136,6 +136,54 @@ interface ManagerInfo {
 
 const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
   const { user } = useAuth();
+  const [mode, setMode] = useState<'loading' | 'morning' | 'roster'>('loading');
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('work_schedule_id')
+          .eq('id', user.id)
+          .single();
+        if (cancelled) return;
+        if (!prof?.work_schedule_id) {
+          setMode('morning');
+          return;
+        }
+        const { data: ws } = await supabase
+          .from('work_schedules')
+          .select('type, name')
+          .eq('id', prof.work_schedule_id)
+          .single();
+        if (cancelled) return;
+        const isRoster = ws?.type === 'roster' || Boolean(ws?.name?.includes('مناوب') || ws?.name?.includes('خفر'));
+        setMode(isRoster ? 'roster' : 'morning');
+      } catch {
+        if (!cancelled) setMode('morning');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  if (mode === 'loading') {
+    return (
+      <div className="py-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+        <Loader2 className="w-4 h-4 animate-spin" />
+        <span>جارٍ تحميل نموذج الإجازة الزمنية...</span>
+      </div>
+    );
+  }
+  if (mode === 'morning') {
+    return <MorningTimeOffForm onSuccess={onSuccess} />;
+  }
+  return <RosterTimeOffFormInner onSuccess={onSuccess} />;
+};
+
+const RosterTimeOffFormInner: React.FC<Props> = ({ onSuccess }) => {
+  const { user } = useAuth();
 
   // تاريخ اليوم ووقته بتوقيت بغداد المعتمد (وليس UTC) لتفادي انزياح التاريخ ليلاً
   const todayStr = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format(new Date()), []);
@@ -859,10 +907,6 @@ const TimeOffRequestForm: React.FC<Props> = ({ onSuccess }) => {
         </div>
       </div>
     );
-  }
-
-  if (!loadingSchedule && !isRosterSchedule) {
-    return <MorningTimeOffForm onSuccess={onSuccess} />;
   }
 
   return (

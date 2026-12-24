@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { Send, CheckCircle, AlertTriangle, Loader2, Clock } from 'lucide-react';
 import { useInquiries } from '../hooks/useInquiries';
 
 export interface InquiryNotificationItem {
@@ -46,8 +46,39 @@ export const InquiryCard: React.FC<Props> = ({ notification, onActionComplete })
 
   if (notification.type === 'tof_inquiry_request') {
     const remaining = 256 - responseText.length;
+    const deadlineIso = meta.deadline_at as string | undefined;
+    const deadlineMs = deadlineIso ? Date.parse(deadlineIso) : NaN;
+    const hoursLeft = Number.isFinite(deadlineMs) ? (deadlineMs - Date.now()) / 3600000 : null;
+    const deadlineText = Number.isFinite(deadlineMs)
+      ? new Intl.DateTimeFormat('ar-IQ', {
+          timeZone: 'Asia/Baghdad',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date(deadlineMs))
+      : null;
+
     return (
       <div className="mt-2 pt-2 border-t border-rose-200 dark:border-rose-800/50 space-y-2">
+        {deadlineText && (
+          <div
+            className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+              hoursLeft !== null && hoursLeft <= 4
+                ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5" />
+              آخر موعد للرد: <span className="dir-ltr">{deadlineText}</span>
+            </span>
+            {hoursLeft !== null && hoursLeft > 0 && hoursLeft <= 4 && (
+              <span>متبقي أقل من {Math.ceil(hoursLeft)} س</span>
+            )}
+          </div>
+        )}
         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200">
           اذكر السبب (إلزامي — بحد أقصى 256 حرفاً):
         </label>

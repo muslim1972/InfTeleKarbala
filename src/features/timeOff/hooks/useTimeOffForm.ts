@@ -227,7 +227,7 @@ export function useTimeOffForm(onSuccess?: () => void) {
     [dayRequests]
   );
 
-  const nowMinutes = useMemo(() => {
+  const getBaghdadMinutes = () => {
     const parts = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Baghdad',
       hour: '2-digit',
@@ -237,6 +237,14 @@ export function useTimeOffForm(onSuccess?: () => void) {
     const h = Number(parts.find(p => p.type === 'hour')?.value || '0');
     const m = Number(parts.find(p => p.type === 'minute')?.value || '0');
     return (h === 24 ? 0 : h) * 60 + m;
+  };
+  const [nowMinutes, setNowMinutes] = useState<number>(getBaghdadMinutes);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowMinutes(getBaghdadMinutes());
+    }, 60000);
+    return () => window.clearInterval(id);
   }, []);
 
   // R7: الطلبات الظاهرة أعلى الواجهة فقط (تختفي المرفوضة، وتختفي المعتمدة بعد انقضاء ساعة العودة)
@@ -291,6 +299,7 @@ export function useTimeOffForm(onSuccess?: () => void) {
     setSubmitting(true);
     try {
       const res = await submitMorningTimeOff({
+        userId: user?.id,
         date: requestDate,
         subtype,
         startTime: effectiveLeaveTime,

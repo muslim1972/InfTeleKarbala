@@ -122,7 +122,7 @@ export const IncentivesTabContent = ({ isAdminView = false, onBack }: Incentives
     };
 
     // الصلاحيات
-    const isDeveloperOrGeneral = (isDeveloperLevel(currentUser?.admin_role) || currentUser?.admin_role === 'general') && isAdminView;
+    const isDeveloperOrGeneral = (isDeveloperLevel(currentUser?.admin_role) || currentUser?.admin_role === 'general' || currentUser?.admin_role === 'director') && isAdminView;
     const [isDepartmentManager, setIsDepartmentManager] = useState(false);
 
     // البحث والموظفون

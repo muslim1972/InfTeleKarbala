@@ -833,6 +833,7 @@
         "tof_stamp_decider",
         "tof_on_punch_trigger",
         "tof_find_inquiry_admin",
+        "tof_calc_inquiry_window",
         "tof_create_inquiry_draft",
         "tof_inquiry_send",
         "tof_inquiry_answer",

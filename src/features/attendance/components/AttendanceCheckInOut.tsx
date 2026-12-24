@@ -102,6 +102,7 @@ export default function AttendanceCheckInOut({
   const [showReasonInput, setShowReasonInput] = useState(false);
   const [cancellingTimeOff, setCancellingTimeOff] = useState(false);
   const hasAcknowledgedTimeOffRef = useRef(false);
+  const morningTimeOffConfirmedRef = useRef(false);
   const userOverrideReasonRef = useRef<string>('');
   const abortPunchRef = useRef(false);
   const { prompt: morningTimeOffPrompt, checkMorningPunch, dismissPrompt: dismissMorningTimeOffPrompt } = useTimeOffPunchGuard();
@@ -595,6 +596,7 @@ export default function AttendanceCheckInOut({
     setCapturingAction(null);
     capturedRef.current = false;
     bypassDutyWarningRef.current = false;
+    morningTimeOffConfirmedRef.current = false;
     handleStopCamera();
     toast('تم إلغاء عملية تثبيت البصمة', { icon: '🛑' });
   }, [handleStopCamera]);
@@ -688,6 +690,7 @@ export default function AttendanceCheckInOut({
     } catch (err: any) {
       toast.error(err instanceof LocationCheckError ? locationFailureMessage(err) : submissionFailure(err), { duration: 9000 });
     } finally {
+      morningTimeOffConfirmedRef.current = false;
       setProcessing(false);
       setCapturingAction(null);
       capturedRef.current = false;
@@ -978,15 +981,15 @@ export default function AttendanceCheckInOut({
       const isRosterEmployee = (dutyCtx?.shiftType === 'shift') || determineShiftType(
         { work_schedule_id: (user as any)?.work_schedule_id, work_schedule: (user as any)?.work_schedule },
         null
-      ) === 'shift';
+      ) === 'shift' || (user as any)?.work_schedule?.type === 'roster';
 
-      if (!isRosterEmployee && freshCtx.timeLeaves.length > 0 && !hasAcknowledgedTimeOffRef.current) {
+      if (!isRosterEmployee && freshCtx.timeLeaves.length > 0 && !morningTimeOffConfirmedRef.current) {
         const realCount = countRealPunches(todayAttendance?.raw_punches);
         const shouldPrompt = checkMorningPunch(nowMinutes, hasExistingPunch, realCount, freshCtx.timeLeaves);
         if (shouldPrompt) {
           return;
         }
-        hasAcknowledgedTimeOffRef.current = true;
+        morningTimeOffConfirmedRef.current = true;
       }
 
       // مسار المناوبين: يبقى كما هو بدون تغيير
@@ -1121,6 +1124,7 @@ export default function AttendanceCheckInOut({
     setProcessing(false);
     capturedRef.current = true; // prevent further captures
     bypassDutyWarningRef.current = false;
+    morningTimeOffConfirmedRef.current = false;
     attempt.current++;
     handleStopCamera();
     setCapturingAction(null);
@@ -2296,11 +2300,12 @@ export default function AttendanceCheckInOut({
       <PunchDuringTimeOffDialog
         prompt={morningTimeOffPrompt}
         onConfirm={() => {
-          hasAcknowledgedTimeOffRef.current = true;
+          morningTimeOffConfirmedRef.current = true;
           dismissMorningTimeOffPrompt();
           openCamera('punch');
         }}
         onCancel={() => {
+          morningTimeOffConfirmedRef.current = false;
           dismissMorningTimeOffPrompt();
         }}
       />

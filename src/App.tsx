@@ -16,7 +16,7 @@ import { CallProvider } from "./context/CallContext"; // ✨ أضفنا مزود
 import { SnapshotProvider } from "./context/SnapshotContext"; // 📅 نظام النسخ الشهرية
 import { GovernorateProvider, useGovernorate } from "./context/GovernorateContext"; // 🌍 نظام المحافظات
 import { geolocationManager } from "./utils/GeolocationManager";
-import { isDeveloperLevel } from "./utils/permissions";
+import { isDeveloperLevel, isGeneralOrDirector } from "./utils/permissions";
 import { initializeOneSignal } from './services/notifications';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -135,7 +135,7 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
 
   const isBiometricOnly = Boolean(
     (user?.admin_role === 'biometric' || user?.admin_role === 'attendance_supervisor' || user?.username === 'attend') &&
-    user?.admin_role !== 'general' &&
+    !isGeneralOrDirector(user?.admin_role) &&
     !isDeveloperLevel(user?.admin_role)
   );
 

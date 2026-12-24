@@ -1,4 +1,5 @@
 import { supabase } from '../../../lib/supabase';
+import { submitTracked } from '../../requests/submissionAudit';
 import type { MorningTimeOffSubtype } from '../policy/timeOffPolicy';
 
 export interface TofApproversInfo {
@@ -51,19 +52,26 @@ export async function fetchMyApprovers(): Promise<TofApproversInfo | null> {
 }
 
 export async function submitMorningTimeOff(params: {
+  userId?: string;
   date: string;
   subtype: MorningTimeOffSubtype;
   startTime: string;
   endTime: string;
   reason?: string;
 }): Promise<TofSubmitResult> {
-  const { data, error } = await supabase.rpc('tof_submit_morning', {
-    p_date: params.date,
-    p_subtype: params.subtype,
-    p_start: `${params.startTime}:00`,
-    p_end: `${params.endTime}:00`,
-    p_reason: params.reason?.trim() || null,
-  });
+  const { data, error } = await submitTracked(
+    params.userId,
+    'time_off',
+    params.date,
+    'tof_submit_morning',
+    {
+      p_date: params.date,
+      p_subtype: params.subtype,
+      p_start: `${params.startTime}:00`,
+      p_end: `${params.endTime}:00`,
+      p_reason: params.reason?.trim() || null,
+    }
+  );
   if (error) throw error;
   return data as TofSubmitResult;
 }
@@ -98,19 +106,29 @@ export async function fetchDeciderLabels(userIds: string[]): Promise<Record<stri
   return map;
 }
 
-export async function sendInquiry(inquiryId: string): Promise<{ success: boolean; message?: string }> {
-  const { data, error } = await supabase.rpc('tof_inquiry_send', { p_inquiry_id: inquiryId });
-  if (error) throw error;
-  return data as { success: boolean; message?: string };
+export interface InquiryActionResult {
+  success: boolean;
+  message?: string;
+  employee_id?: string;
+  deadline_at?: string;
+  admin_recipient_id?: string;
+  biometric_ids?: string[];
+  employee_name?: string;
 }
 
-export async function answerInquiry(inquiryId: string, responseText: string): Promise<{ success: boolean; message?: string }> {
+export async function sendInquiry(inquiryId: string): Promise<InquiryActionResult> {
+  const { data, error } = await supabase.rpc('tof_inquiry_send', { p_inquiry_id: inquiryId });
+  if (error) throw error;
+  return data as InquiryActionResult;
+}
+
+export async function answerInquiry(inquiryId: string, responseText: string): Promise<InquiryActionResult> {
   const { data, error } = await supabase.rpc('tof_inquiry_answer', {
     p_inquiry_id: inquiryId,
     p_response: responseText,
   });
   if (error) throw error;
-  return data as { success: boolean; message?: string };
+  return data as InquiryActionResult;
 }
 
 export async function acknowledgeInquiry(inquiryId: string, role: 'admin' | 'biometric'): Promise<{ success: boolean; message?: string }> {

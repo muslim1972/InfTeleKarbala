@@ -371,7 +371,7 @@ export const checkMainAppKioskSupervisor = async (
     const p = prof as any;
     const allowedRole =
       p.role === 'admin' ||
-      ['developer', 'general', 'biometric'].includes(p.admin_role) ||
+      ['developer', 'general', 'director', 'biometric'].includes(p.admin_role) ||
       p.has_kiosk_access === true;
     const allowedGov =
       !deviceGovernorate ||

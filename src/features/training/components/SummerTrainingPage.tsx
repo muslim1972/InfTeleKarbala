@@ -13,7 +13,7 @@ export const SummerTrainingPage = ({ onBack }: SummerTrainingPageProps) => {
     const { theme } = useTheme();
     const { user } = useAuth();
     const isDark = theme === 'dark';
-    const isDeveloperOrGeneral = isDeveloperLevel(user?.admin_role) || user?.admin_role === 'general';
+    const isDeveloperOrGeneral = isDeveloperLevel(user?.admin_role) || user?.admin_role === 'general' || user?.admin_role === 'director';
     const isSupervisor = user?.is_training_supervisor === true || user?.role === 'admin' || isDeveloperOrGeneral;
 
     return (

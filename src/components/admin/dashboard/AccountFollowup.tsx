@@ -20,7 +20,7 @@ export function AccountFollowup({gov,employee,theme}:{gov:string;employee?:strin
   const [only,setOnly]=useState(true);
   const sequence=useRef(0);
   gov ||= user?.governorate || "";
-  const allowed=!!gov && ['developer','it_supervisor','general'].includes(user?.admin_role||'');
+  const allowed=!!gov && ['developer','it_supervisor','general','director'].includes(user?.admin_role||'');
   useEffect(()=>{
     if(allowed && employee) void load();
   },[allowed,employee,gov]);
