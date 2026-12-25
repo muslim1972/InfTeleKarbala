@@ -9,7 +9,7 @@ import { lazy, Suspense } from 'react';
 import { enrollmentDeadline, isSupervisor } from '../components/auth/supervision';
 import { PasswordGate } from "../components/auth/PasswordGate";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { initOneSignal, logoutOneSignal } from "../services/notifications";
 import { geolocationManager } from "../utils/GeolocationManager";
@@ -117,6 +117,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Never restore a profile from sessionStorage before the server gate.
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  // إطار السبلاش الأول في index.html يبقى حتى تُرسم الشاشة الأولى في اللحظة نفسها
+  useLayoutEffect(() => { if (!loading) delete document.documentElement.dataset.boot; }, [loading]);
 
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false

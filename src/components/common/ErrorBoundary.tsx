@@ -26,6 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    delete document.documentElement.dataset.boot;
     if (!this.props.onReset && isModuleFailure(error)) {
       (window as Window & { retryAppModule?: () => void }).retryAppModule?.();
     }

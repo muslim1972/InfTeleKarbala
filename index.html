@@ -11,7 +11,7 @@
   </script>
 
   <meta name="google" content="notranslate" />
-  <link rel="icon" type="image/png" href="/icon-192.png?v=2" />
+  <link rel="icon" type="image/png" href="/app-icon-192.png" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, shrink-to-fit=no" />
   <title>مديرية اتصالات كربلاء</title>
@@ -20,20 +20,28 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="اتصالات كربلاء" />
-  <link rel="apple-touch-icon" href="/icon-192.png?v=2" />
-  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png?v=2" />
-  <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png?v=2" />
+  <link rel="apple-touch-icon" href="/app-icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/app-icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="/app-icon-512.png" />
 
   <!-- Android / Chrome PWA Support -->
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0f172a" />
-  <link id="manifest-link" rel="manifest" href="/manifest.json?v=5" />
+  <link id="manifest-link" rel="manifest" href="/manifest.json?v=6" />
 
-  <script src="/error-handler.js?boot=2"></script>
+  <!-- أول إطار من السبلاش: يُرسم مع الصفحة قبل تحميل React، ثم يكمله SplashScreen من الموضع نفسه -->
+  <style>
+    #boot-splash { display: none; }
+    html[data-boot] #boot-splash { display: grid; place-items: center; position: fixed; inset: 0; z-index: 99998;
+      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fbfcfe 55%, #f4f7fa 100%); }
+    #boot-splash svg { width: 152px; height: auto; }
+  </style>
+  <script src="/error-handler.js?boot=3"></script>
   <script src="/OneSignalSDK.page.js" defer></script>
 </head>
 
 <body>
+  <div id="boot-splash" aria-hidden="true"><!--moc-emblem--></div>
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>

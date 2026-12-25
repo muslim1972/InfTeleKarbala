@@ -1,5 +1,5 @@
 {
- "created": "2026-12-25T20:41:17.473Z",
+ "created": "2026-12-25T21:54:33.960Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -496,7 +496,7 @@
   },
   "src/components/common/ErrorBoundary.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "ef3ae1298df8a74604b823a8e21189891413fcbcf7f8dfc375f6bba57b9a2ca6"
+   "sha": "e79ac75ab1cb0fe66e1c852b114738fb2cdd031dae109d34702780c86f6771ce"
   },
   "src/components/features/AdministrativeMovementsCard.tsx": {
    "brick": "FE-HR-01",
@@ -768,7 +768,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "7b4cc001ef8b8807436c4030ed0da9086bc024282ed3bf99b5a0e95053a209dd"
+   "sha": "ba0beddfc1bd10c551237604c0f512793586d3f478cfe60d33ac1a67ae631d41"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1680,7 +1680,7 @@
   },
   "src/index.css": {
    "brick": "FE-CORE-01",
-   "sha": "b5b52d48e913e47e039a439645786dc7a351cd22fe5dbe28aae4cd9e66ccd3df"
+   "sha": "5205dad763a7fec3d1cf21d09fc2fb4b3dee1169f1132269d39bc0c68f68d78d"
   },
   "src/lib/attendanceHelpers.ts": {
    "brick": "FE-ATT-01",
@@ -1736,7 +1736,7 @@
   },
   "src/pages/SplashScreen.tsx": {
    "brick": "FE-SPL-01",
-   "sha": "048c613fbd1ad5cdd7ae4be69e07fe28d347d4d90bcc129e5ccada39e90bba15"
+   "sha": "dc18911f92e5eb05699127d8eff883c3ba6a1e7dd8ec1c4d55c86534e5c7b211"
   },
   "src/pages/SplashScreenLegacy.tsx": {
    "brick": "FE-SPL-01",

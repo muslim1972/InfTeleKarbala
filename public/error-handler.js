@@ -1,5 +1,10 @@
 // Runs before React. A failed optional chunk must never interrupt a running punch or form.
 (() => {
+  // السبلاش يبدأ مع الصفحة نفسها، مرة واحدة في الجلسة. يرفعه AuthContext عند جاهزية الواجهة.
+  try {
+    if (/^\/(login)?$/.test(location.pathname) && sessionStorage.getItem('splashShown') !== 'true')
+      document.documentElement.dataset.boot = '';
+  } catch { /* restricted storage */ }
   const key = 'app-module-retry-at';
   let pending = false;
   window.retryAppModule = (startupOnly = false) => {
@@ -30,6 +35,7 @@
   const showFailure = () => {
     const root = document.getElementById('root');
     if (window.appEntryReady || !root || root.hasChildNodes()) return;
+    delete document.documentElement.dataset.boot;
     const message = document.createElement('p');
     message.textContent = 'تعذر تحميل ملفات التطبيق. تحقق من الاتصال ثم أعد المحاولة.';
     const button = document.createElement('button');
@@ -44,19 +50,6 @@
     if (src.origin !== location.origin || !/^\/assets\/main-[\w-]+\.js$/.test(src.pathname)) return;
     window.setTimeout(showFailure, 0);
   }, true);
-  // Android يرسم أيقونة التطبيق مرتين قبل الصفحة الأولى. Chrome يختار أيقونة الشاشة الرئيسية قرب 83dp
-  // وأيقونة الإقلاع قرب 128dp، فتقع الثانية على صورة شفافة ولا يبقى قبل السبلاش إلا خلفية بيضاء.
-  // متصفحات أندرويد الأخرى تختار الأيقونات بقواعدها، فتبقى على الملف الأصلي.
-  document.addEventListener('DOMContentLoaded', () => {
-    const ua = navigator.userAgent;
-    const link = document.getElementById('manifest-link');
-    if (!link || !/Android/.test(ua) || !/ Chrome\/\d/.test(ua) || /SamsungBrowser|EdgA|OPR|; wv\)/.test(ua)) return;
-    // تكبير الصفحة أو تصغيرها يغيّر devicePixelRatio فلا يدل على كثافة الشاشة
-    if (Math.abs(window.innerWidth - screen.width) > 1) return;
-    const density = window.devicePixelRatio;
-    if (density < 1.7 || density > 4) return;
-    link.href = density <= 2.6 ? '/manifest-android-md.json' : '/manifest-android-hd.json';
-  });
   // A fetch can also stall without delivering an error event.
   window.setTimeout(showFailure, 30000);
 })();

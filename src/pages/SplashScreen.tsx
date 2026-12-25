@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MocEmblem } from '../components/visual/MocEmblem';
 import { useSplashAudio } from '../hooks/useSplashAudio';
 
@@ -8,10 +8,22 @@ interface SplashScreenProps {
 
 const SPLASH_DURATION_MS = 6000;
 const EXIT_FADE_START_MS = 5400;
+const BOOT_EMBLEM_PX = 152; // عرض الشعار في أول إطار (index.html)
 
 export const SplashScreen = ({ onComplete }: SplashScreenProps) => {
   const isTerminatedRef = useRef(false);
   const [isExiting, setIsExiting] = useState(false);
+  const emblemRef = useRef<HTMLDivElement>(null);
+
+  // يكبر الشعار من موضع أول إطار وحجمه، فلا يختفي ثم يظهر
+  useLayoutEffect(() => {
+    const el = emblemRef.current;
+    if (!el || !el.offsetWidth) return;
+    let center = el.offsetHeight / 2;
+    for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) center += n.offsetTop;
+    el.style.setProperty('--moc-from-y', `${window.innerHeight / 2 - center}px`);
+    el.style.setProperty('--moc-from-scale', String(BOOT_EMBLEM_PX / el.offsetWidth));
+  }, []);
   const { playIntro, stopAudio } = useSplashAudio();
 
   const finishSplash = useCallback(() => {
@@ -123,7 +135,9 @@ export const SplashScreen = ({ onComplete }: SplashScreenProps) => {
           isExiting ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'
         }`}
       >
-        <MocEmblem className="w-[70vw] max-w-[300px] sm:max-w-[360px] md:max-w-[420px] h-auto animate-moc-emerge will-change-transform drop-shadow-[0_14px_30px_rgba(15,23,42,0.06)]" />
+        <div ref={emblemRef} className="w-[70vw] max-w-[300px] sm:max-w-[360px] md:max-w-[420px] animate-moc-emerge will-change-transform">
+          <MocEmblem className="block w-full h-auto drop-shadow-[0_14px_30px_rgba(15,23,42,0.06)]" />
+        </div>
 
         <div className="mt-7 sm:mt-9 space-y-1.5 sm:space-y-2">
           <h1 className="font-tajawal text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight animate-moc-text-primary">

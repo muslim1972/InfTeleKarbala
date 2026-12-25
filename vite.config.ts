@@ -7,6 +7,16 @@ import { readFileSync } from 'node:fs'
 const release = process.env.npm_lifecycle_event === 'build'
   ? JSON.parse(readFileSync('_archive/data/release/build.json', 'utf8')).release
   : { sequence: 0, version: 'dev' }
+// أول إطار من السبلاش يستخدم شعار MocEmblem نفسه، دون نسخة ثانية منه
+const bootSplash: Plugin = {
+  name: 'boot-splash-emblem',
+  transformIndexHtml(html) {
+    if (!html.includes('<!--moc-emblem-->')) return html
+    const svg = readFileSync('src/components/visual/MocEmblem.tsx', 'utf8').match(/<svg[\s\S]*<\/svg>/)?.[0]
+    if (!svg) throw new Error('MocEmblem svg not found')
+    return html.replace('<!--moc-emblem-->', svg.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace('className={className}', '').replace(/\s+/g, ' '))
+  },
+}
 const releaseMarker: Plugin = {
   name: 'published-app-version',
   apply: 'build',
@@ -47,6 +57,7 @@ export default defineConfig({
     react(),
     startupGraph,
     releaseMarker,
+    bootSplash,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -60,6 +71,7 @@ export default defineConfig({
           'error-handler.js',
           'manifest.json',
           'icon-192.png',
+          'app-icon-192.png',
           'icon-512.png',
           'favicon.ico',
           'assets/*.js',
