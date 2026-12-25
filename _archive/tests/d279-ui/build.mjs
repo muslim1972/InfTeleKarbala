@@ -1,0 +1,12 @@
+// معاينة بصرية بلا خادم. node build.mjs <مجلد البناء>
+import * as esbuild from 'esbuild'; import {chromium} from 'playwright-core'; import fs from 'fs'; import path from 'path';
+const here=path.resolve('_archive/tests/d279-ui'),old=path.resolve('_archive/tests/d273-ui'),dist=process.argv[2]; fs.copyFileSync(path.join(dist,'assets',fs.readdirSync(path.join(dist,'assets')).find(f=>/^main-.*\.css$/.test(f))),path.join(here,'app.css'));
+await esbuild.build({entryPoints:[path.join(here,'app.tsx')],bundle:true,outfile:path.join(here,'out.js'),format:'iife',jsx:'automatic',loader:{'.png':'dataurl','.svg':'dataurl'},define:{'import.meta.env':'{"VITE_SUPABASE_URL":"http://x","VITE_SUPABASE_ANON_KEY":"x"}'},logLevel:'error',
+ plugins:[{name:'m',setup(b){b.onResolve({filter:/lib\/supabase$/},()=>({path:path.join(here,'mock-supabase.ts')}));b.onResolve({filter:/context\/AuthContext$/},()=>({path:path.join(old,'mock-auth.ts')}));b.onResolve({filter:/hooks\/useEmployeeData$/},()=>({path:path.join(old,'mock-emp.ts')}));}}]});
+fs.writeFileSync(path.join(here,'index.html'),'<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><link rel="stylesheet" href="app.css"><body><div id="root"></div><script src="out.js"></script></body></html>');
+const br=await chromium.launch({channel:'msedge'}); const url='file:///'+path.join(here,'index.html').replaceAll('\\','/');
+const views=[...['open','started','short','sub','closed'].map(v=>[v,390,640]),['card',390,240],['form',390,1300],['print',794,1123],['printauto',794,1123]];
+await Promise.all(views.map(async([v,w,h])=>{const p=await br.newPage({viewport:{width:w,height:h}});p.on('pageerror',e=>console.log(v,'ERR',e.message));await p.goto(url+'#'+v);await p.waitForTimeout(900);
+ if(!v.startsWith('print')&&!['card','form'].includes(v))console.log(v,JSON.stringify(await p.$$eval('button',b=>b.filter(x=>x.innerText.trim()).map(x=>x.innerText.trim()+(x.disabled?' [معطل]':'')))));
+ await p.screenshot({path:path.join(here,v+'.png')});if(v==='print')await p.pdf({path:path.join(here,'regular-leave-form.pdf'),format:'A4',printBackground:true,margin:{top:'10mm',bottom:'10mm',left:'12mm',right:'12mm'}});}));
+const sheet=await br.newPage({viewport:{width:2060,height:660}});await sheet.setContent('<body style="margin:0;display:flex;gap:10px">'+['open','started','short','sub','closed'].map(v=>`<img width=390 src="data:image/png;base64,${fs.readFileSync(path.join(here,v+'.png')).toString('base64')}">`).join(''));await sheet.screenshot({path:path.join(here,'sheet.png')});await br.close();

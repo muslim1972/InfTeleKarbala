@@ -16,6 +16,7 @@ import { compensatoryService } from '../../features/attendance/services/compensa
 import { toast } from 'react-hot-toast';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { DossierCard, LEGACY_PRINT_QUEUE_FILTER, openRegularLeaveRetry } from '../../features/regularLeave';
+import { MonthClosedCard, passedSubstitute } from '../../features/leaveExecution';
 import { ExitReleaseCard, InquiryCard, fetchDeciderLabels, notifyAfterSubstituteReply, openRosterRetry } from '../../features/timeOff';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
@@ -149,7 +150,7 @@ export const AppNotifications = () => {
         } else if (data && data.length > 0) {
             let activeRequests = data.filter(req => {
                 // منع ظهور الطلب للمسؤول إذا كان هناك بديل لم يوافق بعد أو رفض التكليف
-                if (req.substitute_id && req.substitute_status !== 'approved') {
+                if (!passedSubstitute(req)) {
                     return false;
                 }
                 if (req.modification_type === 'canceled') {
@@ -2030,7 +2031,10 @@ export const AppNotifications = () => {
                                                         />
                                                     );
                                                 }
-                                                if (notification.type === 'leave_response' && meta.can_acknowledge) {
+                                                if (notification.type === 'lvx_month_closed' && meta.month_closed) {
+                                                    return <MonthClosedCard onAcknowledge={() => handleMarkSystemNotificationRead(notification.id)} />;
+                                                }
+                                                if ((notification.type === 'leave_response' || notification.type === 'leave_fyi' || notification.type === 'lvx_rejected_late') && (meta.can_acknowledge || notification.type === 'lvx_rejected_late')) {
                                                     return (
                                                         <div className="flex justify-end mt-2 pt-2 border-t border-emerald-100 dark:border-emerald-900/40">
                                                             <button

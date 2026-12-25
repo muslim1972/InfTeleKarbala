@@ -1,4 +1,5 @@
 import { partialShiftLeave, withoutLeaveShifts } from '../../regularLeave';
+import { markInForce } from '../../leaveExecution';
 import { needsFaceReview } from '../services/attendanceService';
 import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 /**
@@ -120,7 +121,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
         const payload = rpcRes.data || {};
         const emp = payload.employee || {};
         const records: any[] = Array.isArray(payload.records) ? payload.records : [];
-        const leaves: any[] = Array.isArray(payload.leaves) ? payload.leaves : [];
+        const leaves: any[] = markInForce(Array.isArray(payload.leaves) ? payload.leaves : []);
         const exemptions: any[] = Array.isArray(payload.exemptions) ? payload.exemptions : [];
         const overrides: any[] = Array.isArray(payload.overrides) ? payload.overrides : [];
         const workSchedules: any[] = schedulesRes.data || [];
@@ -214,7 +215,7 @@ export const SupervisedEmployeeReportModal: React.FC<SupervisedEmployeeReportMod
             graceMinutes = 0;
           }
 
-          return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, dutyWindows: dw, isRest, isRoster, isMorning, isEvening, isNight, hasExemption, partialLeaveLabel: partial?.label ?? null };
+          return { schedule, label, expectedIn, expectedOut, earlyLeaveEnd, graceMinutes, dutyWindows: dw, isRest, isRoster, isMorning, isEvening, isNight, hasExemption, partialLeaveLabel: partial?.label ?? null, partialLeaveAwaiting: partial?.awaiting };
         };
 
         const getDayTypeStr = (dateObj: Date, schedule: any) => {

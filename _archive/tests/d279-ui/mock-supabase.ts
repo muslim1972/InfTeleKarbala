@@ -1,0 +1,9 @@
+const v = location.hash.slice(1);
+const base = { can_approve: true, can_reject: true, can_return: false, show_return: true, started: false, short_notice: false, substitute_name: null, month_closed: null, next_change_ms: null };
+const S: any = { open: { ...base, can_return: true }, started: { ...base, can_reject: false, started: true }, short: { ...base, started: true, short_notice: true }, sub: { ...base, substitute_name: 'حيدر كاظم' }, closed: { ...base, can_approve: false, can_reject: false, started: true, month_closed: 'كانون الأول' } };
+const ctx = { is_roster: false, is_director: false, has_approver: true, anchor_label: 'قسم الصيانة', lead_name: 'علي حسين', alternate_name: 'زينب كريم', min_date: '2026-12-01', off_reason: null, shifts: [] };
+const r = (o: object) => ({ id: Math.random().toString(), start_date: '2026-12-29', end_date: '2026-12-30', days_count: 2, leave_shifts: null, status: 'pending', substitute_id: null, substitute_status: null, cancellation_status: null, starts_at: '2099-01-01T05:00:00Z', ...o });
+const rows = [r({ starts_at: '2026-12-22T05:00:00Z', start_date: '2026-12-22' }), r({ substitute_id: 'x', substitute_status: 'pending' }), r({ substitute_id: 'x', substitute_status: 'silent' })];
+const chain: any = new Proxy(function () {}, { get: (_t, k) => k === 'then' ? (f: any) => Promise.resolve({ data: rows, error: null }).then(f) : () => chain, apply: () => chain });
+export const supabase: any = { rpc: async (n: string) => ({ data: n === 'lvx_decision_state' ? S[v] : n === 'rlv_context' ? ctx : null, error: null }), from: () => chain, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: async () => {}, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) }, storage: { from: () => ({}) } };
+export const supabaseUrl = 'http://x'; export const supabaseAnonKey = 'x';

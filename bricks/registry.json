@@ -259,6 +259,15 @@
       ]
     },
     {
+      "id": "FE-LEV-04",
+      "name": "Leave Execution on Manager Silence & Month Close (Isolated)",
+      "status": "tested",
+      "contract": "bricks/LEV-04-leave-execution/BRICK.md",
+      "owns": [
+        "src/features/leaveExecution"
+      ]
+    },
+    {
       "id": "FE-PRO-01",
       "name": "Promotion",
       "status": "inventoried",
@@ -938,6 +947,35 @@
       "tables": [
         "rlv_cuts",
         "rlv_documents"
+      ]
+    },
+    {
+      "id": "BE-LEV-04",
+      "name": "Leave Execution Engine: In-Force, Substitute Timeout & Month Close",
+      "status": "tested",
+      "contract": "bricks/LEV-04-leave-execution/BRICK.md",
+      "db": [
+        "lvx_card",
+        "lvx_close",
+        "lvx_closes_at",
+        "lvx_counts",
+        "lvx_decision_state",
+        "lvx_guard_delete",
+        "lvx_label",
+        "lvx_manager_card",
+        "lvx_month",
+        "lvx_on_reject",
+        "lvx_push",
+        "lvx_redeem_ticket",
+        "lvx_refusal",
+        "lvx_reject_note",
+        "lvx_restore_violation",
+        "lvx_stamp",
+        "lvx_start",
+        "lvx_tick"
+      ],
+      "tables": [
+        "lvx_push_tickets"
       ]
     },
     {

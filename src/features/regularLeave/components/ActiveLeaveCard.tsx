@@ -2,12 +2,12 @@ import React from 'react';
 import { CalendarClock, Edit2, Undo2 } from 'lucide-react';
 import { formatDate } from '../../../utils/formatDate';
 import { SHIFT_LABELS, daysText } from '../policy/regularLeavePolicy';
+import { isInForce, requestStage } from '../../leaveExecution';
 import type { ActiveRegularLeave } from '../services/regularLeaveService';
 
 const stage = (r: ActiveRegularLeave) => {
   if (r.cancellation_status === 'pending') return 'طلب الإلغاء بانتظار مدير القسم';
-  if (r.status === 'approved') return 'معتمدة';
-  return r.substitute_id && r.substitute_status === 'pending' ? 'بانتظار موافقة البديل' : 'بانتظار مدير القسم أو بديله';
+  return requestStage(r);
 };
 
 interface Props {
@@ -19,8 +19,8 @@ interface Props {
 }
 
 export const ActiveLeaveCard: React.FC<Props> = ({ leave, today, busy, onEdit, onWithdraw }) => {
-  const pending = leave.status === 'pending';
-  const cancelable = pending || (leave.cancellation_status !== 'pending' && leave.start_date > today);
+  const pending = leave.status === 'pending' && !isInForce(leave);
+  const cancelable = pending || (leave.status === 'approved' && leave.cancellation_status !== 'pending' && leave.start_date > today);
   return (
     <div className="p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/60 dark:bg-indigo-950/30 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">

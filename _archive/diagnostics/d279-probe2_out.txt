@@ -1,0 +1,2536 @@
+Pager usage is off.
+Output format is unaligned.
+BEGIN
+--EXT plpgsql 1.0
+--EXT uuid-ossp 1.1
+--EXT pgcrypto 1.3
+--EXT pg_net 0.20.3
+--EXT pg_stat_statements 1.11
+--EXT supabase_vault 0.3.1
+--EXT pg_cron 1.6.4
+--DAYNOW 2026-12-25 11:32:26.558636+00
+-- =====DEF cleanup_orphaned_leave_request owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.cleanup_orphaned_leave_request(p_request_id uuid)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+    v_supervisor_id UUID;
+    v_status TEXT;
+BEGIN
+    -- 1. التأكد من وجود الطلب وجلب معرف المشرف المسجل فيه
+    SELECT supervisor_id, status 
+    INTO v_supervisor_id, v_status
+    FROM public.leave_requests
+    WHERE id = p_request_id;
+
+    IF NOT FOUND THEN
+        RETURN json_build_object('success', false, 'message', 'الطلب غير موجود أو تم حذفه مسبقاً.');
+    END IF;
+
+    -- 2. تدقيق أمني (Cybersecurity Check):
+    -- منع أي مستخدم آخر من حذف الطلب باستثناء المشرف المعلق عنده هذا الإشعار
+    IF auth.uid() != v_supervisor_id THEN
+        RETURN json_build_object('success', false, 'message', 'إجراء مرفوض: ليس لديك صلاحية حذف هذا الطلب.');
+    END IF;
+
+    -- 3. تنفيذ الحذف النهائي للطلب لتنظيف صندوق الإشعارات
+    DELETE FROM public.leave_requests WHERE id = p_request_id;
+
+    RETURN json_build_object('success', true, 'message', 'تم حذف الطلب المعلق بنجاح.');
+EXCEPTION WHEN OTHERS THEN
+    RETURN json_build_object('success', false, 'message', 'حدث خطأ غير متوقع: ' || SQLERRM);
+END;
+$function$
+;
+-- =====DEF cleanup_request_notifications_on_process owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.cleanup_request_notifications_on_process()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+    -- يُفعَّل فقط عند انتقال حالة فعلية إلى (معتمد/مرفوض/ملغى)
+    -- مسارات التعديل (approved → pending) لا تنظّف شيئاً
+    IF (NEW.status IS DISTINCT FROM OLD.status AND NEW.status IN ('approved','rejected','canceled'))
+       OR (NEW.leave_status IS DISTINCT FROM OLD.leave_status AND NEW.leave_status IN ('approved','rejected'))
+       OR (NEW.cancellation_status IS DISTINCT FROM OLD.cancellation_status AND NEW.cancellation_status IN ('approved','rejected'))
+       OR (NEW.cut_status IS DISTINCT FROM OLD.cut_status AND NEW.cut_status IN ('approved','rejected'))
+       OR (NEW.hr_cut_status IS DISTINCT FROM OLD.hr_cut_status AND NEW.hr_cut_status IN ('approved','rejected'))
+    THEN
+        UPDATE public.system_notifications
+        SET is_read = true
+        WHERE is_read = false
+          AND metadata ->> 'request_id' = NEW.id::text;
+    END IF;
+    RETURN NEW;
+END;
+$function$
+;
+-- =====DEF core_settle_request_approval owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.core_settle_request_approval(p_request_id uuid, p_approver_id uuid, p_action text, p_notes text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+    v_approver_name text;
+    v_approver_pos text;
+    v_approver_job text;
+    v_requester_id uuid;
+    v_requester_name text;
+    v_leave_type text;
+    v_subtype text;
+    v_destination text;
+    v_start_date date;
+    v_end_date date;
+    v_days_count int;
+    v_with_pay boolean;
+    v_reason text;
+    v_gov text;
+    v_action_ar text;
+    v_duty_sub_ar text;
+    v_emp_title text;
+    v_emp_content text;
+    v_clean_notes text := nullif(trim(coalesce(p_notes, '')), '');
+    v_finance_manager_id uuid;
+    v_finance_deputy_id uuid;
+    v_fin_body text;
+    v_fin_meta jsonb;
+begin
+    select full_name, position_title into v_approver_name, v_approver_job from public.profiles where id = p_approver_id;
+
+    select user_id, leave_type, time_off_subtype, destination, start_date, end_date, days_count, coalesce(with_pay, true), reason
+    into v_requester_id, v_leave_type, v_subtype, v_destination, v_start_date, v_end_date, v_days_count, v_with_pay, v_reason
+    from public.leave_requests where id = p_request_id;
+
+    if v_requester_id is null then
+        return jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+    end if;
+
+    select full_name, coalesce(governorate, 'karbala') into v_requester_name, v_gov
+    from public.profiles where id = v_requester_id;
+
+    -- حساب منصب صاحب القرار للزمنية
+    select case
+      when manager_id = p_approver_id then 'مدير ' || btrim(name::text)
+      when deputy_manager_id = p_approver_id then 'بديل مدير ' || btrim(name::text)
+    end into v_approver_pos
+    from public.departments
+    where (manager_id = p_approver_id or deputy_manager_id = p_approver_id)
+      and coalesce(nullif(btrim(governorate), ''), 'karbala') = coalesce(nullif(btrim(v_gov), ''), 'karbala')
+    order by level asc
+    limit 1;
+    v_approver_pos := coalesce(nullif(btrim(v_approver_pos), ''), nullif(btrim(v_approver_job), ''), 'المسؤول');
+
+    v_action_ar := case when p_action = 'approved' then 'الموافقة على' else 'رفض' end;
+
+    -- تسوية إشعارات الطرف الآخر (المسؤول أو بديله):
+    update public.system_notifications
+    set
+        type = 'leave_fyi',
+        is_read = case when v_leave_type in ('duty', 'time_off') then true else is_read end,
+        title = format('للعلم فقط: تم %s الطلب', v_action_ar),
+        content = format('قام المسؤول (%s) بـ %s طلب الموظف (%s)', coalesce(v_approver_name, 'مسؤول'), v_action_ar, coalesce(v_requester_name, 'موظف')),
+        metadata = metadata || jsonb_build_object(
+            'fyi_action_by', coalesce(v_approver_name, 'مسؤول'),
+            'fyi_action', p_action,
+            'is_actionable', false,
+            'can_acknowledge', (v_leave_type not in ('duty', 'time_off'))
+        )
+    where metadata->>'request_id' = p_request_id::text
+      and recipient_id <> p_approver_id
+      and (case when v_leave_type in ('time_off', 'regular') then type = 'leave_request' and created_at >= now() - interval '60 days' -- D272
+                else is_read = false end);
+
+    update public.system_notifications
+    set is_read = true
+    where metadata->>'request_id' = p_request_id::text
+      and recipient_id = p_approver_id;
+
+    if v_leave_type = 'duty' then
+        v_duty_sub_ar := case v_subtype
+            when 'mid_shift' then ' (وسط الدوام)'
+            when 'shift_end' then ' (نهاية الدوام)'
+            else ''
+        end;
+        v_emp_title := format('تم %s طلب الواجب الرسمي%s', v_action_ar, v_duty_sub_ar);
+        v_emp_content := format('قام المسؤول (%s) بـ %s طلب خروجك لتنفيذ واجب رسمي%s إلى (%s) بتاريخ (%s).',
+                                coalesce(v_approver_name, 'المسؤول'), v_action_ar, v_duty_sub_ar, coalesce(v_destination, 'الجهة المحددة'), v_start_date);
+        if p_action = 'rejected' and v_clean_notes is not null then
+            v_emp_content := v_emp_content || E'\nالسبب: ' || v_clean_notes;
+        end if;
+    elsif v_leave_type = 'time_off' then
+        if p_action = 'approved' then
+            v_emp_title := 'تمت الموافقة على طلب الإجازة الزمنية';
+            v_emp_content := format('تمت الموافقة، يمكنك التمتع بالإجازة الزمنية ليوم (%s).', v_start_date);
+        else
+            v_emp_title := 'تم رفض طلب الإجازة الزمنية';
+            v_emp_content := format('تم رفض الطلب من قبل %s (%s) وتستطيع مراجعته أو الاتصال به.',
+                                    coalesce(v_approver_name, 'المسؤول'), v_approver_pos);
+            if v_clean_notes is not null then
+                v_emp_content := v_emp_content || E'\nالسبب: ' || v_clean_notes;
+            end if;
+        end if;
+    elsif v_leave_type = 'regular' then -- D273
+        v_emp_title := format('تم %s إجازتك الاعتيادية', v_action_ar);
+        v_emp_content := format('قام %s (%s) بـ%s إجازتك الاعتيادية %s.', v_approver_pos, coalesce(v_approver_name, 'المسؤول'), v_action_ar,
+                                (select public.rlv_period(l) from public.leave_requests l where l.id = p_request_id))
+                         || case when p_action = 'rejected' and v_clean_notes is not null then E'\nالسبب: ' || v_clean_notes else '' end;
+    elsif v_leave_type = 'long_regular' and p_action = 'approved' then
+        v_emp_title := 'تمت الموافقة من المسؤول المباشر على الإجازة الطويلة';
+        v_emp_content := format('تمت الموافقة على طلب الإجازة من قبل المسؤول المباشر (%s). لذا يجب عليك مراجعة الموارد البشرية لاستكمال براءة الذمة وإصدار الأمر.',
+                                coalesce(v_approver_name, 'المسؤول المباشر'));
+    elsif v_leave_type = 'long_regular' then
+        v_emp_title := format('تم %s طلب الإجازة الطويلة', v_action_ar);
+        v_emp_content := format('قام المسؤول (%s) بـ %s طلب إجازتك الطويلة البالغة %s يوم.',
+                                coalesce(v_approver_name, 'المسؤول'), v_action_ar, coalesce(v_days_count, 10));
+    else
+        v_emp_title := format('تم %s طلب الإجازة', v_action_ar);
+        v_emp_content := format('قام المسؤول (%s) بـ %s طلب إجازتك للفترة من (%s) إلى (%s).',
+                                coalesce(v_approver_name, 'المسؤول'), v_action_ar, v_start_date, v_end_date);
+    end if;
+
+    insert into public.system_notifications (
+        recipient_id, sender_id, type, title, content, is_read, metadata, created_at
+    ) values (
+        v_requester_id,
+        p_approver_id,
+        'leave_response',
+        v_emp_title,
+        v_emp_content,
+        false,
+        jsonb_build_object(
+            'request_id', p_request_id,
+            'leave_type', v_leave_type,
+            'time_off_subtype', v_subtype,
+            'action', p_action,
+            'action_by', v_approver_name,
+            'action_position', v_approver_pos,
+            'notes', v_clean_notes,
+            'can_acknowledge', (v_leave_type = 'long_regular' and p_action = 'approved')
+        ),
+        now()
+    );
+
+    if v_leave_type = 'long_regular' and p_action = 'approved' then
+        update public.leave_requests
+        set finance_status = 'pending_finance'
+        where id = p_request_id;
+
+        select manager_id, deputy_manager_id
+        into v_finance_manager_id, v_finance_deputy_id
+        from public.departments
+        where governorate = v_gov
+          and (name like '%المالي والاداري%' or name like '%المالية والادارية%' or name like '%المالي والإداري%')
+        order by case when name like '%المالي والاداري%' then 1 else 2 end asc
+        limit 1;
+
+        v_fin_body := format(
+            'قدم الموظف (%s) طلب إجازة اعتيادية طويلة لمدة (%s يوم) (%s) بعد موافقة المسؤول المباشر (%s).',
+            coalesce(v_requester_name, 'موظف'),
+            coalesce(v_days_count, 10),
+            case when v_with_pay then 'براتب تام' else 'بدون راتب' end,
+            coalesce(v_approver_name, 'المسؤول')
+        );
+
+        v_fin_meta := jsonb_build_object(
+            'request_id', p_request_id,
+            'leave_type', 'long_regular',
+            'requester_id', v_requester_id,
+            'requester_name', coalesce(v_requester_name, 'موظف'),
+            'days_count', coalesce(v_days_count, 10),
+            'with_pay', v_with_pay,
+            'notes', coalesce(v_reason, ''),
+            'supervisor_name', coalesce(v_approver_name, '')
+        );
+
+        if v_finance_manager_id is not null then
+            insert into public.system_notifications (
+                recipient_id, sender_id, title, content, type, metadata, created_at
+            ) values (
+                v_finance_manager_id, v_requester_id,
+                'طلب إجازة اعتيادية طويلة للمراجعة والاعتماد',
+                v_fin_body,
+                'long_leave_finance',
+                v_fin_meta,
+                now()
+            );
+        end if;
+
+        if v_finance_deputy_id is not null and v_finance_deputy_id is distinct from v_finance_manager_id then
+            insert into public.system_notifications (
+                recipient_id, sender_id, title, content, type, metadata, created_at
+            ) values (
+                v_finance_deputy_id, v_requester_id,
+                'طلب إجازة اعتيادية طويلة للمراجعة والاعتماد (نسخة البديل)',
+                v_fin_body,
+                'long_leave_finance',
+                v_fin_meta,
+                now()
+            );
+        end if;
+    end if;
+
+    return jsonb_build_object('success', true);
+end;
+$function$
+;
+-- =====DEF evaluate_morning_shift_daily_attendance owner=postgres acl={postgres=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.evaluate_morning_shift_daily_attendance(p_date date DEFAULT (((now() AT TIME ZONE 'Asia/Baghdad'::text) - '02:00:00'::interval))::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_next_work_date date;
+  v_date_str text;
+  v_next_date_str text;
+  v_deadline_phrase text;
+  v_dow int;
+  v_day_name_ar text;
+  v_emp record;
+  v_att record;
+  v_eff record;
+  v_m_start time;
+  v_m_end time;
+  v_on_time_limit time;
+  v_early_leave_limit time;
+  v_tl_start_req public.leave_requests%rowtype;
+  v_tl_end_req public.leave_requests%rowtype;
+  v_punches_arr jsonb[] := '{}';
+  v_p record;
+  v_prev_t timestamptz;
+  v_curr_t timestamptz;
+  v_count int;
+  v_first_punch jsonb;
+  v_last_punch jsonb;
+  v_first_time time;
+  v_last_time time;
+  v_delay_mins int;
+  v_early_mins int;
+  v_emp_tri_name text;
+  v_sup_id uuid;
+  v_notif_content text;
+  v_eval_type text;
+  v_time_leave record;
+  v_tl_end time;
+  v_virtual_iso timestamptz;
+  v_virtual_tag text;
+  v_day_names text[] := array['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  v_total_evaluated int := 0;
+  v_on_time_count int := 0;
+  v_delayed_count int := 0;
+  v_early_leave_count int := 0;
+  v_absent_count int := 0;
+  v_notifications_sent int := 0;
+begin
+  if (now() at time zone 'Asia/Baghdad')::time between '06:00:00'::time and '20:00:00'::time
+     and p_date = (now() at time zone 'Asia/Baghdad')::date then
+    raise exception 'لا يمكن تشغيل فحص الإغلاق الصباحي التلقائي نهاراً أثناء ساعات الدوام الفعلي (الوقت الحالي في بغداد: %)', (now() at time zone 'Asia/Baghdad')::time;
+  end if;
+
+  v_next_work_date := public.get_next_official_work_day(p_date);
+  v_date_str := to_char(p_date, 'YYYY/MM/DD');
+  v_next_date_str := to_char(v_next_work_date, 'YYYY/MM/DD');
+  v_dow := extract(dow from v_next_work_date)::int;
+  v_day_name_ar := v_day_names[v_dow + 1];
+
+  if v_next_work_date = p_date + 1 then
+    v_deadline_phrase := 'من يوم غد ' || v_next_date_str;
+  else
+    v_deadline_phrase := 'من يوم ' || v_day_name_ar || ' ' || v_next_date_str;
+  end if;
+
+  for v_emp in
+    select
+      p.id, p.full_name, p.department_id, p.governorate, p.work_schedule_id,
+      ws.type as schedule_type, ws.name as schedule_name,
+      wsd.start_time as special_start, wsd.end_time as special_end, wsd.is_morning, wsd.is_rest_day
+    from public.profiles p
+    left join public.work_schedules ws on ws.id = p.work_schedule_id
+    left join public.work_schedule_days wsd
+      on wsd.schedule_id = ws.id and wsd.day_of_week = extract(dow from p_date)::int
+    where
+      p.id is not null
+      and coalesce(p.is_retired, false) = false
+      and not public.tof_is_director(p.id)
+      and not public.is_attendance_exempt(p.administrative_status, p.admin_status_detachment_date, p_date)
+      and not public.was_administratively_detached(p.admin_status_history, p_date)
+      and (
+        (ws.id is null or ws.type <> 'roster' and coalesce(ws.name, '') not ilike '%مناوب%' and coalesce(ws.name, '') not ilike '%خفر%')
+        and extract(dow from p_date)::int not in (5, 6)
+        and not exists (
+          select 1 from public.official_holidays h where p_date >= h.start_date and p_date <= h.end_date
+        )
+      )
+      and not exists (
+        select 1 from public.leave_requests lr
+        where lr.user_id = p.id and lr.status = 'approved'
+          and p_date >= lr.start_date and (lr.end_date is null or p_date <= lr.end_date)
+          and lr.leave_type in ('regular', 'long_regular', 'sick', 'duty', 'dispatch')
+      )
+      and not exists (
+        select 1 from public.employee_weekly_exemptions ewe
+        where ewe.employee_id = p.id and ewe.day_of_week = extract(dow from p_date)::int
+          and (ewe.valid_until is null or ewe.valid_until >= p_date)
+      )
+      and not exists (
+        select 1 from public.compensatory_days cd
+        where cd.employee_id = p.id and cd.compensatory_date = p_date and cd.status = 'approved'
+      )
+  loop
+    begin
+      v_total_evaluated := v_total_evaluated + 1;
+      v_emp_tri_name := public.extract_tripartite_name(v_emp.full_name);
+      v_sup_id := public.get_direct_supervisor_id(v_emp.id);
+
+      select * into v_eff from public.get_effective_work_hours(p_date, v_emp.governorate);
+      v_m_start := coalesce(v_eff.morning_start, '08:00:00'::time);
+      v_m_end   := coalesce(v_eff.morning_end, '15:00:00'::time);
+      v_on_time_limit := v_m_start + interval '30 minutes';
+      v_early_leave_limit := v_m_end - interval '30 minutes';
+
+      if v_emp.schedule_type = 'special' or v_emp.schedule_name like '%دوام خاص%' then
+        if v_emp.is_rest_day then continue; end if;
+        if v_emp.special_start is not null and v_emp.special_end is not null then
+          v_m_start := v_emp.special_start::time;
+          v_m_end := v_emp.special_end::time;
+          v_on_time_limit := v_m_start;
+          v_early_leave_limit := v_m_end;
+        end if;
+      end if;
+
+      v_tl_start_req := null;
+      v_tl_end_req := null;
+      select * into v_tl_start_req
+      from public.leave_requests
+      where user_id = v_emp.id and status = 'approved' and leave_type in ('time_off', 'time_leave')
+        and time_off_subtype = 'shift_start'
+        and p_date between start_date and coalesce(end_date, start_date)
+      order by leave_end_time desc nulls last limit 1;
+
+      select * into v_tl_end_req
+      from public.leave_requests
+      where user_id = v_emp.id and status = 'approved' and leave_type in ('time_off', 'time_leave')
+        and time_off_subtype = 'shift_end'
+        and p_date between start_date and coalesce(end_date, start_date)
+      order by leave_start_time asc nulls last limit 1;
+
+      select greatest(v_on_time_limit, max(coalesce(leave_end_time, v_on_time_limit + make_interval(mins => time_duration_minutes::int))) filter (where time_off_subtype = 'shift_start')),
+             least(v_early_leave_limit, min(coalesce(leave_start_time, v_early_leave_limit - make_interval(mins => time_duration_minutes::int))) filter (where time_off_subtype = 'shift_end'))
+      into v_on_time_limit, v_early_leave_limit
+      from public.leave_requests
+      where user_id = v_emp.id and status = 'approved' and leave_type in ('time_off', 'time_leave')
+        and p_date between start_date and coalesce(end_date, start_date)
+        and ((leave_start_time >= v_m_start and leave_end_time <= v_m_end and leave_start_time < leave_end_time)
+          or (leave_start_time is null and leave_end_time is null and time_duration_minutes > 0
+          and make_interval(mins => time_duration_minutes::int) <= v_early_leave_limit - v_on_time_limit));
+
+      select * into v_att
+      from public.attendance_records
+      where employee_id = v_emp.id
+        and ((check_in at time zone 'Asia/Baghdad')::date = p_date or (created_at at time zone 'Asia/Baghdad')::date = p_date)
+      order by created_at desc
+      limit 1;
+
+      v_punches_arr := '{}';
+      v_prev_t := null;
+
+      if v_att.id is not null and v_att.raw_punches is not null and jsonb_array_length(v_att.raw_punches) > 0 then
+        for v_p in
+          select punch
+          from jsonb_array_elements(v_att.raw_punches) as punch
+          where coalesce((punch->>'is_virtual')::boolean, false) = false
+            and coalesce(punch->>'notes', '') not like '%افتراضي%'
+            and ((punch->>'time')::timestamptz at time zone 'Asia/Baghdad')::date = p_date
+          order by (punch->>'time')::timestamptz asc
+        loop
+          v_curr_t := (v_p.punch->>'time')::timestamptz;
+          if v_prev_t is null or extract(epoch from (v_curr_t - v_prev_t)) > 180 then
+            v_punches_arr := array_append(v_punches_arr, v_p.punch);
+            v_prev_t := v_curr_t;
+          end if;
+        end loop;
+      end if;
+
+      v_count := array_length(v_punches_arr, 1);
+
+      if v_count is null or v_count = 0 then
+        v_absent_count := v_absent_count + 1;
+        v_eval_type := 'morning_total_absence';
+        v_notif_content := 'إن لديك تغيب عن الدوام الرسمي بتاريخ ' || v_date_str ||
+          ' بدون عذر رسمي ، لذا توجب عليك تقديم إستيضاح مكتوب إلى المسؤول المباشر خلال 24 ساعة تنتهي عند 10:30 ' ||
+          v_deadline_phrase || ' لتجنب اتخاذ الإجراء الرسمي بحقك';
+
+        if not exists (
+          select 1 from public.system_notifications
+          where recipient_id = v_emp.id and (metadata->>'record_date') = p_date::text and (metadata->>'eval_type') = v_eval_type
+        ) then
+          insert into public.system_notifications(recipient_id, type, title, content, is_read, metadata)
+          values (v_emp.id, 'attendance_morning_absence', 'إشعار تغيب عن الدوام الرسمي', v_notif_content, false,
+            jsonb_build_object('type', 'morning_attendance_alert', 'eval_type', v_eval_type, 'record_date', p_date::text));
+          v_notifications_sent := v_notifications_sent + 1;
+        end if;
+
+        for v_sup_id in
+          select v_sup_id
+          union select backup_id from public.attendance_recipients(v_emp.id) where primary_id = v_sup_id
+        loop
+          if v_sup_id is not null and v_sup_id <> v_emp.id and not exists (
+            select 1 from public.system_notifications
+            where recipient_id = v_sup_id and type = 'attendance_morning_absence_supervisor'
+              and (metadata->>'record_date') = p_date::text and (metadata->>'employee_id') = v_emp.id::text
+          ) then
+            insert into public.system_notifications(recipient_id, sender_id, type, title, content, is_read, metadata)
+            values (v_sup_id, v_emp.id, 'attendance_morning_absence_supervisor', 'إشعار تغيب موظف في قسمك',
+              'أن الموظف ' || v_emp_tri_name || ' ، ليس لديه بصمة للشفت الصباحي ليوم ' || v_date_str || ' ، وتم إشعاره باعتباره متغيباً وأبلغ بضرورة تقديم استيضاح خلال 24 ساعة تنتهي عند 10:30 ' || v_deadline_phrase,
+              false, jsonb_build_object('type', 'morning_attendance_alert', 'eval_type', 'morning_total_absence_supervisor',
+                'record_date', p_date::text, 'employee_id', v_emp.id, 'employee_name', v_emp_tri_name));
+            v_notifications_sent := v_notifications_sent + 1;
+          end if;
+        end loop;
+      else
+        v_first_punch := v_punches_arr[1];
+        v_last_punch := v_punches_arr[v_count];
+        v_first_time := ((v_first_punch->>'time')::timestamptz at time zone 'Asia/Baghdad')::time;
+        v_last_time := ((v_last_punch->>'time')::timestamptz at time zone 'Asia/Baghdad')::time;
+
+        if date_trunc('minute', p_date + v_first_time)::time <= (v_on_time_limit + case when v_tl_start_req.id is not null then interval '5 minutes' else interval '0 minutes' end)::time then
+          v_on_time_count := v_on_time_count + 1;
+        else
+          v_delayed_count := v_delayed_count + 1;
+          v_eval_type := case when v_tl_start_req.id is not null then 'time_leave_late_return' else 'morning_delay' end;
+          v_delay_mins := greatest(1, floor(extract(epoch from (v_first_time - v_on_time_limit)) / 60)::int);
+
+          if v_tl_start_req.id is not null then
+            if coalesce(v_att.notes, '') not like '%تأخير عودة من الزمنية%' then
+              update public.attendance_records
+              set status = 'late',
+                  notes = nullif(btrim(coalesce(notes, '') || ' | ' || format('تأخير عودة من الزمنية (%s دقيقة)', v_delay_mins), ' |'), '')
+              where id = v_att.id;
+            end if;
+            perform public.tof_create_inquiry_draft(
+              v_emp.id, p_date, 'time_off_late_return', v_tl_start_req.id,
+              v_tl_start_req.leave_start_time, v_tl_start_req.leave_end_time, v_first_time, v_delay_mins,
+              'العودة المتأخرة من الزمنية'
+            );
+          else
+            v_notif_content := 'لديك تأخير بمقدار (' || v_delay_mins || ' دقيقة) في بداية الدوام ليوم ' ||
+              v_date_str || '، وسيصلك استيضاح ورقي من قبل الإدارة، يرجى التوجه لإداري القسم للإجابة عليه بأسرع وقت.';
+            if not exists (
+              select 1 from public.system_notifications
+              where recipient_id = v_emp.id and (metadata->>'record_date') = p_date::text and (metadata->>'eval_type') = v_eval_type
+            ) then
+              insert into public.system_notifications(recipient_id, type, title, content, is_read, metadata)
+              values (v_emp.id, 'attendance_morning_delay', 'تبليغ استيضاح: تأخير في بداية الدوام', v_notif_content, false,
+                jsonb_build_object('type', 'morning_attendance_alert', 'eval_type', v_eval_type, 'record_date', p_date::text, 'delay_minutes', v_delay_mins));
+              v_notifications_sent := v_notifications_sent + 1;
+            end if;
+          end if;
+        end if;
+
+        if v_count = 1 then
+          v_virtual_iso := ((p_date::timestamp + v_m_end) at time zone 'Asia/Baghdad');
+          v_virtual_tag := '(خروج نهائي افتراضي ' || to_char(v_m_end, 'HH24:MI') || ')';
+          update public.attendance_records
+          set check_out = v_virtual_iso,
+              check_out_is_virtual = true,
+              check_out_virtual_reason = 'خروج افتراضي بنهاية الدوام الصباحي',
+              notes = case
+                when notes is null or notes = '' then v_virtual_tag
+                when notes like '%خروج نهائي افتراضي%' then notes
+                else notes || ' | ' || v_virtual_tag
+              end
+          where id = v_att.id;
+        elsif v_count >= 2 then
+          if date_trunc('minute', p_date + v_last_time)::time < (v_early_leave_limit - case when v_tl_end_req.id is not null then interval '5 minutes' else interval '0 minutes' end)::time then
+            v_early_leave_count := v_early_leave_count + 1;
+            v_early_mins := greatest(1, floor(extract(epoch from (v_early_leave_limit - v_last_time)) / 60)::int);
+
+            if v_tl_end_req.id is not null then
+              if coalesce(v_att.notes, '') not like '%خروج مبكر قبل الزمنية%' then
+                update public.attendance_records
+                set status = case when status = 'late' then status else 'early_leave' end,
+                    notes = nullif(btrim(coalesce(notes, '') || ' | ' || format('خروج مبكر قبل الزمنية (%s دقيقة)', v_early_mins), ' |'), '')
+                where id = v_att.id;
+              end if;
+              perform public.tof_create_inquiry_draft(
+                v_emp.id, p_date, 'time_off_early_exit', v_tl_end_req.id,
+                v_tl_end_req.leave_start_time, v_tl_end_req.leave_end_time, v_last_time, v_early_mins,
+                'الخروج المبكر قبل موعد الإجازة الزمنية'
+              );
+            else
+              v_eval_type := 'morning_early_leave';
+              v_notif_content := 'لديك مغادرة مبكرة بمقدار (' || v_early_mins || ' دقيقة) في نهاية الدوام ليوم ' ||
+                v_date_str || '، وسيصلك استيضاح ورقي من قبل الإدارة، يرجى التوجه لإداري القسم للإجابة عليه بأسرع وقت.';
+              if not exists (
+                select 1 from public.system_notifications
+                where recipient_id = v_emp.id and (metadata->>'record_date') = p_date::text and (metadata->>'eval_type') = v_eval_type
+              ) then
+                insert into public.system_notifications(recipient_id, type, title, content, is_read, metadata)
+                values (v_emp.id, 'attendance_morning_early_leave', 'تبليغ استيضاح: مغادرة مبكرة قبل نهاية الدوام', v_notif_content, false,
+                  jsonb_build_object('type', 'morning_attendance_alert', 'eval_type', v_eval_type, 'record_date', p_date::text, 'early_minutes', v_early_mins));
+                v_notifications_sent := v_notifications_sent + 1;
+              end if;
+            end if;
+          end if;
+        end if;
+
+        -- البصمات الوسطى تُدقق في المحاكمة الليلية فقط عند وجود إجازة زمنية معتمدة وسط الدوام
+        if v_count >= 3 then
+          select * into v_time_leave
+          from public.leave_requests
+          where user_id = v_emp.id and status = 'approved'
+            and p_date between start_date and coalesce(end_date, start_date)
+            and leave_type in ('time_off', 'time_leave')
+            and coalesce(time_off_subtype, 'mid_shift') = 'mid_shift'
+            and leave_start_time is not null and leave_end_time is not null
+          limit 1;
+
+          if v_time_leave.id is not null then
+            v_tl_end := v_time_leave.leave_end_time::time;
+            declare
+              v_mid_out time := ((v_punches_arr[2]->>'time')::timestamptz at time zone 'Asia/Baghdad')::time;
+              v_mid_ret time := ((v_punches_arr[3]->>'time')::timestamptz at time zone 'Asia/Baghdad')::time;
+              v_ret_late_mins int;
+              v_mid_early_mins int;
+            begin
+              if v_mid_out < (v_time_leave.leave_start_time::time - interval '5 minutes')::time then
+                v_mid_early_mins := greatest(1, floor(extract(epoch from (v_time_leave.leave_start_time::time - v_mid_out)) / 60)::int);
+                perform public.tof_create_inquiry_draft(
+                  v_emp.id, p_date, 'time_off_early_exit', v_time_leave.id,
+                  v_time_leave.leave_start_time, v_time_leave.leave_end_time, v_mid_out, v_mid_early_mins,
+                  'الخروج المبكر قبل موعد الإجازة الزمنية'
+                );
+              end if;
+              if v_mid_ret > (v_tl_end + interval '5 minutes')::time and v_mid_ret < v_early_leave_limit then
+                v_ret_late_mins := floor(extract(epoch from (v_mid_ret - v_tl_end)) / 60)::int;
+                if v_ret_late_mins > 0 then
+                  if coalesce(v_att.notes, '') not like '%عودة متأخرة من الزمنية%' then
+                    update public.attendance_records
+                    set notes = nullif(btrim(coalesce(notes, '') || ' | ' || format('عودة متأخرة من الزمنية (%s دقيقة)', v_ret_late_mins), ' |'), '')
+                    where id = v_att.id;
+                  end if;
+                  perform public.tof_create_inquiry_draft(
+                    v_emp.id, p_date, 'time_off_late_return', v_time_leave.id,
+                    v_time_leave.leave_start_time, v_time_leave.leave_end_time, v_mid_ret, v_ret_late_mins,
+                    'العودة المتأخرة من الزمنية'
+                  );
+                end if;
+              end if;
+            end;
+          end if;
+        end if;
+      end if;
+
+    exception when others then
+      raise warning 'فشل تقييم موظف % ليوم %: %', v_emp.id, p_date, sqlerrm;
+    end;
+  end loop;
+
+  return jsonb_build_object(
+    'success', true,
+    'date', p_date,
+    'next_work_date', v_next_work_date,
+    'deadline_phrase', v_deadline_phrase,
+    'total_evaluated', v_total_evaluated,
+    'on_time', v_on_time_count,
+    'delayed', v_delayed_count,
+    'early_leave', v_early_leave_count,
+    'absent', v_absent_count,
+    'notifications_sent', v_notifications_sent
+  );
+end;
+$function$
+;
+-- =====DEF get_deputy_leave_requests owner=supabase_admin acl={supabase_admin=X/supabase_admin,authenticated=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.get_deputy_leave_requests(p_request_id uuid)
+ RETURNS SETOF leave_requests
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+  select l.* from public.leave_requests l
+  where l.id = p_request_id and l.user_id <> auth.uid() and l.supervisor_id <> auth.uid()
+    and not coalesce(l.is_archived, false)
+    and case when l.modification_type = 'canceled' then l.cancellation_status = 'pending'
+             when l.modification_type = 'cut' then l.cut_status = 'pending'
+             else l.status = 'pending' and l.substitute_status is distinct from 'pending' end
+    and (
+      (l.tof_deputy_id is not null and l.tof_deputy_id = auth.uid())
+      or (l.tof_deputy_id is null and auth.uid() = (
+        select r.alternate from public.reporting_path(l.user_id) r
+        where r.lead_id = l.supervisor_id order by depth limit 1
+      ))
+    )
+$function$
+;
+-- =====DEF get_effective_work_hours owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.get_effective_work_hours(p_date date, p_governorate text DEFAULT 'karbala'::text)
+ RETURNS TABLE(id uuid, governorate text, start_date date, end_date date, morning_start time without time zone, morning_end time without time zone, evening_start time without time zone, evening_end time without time zone, night_start time without time zone, night_end time without time zone, book_number text, book_date date, issuing_entity text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+    SELECT
+        t.id,
+        t.governorate,
+        t.start_date,
+        t.end_date,
+        t.morning_start,
+        t.morning_end,
+        t.evening_start,
+        t.evening_end,
+        t.night_start,
+        t.night_end,
+        t.book_number,
+        t.book_date,
+        t.issuing_entity
+    FROM public.temporary_work_hour_overrides t
+    WHERE t.governorate = COALESCE(NULLIF(trim(p_governorate), ''), 'karbala')
+      AND t.status = 'approved'
+      AND p_date >= t.start_date
+      AND p_date <= t.end_date
+    ORDER BY t.updated_at DESC, t.created_at DESC
+    LIMIT 1;
+$function$
+;
+-- =====DEF get_supervised_employee_monthly_report owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.get_supervised_employee_monthly_report(p_employee_id uuid, p_year integer, p_month integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+    v_emp RECORD;
+    v_start_date date;
+    v_end_date date;
+    v_start_ts timestamptz;
+    v_end_ts timestamptz;
+    v_records jsonb;
+    v_leaves jsonb;
+    v_exemptions jsonb;
+    v_overrides jsonb;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'غير مصرح';
+    END IF;
+
+    SELECT id, full_name, job_number, department_id, work_schedule_id, governorate, administrative_status, admin_status_detachment_date, admin_status_history
+    INTO v_emp
+    FROM profiles
+    WHERE id = p_employee_id;
+
+    IF v_emp.id IS NULL THEN
+        RAISE EXCEPTION 'الموظف غير موجود';
+    END IF;
+
+    IF NOT is_privileged_user() AND (v_emp.department_id IS NULL OR NOT is_department_supervisor(v_emp.department_id)) THEN
+        RAISE EXCEPTION 'ليس لديك صلاحية استخراج تقرير هذا الموظف';
+    END IF;
+
+    v_start_date := make_date(p_year, p_month, 1);
+    v_end_date := (v_start_date + interval '1 month' - interval '1 day')::date;
+    v_start_ts := (v_start_date::text || ' 00:00:00+03')::timestamptz;
+    v_end_ts := (v_end_date::text || ' 23:59:59+03')::timestamptz;
+
+    SELECT COALESCE(jsonb_agg(r ORDER BY r.check_in ASC), '[]'::jsonb)
+    INTO v_records
+    FROM attendance_records r
+    WHERE r.employee_id = p_employee_id
+      AND r.check_in >= v_start_ts
+      AND r.check_in <= v_end_ts;
+
+    SELECT COALESCE(jsonb_agg(l), '[]'::jsonb)
+    INTO v_leaves
+    FROM leave_requests l
+    WHERE l.user_id = p_employee_id
+      AND l.status IN ('approved', 'active')
+      AND COALESCE(l.start_date, l.created_at::date) <= v_end_date
+      AND COALESCE(l.end_date, l.start_date, l.created_at::date) >= v_start_date;
+
+    SELECT COALESCE(jsonb_agg(e), '[]'::jsonb)
+    INTO v_exemptions
+    FROM employee_weekly_exemptions e
+    WHERE e.employee_id = p_employee_id
+      AND (e.valid_until IS NULL OR e.valid_until >= v_start_date);
+
+    SELECT COALESCE(jsonb_agg(o), '[]'::jsonb)
+    INTO v_overrides
+    FROM temporary_work_hour_overrides o
+    WHERE o.status = 'approved'
+      AND (o.governorate IS NULL OR o.governorate = COALESCE(v_emp.governorate, 'karbala'))
+      AND o.start_date <= v_end_date
+      AND o.end_date >= v_start_date;
+
+    RETURN jsonb_build_object(
+        'employee', jsonb_build_object(
+            'id', v_emp.id,
+            'full_name', v_emp.full_name, 'administrative_status', v_emp.administrative_status, 'admin_status_detachment_date', v_emp.admin_status_detachment_date, 'admin_status_history', v_emp.admin_status_history,
+            'job_number', v_emp.job_number,
+            'department_id', v_emp.department_id,
+            'work_schedule_id', v_emp.work_schedule_id,
+            'governorate', v_emp.governorate
+        ),
+        'records', v_records,
+        'leaves', v_leaves,
+        'exemptions', v_exemptions,
+        'overrides', v_overrides
+    );
+END;
+$function$
+;
+-- =====DEF handle_leave_state_machine owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.handle_leave_state_machine()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+    v_previous_balance INTEGER;
+    v_new_balance INTEGER;
+    v_leave_year INTEGER;
+    v_action_type TEXT;
+    v_paid_days INTEGER;
+    v_unpaid_days INTEGER;
+    v_today DATE := (NOW() AT TIME ZONE 'Asia/Baghdad')::date;
+BEGIN
+    IF TG_OP = 'UPDATE' AND (
+       (NEW.leave_status = 'approved' AND OLD.leave_status IS DISTINCT FROM 'approved')
+       OR (NEW.cancellation_status = 'approved' AND OLD.cancellation_status IS DISTINCT FROM 'approved')
+    ) THEN
+        IF (auth.uid() IS DISTINCT FROM NEW.supervisor_id) AND (NOT public.is_privileged_user())
+      AND NOT (coalesce(current_setting('app.trusted_leave_rpc',true),'')='true'
+               AND NEW.supervisor_id IS NOT NULL AND NEW.supervisor_id=OLD.supervisor_id
+               AND EXISTS (SELECT FROM public.get_deputy_leave_requests(OLD.id))) AND (COALESCE(NEW.is_mandatory, false) = false) THEN
+            RAISE EXCEPTION 'Unauthorized';
+        END IF;
+    END IF;
+
+    IF TG_OP = 'UPDATE'
+       AND NEW.status = OLD.status
+       AND NEW.leave_status = OLD.leave_status
+       AND NEW.cancellation_status = OLD.cancellation_status
+       AND NEW.cut_status = OLD.cut_status
+       AND NEW.start_date IS NOT DISTINCT FROM OLD.start_date
+    THEN
+        RETURN NEW;
+    END IF;
+
+    IF NEW.leave_type IN ('dispatch', 'duty', 'time_off') THEN
+        RETURN NEW;
+    END IF;
+
+    -- الإجازة الطويلة قبل تقديم وموافقة طلب الانفكاك (start_date IS NULL) لا تُخصم
+    IF NEW.leave_type = 'long_regular' AND NEW.start_date IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    IF NEW.leave_type IN ('sick', 'long_sick') THEN
+        SELECT sick_leaves_balance INTO v_previous_balance
+        FROM public.financial_records WHERE user_id = NEW.user_id;
+    ELSE
+        SELECT remaining_leaves_balance INTO v_previous_balance
+        FROM public.financial_records WHERE user_id = NEW.user_id;
+    END IF;
+
+    IF v_previous_balance IS NULL THEN
+        RAISE EXCEPTION 'لم يتم العثور على سجل مالي للموظف صاحب الطلب.';
+    END IF;
+
+    IF NEW.leave_type = 'unpaid' THEN
+        v_paid_days := 0;
+        v_unpaid_days := NEW.days_count;
+    ELSIF NEW.leave_type = 'long_regular' AND COALESCE(NEW.with_pay, TRUE) = FALSE THEN
+        v_paid_days := 0;
+        v_unpaid_days := NEW.days_count;
+    ELSE
+        v_unpaid_days := COALESCE(NEW.unpaid_days, 0);
+        v_paid_days := NEW.days_count - v_unpaid_days;
+    END IF;
+
+    -- القاعدة 1: الموافقة والخصم (للطويلة لا يُخصم إلا إذا حلّ يوم الانفكاك start_date <= v_today)
+    IF (
+        (TG_OP = 'INSERT' AND NEW.leave_status = 'approved') OR
+        (TG_OP = 'UPDATE' AND NEW.leave_status = 'approved' AND (OLD.leave_status IS DISTINCT FROM 'approved' OR OLD.start_date IS NULL))
+       )
+       AND NEW.is_deducted = FALSE
+       AND NEW.start_date IS NOT NULL
+       AND (NEW.leave_type <> 'long_regular' OR NEW.start_date <= v_today)
+    THEN
+        IF NEW.leave_type IN ('sick', 'long_sick') THEN
+            UPDATE public.financial_records SET sick_leaves_balance = sick_leaves_balance - v_paid_days WHERE user_id = NEW.user_id;
+        ELSIF NEW.leave_type IN ('regular', 'long_regular') THEN
+            UPDATE public.financial_records SET remaining_leaves_balance = remaining_leaves_balance - v_paid_days WHERE user_id = NEW.user_id;
+        END IF;
+
+        IF v_unpaid_days > 0 THEN
+            UPDATE public.financial_records SET unpaid_leaves_total = COALESCE(unpaid_leaves_total, 0) + v_unpaid_days WHERE user_id = NEW.user_id;
+        END IF;
+
+        NEW.is_deducted := TRUE;
+        v_leave_year := CAST(EXTRACT(YEAR FROM NEW.start_date) AS INTEGER);
+
+        INSERT INTO public.leaves_details (user_id, year, leave_type, start_date, end_date, duration, created_at)
+        VALUES (NEW.user_id, v_leave_year, 'normal', NEW.start_date, COALESCE(NEW.end_date, NEW.start_date), NEW.days_count, NOW());
+
+        v_action_type := 'leave_approved';
+        v_new_balance := v_previous_balance - v_paid_days;
+
+    -- القاعدة 2: الموافقة على الإلغاء (فقط إذا كان قد خُصم فعلياً)
+    ELSIF TG_OP = 'UPDATE' AND (NEW.cancellation_status = 'approved' AND OLD.cancellation_status IS DISTINCT FROM 'approved') AND NEW.is_deducted = TRUE THEN
+        IF NEW.leave_type IN ('sick', 'long_sick') THEN
+            UPDATE public.financial_records SET sick_leaves_balance = sick_leaves_balance + v_paid_days WHERE user_id = NEW.user_id;
+        ELSIF NEW.leave_type IN ('regular', 'long_regular') THEN
+            UPDATE public.financial_records SET remaining_leaves_balance = remaining_leaves_balance + v_paid_days WHERE user_id = NEW.user_id;
+        END IF;
+
+        IF v_unpaid_days > 0 THEN
+            UPDATE public.financial_records SET unpaid_leaves_total = GREATEST(0, COALESCE(unpaid_leaves_total, 0) - v_unpaid_days) WHERE user_id = NEW.user_id;
+        END IF;
+
+        NEW.is_deducted := FALSE;
+        DELETE FROM public.leaves_details WHERE user_id = NEW.user_id AND start_date = NEW.start_date AND duration = NEW.days_count;
+        v_action_type := 'cancellation_approved';
+        v_new_balance := v_previous_balance + v_paid_days;
+
+    -- القاعدة 3: الرفض المتأخر بعد الخصم
+    ELSIF TG_OP = 'UPDATE' AND (NEW.leave_status = 'rejected' AND OLD.leave_status IS DISTINCT FROM 'rejected') AND NEW.is_deducted = TRUE THEN
+        IF NEW.leave_type IN ('sick', 'long_sick') THEN
+            UPDATE public.financial_records SET sick_leaves_balance = sick_leaves_balance + v_paid_days WHERE user_id = NEW.user_id;
+        ELSIF NEW.leave_type IN ('regular', 'long_regular') THEN
+            UPDATE public.financial_records SET remaining_leaves_balance = remaining_leaves_balance + v_paid_days WHERE user_id = NEW.user_id;
+        END IF;
+
+        IF v_unpaid_days > 0 THEN
+            UPDATE public.financial_records SET unpaid_leaves_total = GREATEST(0, COALESCE(unpaid_leaves_total, 0) - v_unpaid_days) WHERE user_id = NEW.user_id;
+        END IF;
+
+        NEW.is_deducted := FALSE;
+        DELETE FROM public.leaves_details WHERE user_id = NEW.user_id AND start_date = NEW.start_date AND duration = NEW.days_count;
+        v_action_type := 'leave_rejected_after_deduction';
+        v_new_balance := v_previous_balance + v_paid_days;
+    END IF;
+
+    IF v_action_type IS NOT NULL AND TG_OP = 'UPDATE' THEN
+        INSERT INTO public.leave_history (leave_request_id, action_type, previous_balance, new_balance, actor_id, created_at)
+        VALUES (NEW.id, v_action_type, v_previous_balance, v_new_balance, COALESCE(auth.uid(), NEW.user_id), NOW());
+    END IF;
+
+    RETURN NEW;
+END;
+$function$
+;
+-- =====DEF is_privileged_user owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.is_privileged_user()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid() 
+    AND (role = 'admin' OR admin_role IS NOT NULL)
+  );
+END;
+$function$
+;
+-- =====DEF modify_leave_request owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.modify_leave_request(p_request_id uuid, p_modification_type text, p_start_date date DEFAULT NULL::date, p_end_date date DEFAULT NULL::date, p_days_count integer DEFAULT NULL::integer, p_cut_date date DEFAULT NULL::date, p_cancellation_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+    v_user_id UUID := auth.uid();
+    v_request RECORD;
+    v_first_supervisor UUID;
+    v_emp_name TEXT;
+    v_emp_admin_role TEXT;
+    v_hr RECORD;
+    v_new_days INTEGER;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'غير مصرح: يجب تسجيل الدخول أولاً';
+    END IF;
+
+    PERFORM set_config('app.trusted_leave_rpc', 'true', true);
+
+    SELECT * INTO v_request FROM public.leave_requests WHERE id = p_request_id FOR UPDATE;
+    IF v_request IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود.');
+    END IF;
+
+    IF v_request.user_id::text != v_user_id::text THEN
+        RETURN jsonb_build_object('success', false, 'message', 'غير مصرح لك بتعديل هذا الطلب.');
+    END IF;
+    IF v_request.leave_type = 'regular' AND v_request.is_mandatory IS NOT TRUE THEN -- D273
+        RETURN public.rlv_modify(p_request_id, p_modification_type, p_cancellation_reason);
+    END IF;
+
+    SELECT full_name, admin_role INTO v_emp_name, v_emp_admin_role FROM public.profiles WHERE id = v_user_id;
+
+    IF p_modification_type = 'canceled' THEN
+        UPDATE public.leave_requests
+        SET cancellation_status = 'pending',
+            modification_type = 'canceled',
+            cancellation_reason = p_cancellation_reason
+        WHERE id = p_request_id;
+
+        IF v_request.approval_chain IS NOT NULL AND array_length(v_request.approval_chain, 1) > 0 THEN
+            v_first_supervisor := (v_request.approval_chain)[1];
+        ELSE
+            v_first_supervisor := v_request.supervisor_id;
+        END IF;
+
+        UPDATE public.leave_requests
+        SET current_approval_step = 1, supervisor_id = v_first_supervisor
+        WHERE id = p_request_id;
+
+        IF v_first_supervisor IS NOT NULL THEN
+            INSERT INTO public.system_notifications (
+                recipient_id, sender_id, type, title, content, metadata, created_at
+            ) VALUES (
+                v_first_supervisor, v_user_id, 'leave_request', 'طلب إلغاء إجازة',
+                CASE WHEN v_first_supervisor = v_user_id
+                    THEN 'السيد مدير المديرية . بما انه لا يوجد طبقة عليا في المديرية تستلم طلبك ... لذا يرجى الموافقة عليه بنفسك'
+                    ELSE format('طلب الموظف (%s) إلغاء إجازته المعتمدة مسبقاً', COALESCE(v_emp_name, 'موظف'))
+                END,
+                jsonb_build_object('request_id', p_request_id, 'leave_type', v_request.leave_type, 'is_cancellation_request', true),
+                NOW()
+            );
+        END IF;
+
+        RETURN jsonb_build_object('success', true, 'message', 'تم تقديم طلب إلغاء الإجازة بنجاح.');
+
+    ELSIF p_modification_type = 'cut' THEN
+        IF p_cut_date IS NULL THEN
+            RETURN jsonb_build_object('success', false, 'message', 'يرجى تحديد تاريخ المباشرة.');
+        END IF;
+
+        UPDATE public.leave_requests
+        SET cut_status = 'pending',
+            cut_date = p_cut_date,
+            modification_type = 'cut'
+        WHERE id = p_request_id;
+
+        IF v_request.supervisor_id IS NOT NULL AND v_request.supervisor_id <> v_user_id THEN
+            INSERT INTO public.system_notifications (
+                recipient_id, sender_id, type, title, content, metadata, created_at
+            ) VALUES (
+                v_request.supervisor_id, v_user_id, 'leave_request', 'طلب قطع إجازة ومباشرة',
+                format('قدم الموظف (%s) طلب قطع الإجازة والمباشرة بتاريخ %s.', COALESCE(v_emp_name, 'موظف'), p_cut_date),
+                jsonb_build_object('request_id', p_request_id, 'leave_type', v_request.leave_type, 'is_cut_request', true, 'cut_date', p_cut_date),
+                NOW()
+            );
+        END IF;
+
+        FOR v_hr IN
+            SELECT id FROM public.profiles
+            WHERE (admin_role IN ('hr', 'hr_supervisor') OR role = 'hr_manager')
+              AND id <> v_user_id
+        LOOP
+            INSERT INTO public.system_notifications (
+                recipient_id, sender_id, type, title, content, metadata, created_at
+            ) VALUES (
+                v_hr.id, v_user_id, 'leave_request', 'طلب قطع إجازة (للاعتماد)',
+                format('قدم الموظف (%s) طلب قطع الإجازة والمباشرة بتاريخ %s (بانتظار اعتماد الموارد البشرية).', COALESCE(v_emp_name, 'موظف'), p_cut_date),
+                jsonb_build_object('request_id', p_request_id, 'leave_type', v_request.leave_type, 'is_cut_request', true, 'cut_date', p_cut_date),
+                NOW()
+            );
+        END LOOP;
+
+        RETURN jsonb_build_object('success', true, 'message', 'تم تقديم طلب قطع الإجازة بنجاح.');
+
+    ELSIF p_modification_type = 'edited' THEN
+        IF v_request.status <> 'pending' THEN
+            RETURN jsonb_build_object('success', false, 'message', 'لا يمكن تعديل مدة طلب معتمد أو منتهي؛ استخدم خيار القطع أو الإلغاء.');
+        END IF;
+
+        v_new_days := COALESCE(p_days_count, v_request.days_count);
+        IF COALESCE(v_new_days, 0) < 1 THEN
+            RETURN jsonb_build_object('success', false, 'message', 'عدد الأيام غير صالح.');
+        END IF;
+
+        IF v_request.approval_chain IS NOT NULL AND array_length(v_request.approval_chain, 1) > 0 THEN
+            v_first_supervisor := (v_request.approval_chain)[1];
+        ELSE
+            v_first_supervisor := v_request.supervisor_id;
+        END IF;
+
+        UPDATE public.leave_requests
+        SET start_date = COALESCE(p_start_date, start_date),
+            end_date = COALESCE(p_end_date, end_date),
+            days_count = v_new_days,
+            modification_type = 'edited',
+            status = 'pending',
+            leave_status = 'pending',
+            current_approval_step = 1,
+            supervisor_id = v_first_supervisor,
+            is_read_by_employee = false
+        WHERE id = p_request_id;
+
+        IF v_first_supervisor IS NOT NULL THEN
+            INSERT INTO public.system_notifications (
+                recipient_id, sender_id, type, title, content, metadata, created_at
+            ) VALUES (
+                v_first_supervisor, v_user_id, 'leave_request', 'طلب إجازة معدل',
+                'تم تعديل طلب إجازة وهو بانتظار موافقتك من جديد.',
+                jsonb_build_object('request_id', p_request_id, 'leave_type', v_request.leave_type),
+                NOW()
+            );
+        END IF;
+
+        RETURN jsonb_build_object('success', true, 'message', 'تم التعديل وإرسال الطلب للموافقة من جديد.');
+    ELSE
+        RETURN jsonb_build_object('success', false, 'message', 'نوع التعديل غير صالح.');
+    END IF;
+END;
+$function$
+;
+-- =====DEF notify_leave_deputy owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.notify_leave_deputy(l leave_requests)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare deputy uuid; caption text; requester text; kind text;
+begin
+  if l.supervisor_id is null or coalesce(l.is_archived, false) then return; end if;
+  if l.modification_type = 'canceled' then
+    if l.cancellation_status is distinct from 'pending' then return; end if;
+    kind := 'canceled'; caption := 'طلب إلغاء إجازة';
+  elsif l.modification_type = 'cut' then
+    if l.cut_status is distinct from 'pending' then return; end if;
+    kind := 'cut'; caption := 'طلب قطع إجازة ومباشرة';
+  else
+    if l.status is distinct from 'pending' or l.substitute_status = 'pending' then return; end if;
+    kind := 'approval';
+    caption := case l.leave_type when 'duty' then 'طلب واجب' when 'time_off' then 'طلب إجازة زمنية'
+       when 'dispatch' then 'طلب إيفاد' else 'طلب إجازة' end;
+  end if;
+
+  if l.tof_deputy_id is not null then
+    deputy := l.tof_deputy_id;
+  else
+    select r.alternate into deputy from public.reporting_path(l.user_id) r
+    where r.lead_id = l.supervisor_id order by depth limit 1;
+  end if;
+
+  if deputy is null or deputy = l.user_id or deputy = l.supervisor_id then return; end if;
+  if exists(select from public.system_notifications n where n.recipient_id = deputy
+     and n.type = 'leave_request' and n.metadata->>'request_id' = l.id::text
+     and n.metadata->>'deputy_for' = l.supervisor_id::text and n.metadata->>'decision_kind' = kind
+     and n.is_read is false) then return; end if;
+
+  select full_name into requester from public.profiles where id = l.user_id;
+  insert into public.system_notifications(recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+  values(deputy, l.user_id, 'leave_request', caption || ' (نسخة البديل)',
+     format('%s • %s', requester, coalesce(l.start_date::text, 'بانتظار القرار')), false,
+     jsonb_build_object('request_id', l.id, 'employee_id', l.user_id, 'leave_type', l.leave_type,
+       'modification_type', l.modification_type, 'decision_kind', kind, 'deputy_for', l.supervisor_id,
+       'with_request', l.with_request, 'time_off_subtype', l.time_off_subtype, 'is_deputy_copy', true), now());
+end $function$
+;
+-- =====DEF ntf_attendance owner=supabase_admin acl={supabase_admin=X/supabase_admin,authenticated=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.ntf_attendance(p_kind text, p_employee uuid, p_minutes integer DEFAULT NULL::integer, p_detail text DEFAULT NULL::text)
+ RETURNS TABLE(recipient_id uuid, title text, content text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  e public.profiles; r public.attendance_records; h record; t record; q record; s record;
+  v_day date := (now() at time zone 'Asia/Baghdad')::date; v_d text := v_day::text;
+  v_type text; v_viol text; v_key text; v_mins text; v_punch text; v_label text; v_meta jsonb; v_title text; v_text text; v_out boolean; v_ret boolean; v_sum int;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode = '42501'; end if;
+  select * into e from public.profiles where id = p_employee;
+  if not found or coalesce(e.role, '') in ('kiosk', 'visitor') or (auth.uid() <> p_employee and not exists (
+       select 1 from public.profiles me where me.id = auth.uid() and me.governorate = e.governorate
+         and (public.is_privileged_user() or public.is_department_supervisor(e.department_id)))) then
+    raise exception 'Forbidden' using errcode = '42501';
+  end if;
+  select * into r from public.attendance_records a where a.employee_id = p_employee
+     and a.created_at >= v_day::timestamp at time zone 'Asia/Baghdad' order by a.created_at desc limit 1;
+
+  -- أ. تنبيهات التأخير والمغادرة ويوم العطلة: الموظف ثم المدير ثم بديله، ولا تصدر بلا بصمة فعلية اليوم
+  if p_kind in ('morning_late', 'morning_late_after_guard', 'time_off_late', 'morning_early', 'time_off_early', 'off_day', 'early_morning') then
+    if r.id is null then return; end if;
+    select * into h from public.attendance_recipients(p_employee);
+    if p_kind in ('off_day', 'early_morning') then
+      v_type := case p_kind when 'off_day' then 'attendance_off_day_punch' else 'attendance_early_morning_punch' end;
+      v_viol := case p_kind when 'off_day' then 'off_day_punch' else 'early_morning_punch' end;
+      v_key := case p_kind when 'off_day' then 'attendance_off_day_' else 'attendance_early_morning_' end || p_employee || '_' || v_d;
+      v_punch := to_char(r.check_in at time zone 'Asia/Baghdad', 'HH24:MI');
+      if v_punch is null then return; end if;
+      if p_kind = 'off_day' then
+        v_label := btrim(p_detail);
+        if v_label is null or not (v_label in ('عطلة رسمية', 'يوم تعويضي', 'يوم تعويضية معتمدة', 'تفرغ رسمي', 'يوم إجازته الاعتيادية', 'يوم إجازته المرضية',
+             'يوم واجبه الرسمي', 'يوم إيفاده الرسمي', 'يوم إجازته الرسمية', 'يوم استراحته الرسمية', 'يوم استراحة حسب جدول المناوبة',
+             'عطلة نهاية الأسبوع (الجمعة)', 'عطلة نهاية الأسبوع (السبت)')
+           or exists (select 1 from public.official_holidays x where v_label = btrim('عطلة رسمية: ' || x.name))) then
+          v_label := 'خارج أوقات الدوام الرسمي';
+        end if;
+      end if;
+    else
+      if p_minutes is null or p_minutes not between 1 and 1439 then raise exception 'Invalid minutes' using errcode = '22023'; end if;
+      v_mins := public.ntf_minutes(p_minutes);
+      v_type := case when p_kind like 'morning_late%' then 'attendance_morning_late' when p_kind = 'time_off_late' then 'attendance_time_off_late'
+                     when p_kind = 'morning_early' then 'attendance_morning_early_leave' else 'attendance_time_off_early' end;
+      v_viol := case p_kind when 'time_off_late' then 'morning_late_after_time_off' when 'morning_early' then 'morning_early_leave'
+                     when 'time_off_early' then 'morning_early_time_off' else p_kind end;
+      v_key := p_employee || '_' || v_d || '_' || case when p_kind like 'morning_late%' then 'morning_late' else p_kind end;
+      v_punch := to_char((case when p_kind like 'morning_late%' then r.check_in when p_kind = 'time_off_late' then coalesce(r.time_leave_return, r.check_in)
+                     when p_kind = 'morning_early' then r.check_out else coalesce(r.check_out, r.time_leave_out) end) at time zone 'Asia/Baghdad', 'HH24:MI');
+      if v_punch is null then return; end if;
+    end if;
+    v_meta := jsonb_strip_nulls(jsonb_build_object('type', 'morning_attendance_alert', 'violation_type', v_viol, 'employee_id', p_employee,
+      'employee_name', e.full_name, 'record_date', v_d, 'minutes', p_minutes, 'punch_time', v_punch, 'requires_explanation', p_kind not in ('off_day', 'early_morning')));
+    if p_kind in ('off_day', 'early_morning') then v_meta := v_meta - 'minutes'; end if;
+
+    for t in select * from (values ('emp', p_employee), ('mgr', h.primary_id), ('dep', h.backup_id)) x(who, id)
+      where x.id is not null and (x.who = 'emp' or x.id <> p_employee) and not (x.who = 'dep' and x.id is not distinct from h.primary_id)
+        and not (x.who = 'emp' and p_kind in ('off_day', 'early_morning'))
+    loop
+      if t.who = 'emp' then
+        v_title := case when p_kind like 'morning_late%' then '⚠️ تنبيه تأخير عن الدوام الصباحي' when p_kind = 'time_off_late' then '⚠️ تأخير بعد الإجازة الزمنية'
+                        when p_kind = 'morning_early' then '⚠️ مغادرة مبكرة من الدوام الصباحي' else '⚠️ مغادرة مبكرة قبل استحقاق الإجازة الزمنية' end;
+        v_text := format(case when p_kind like 'morning_late%' then 'لديك تأخير عن الدوام الصباحي ليوم %s بمقدار %s'
+                              when p_kind = 'time_off_late' then 'لديك تأخير عن الدوام الصباحي بعد الزمنية ليوم %s بمقدار %s'
+                              when p_kind = 'morning_early' then 'لديك مغادرة مبكرة من الدوام الصباحي ليوم %s بمقدار %s'
+                              else 'لديك مغادرة مبكرة من الدوام الصباحي للزمنية ليوم %s بمقدار %s' end, v_d, v_mins)
+                  || '، لذا توجب تقديم استيضاح للمسؤول المباشر خلال 24 ساعة';
+      else
+        v_title := case when p_kind like 'morning_late%' then '⚠️ تأخر موظف عن البصمة الصباحية' when p_kind = 'time_off_late' then '⚠️ تأخر موظف بعد الإجازة الزمنية'
+                        when p_kind = 'morning_early' then '⚠️ مغادرة مبكرة لموظف عن نهاية الدوام' when p_kind = 'time_off_early' then '⚠️ مغادرة موظف قبل استحقاق الزمنية'
+                        when p_kind = 'off_day' then '📋 تسجيل بصمة حضور في غير أوقات الدوام الرسمي' else '⚠️ تسجيل بصمة حضور قبل الدوام الرسمي' end
+                   || case when t.who = 'dep' and p_kind not in ('off_day', 'early_morning') then ' (كبديل مسؤول)' else '' end;
+        v_text := case
+          when p_kind like 'morning_late%' then format('تأخر الموظف (%s) ليوم %s بمقدار %s عن البصمة الصباحية، لذا يرجى توجيه استيضاح للموظف لبيان أسباب التأخير', e.full_name, v_d, v_mins)
+          when p_kind = 'time_off_late' then format('تأخر الموظف (%s) ليوم %s بمقدار %s عن البصمة بعد الزمنية، لذا يرجى توجيه استيضاح للموظف لبيان أسباب التأخير', e.full_name, v_d, v_mins)
+          when p_kind = 'morning_early' then format('غادر الموظف (%s) ليوم %s قبل نهاية الدوام الصباحي بمقدار %s عن بصمة نهاية الدوام، لذا يرجى توجيه استيضاح للموظف لبيان أسباب المغادرة', e.full_name, v_d, v_mins)
+          when p_kind = 'time_off_early' then format('غادر الموظف (%s) ليوم %s بمقدار %s قبل وقت استحقاق الزمنية، لذا يرجى توجيه استيضاح للموظف لبيان أسباب المغادرة', e.full_name, v_d, v_mins)
+          when p_kind = 'off_day' then format('ثبت الموظف (%s) بصمة حضور في الساعة %s من اليوم %s، علماً أن هذا اليوم هو %s، للتفضل بالاطلاع مع التقدير', e.full_name, v_punch, v_d, v_label)
+          else format('ثبت الموظف (%s) بصمة حضور في الساعة %s في اليوم %s قبل الدوام الرسمي، للتفضل بالاطلاع مع التقدير', e.full_name, v_punch, v_d) end;
+      end if;
+      if public.ntf_put(t.id, v_type, v_title, v_text, v_meta, v_key || case t.who when 'emp' then '_emp' else '_' || t.who || '_' || t.id end) then
+        recipient_id := t.id; title := v_title; content := v_text; return next;
+      end if;
+    end loop;
+    return;
+  end if;
+
+  -- ب. إشعارات علم للمشرفين. الحدث يُتحقق منه في القاعدة لا من الهاتف
+  if p_kind = 'official_duty' then
+    select case l.leave_type when 'dispatch' then 'إيفاد' else 'واجب رسمي' end into v_label from public.leave_requests l where l.user_id = p_employee
+      and l.status = 'approved' and l.leave_type in ('duty', 'dispatch') and v_day between l.start_date and coalesce(l.end_date, l.start_date) limit 1;
+    if v_label is null then return; end if;
+    v_title := '📋 دوام في يوم إجازة رسمية معتمد';
+    v_text := format('الموظف (%s) ثبت بصمته اليوم وهو في (%s) معتمد — الوضع طبيعي ومتوقع.', e.full_name, v_label);
+    v_meta := jsonb_build_object('type', 'official_duty_punch', 'employee_id', p_employee, 'employee_name', e.full_name, 'leave_label', v_label, 'record_date', v_d);
+    v_key := 'official_duty_' || p_employee || '_' || v_d;
+  elsif p_kind = 'midnight_audit' then
+    if not exists (select 1 from public.work_schedules w join public.work_schedule_days d on d.schedule_id = w.id where w.id = e.work_schedule_id
+        and w.type = 'roster' and d.is_night and d.day_of_week in (extract(dow from v_day)::int, extract(dow from v_day - 1)::int)) then return; end if;
+    v_title := '⚠️ تدقيق حضور منتصف الليل (شفت خفر)';
+    v_text := format('لم يثبت الموظف حضوره في الخفارة عند الساعة 00:00 (23:30–00:30) — الموظف: (%s) بتاريخ %s.', e.full_name, v_d);
+    v_meta := jsonb_build_object('type', 'midnight_audit_alert', 'employee_id', p_employee, 'employee_name', e.full_name, 'record_date', v_d);
+    v_key := 'midnight_audit_' || p_employee || '_' || v_d;
+  elsif p_kind = 'time_leave_missing' then
+    if r.check_out is null then return; end if;
+    select bool_or(l.time_off_subtype is distinct from 'shift_start' and coalesce(r.time_leave_out, r.time_leave_out_2, case when l.time_off_subtype = 'shift_end' then r.check_out end) is null),
+           bool_or(l.time_off_subtype is distinct from 'shift_end' and coalesce(r.time_leave_return, r.time_leave_return_2, case when l.time_off_subtype = 'shift_start' then r.check_in end) is null),
+           sum(coalesce(l.time_duration_minutes, 0)) into v_out, v_ret, v_sum
+      from public.leave_requests l where l.user_id = p_employee and l.leave_type = 'time_off' and l.status in ('approved', 'pending')
+       and l.with_request is distinct from false and v_day between l.start_date and coalesce(l.end_date, l.start_date);
+    if not coalesce(v_out, false) and not coalesce(v_ret, false) then return; end if;
+    v_label := 'طلب إجازة زمنية' || case when v_sum > 0 then format(' (%s دقيقة)', v_sum) else '' end || ' لكنه لم يثبت بصمة '
+      || case when v_out and v_ret then 'خروج أو عودة' when v_out then 'خروج' else 'عودة' end;
+    v_title := '⏱️ نقص بصمات إجازة زمنية';
+    v_text := format('الموظف (%s): %s.', e.full_name, v_label);
+    v_meta := jsonb_build_object('type', 'time_leave_missing', 'employee_id', p_employee, 'employee_name', e.full_name, 'message', v_label);
+    v_key := 'time_leave_missing_' || p_employee || '_' || v_d;
+  elsif p_kind in ('pending_request', 'rejected_leave') then
+    if p_kind = 'pending_request' then select * into h from public.attendance_recipients(p_employee); end if;
+    for q in select l.id, l.leave_type, l.time_duration_minutes from public.leave_requests l where l.user_id = p_employee
+        and l.with_request is distinct from false
+        and ((p_kind = 'pending_request' and l.status = 'pending' and v_day between l.start_date and coalesce(l.end_date, l.start_date))
+          or (p_kind = 'rejected_leave' and l.status = 'rejected' and l.start_date = v_day)) limit 5
+    loop
+      v_label := case q.leave_type when 'regular' then 'إجازة اعتيادية' when 'long_regular' then 'إجازة اعتيادية طويلة' when 'sick' then 'إجازة مرضية / فحص طبي'
+        when 'duty' then 'واجب رسمي' when 'dispatch' then 'إيفاد' when 'time_off' then 'إجازة زمنية' else 'إجازة' end;
+      if p_kind = 'pending_request' then
+        v_title := '🕓 بصمة موظف لديه طلب قيد المراجعة';
+        v_text := format('الموظف (%s) ثبت بصمته ولديه طلب (%s)%s قيد المراجعة والخاص بيوم اليوم.', e.full_name, v_label,
+          case when q.leave_type = 'time_off' then format(' (%s دقيقة)', coalesce(q.time_duration_minutes, 0)) else '' end);
+      else
+        v_title := '↩️ بصمة بعد رفض طلب إجازة';
+        v_text := format('الموظف (%s) ثبت بصمته اليوم بعد رفض طلبه لـ(%s) — للعلم والمتابعة.', e.full_name, v_label);
+      end if;
+      for s in select x.id from public.ntf_supervisors(p_employee) x
+        union select u from unnest(case when p_kind = 'pending_request' then array[h.primary_id, h.backup_id] else '{}'::uuid[] end) u where u is not null and u <> p_employee
+      loop
+        v_meta := jsonb_build_object('type', case p_kind when 'pending_request' then 'pending_request_punch' else 'rejected_leave_punch' end,
+          'request_id', q.id, 'employee_id', p_employee, 'employee_name', e.full_name, 'leave_label', v_label);
+        if p_kind = 'pending_request' and s.id = h.backup_id and h.primary_id is not null and h.primary_id <> s.id then
+          v_meta := v_meta || jsonb_build_object('deputy_for', h.primary_id, 'is_deputy_copy', true);
+        end if;
+        if public.ntf_put(s.id, 'system', v_title, v_text, v_meta, p_kind || '_' || q.id || '_' || v_d) then
+          recipient_id := s.id; title := v_title; content := v_text; return next;
+        end if;
+      end loop;
+    end loop;
+    return;
+  else
+    raise exception 'Unknown notification kind' using errcode = '22023';
+  end if;
+
+  for s in select x.id from public.ntf_supervisors(p_employee) x loop
+    if public.ntf_put(s.id, 'system', v_title, v_text, v_meta, v_key) then
+      recipient_id := s.id; title := v_title; content := v_text; return next;
+    end if;
+  end loop;
+end $function$
+;
+-- =====DEF ntf_substitute_prompt owner=supabase_admin acl={supabase_admin=X/supabase_admin,authenticated=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.ntf_substitute_prompt(p_action text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare l record; v_day date := (now() at time zone 'Asia/Baghdad')::date;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode = '42501'; end if;
+  if p_action is null or p_action not in ('check_in', 'check_out') then raise exception 'Unknown action' using errcode = '22023'; end if;
+  select q.id, q.substitute_id, coalesce(p.full_name, 'الزميل الأصيل') as name into l from public.leave_requests q join public.profiles p on p.id = q.user_id
+   where q.user_id = auth.uid() and q.status = 'approved' and q.leave_type = 'time_off' and q.start_date = v_day and q.substitute_id is not null
+     and exists (select 1 from public.attendance_records a where a.employee_id = q.user_id and a.created_at >= v_day::timestamp at time zone 'Asia/Baghdad'
+       and case p_action when 'check_in' then a.time_leave_out else a.time_leave_return end is not null)
+   order by q.created_at desc limit 1;
+  if not found then return false; end if;
+  return public.ntf_put(l.substitute_id, 'substitute_action_prompt',
+    case p_action when 'check_in' then '⚠️ مطالبة بالبصمة — بدء تغطية المناوبة كبديل' else '✅ عودة الزميل الأصيل — تثبيت بصمة الانصراف' end,
+    format(case p_action when 'check_in' then 'قام الزميل الأصيل (%s) بتثبيت بصمة مغادرة لبدء إجازته الزمنية. يرجى تثبيت بصمة حضورك لتغطية مقر المناوبة فوراً.'
+      else 'عاد الزميل الأصيل (%s) وثبّت بصمة عودته من الإجازة الزمنية. يرجى تثبيت بصمة انصرافك لإنهاء فترة التغطية كبديل.' end, l.name),
+    jsonb_build_object('request_id', l.id, 'role', 'substitute', 'action', p_action), 'substitute_' || p_action || '_' || l.id);
+end $function$
+;
+-- =====DEF process_leave_approval owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.process_leave_approval(p_request_id uuid, p_action text, p_notes text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+    v_uid uuid := auth.uid();
+    v_request RECORD;
+    v_step INTEGER;
+    v_chain_len INTEGER;
+    v_next_supervisor UUID;
+    v_is_deputy BOOLEAN := FALSE;
+    v_actor_admin_role TEXT;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+    END IF;
+
+    PERFORM public.core_require_aal2_if_enrolled();
+    PERFORM set_config('app.trusted_leave_rpc', 'true', true);
+
+    SELECT admin_role INTO v_actor_admin_role FROM public.profiles WHERE id = v_uid;
+
+    SELECT * INTO v_request FROM public.leave_requests WHERE id = p_request_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+    END IF;
+
+    IF v_request.status IN ('approved', 'rejected', 'canceled') THEN
+        RETURN jsonb_build_object('success', false, 'message', 'تمت معالجة هذا الطلب مسبقاً');
+    END IF;
+
+    IF v_request.user_id = v_uid AND (CASE WHEN v_request.leave_type = 'regular' -- D273
+         THEN NOT (v_request.supervisor_id = v_uid AND public.tof_is_director(v_uid))
+         ELSE COALESCE(v_actor_admin_role, '') <> 'general' END) THEN
+        RETURN jsonb_build_object('success', false, 'message', 'لا يمكنك اعتماد طلب إجازتك بنفسك');
+    END IF;
+
+    IF p_action = 'approved' AND COALESCE(v_request.substitute_status, 'none') = 'pending' THEN
+        RETURN jsonb_build_object('success', false, 'message', 'لا يمكن اعتماد الطلب قبل موافقة الموظف البديل');
+    END IF;
+
+    
+    IF v_request.is_archived IS TRUE OR v_request.modification_type IN ('canceled','cut') THEN
+       RETURN jsonb_build_object('success',false,'message','استخدم قرار الإلغاء أو القطع');
+    END IF;
+    SELECT EXISTS(SELECT FROM public.get_deputy_leave_requests(p_request_id)) INTO v_is_deputy;
+
+    IF v_request.supervisor_id IS DISTINCT FROM v_uid
+       AND NOT v_is_deputy
+       AND NOT (public.is_privileged_user() AND coalesce(v_actor_admin_role,'') IN ('developer','general','it_supervisor','hr','hr_supervisor')) THEN
+        RETURN jsonb_build_object('success', false, 'message', 'غير مصرح لك بالموافقة على هذا الطلب');
+    END IF;
+
+    IF p_action = 'rejected' THEN
+        UPDATE public.leave_requests
+        SET status = 'rejected',
+            leave_status = 'rejected',
+            notes = COALESCE(NULLIF(TRIM(p_notes), ''), notes),
+            is_read_by_employee = false
+        WHERE id = p_request_id;
+
+        BEGIN
+            PERFORM public.core_settle_request_approval(p_request_id, v_uid, 'rejected', p_notes);
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+
+        RETURN jsonb_build_object('success', true, 'status', 'rejected');
+    END IF;
+
+    IF p_action = 'approved' THEN
+        v_step := GREATEST(COALESCE(v_request.current_approval_step, 0), 0);
+        IF v_step = 0 THEN v_step := 1; END IF;
+        v_chain_len := COALESCE(array_length(v_request.approval_chain, 1), 0);
+
+        IF v_chain_len > 1 AND v_step < v_chain_len THEN
+            v_next_supervisor := v_request.approval_chain[v_step + 1];
+            UPDATE public.leave_requests
+            SET current_approval_step = v_step + 1,
+                supervisor_id = v_next_supervisor
+            WHERE id = p_request_id;
+
+            RETURN jsonb_build_object('success', true, 'status', 'escalated', 'next_supervisor', v_next_supervisor);
+        ELSE
+            UPDATE public.leave_requests
+            SET status = 'approved',
+                leave_status = 'approved',
+                is_read_by_employee = false
+            WHERE id = p_request_id;
+
+            BEGIN
+                PERFORM public.core_settle_request_approval(p_request_id, v_uid, 'approved', p_notes);
+            EXCEPTION WHEN OTHERS THEN NULL;
+            END;
+
+            RETURN jsonb_build_object('success', true, 'status', 'approved');
+        END IF;
+    END IF;
+
+    RETURN jsonb_build_object('success', false, 'message', 'إجراء غير صالح');
+END;
+$function$
+;
+-- =====DEF process_leave_modification_approval owner=postgres acl={postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+CREATE OR REPLACE FUNCTION public.process_leave_modification_approval(p_request_id uuid, p_action text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+    v_uid uuid := auth.uid();
+    v_req public.leave_requests%ROWTYPE;
+    v_admin_role text;
+    v_is_authorized boolean := false;
+    v_current_step int;
+    v_chain_len int;
+    v_next_manager uuid;
+BEGIN
+    IF v_uid IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'message', 'يجب تسجيل الدخول أولاً.');
+    END IF;
+
+    IF p_action NOT IN ('approved', 'rejected') THEN
+        RETURN jsonb_build_object('success', false, 'message', 'إجراء غير صالح.');
+    END IF;
+
+    SELECT * INTO v_req FROM public.leave_requests WHERE id = p_request_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'لم يتم العثور على طلب الإجازة.');
+    END IF;
+
+    IF v_req.modification_type NOT IN ('canceled', 'cut') THEN
+        RETURN jsonb_build_object('success', false, 'message', 'هذا الطلب ليس طلب إلغاء أو قطع إجازة.');
+    END IF;
+
+    v_admin_role := public.get_my_admin_role();
+    v_is_authorized := (v_req.supervisor_id = v_uid) OR (v_admin_role IN ('developer', 'general', 'hr', 'hr_supervisor', 'it_supervisor'));
+
+    
+    PERFORM public.core_require_aal2_if_enrolled();
+    IF v_req.is_archived IS TRUE OR v_req.user_id=v_uid OR v_req.modification_type IS NULL OR
+      (v_req.modification_type='canceled' AND v_req.cancellation_status IS DISTINCT FROM 'pending') OR
+      (v_req.modification_type='cut' AND v_req.cut_status IS DISTINCT FROM 'pending') THEN
+       RETURN jsonb_build_object('success',false,'message','تعذّر اتخاذ القرار في هذه المرحلة');
+    END IF;
+    IF NOT coalesce(v_is_authorized,false) AND NOT EXISTS (
+         SELECT FROM public.get_deputy_leave_requests(p_request_id)) THEN
+        RETURN jsonb_build_object('success', false, 'message', 'ليس لديك صلاحية معالجة هذا الطلب.');
+    END IF;
+
+    PERFORM set_config('app.trusted_leave_rpc', 'true', true);
+
+    IF v_req.modification_type = 'canceled' THEN
+        IF p_action = 'approved' THEN
+            v_current_step := COALESCE(v_req.current_approval_step, 1);
+            v_chain_len := COALESCE(array_length(v_req.approval_chain, 1), 0);
+
+            IF v_chain_len > 0 AND v_current_step < v_chain_len THEN
+                v_next_manager := v_req.approval_chain[v_current_step + 1];
+                UPDATE public.leave_requests
+                SET current_approval_step = v_current_step + 1,
+                    supervisor_id = v_next_manager
+                WHERE id = p_request_id;
+
+                RETURN jsonb_build_object(
+                    'success', true,
+                    'status', 'escalated',
+                    'next_supervisor', v_next_manager
+                );
+            ELSE
+                UPDATE public.leave_requests
+                SET cancellation_status = 'approved',
+                    is_read_by_employee = false,
+                    is_read_by_hr = false,
+                    status = 'canceled'
+                WHERE id = p_request_id;
+
+                RETURN jsonb_build_object('success', true, 'status', 'approved');
+            END IF;
+        ELSE
+            UPDATE public.leave_requests
+            SET cancellation_status = 'rejected',
+                modification_type = NULL,
+                is_read_by_employee = false
+            WHERE id = p_request_id;
+
+            RETURN jsonb_build_object('success', true, 'status', 'rejected');
+        END IF;
+    ELSIF v_req.modification_type = 'cut' THEN
+        IF p_action = 'approved' THEN
+            UPDATE public.leave_requests
+            SET cut_status = 'approved',
+                hr_cut_status = 'pending'
+            WHERE id = p_request_id;
+
+            RETURN jsonb_build_object('success', true, 'status', 'approved');
+        ELSE
+            UPDATE public.leave_requests
+            SET cut_status = 'rejected',
+                modification_type = NULL,
+                is_read_by_employee = false
+            WHERE id = p_request_id;
+
+            RETURN jsonb_build_object('success', true, 'status', 'rejected');
+        END IF;
+    END IF;
+
+    RETURN jsonb_build_object('success', false, 'message', 'حالة غير متوقعة.');
+END;
+$function$
+;
+-- =====DEF protect_leave_requests_columns owner=supabase_admin acl={supabase_admin=X/supabase_admin,authenticated=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.protect_leave_requests_columns()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+    v_uid uuid := auth.uid();
+    v_jwt_role text := coalesce(current_setting('request.jwt.claim.role', true), '');
+    v_trusted boolean := (coalesce(current_setting('app.trusted_leave_rpc', true), '') = 'true');
+    v_admin_role text;
+begin
+    if v_uid is null or v_jwt_role = 'service_role' or v_trusted then
+        return new;
+    end if;
+
+    v_admin_role := public.get_my_admin_role();
+    if v_admin_role in ('developer', 'general', 'hr', 'hr_supervisor', 'it_supervisor') then
+        return new;
+    end if;
+
+    if (
+        new.user_id is distinct from old.user_id
+        or new.status is distinct from old.status
+        or new.leave_status is distinct from old.leave_status
+        or new.hr_status is distinct from old.hr_status
+        or new.finance_status is distinct from old.finance_status
+        or new.is_deducted is distinct from old.is_deducted
+        or new.days_count is distinct from old.days_count
+        or new.unpaid_days is distinct from old.unpaid_days
+        or new.approval_chain is distinct from old.approval_chain
+        or new.current_approval_step is distinct from old.current_approval_step
+        or new.supervisor_id is distinct from old.supervisor_id
+        or new.is_printed is distinct from old.is_printed
+        or new.printed_by_id is distinct from old.printed_by_id
+        or new.decided_by is distinct from old.decided_by
+        or new.tof_deputy_id is distinct from old.tof_deputy_id
+    ) then
+        raise exception 'Unauthorized direct modification of protected leave request fields' using errcode = '42501';
+    end if;
+
+    return new;
+end;
+$function$
+;
+-- =====DEF reconcile_morning_leave owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.reconcile_morning_leave(p_request uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  l public.leave_requests;
+  rec record;
+  fix_start boolean;
+  fix_end boolean;
+  fix_mid boolean;
+  late_from_tl boolean;
+  v_late_mins int;
+  cleaned text;
+  v_is_full_day boolean;
+begin
+  select * into l from public.leave_requests where id = p_request and status = 'approved';
+  if not found or l.leave_type not in ('time_off', 'time_leave', 'dispatch', 'regular', 'long_regular', 'sick') then
+    return;
+  end if;
+
+  v_is_full_day := l.leave_type in ('dispatch', 'regular', 'long_regular', 'sick');
+
+  for rec in
+    select a.*,
+           (a.check_in at time zone 'Asia/Baghdad')::date as day,
+           (a.check_in at time zone 'Asia/Baghdad')::time as tin,
+           (a.check_out at time zone 'Asia/Baghdad')::time as tout
+    from public.attendance_records a
+    join public.profiles p on p.id = a.employee_id
+    left join public.work_schedules s on s.id = coalesce(a.work_schedule_id, p.work_schedule_id)
+    where a.employee_id = l.user_id
+      and (a.check_in at time zone 'Asia/Baghdad')::date between l.start_date and coalesce(l.end_date, l.start_date)
+      and coalesce(s.type, '') <> 'roster'
+      and coalesce(s.name, '') !~ 'مناوب|خفر'
+    for update of a
+  loop
+    fix_start := v_is_full_day
+      or (l.time_off_subtype = 'shift_start' and l.leave_end_time is not null and rec.tin <= l.leave_end_time + interval '5 minutes');
+    fix_end := v_is_full_day
+      or (l.time_off_subtype = 'shift_end' and l.leave_start_time is not null and rec.tout is not null
+          and rec.tout >= l.leave_start_time - interval '5 minutes'
+          and (rec.check_out at time zone 'Asia/Baghdad')::date = rec.day);
+    fix_mid := v_is_full_day or (l.time_off_subtype = 'mid_shift');
+    late_from_tl := (not v_is_full_day and l.time_off_subtype = 'shift_start'
+      and l.leave_end_time is not null and rec.tin > l.leave_end_time + interval '5 minutes');
+
+    cleaned := coalesce(rec.notes, '');
+    if fix_start then
+      cleaned := regexp_replace(cleaned, 'تأخير صباحي [(][^)]*[)]', '', 'g');
+      cleaned := regexp_replace(cleaned, 'تأخير عودة من الزمنية [(][^)]*[)]', '', 'g');
+    elsif late_from_tl then
+      v_late_mins := greatest(1, floor(extract(epoch from (rec.tin - l.leave_end_time)) / 60)::int);
+      cleaned := regexp_replace(cleaned, 'تأخير صباحي [(][^)]*[)]', 'تأخير عودة من الزمنية (' || v_late_mins || ' دقيقة)', 'g');
+    end if;
+
+    if fix_end then
+      cleaned := regexp_replace(cleaned, 'مغادرة مبكرة [(][^)]*[)]', '', 'g');
+      cleaned := regexp_replace(cleaned, 'خروج مبكر قبل الزمنية [(][^)]*[)]', '', 'g');
+    end if;
+
+    if fix_mid then
+      cleaned := regexp_replace(cleaned, 'عودة متأخرة من الزمنية [(][^)]*[)]', '', 'g');
+      if v_is_full_day then
+        cleaned := regexp_replace(cleaned, 'تأخير عودة من الزمنية [(][^)]*[)]', '', 'g');
+        cleaned := regexp_replace(cleaned, 'خروج مبكر قبل الزمنية [(][^)]*[)]', '', 'g');
+      end if;
+    end if;
+
+    cleaned := nullif(btrim(regexp_replace(cleaned, '(\s*\|\s*)+', ' | ', 'g'), ' |'), '');
+
+    if cleaned is distinct from rec.notes then
+      update public.attendance_records
+      set notes = cleaned,
+          status = case
+            when (fix_end and rec.status = 'early_leave') or (fix_start and rec.status = 'late') or v_is_full_day then
+              case
+                when coalesce(cleaned, '') like '%مغادرة مبكرة (%' or coalesce(cleaned, '') like '%خروج مبكر قبل الزمنية (%' then 'early_leave'
+                when coalesce(cleaned, '') like '%تأخير صباحي (%' or coalesce(cleaned, '') like '%تأخير عودة من الزمنية (%' then 'late'
+                else 'present'
+              end
+            else rec.status
+          end
+      where id = rec.id;
+    end if;
+
+    update public.system_notifications
+    set title = 'تصحيح احتساب الدوام',
+        content = 'اعتمد الطلب ليوم ' || rec.day::text || ' وأُلغي طلب الاستيضاح المرتبط به.',
+        metadata = metadata || jsonb_build_object('resolved_by_leave', l.id, 'requires_explanation', false, 'original_title', title, 'original_content', content)
+    where metadata->>'record_date' = rec.day::text
+      and metadata->>'employee_id' = l.user_id::text
+      and not (metadata ? 'resolved_by_leave')
+      and ((fix_end and type in ('attendance_morning_early_leave', 'attendance_time_leave_early_exit'))
+        or (fix_start and type in ('attendance_morning_late', 'attendance_morning_delay', 'attendance_time_leave_late_return')));
+
+    -- حفظ الاستيضاحات المرسلة/المجابة دون حذف أو طمس؛ وتلغى المسودات غير المرسلة فقط
+    if to_regclass('public.attendance_inquiries') is not null and (fix_start or fix_end or fix_mid) then
+      update public.attendance_inquiries
+      set status = case when status = 'draft' then 'canceled' else status end,
+          resolved_by_leave_id = coalesce(resolved_by_leave_id, l.id),
+          resolved_by_leave_at = coalesce(resolved_by_leave_at, now())
+      where employee_id = l.user_id
+        and record_date = rec.day
+        and ((fix_start and source in ('morning_late', 'time_off_late_return'))
+          or (fix_end and source in ('morning_early_leave', 'time_off_early_exit'))
+          or (fix_mid and source in ('time_off_late_return', 'time_off_early_exit')));
+    end if;
+  end loop;
+end $function$
+;
+-- =====DEF respond_to_substitute_request owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.respond_to_substitute_request(p_request_id uuid, p_action text, p_rejection_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+    v_uid uuid := auth.uid();
+    v_req RECORD;
+    v_sub_name TEXT;
+    v_sub_role TEXT;
+    v_emp_name TEXT;
+    v_notif_title TEXT;
+    v_notif_content TEXT;
+    v_subtype_label TEXT;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT full_name, role INTO v_sub_name, v_sub_role
+    FROM public.profiles
+    WHERE id = v_uid;
+
+    IF NOT FOUND OR COALESCE(v_sub_role, '') IN ('kiosk', 'visitor') THEN
+        RAISE EXCEPTION 'حساب الخدمة غير مخوّل للرد على طلبات التكليف' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_action NOT IN ('approve', 'reject') THEN
+        RETURN jsonb_build_object('success', false, 'message', 'إجراء غير معروف');
+    END IF;
+
+    PERFORM set_config('app.trusted_leave_rpc', 'true', true);
+
+    SELECT * INTO v_req FROM public.leave_requests WHERE id = p_request_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+    END IF;
+
+    IF v_req.substitute_id IS DISTINCT FROM v_uid THEN
+        RETURN jsonb_build_object('success', false, 'message', 'غير مصرح لك بالرد على هذا الطلب كبديل');
+    END IF;
+
+    IF COALESCE(v_req.substitute_status, '') <> 'pending' OR COALESCE(v_req.status, '') <> 'pending' THEN
+        RETURN jsonb_build_object('success', false, 'message', 'تم الرد على هذا الطلب مسبقاً');
+    END IF;
+
+    SELECT full_name INTO v_emp_name FROM public.profiles WHERE id = v_req.user_id;
+
+    IF p_action = 'approve' THEN
+        UPDATE public.leave_requests
+        SET substitute_status = 'approved',
+            substitute_action_at = NOW()
+        WHERE id = p_request_id;
+
+        INSERT INTO public.system_notifications (
+            recipient_id, sender_id, type, title, content, metadata, created_at
+        ) VALUES (
+            v_req.user_id, v_uid, 'substitute_response',
+            '✅ موافقة الموظف البديل',
+            CASE WHEN v_req.leave_type = 'long_regular'
+                THEN 'وافق الزميل (' || COALESCE(v_sub_name, 'البديل') || ') على التكليف كبديل عنك في إجازتك الطويلة (' || COALESCE(v_req.days_count, 10) || ' يوم)، وأنت الآن بانتظار موافقة المسؤول المباشر.'
+                ELSE 'وافق الزميل (' || COALESCE(v_sub_name, 'البديل') || ') على التكليف كبديل عنك لتاريخ ' || COALESCE(v_req.start_date::text, 'يُحدد لاحقاً') || '. تم الآن إرسال طلبك تلقائياً إلى ' || case when v_req.leave_type in ('time_off', 'regular') then 'مدير القسم' else 'مسؤولك المباشر' end || ' للاعتماد.'
+            END,
+            jsonb_build_object('request_id', p_request_id, 'status', 'approved'),
+            NOW()
+        );
+
+        IF v_req.supervisor_id IS NOT NULL THEN
+            IF v_req.leave_type = 'time_off' THEN
+                v_subtype_label := CASE v_req.time_off_subtype
+                    WHEN 'mid_shift' THEN 'وسط الدوام'
+                    WHEN 'shift_start' THEN 'بداية الدوام'
+                    WHEN 'shift_end' THEN 'نهاية الدوام'
+                    ELSE 'زمنية'
+                END;
+                v_notif_title := 'طلب إجازة زمنية معتمد من البديل — ' || v_subtype_label;
+                v_notif_content := 'قدّم الموظف (' || COALESCE(v_emp_name, 'الموظف') || ') طلب إجازة زمنية بانتظار موافقتك بعد موافقة البديل (' || COALESCE(v_sub_name, 'البديل') || ').';
+            ELSIF v_req.leave_type = 'long_regular' THEN
+                v_notif_title := 'طلب إجازة اعتيادية طويلة (معتمد من البديل)';
+                v_notif_content := 'قدّم الموظف (' || COALESCE(v_emp_name, 'الموظف') || ') طلب إجازة اعتيادية طويلة لمدة (' || COALESCE(v_req.days_count, 10) || ' يوم) ووافق البديل (' || COALESCE(v_sub_name, 'البديل') || ') على طلبه.' || CASE WHEN COALESCE(TRIM(v_req.reason), '') <> '' THEN ' (' || TRIM(v_req.reason) || ')' ELSE '' END;
+            ELSE
+                v_notif_title := 'طلب إجازة جديد (معتمد من البديل)';
+                v_notif_content := 'قدّم الموظف (' || COALESCE(v_emp_name, 'الموظف') || ') طلب إجازة بانتظار موافقتك بعد موافقة البديل (' || COALESCE(v_sub_name, 'البديل') || ').' || CASE WHEN COALESCE(TRIM(v_req.reason), '') <> '' THEN ' (' || TRIM(v_req.reason) || ')' ELSE '' END;
+            END IF;
+
+            INSERT INTO public.system_notifications (
+                recipient_id, sender_id, type, title, content, metadata, created_at
+            ) VALUES (
+                v_req.supervisor_id, v_req.user_id, 'leave_request',
+                v_notif_title, v_notif_content,
+                jsonb_build_object(
+                    'request_id', p_request_id, 'leave_type', v_req.leave_type,
+                    'time_off_subtype', v_req.time_off_subtype, 'with_request', v_req.with_request,
+                    'employee_name', v_emp_name, 'substitute_id', v_uid, 'substitute_name', v_sub_name
+                ),
+                NOW()
+            );
+        END IF;
+
+        RETURN jsonb_build_object('success', true, 'message', 'تمت الموافقة على التكليف كبديل وتوجيه الطلب للمسؤول بنجاح.');
+    ELSE
+        UPDATE public.leave_requests
+        SET substitute_status = 'rejected',
+            substitute_rejection_reason = p_rejection_reason,
+            substitute_action_at = NOW(),
+            status = 'rejected',
+            leave_status = 'rejected',
+            is_read_by_employee = false
+        WHERE id = p_request_id;
+
+        INSERT INTO public.system_notifications (
+            recipient_id, sender_id, type, title, content, metadata, created_at
+        ) VALUES (
+            v_req.user_id, v_uid, 'substitute_response',
+            '❌ اعتذار الموظف البديل',
+            'اعتذر الزميل (' || COALESCE(v_sub_name, 'البديل') || ') عن التكليف كبديل' || CASE WHEN p_rejection_reason IS NOT NULL AND p_rejection_reason <> '' THEN ' لسبب: ' || p_rejection_reason ELSE '' END || '. يرجى اختيار بديل آخر أو مراجعة الطلب.',
+            jsonb_build_object('request_id', p_request_id, 'status', 'rejected', 'reason', p_rejection_reason, 'tof_roster', v_req.leave_type = 'time_off', 'rlv', v_req.leave_type = 'regular'),
+            NOW()
+        );
+
+        RETURN jsonb_build_object('success', true, 'message', 'تم تسجيل اعتذارك وإشعار صاحب الطلب بنجاح.');
+    END IF;
+EXCEPTION WHEN OTHERS THEN
+    RETURN jsonb_build_object('success', false, 'message', SQLERRM);
+END;
+$function$
+;
+-- =====DEF roster_evaluate_day owner=postgres acl={postgres=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.roster_evaluate_day(p_emp uuid, p_date date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_sched uuid; v_type text; v_from date; v_until date;
+  d_today record; d_prev record;
+  base timestamptz := (p_date::timestamp AT TIME ZONE 'Asia/Baghdad');
+  units int := 0; parts text[] := '{}';
+  kh1 boolean; prev_kh1 boolean;
+  v_overlap int; v_name text;
+  v_dept uuid; v_gov text; v_mgr uuid; r record;
+  v_m_tl int := 0; v_e_tl int := 0; v_n_tl int := 0;
+  v_eff record; v_eff_prev record;
+  v_tpl_rm_start time := time '08:30';
+  v_tpl_ev_start time := time '14:30';
+  v_tpl_ng_start time := time '20:00';
+  v_tpl_ng_end   time := time '08:00';
+  v_m_iv interval; v_e_iv interval; v_n_iv interval; v_prev_n_iv interval;
+  v_n_end_time text;
+  v_midnight_punches int := 0;
+  v_midnight_verified boolean := false;
+  v_rec_id uuid;
+  v_existing_raw jsonb;
+  v_alert_msg text;
+BEGIN
+  SELECT p.work_schedule_id, p.full_name, p.department_id, p.governorate
+    INTO v_sched, v_name, v_dept, v_gov FROM profiles p WHERE p.id = p_emp;
+  IF v_sched IS NULL THEN RETURN jsonb_build_object('skipped','no_schedule'); END IF;
+  SELECT type, valid_from, valid_until INTO v_type, v_from, v_until FROM work_schedules WHERE id = v_sched;
+  IF v_type <> 'roster' OR (v_from IS NOT NULL AND p_date < v_from) OR (v_until IS NOT NULL AND p_date > v_until)
+    THEN RETURN jsonb_build_object('skipped','not_roster'); END IF;
+
+  -- فحص التفرغ الأسبوعي المعتمد في جداول العمل (2. التفرغ)
+  IF EXISTS (
+    SELECT 1 FROM public.employee_weekly_exemptions ewe
+    WHERE ewe.employee_id = p_emp
+      AND ewe.day_of_week = extract(dow FROM p_date)::int
+      AND (ewe.valid_until IS NULL OR ewe.valid_until >= p_date)
+  ) THEN
+    RETURN jsonb_build_object('skipped', 'weekly_exemption');
+  END IF;
+
+  SELECT * INTO d_today FROM work_schedule_days WHERE schedule_id = v_sched AND day_of_week = extract(dow FROM p_date)::int;
+  SELECT * INTO d_prev  FROM work_schedule_days WHERE schedule_id = v_sched AND day_of_week = extract(dow FROM p_date - 1)::int;
+
+  -- قراءة القوالب العامة الحية من جداول العمل كمصدر حقيقة أساسي
+  SELECT d.start_time INTO v_tpl_rm_start
+  FROM public.work_schedules ws
+  JOIN public.work_schedule_days d ON d.schedule_id = ws.id
+  WHERE ws.type IS DISTINCT FROM 'roster' AND ws.type IS DISTINCT FROM 'special'
+    AND ws.employee_id IS NULL AND ws.is_default = false
+    AND COALESCE(d.is_rest_day, false) = false AND d.start_time IS NOT NULL
+    AND NOT (lower(COALESCE(ws.name, '')) LIKE '%خفر%' OR COALESCE(d.is_night, false))
+    AND NOT (lower(COALESCE(ws.name, '')) LIKE '%مسائي%' OR COALESCE(d.is_evening, false))
+    AND (lower(COALESCE(ws.name, '')) LIKE '%مناوب%' OR COALESCE(ws.grace_period_minutes, 0) = 0)
+  ORDER BY d.day_of_week ASC LIMIT 1;
+
+  SELECT d.start_time INTO v_tpl_ev_start
+  FROM public.work_schedules ws
+  JOIN public.work_schedule_days d ON d.schedule_id = ws.id
+  WHERE ws.type IS DISTINCT FROM 'roster' AND ws.type IS DISTINCT FROM 'special'
+    AND ws.employee_id IS NULL
+    AND COALESCE(d.is_rest_day, false) = false AND d.start_time IS NOT NULL
+    AND NOT (lower(COALESCE(ws.name, '')) LIKE '%خفر%' OR COALESCE(d.is_night, false))
+    AND (lower(COALESCE(ws.name, '')) LIKE '%مسائي%' OR COALESCE(d.is_evening, false))
+  ORDER BY d.day_of_week ASC LIMIT 1;
+
+  SELECT d.start_time, d.end_time INTO v_tpl_ng_start, v_tpl_ng_end
+  FROM public.work_schedules ws
+  JOIN public.work_schedule_days d ON d.schedule_id = ws.id
+  WHERE ws.type IS DISTINCT FROM 'roster' AND ws.type IS DISTINCT FROM 'special'
+    AND ws.employee_id IS NULL
+    AND COALESCE(d.is_rest_day, false) = false AND d.start_time IS NOT NULL
+    AND (lower(COALESCE(ws.name, '')) LIKE '%خفر%' OR COALESCE(d.is_night, false))
+  ORDER BY d.day_of_week ASC LIMIT 1;
+
+  SELECT * INTO v_eff FROM public.get_effective_work_hours(p_date, COALESCE(v_gov, 'karbala'));
+  SELECT * INTO v_eff_prev FROM public.get_effective_work_hours(p_date - 1, COALESCE(v_gov, 'karbala'));
+
+  v_m_iv := CASE
+    WHEN v_eff.morning_start IS NOT NULL THEN (v_eff.morning_start + interval '30 minutes')::interval
+    ELSE COALESCE(v_tpl_rm_start, time '08:30')::interval
+  END;
+  v_e_iv := COALESCE(v_eff.evening_start, v_tpl_ev_start, time '14:30')::interval;
+  v_n_iv := COALESCE(v_eff.night_start, v_tpl_ng_start, time '20:00')::interval;
+  v_prev_n_iv := COALESCE(v_eff_prev.night_start, v_tpl_ng_start, time '20:00')::interval;
+  v_n_end_time := to_char(COALESCE(v_eff_prev.night_end, v_tpl_ng_end, time '08:00'), 'HH24:MI');
+
+  SELECT coalesce(max(time_duration_minutes), 0) INTO v_m_tl FROM leave_requests
+   WHERE user_id = p_emp AND status = 'approved' AND start_date = p_date
+     AND leave_type = 'time_off' AND time_off_subtype = 'shift_start'
+     AND (leave_start_time >= '06:00:00' AND leave_start_time < '14:00:00')
+     AND coalesce(time_duration_minutes, 0) > 0;
+
+  SELECT coalesce(max(time_duration_minutes), 0) INTO v_e_tl FROM leave_requests
+   WHERE user_id = p_emp AND status = 'approved' AND start_date = p_date
+     AND leave_type = 'time_off' AND time_off_subtype = 'shift_start'
+     AND (leave_start_time >= '13:00:00' AND leave_start_time < '19:30:00')
+     AND coalesce(time_duration_minutes, 0) > 0;
+
+  SELECT coalesce(max(time_duration_minutes), 0) INTO v_n_tl FROM leave_requests
+   WHERE user_id = p_emp AND status = 'approved' AND start_date = p_date
+     AND leave_type = 'time_off' AND time_off_subtype = 'shift_start'
+     AND (leave_start_time >= '18:30:00' OR leave_start_time < '06:00:00')
+     AND coalesce(time_duration_minutes, 0) > 0;
+
+  -- صباحي مناوب (حسب قالب جداول العمل أو التعديل المؤقت)
+  IF coalesce(d_today.is_morning,false) AND NOT public.rlv_shift_covered(p_emp, p_date, 'm') THEN
+    IF v_m_tl > 0 THEN
+      IF now() >= base + v_m_iv + (v_m_tl || ' minutes')::interval + interval '60 minutes'
+         AND NOT roster_unit_attended(p_emp, base + v_m_iv + (v_m_tl || ' minutes')::interval, interval '5 minutes') THEN
+        units := units + 1; parts := array_append(parts, 'صباحي'::text);
+      END IF;
+    ELSIF now() >= base + v_m_iv + interval '60 minutes' AND NOT roster_unit_attended(p_emp, base + v_m_iv) THEN
+      units := units + 1; parts := array_append(parts, 'صباحي'::text);
+    END IF;
+  END IF;
+
+  -- مسائي مناوبين
+  IF coalesce(d_today.is_evening,false) AND NOT public.rlv_shift_covered(p_emp, p_date, 'e') THEN
+    IF v_e_tl > 0 THEN
+      IF now() >= base + v_e_iv + (v_e_tl || ' minutes')::interval + interval '60 minutes'
+         AND NOT roster_unit_attended(p_emp, base + v_e_iv + (v_e_tl || ' minutes')::interval, interval '5 minutes') THEN
+        units := units + 1; parts := array_append(parts, 'مسائي'::text);
+      END IF;
+    ELSIF now() >= base + v_e_iv + interval '60 minutes' AND NOT roster_unit_attended(p_emp, base + v_e_iv) THEN
+      units := units + 1; parts := array_append(parts, 'مسائي'::text);
+    END IF;
+  END IF;
+
+  -- خفر النصف الأول
+  IF coalesce(d_today.is_night,false) AND NOT public.rlv_shift_covered(p_emp, p_date, 'n') THEN
+    IF v_n_tl > 0 THEN
+      IF now() >= base + v_n_iv + (v_n_tl || ' minutes')::interval + interval '60 minutes' THEN
+        kh1 := roster_unit_attended(p_emp, base + v_n_iv + (v_n_tl || ' minutes')::interval, interval '5 minutes');
+        IF NOT kh1 THEN units := units + 1; parts := array_append(parts, ('خفر (' || to_char(COALESCE(v_eff.night_start, v_tpl_ng_start, time '20:00'), 'HH24:MI') || '-24:00)')::text); END IF;
+      END IF;
+    ELSIF now() >= base + v_n_iv + interval '60 minutes' THEN
+      kh1 := roster_unit_attended(p_emp, base + v_n_iv);
+      IF NOT kh1 THEN units := units + 1; parts := array_append(parts, ('خفر (' || to_char(COALESCE(v_eff.night_start, v_tpl_ng_start, time '20:00'), 'HH24:MI') || '-24:00)')::text); END IF;
+    END IF;
+
+    SELECT count(*) INTO v_midnight_punches
+    FROM roster_real_punches(p_emp, base + interval '23 hours 15 minutes', base + interval '24 hours 45 minutes');
+
+    IF v_midnight_punches > 0 THEN
+      v_midnight_verified := true;
+    ELSIF now() >= base + interval '24 hours' THEN
+      SELECT id, raw_punches INTO v_rec_id, v_existing_raw
+      FROM attendance_records
+      WHERE employee_id = p_emp AND (created_at AT TIME ZONE 'Asia/Baghdad')::date = p_date
+      ORDER BY created_at DESC LIMIT 1;
+
+      IF v_rec_id IS NOT NULL THEN
+        IF NOT (v_existing_raw::text LIKE '%لم يثبت حضور منتصف الليل%') THEN
+          UPDATE attendance_records
+          SET raw_punches = coalesce(raw_punches, '[]'::jsonb) || jsonb_build_object(
+                'time', (base + interval '23 hours 59 minutes 59 seconds')::timestamptz,
+                'notes', '(بصمة منتصف ليل افتراضية حمراء - لم يثبت حضور منتصف الليل)',
+                'is_virtual', true
+              ),
+              admin_notes = coalesce(admin_notes || ' | ', '') || 'تنبيه تدقيق: لم يثبت الموظف حضوره عند منتصف الليل لشفت الخفر. يرجى مراجعة الكاميرات للتحقق من التواجد بالمقر.'
+          WHERE id = v_rec_id;
+
+          v_alert_msg := format('⚠️ تنبيه تدقيق: لم يثبت الموظف (%s) حضوره عند منتصف الليل لشفت الخفر لتاريخ %s. يرجى مراجعة الكاميرات.', v_name, p_date);
+          FOR r IN
+            SELECT id FROM profiles WHERE admin_role IN ('biometric','attendance_supervisor','general') AND governorate IS NOT DISTINCT FROM v_gov
+          LOOP
+            INSERT INTO system_notifications(recipient_id, title, content, type, metadata)
+            VALUES (r.id, '⚠️ تدقيق حضور منتصف الليل', v_alert_msg, 'system',
+                    jsonb_build_object('employee_id', p_emp, 'date', p_date, 'type', 'midnight_audit_alert'));
+          END LOOP;
+        END IF;
+      END IF;
+    END IF;
+  END IF;
+
+  -- خفر النصف الثاني (يتبع خفر الأمس)
+  IF coalesce(d_prev.is_night,false) AND NOT public.rlv_shift_covered(p_emp, p_date - 1, 'n') AND now() >= base + interval '1 hour' THEN
+    prev_kh1 := roster_unit_attended(p_emp, (base - interval '24 hours') + v_prev_n_iv);
+    IF NOT prev_kh1 AND NOT roster_unit_attended(p_emp, base, interval '30 minutes') THEN
+      units := units + 1; parts := array_append(parts, ('خفر (00:00-' || v_n_end_time || ')')::text); END IF;
+  END IF;
+
+  SELECT count(*) INTO v_overlap FROM leave_requests
+   WHERE user_id = p_emp AND status = 'approved' AND coalesce(is_mandatory,false) = false
+     AND leave_type IN ('regular', 'sick', 'duty') AND leave_shifts IS NULL AND p_date BETWEEN start_date AND coalesce(end_date, start_date);
+  IF v_overlap > 0 THEN RETURN jsonb_build_object('skipped','covered_by_leave'); END IF;
+
+  RETURN jsonb_build_object(
+    'date', p_date,
+    'units', units,
+    'parts', parts,
+    'midnight_verified', v_midnight_verified,
+    'status', CASE WHEN units = 0 THEN 'present' ELSE 'uncovered_shifts' END
+  );
+END;
+$function$
+;
+-- =====DEF tof_create_inquiry_draft owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.tof_create_inquiry_draft(p_emp_id uuid, p_date date, p_source text, p_req_id uuid, p_planned_start time without time zone, p_planned_end time without time zone, p_actual_time time without time zone, p_violation_mins integer, p_reason_text text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_gov text;
+  v_emp_name text;
+  v_admin_id uuid;
+  v_inq_id uuid;
+  v_total_mins int;
+  v_total_txt text;
+  v_msg text;
+  v_app record;
+  v_bio record;
+  v_win record;
+begin
+  if p_emp_id is null or public.tof_is_director(p_emp_id) then
+    return null;
+  end if;
+
+  select full_name, coalesce(nullif(btrim(governorate), ''), 'karbala')
+    into v_emp_name, v_gov
+  from public.profiles where id = p_emp_id;
+  if not found then return null; end if;
+
+  v_admin_id := public.tof_find_inquiry_admin(p_emp_id);
+  select * into v_win from public.tof_calc_inquiry_window(p_date);
+
+  insert into public.attendance_inquiries (
+    employee_id, governorate, record_date, source, source_request_id,
+    planned_start, planned_end, actual_time, violation_minutes, reason_text,
+    admin_recipient_id, countdown_start_at, deadline_at, status
+  )
+  values (
+    p_emp_id, v_gov, p_date, p_source, p_req_id,
+    p_planned_start, p_planned_end, p_actual_time, greatest(1, coalesce(p_violation_mins, 1)),
+    p_reason_text, v_admin_id, v_win.countdown_start_at, v_win.deadline_at, 'draft'
+  )
+  on conflict (employee_id, record_date, source, coalesce(source_request_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  where status <> 'canceled'
+  do nothing
+  returning id into v_inq_id;
+
+  if v_inq_id is null then
+    return null;
+  end if;
+
+  v_total_mins := case when p_planned_start is not null and p_planned_end is not null
+    then greatest(1, floor(extract(epoch from (p_planned_end - p_planned_start)) / 60)::int)
+    else coalesce(p_violation_mins, 0) end;
+  v_total_txt := v_total_mins::text || ' دقيقة';
+
+  v_msg := format('يرجى تقديم استيضاح للموظف (%s) بسبب %s (%s) في يوم %s من الساعة %s إلى الساعة %s',
+    coalesce(v_emp_name, 'موظف'),
+    p_reason_text,
+    v_total_txt,
+    p_date::text,
+    coalesce(to_char(p_planned_start, 'HH24:MI'), '--:--'),
+    coalesce(to_char(p_planned_end, 'HH24:MI'), '--:--'));
+
+  if v_admin_id is not null then
+    insert into public.system_notifications (recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+    values (
+      v_admin_id, p_emp_id, 'tof_inquiry_draft',
+      'مسودة استيضاح — مخالفة إجازة زمنية',
+      v_msg,
+      false,
+      jsonb_build_object(
+        'inquiry_id', v_inq_id, 'role', 'admin', 'employee_id', p_emp_id,
+        'employee_name', v_emp_name, 'record_date', p_date::text,
+        'source', p_source, 'status', 'draft',
+        'countdown_start_at', v_win.countdown_start_at, 'deadline_at', v_win.deadline_at
+      ),
+      now()
+    );
+  else
+    select * into v_app from public.tof_resolve_approvers(p_emp_id) limit 1;
+    if v_app.lead_id is not null then
+      insert into public.system_notifications (recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+      values (
+        v_app.lead_id, p_emp_id, 'tof_inquiry_draft',
+        'استيضاح معلق (لا يوجد إداري معيّن للتشكيل)',
+        v_msg, false,
+        jsonb_build_object('inquiry_id', v_inq_id, 'role', 'admin', 'employee_id', p_emp_id,
+          'employee_name', v_emp_name, 'record_date', p_date::text, 'source', p_source, 'missing_admin', true,
+          'countdown_start_at', v_win.countdown_start_at, 'deadline_at', v_win.deadline_at),
+        now()
+      );
+    end if;
+    for v_bio in
+      select id from public.profiles
+      where coalesce(nullif(btrim(governorate), ''), 'karbala') = v_gov
+        and admin_role in ('biometric', 'attendance_supervisor')
+        and is_retired is not true
+    loop
+      insert into public.system_notifications (recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+      values (
+        v_bio.id, p_emp_id, 'tof_inquiry_escalated',
+        'تنبيه: استيضاح بدون إداري معيّن للتشكيل',
+        v_msg, false,
+        jsonb_build_object('inquiry_id', v_inq_id, 'role', 'biometric', 'employee_id', p_emp_id,
+          'employee_name', v_emp_name, 'record_date', p_date::text, 'source', p_source, 'missing_admin', true),
+        now()
+      );
+    end loop;
+  end if;
+
+  return v_inq_id;
+end;
+$function$
+;
+-- =====DEF tof_escalate_overdue owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.tof_escalate_overdue()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_inq record;
+  v_emp_name text;
+  v_app record;
+  v_bio record;
+  v_msg text;
+  v_count int := 0;
+begin
+  for v_inq in
+    select * from public.attendance_inquiries
+    where status = 'sent'
+      and responded_at is null
+      and escalated_at is null
+      and resolved_by_leave_id is null
+      and deadline_at is not null
+      and deadline_at <= now()
+    for update skip locked
+  loop
+    select full_name into v_emp_name from public.profiles where id = v_inq.employee_id;
+    update public.attendance_inquiries
+    set status = 'escalated',
+        escalated_at = now()
+    where id = v_inq.id;
+
+    v_msg := format('الموظف (%s) لم يلتزم بالرد على الاستيضاح الخاص بـ %s بتاريخ %s.',
+      coalesce(v_emp_name, 'موظف'), v_inq.reason_text, v_inq.record_date::text);
+
+    select * into v_app from public.tof_resolve_approvers(v_inq.employee_id) limit 1;
+    if v_app.lead_id is not null then
+      insert into public.system_notifications (recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+      values (v_app.lead_id, v_inq.employee_id, 'tof_inquiry_escalated',
+        'تصعيد استيضاح — انتهاء مهلة 24 ساعة', v_msg, false,
+        jsonb_build_object('inquiry_id', v_inq.id, 'role', 'manager', 'employee_id', v_inq.employee_id,
+          'employee_name', v_emp_name, 'record_date', v_inq.record_date::text),
+        now());
+    end if;
+    if v_app.alternate_id is not null and v_app.alternate_id is distinct from v_app.lead_id then
+      insert into public.system_notifications (recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+      values (v_app.alternate_id, v_inq.employee_id, 'tof_inquiry_escalated',
+        'تصعيد استيضاح — انتهاء مهلة 24 ساعة', v_msg, false,
+        jsonb_build_object('inquiry_id', v_inq.id, 'role', 'manager', 'employee_id', v_inq.employee_id,
+          'employee_name', v_emp_name, 'record_date', v_inq.record_date::text),
+        now());
+    end if;
+
+    for v_bio in
+      select id from public.profiles
+      where coalesce(nullif(btrim(governorate), ''), 'karbala') = coalesce(nullif(btrim(v_inq.governorate), ''), 'karbala')
+        and admin_role in ('biometric', 'attendance_supervisor')
+        and is_retired is not true
+    loop
+      insert into public.system_notifications (recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+      values (v_bio.id, v_inq.employee_id, 'tof_inquiry_escalated',
+        'تصعيد استيضاح — انتهاء مهلة 24 ساعة', v_msg, false,
+        jsonb_build_object('inquiry_id', v_inq.id, 'role', 'biometric', 'employee_id', v_inq.employee_id,
+          'employee_name', v_emp_name, 'record_date', v_inq.record_date::text),
+        now());
+    end loop;
+
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end;
+$function$
+;
+-- =====DEF tof_get_my_history owner=supabase_admin acl={supabase_admin=X/supabase_admin,authenticated=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.tof_get_my_history(p_from date, p_to date)
+ RETURNS TABLE(id uuid, start_date date, time_off_subtype text, leave_start_time time without time zone, leave_end_time time without time zone, time_duration_minutes integer, status text, cancellation_status text, notes text, reason text, created_at timestamp with time zone, decided_by uuid, decider_name text, decider_position text, adjusted_count integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+  select l.id, l.start_date, l.time_off_subtype, l.leave_start_time, l.leave_end_time,
+         l.time_duration_minutes, l.status, l.cancellation_status, l.notes, l.reason,
+         l.created_at,
+         coalesce(l.decided_by, l.supervisor_id) as decided_by,
+         p.full_name::text as decider_name,
+         coalesce(
+           nullif(btrim((
+             select case
+               when d.manager_id = p.id then 'مدير ' || btrim(d.name::text)
+               when d.deputy_manager_id = p.id then 'بديل مدير ' || btrim(d.name::text)
+             end
+             from public.departments d
+             where (d.manager_id = p.id or d.deputy_manager_id = p.id)
+               and coalesce(nullif(btrim(d.governorate), ''), 'karbala')
+                 = coalesce(nullif(btrim(p.governorate), ''), 'karbala')
+             order by d.level asc
+             limit 1
+           )), ''),
+           nullif(btrim(p.position_title), ''),
+           'المسؤول'
+         ) as decider_position,
+         coalesce((select count(*)::int from public.tof_request_adjustments a where a.request_id = l.id), 0) as adjusted_count
+  from public.leave_requests l
+  left join public.profiles p on p.id = coalesce(l.decided_by, l.supervisor_id)
+  where auth.uid() is not null
+    and l.user_id = auth.uid()
+    and l.leave_type = 'time_off'
+    and l.start_date >= coalesce(p_from, l.start_date)
+    and l.start_date <= coalesce(p_to, l.start_date)
+  order by l.start_date desc, l.created_at desc;
+$function$
+;
+-- =====DEF tof_on_punch_trigger owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.tof_on_punch_trigger()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_gov text;
+  v_ws_id uuid;
+  v_ws_type text;
+  v_ws_name text;
+  v_punches timestamptz[] := '{}';
+  v_p record;
+  v_prev timestamptz;
+  v_curr timestamptz;
+  v_idx int;
+  v_last_ts timestamptz;
+  v_day date;
+  v_punch_time time;
+  v_req public.leave_requests%rowtype;
+  v_new_mins int;
+  v_late_mins int;
+  v_note_tag text;
+  v_cleaned_notes text;
+  v_has_active boolean;
+  v_prev_shrink timestamptz;
+begin
+  if new.employee_id is null then return new; end if;
+  if public.tof_is_director(new.employee_id) then return new; end if;
+
+  v_day := coalesce((new.check_in at time zone 'Asia/Baghdad')::date, (new.created_at at time zone 'Asia/Baghdad')::date);
+  if v_day is null then return new; end if;
+
+  select exists (
+    select 1 from public.leave_requests lr
+    where lr.user_id = new.employee_id
+      and lr.leave_type = 'time_off'
+      and lr.start_date = v_day
+      and lr.status in ('approved', 'pending')
+      and coalesce(lr.cancellation_status, '') <> 'approved'
+      and lr.leave_start_time is not null
+      and lr.leave_end_time is not null
+  ) into v_has_active;
+  if not v_has_active then return new; end if;
+
+  select coalesce(nullif(btrim(p.governorate), ''), 'karbala'), p.work_schedule_id
+    into v_gov, v_ws_id
+  from public.profiles p where p.id = new.employee_id;
+
+  if v_ws_id is not null then
+    select type, name into v_ws_type, v_ws_name from public.work_schedules where id = v_ws_id;
+    if found and (v_ws_type = 'roster' or coalesce(v_ws_name, '') ~ 'مناوب|خفر') then
+      return new;
+    end if;
+  end if;
+
+  if new.raw_punches is not null and jsonb_array_length(new.raw_punches) > 0 then
+    for v_p in
+      select (elem->>'time')::timestamptz as pt
+      from jsonb_array_elements(new.raw_punches) as elem
+      where coalesce((elem->>'is_virtual')::boolean, false) = false
+        and coalesce(elem->>'notes', '') not like '%افتراضي%'
+        and ((elem->>'time')::timestamptz at time zone 'Asia/Baghdad')::date = v_day
+      order by (elem->>'time')::timestamptz asc
+    loop
+      v_curr := v_p.pt;
+      if v_prev is null or extract(epoch from (v_curr - v_prev)) > 180 then
+        v_punches := array_append(v_punches, v_curr);
+        v_prev := v_curr;
+      end if;
+    end loop;
+  elsif new.check_in is not null then
+    v_punches := array[new.check_in];
+  end if;
+
+  v_idx := coalesce(array_length(v_punches, 1), 0);
+  if v_idx = 0 then return new; end if;
+
+  v_last_ts := v_punches[v_idx];
+  v_punch_time := date_trunc('minute', (v_last_ts at time zone 'Asia/Baghdad')::time)::time;
+
+  perform set_config('app.trusted_leave_rpc', 'true', true);
+
+  for v_req in
+    select * from public.leave_requests
+    where user_id = new.employee_id
+      and leave_type = 'time_off'
+      and start_date = v_day
+      and status in ('approved', 'pending')
+      and coalesce(cancellation_status, '') <> 'approved'
+      and leave_start_time is not null
+      and leave_end_time is not null
+    order by leave_start_time asc
+    for update
+  loop
+    -- A) بداية الدوام (shift_start) على البصمة الأولى فقط (check_in)
+    if v_req.time_off_subtype = 'shift_start' and v_idx = 1 then
+      if v_punch_time <= v_req.leave_start_time then
+        update public.leave_requests
+        set status = 'canceled', time_duration_minutes = 0,
+            cancellation_reason = 'تثبيت الحضور قبل بداية الإجازة الزمنية'
+        where id = v_req.id;
+
+        insert into public.tof_request_adjustments(request_id, user_id, governorate, attendance_record_id, action_kind, old_subtype, new_subtype, old_start_time, new_start_time, old_end_time, new_end_time, old_minutes, new_minutes, punch_time)
+        values (v_req.id, new.employee_id, v_gov, new.id, 'cancel_before_start', v_req.time_off_subtype, v_req.time_off_subtype, v_req.leave_start_time, v_req.leave_start_time, v_req.leave_end_time, v_req.leave_end_time, v_req.time_duration_minutes, 0, v_last_ts)
+        on conflict do nothing;
+
+        insert into public.system_notifications(recipient_id, sender_id, type, title, content, is_read, metadata, created_at)
+        values (new.employee_id, new.employee_id, 'tof_auto_adjusted',
+          'تم إلغاء الإجازة الزمنية تلقائياً',
+          format('تم تسجيل حضورك الساعة %s قبل بداية الإجازة الزمنية (%s)، فأُلغي الطلب تلقائياً لعدم الحاجة.', to_char(v_punch_time, 'HH24:MI'), to_char(v_req.leave_start_time, 'HH24:MI')),
+          false, jsonb_build_object('request_id', v_req.id, 'record_date', v_day::text), now());
+
+      elsif v_punch_time > v_req.leave_start_time and v_punch_time < v_req.leave_end_time then
+        v_new_mins := greatest(1, floor(extract(epoch from (v_punch_time - v_req.leave_start_time)) / 60)::int);
+        update public.leave_requests
+        set leave_end_time = v_punch_time, time_duration_minutes = v_new_mins
+        where id = v_req.id;
+
+        insert into public.tof_request_adjustments(request_id, user_id, governorate, attendance_record_id, action_kind, old_subtype, new_subtype, old_start_time, new_start_time, old_end_time, new_end_time, old_minutes, new_minutes, punch_time)
+        values (v_req.id, new.employee_id, v_gov, new.id, 'shrink_end', v_req.time_off_subtype, v_req.time_off_subtype, v_req.leave_start_time, v_req.leave_start_time, v_req.leave_end_time, v_punch_time, v_req.time_duration_minutes, v_new_mins, v_last_ts)
+        on conflict do nothing;
+
+      elsif v_punch_time > (v_req.leave_end_time + interval '5 minutes')::time and v_req.status = 'approved' then
+        -- ملاحظة مبدئية فقط أثناء اليوم؛ الاستيضاح يُؤجّل للمحاكمة الليلية
+        v_late_mins := greatest(1, floor(extract(epoch from (v_punch_time - v_req.leave_end_time)) / 60)::int);
+        v_note_tag := format('تأخير عودة من الزمنية (%s دقيقة)', v_late_mins);
+        v_cleaned_notes := coalesce(new.notes, '');
+        if v_cleaned_notes not like '%تأخير عودة من الزمنية%' then
+          v_cleaned_notes := nullif(btrim(v_cleaned_notes || ' | ' || v_note_tag, ' |'), '');
+          update public.attendance_records set notes = v_cleaned_notes, status = 'late' where id = new.id;
+        end if;
+      end if;
+
+    -- B) نهاية الدوام (shift_end): تقليص أو تحويل عند البصمة داخل النافذة فقط (حماية D222)
+    elsif v_req.time_off_subtype = 'shift_end' and v_idx >= 2 then
+      if v_punch_time > v_req.leave_start_time and v_punch_time < v_req.leave_end_time then
+        select max(punch_time) into v_prev_shrink
+        from public.tof_request_adjustments
+        where request_id = v_req.id and action_kind = 'shrink_start';
+
+        if v_prev_shrink is null then
+          v_new_mins := greatest(1, floor(extract(epoch from (v_req.leave_end_time - v_punch_time)) / 60)::int);
+          update public.leave_requests
+          set leave_start_time = v_punch_time, time_duration_minutes = v_new_mins
+          where id = v_req.id;
+
+          insert into public.tof_request_adjustments(request_id, user_id, governorate, attendance_record_id, action_kind, old_subtype, new_subtype, old_start_time, new_start_time, old_end_time, new_end_time, old_minutes, new_minutes, punch_time)
+          values (v_req.id, new.employee_id, v_gov, new.id, 'shrink_start', v_req.time_off_subtype, v_req.time_off_subtype, v_req.leave_start_time, v_punch_time, v_req.leave_end_time, v_req.leave_end_time, v_req.time_duration_minutes, v_new_mins, v_last_ts)
+          on conflict do nothing;
+        elsif v_last_ts > v_prev_shrink + interval '3 minutes' then
+          v_new_mins := greatest(1, floor(extract(epoch from (v_punch_time - v_req.leave_start_time)) / 60)::int);
+          update public.leave_requests
+          set time_off_subtype = 'mid_shift', leave_end_time = v_punch_time, time_duration_minutes = v_new_mins
+          where id = v_req.id;
+
+          insert into public.tof_request_adjustments(request_id, user_id, governorate, attendance_record_id, action_kind, old_subtype, new_subtype, old_start_time, new_start_time, old_end_time, new_end_time, old_minutes, new_minutes, punch_time)
+          values (v_req.id, new.employee_id, v_gov, new.id, 'convert_end_to_mid', 'shift_end', 'mid_shift', v_req.leave_start_time, v_req.leave_start_time, v_req.leave_end_time, v_punch_time, v_req.time_duration_minutes, v_new_mins, v_last_ts)
+          on conflict do nothing;
+        end if;
+      end if;
+
+    -- C) وسط الدوام (mid_shift): تقليص داخل النافذة فقط (والاستيضاح في المحاكمة الليلية)
+    elsif v_req.time_off_subtype = 'mid_shift' and v_idx >= 2 then
+      if v_punch_time > v_req.leave_start_time and v_punch_time < v_req.leave_end_time then
+        select max(punch_time) into v_prev_shrink
+        from public.tof_request_adjustments
+        where request_id = v_req.id and action_kind = 'shrink_start';
+
+        if v_prev_shrink is null then
+          v_new_mins := greatest(1, floor(extract(epoch from (v_req.leave_end_time - v_punch_time)) / 60)::int);
+          update public.leave_requests
+          set leave_start_time = v_punch_time, time_duration_minutes = v_new_mins
+          where id = v_req.id;
+
+          insert into public.tof_request_adjustments(request_id, user_id, governorate, attendance_record_id, action_kind, old_subtype, new_subtype, old_start_time, new_start_time, old_end_time, new_end_time, old_minutes, new_minutes, punch_time)
+          values (v_req.id, new.employee_id, v_gov, new.id, 'shrink_start', v_req.time_off_subtype, v_req.time_off_subtype, v_req.leave_start_time, v_punch_time, v_req.leave_end_time, v_req.leave_end_time, v_req.time_duration_minutes, v_new_mins, v_last_ts)
+          on conflict do nothing;
+        elsif v_last_ts > v_prev_shrink + interval '3 minutes' then
+          v_new_mins := greatest(1, floor(extract(epoch from (v_punch_time - v_req.leave_start_time)) / 60)::int);
+          update public.leave_requests
+          set leave_end_time = v_punch_time, time_duration_minutes = v_new_mins
+          where id = v_req.id;
+
+          insert into public.tof_request_adjustments(request_id, user_id, governorate, attendance_record_id, action_kind, old_subtype, new_subtype, old_start_time, new_start_time, old_end_time, new_end_time, old_minutes, new_minutes, punch_time)
+          values (v_req.id, new.employee_id, v_gov, new.id, 'shrink_end', v_req.time_off_subtype, v_req.time_off_subtype, v_req.leave_start_time, v_req.leave_start_time, v_req.leave_end_time, v_punch_time, v_req.time_duration_minutes, v_new_mins, v_last_ts)
+          on conflict do nothing;
+        end if;
+      end if;
+    end if;
+  end loop;
+
+  return new;
+end;
+$function$
+;
+-- =====DEF tof_stamp_decider owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.tof_stamp_decider()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+  if new.status in ('approved', 'rejected') and old.status is distinct from new.status and auth.uid() is not null then
+    new.decided_by := auth.uid();
+  end if;
+  return new;
+end $function$
+;
+-- =====DEF trg_fn_accumulate_time_off owner=postgres acl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+CREATE OR REPLACE FUNCTION public.trg_fn_accumulate_time_off()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+    v_mins INTEGER;
+BEGIN
+    -- تنطبق فقط على الإجازات الزمنية المعتمدة التي لم يتم تجميعها مسبقاً
+    IF NEW.leave_type = 'time_off' 
+       AND (NEW.status = 'approved' OR NEW.leave_status = 'approved')
+       AND COALESCE(NEW.is_deducted, false) = false
+       AND COALESCE(NEW.converted_to_cumulative, false) = false
+    THEN
+        v_mins := COALESCE(NEW.time_duration_minutes, 0);
+        
+        IF v_mins <= 0 AND NEW.leave_start_time IS NOT NULL AND NEW.leave_end_time IS NOT NULL THEN
+            v_mins := EXTRACT(HOUR FROM (NEW.leave_end_time::time - NEW.leave_start_time::time)) * 60 +
+                      EXTRACT(MINUTE FROM (NEW.leave_end_time::time - NEW.leave_start_time::time));
+        END IF;
+
+        IF v_mins > 0 THEN
+            -- تأشير الطلب فوراً كـ تم الخصم/التجميع
+            NEW.is_deducted := true;
+
+            -- زيادة دقائق الزمنيات التراكمية في financial_records
+            UPDATE public.financial_records
+            SET cumulative_minutes_remaining = COALESCE(cumulative_minutes_remaining, 0) + v_mins,
+                last_modified_at = NOW()
+            WHERE user_id = NEW.user_id;
+
+            -- تحويل فوري إذا بلغت أو تجاوزت 420 دقيقة (7 ساعات)
+            PERFORM public.convert_cumulative_time();
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$function$
+;
+-- =====DEF trg_fn_fanout_duty_notif_to_deputy owner=supabase_admin acl={supabase_admin=X/supabase_admin}
+CREATE OR REPLACE FUNCTION public.trg_fn_fanout_duty_notif_to_deputy()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+BEGIN
+ IF TG_OP='UPDATE' AND (NEW.is_archived IS TRUE OR NEW.supervisor_id IS DISTINCT FROM OLD.supervisor_id
+       OR NEW.status IS DISTINCT FROM OLD.status
+       OR NEW.cancellation_status IS DISTINCT FROM OLD.cancellation_status
+       OR NEW.cut_status IS DISTINCT FROM OLD.cut_status
+       OR NEW.substitute_status IS DISTINCT FROM OLD.substitute_status
+       OR NEW.modification_type IS DISTINCT FROM OLD.modification_type) THEN
+   UPDATE public.system_notifications SET is_read=true
+   WHERE type='leave_request' AND metadata->>'request_id'=NEW.id::text
+     AND metadata->>'is_deputy_copy'='true' AND NOT is_read;
+ END IF;
+ PERFORM public.notify_leave_deputy(NEW);
+ RETURN NEW;
+END $function$
+;
+ROLLBACK

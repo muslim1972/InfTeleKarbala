@@ -19,6 +19,7 @@
 import { supabase } from '../../../lib/supabase';
 import type { AttendanceRecord } from '../types';
 import { previewPunchDuringLeave } from '../../regularLeave';
+import { EXECUTION_FIELDS, countedFilter, markInForce } from '../../leaveExecution';
 
 // ─── ثوابت أنواع الإجازات ───────────────────────────────────────────────────
 
@@ -71,6 +72,10 @@ export interface LeaveRequestLite {
   reason?: string | null;
   /** شفتات المناوب المجازة ('m','e','n')؛ فارغ = اليوم كله (D273) */
   leave_shifts?: string[] | null;
+  starts_at?: string | null;
+  modification_type?: string | null;
+  /** نافذ بصمت المدير وبانتظار قراره (D279)؛ حالته هنا approved ليعامله المحرك معاملة المعتمد */
+  awaiting?: boolean;
 }
 
 /** معلومات إجازة تغطي يوماً كاملاً */
@@ -127,6 +132,7 @@ export interface TimeLeaveInfo {
   endTime?: string | null;
   reason?: string | null;
   status?: string;
+  awaiting?: boolean;
 }
 
 /** نتيجة مطابقة بصمات الخروج/العودة مع الإجازات الزمنية المطلوبة */
@@ -210,11 +216,12 @@ function toTimeLeaveInfo(req: LeaveRequestLite): TimeLeaveInfo {
     endTime: req.leave_end_time || null,
     reason: req.reason,
     status: req.status,
+    awaiting: req.awaiting,
   };
 }
 
 const LEAVE_SELECT_FIELDS =
-  'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, leave_start_time, leave_end_time, destination, with_request, is_mandatory, status, reason, leave_shifts';
+  `id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, leave_start_time, leave_end_time, destination, with_request, is_mandatory, status, reason, leave_shifts, ${EXECUTION_FIELDS}` as const;
 
 // ─── فحوصات وقت البصمة ──────────────────────────────────────────────────────
 
@@ -247,7 +254,7 @@ export async function getLeaveContext(
 
     if (error) throw error;
 
-    const all = (data || []) as LeaveRequestLite[];
+    const all = markInForce((data || []) as LeaveRequestLite[]);
     const requested = all.filter(r => isRequestedLeave(r) && coversDate(r, dateStr));
 
     // الاعتيادية: الخادم وحده يقرر هل تقطعها البصمة الآن، فهو يعرف الشفتات وساعاتها
@@ -289,7 +296,7 @@ export async function getApprovedLeavesInRange(
         let query = supabase
           .from('leave_requests')
           .select(LEAVE_SELECT_FIELDS)
-          .eq('status', 'approved')
+          .or(countedFilter())
           .or('with_request.eq.true,is_mandatory.eq.true')
           .lte('start_date', endStr)
           .or(`end_date.gte.${startStr},end_date.is.null`)
@@ -332,7 +339,7 @@ export async function getApprovedLeavesInRange(
       return true;
     });
 
-    return validLeaves as LeaveRequestLite[];
+    return markInForce(validLeaves as LeaveRequestLite[]);
   } catch (err) {
     console.error('[LeaveIntegration] فشل جلب إجازات النطاق الزمني:', err);
     return [];

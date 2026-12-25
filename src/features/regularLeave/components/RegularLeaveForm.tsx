@@ -77,7 +77,7 @@ export const RegularLeaveForm: React.FC = () => {
 
         <SubstituteSelector selectedSubstitute={f.substitute} onSelect={f.setSubstitute} required={f.source?.mode === 'need_substitute'}
           label={f.source?.mode === 'need_substitute' ? 'الموظف البديل' : 'الموظف البديل (اختياري)'}
-          helpText="إن حددته يصله الطلب أولاً، وبعد موافقته يصل إلى مديرك. وإن تركته فارغاً يصل الطلب إلى مديرك مباشرة، وله أن يعيده لتحديد بديل." />
+          helpText="إن حددته يصله الطلب أولاً، ثم يصل إلى مديرك بعد موافقته أو بعد 5 دقائق بلا رد. وإن تركته فارغاً يصل الطلب إلى مديرك مباشرة، وله أن يعيده لتحديد بديل." />
 
         <div>
           <label htmlFor="rlv-reason" className={label}>السبب / التفاصيل</label>
@@ -131,6 +131,13 @@ export const RegularLeaveForm: React.FC = () => {
             {f.unpaidDays > 0 && (
               <p className="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 text-sm font-bold text-amber-800 dark:text-amber-300">
                 {f.withPay ? <>رصيدك لا يكفي المدة كلها: {daysText(f.unpaidDays)} منها بدون راتب.</> : <>الإجازة كلها بدون راتب.</>}
+              </p>
+            )}
+            {!c?.is_director && (
+              <p className="text-xs font-semibold leading-relaxed text-gray-500 dark:text-gray-400">
+                {f.date > f.today
+                  ? 'إن حلّ موعد الإجازة ولم يبتّ المدير بالطلب، فلك أن تتمتع بها، ولا يحق له الرفض بعد ذلك.'
+                  : 'الطلب بعد موعده أو قبله بأقل من 30 دقيقة يبقى للمدير حق رفضه حتى نهاية الشهر، وعندها يُحتسب اليوم غياباً.'}
               </p>
             )}
             <div className="flex gap-3">

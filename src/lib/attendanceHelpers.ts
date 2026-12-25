@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { getOrFetchStaticCache } from '../utils/staticDataCache';
 import { partialShiftLeave } from '../features/regularLeave';
+import { countedFilter, markInForce, timeOffLabel, withAwaiting } from '../features/leaveExecution';
 import { temporaryWorkHoursService } from '../features/attendance/services/temporaryWorkHoursService';
 import {
   isNightHandoverMinute,
@@ -203,8 +204,8 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
       : Promise.resolve({ data: [] as any[] }),
     supabase
       .from('leave_requests')
-      .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status, leave_shifts')
-      .eq('status', 'approved')
+      .select('id, user_id, leave_type, time_off_subtype, time_duration_minutes, leave_start_time, leave_end_time, destination, notes, start_date, end_date, status, leave_shifts, starts_at, modification_type')
+      .or(countedFilter())
       .lte('start_date', dateStr)
       .gte('end_date', dateStr),
     getOrFetchStaticCache(`att:departments:v2:${gov}`, 10 * 60 * 1000, async () => {
@@ -342,7 +343,8 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
 
   // إجازة المناوب على شفت محدد: يبقى مطالباً بباقي شفتات اليوم (D273)
   const shiftLeaves = new Map<string, any[]>();
-  for (const l of (leavesRes.data || []) as any[]) {
+  const liveLeaves = markInForce((leavesRes.data || []) as any[]);
+  for (const l of liveLeaves) {
     if (l.leave_shifts?.length) shiftLeaves.set(l.user_id, [...(shiftLeaves.get(l.user_id) || []), l]);
   }
   const partlyOnLeave = new Set<string>();
@@ -494,7 +496,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
 
   const leavesMap = new Map<string, any>();
   const leavesByUser = new Map<string, any[]>();
-  (leavesRes.data || []).forEach((l: any) => {
+  liveLeaves.forEach((l: any) => {
     if (l.leave_shifts?.length && partlyOnLeave.has(l.user_id)) return;
     if (!leavesMap.has(l.user_id) || (l.leave_type !== 'time_off' && leavesMap.get(l.user_id)?.leave_type === 'time_off')) {
       leavesMap.set(l.user_id, l);
@@ -788,7 +790,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
         }
         if (empTimeLeaves.length > 0) {
           const totalToMins = empTimeLeaves.reduce((s: number, l: any) => s + (l.time_duration_minutes || 0), 0);
-          if (totalToMins > 0) noteParts.push(`إجازة زمنية (${totalToMins} دقيقة)`);
+          if (totalToMins > 0) noteParts.push(timeOffLabel(`${totalToMins} دقيقة`, empTimeLeaves.some((l: any) => l.awaiting)));
         }
       }
 
@@ -874,7 +876,7 @@ export async function fetchDailyAttendanceStats(dateStr: string, gov: string): P
           long_sick: 'مرضية طويلة',
           time_off: 'إجازة زمنية'
         };
-        liveStatusLabel = typeLabels[leave.leave_type] || 'مجاز رسمياً';
+        liveStatusLabel = withAwaiting(typeLabels[leave.leave_type] || 'مجاز رسمياً', leave.awaiting);
         onLeaveCount++;
       }
     } else if (compDay) {

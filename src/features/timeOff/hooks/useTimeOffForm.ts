@@ -36,6 +36,8 @@ export interface ActiveMorningRequest {
   leave_start_time: string | null;
   leave_end_time: string | null;
   cancellation_status: string | null;
+  starts_at?: string | null;
+  modification_type?: string | null;
 }
 
 const WEEKDAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -163,7 +165,7 @@ export function useTimeOffForm(onSuccess?: () => void) {
     if (!user || !requestDate) return;
     const { data } = await supabase
       .from('leave_requests')
-      .select('id, time_duration_minutes, time_off_subtype, reason, status, start_date, leave_start_time, leave_end_time, cancellation_status')
+      .select('id, time_duration_minutes, time_off_subtype, reason, status, start_date, leave_start_time, leave_end_time, cancellation_status, starts_at, modification_type')
       .eq('user_id', user.id)
       .eq('leave_type', 'time_off')
       .eq('start_date', requestDate)

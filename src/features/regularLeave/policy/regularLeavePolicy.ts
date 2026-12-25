@@ -39,7 +39,7 @@ export function expectedUnpaidDays(days: number, balance: number | undefined, wi
 }
 
 interface RosterDay { isRoster?: boolean; isMorning?: boolean; isEvening?: boolean; isNight?: boolean }
-interface ShiftLeave { leave_type?: string; leave_shifts?: readonly string[] | null }
+interface ShiftLeave { leave_type?: string; leave_shifts?: readonly string[] | null; awaiting?: boolean }
 
 /** جدول اليوم بعد طرح الشفتات المجازة */
 export function withoutLeaveShifts<T extends RosterDay>(day: T, leaves: readonly ShiftLeave[]): T {
@@ -57,12 +57,12 @@ export function withoutLeaveShifts<T extends RosterDay>(day: T, leaves: readonly
  * إجازة المناوب على جزء من شفتات اليوم لا تُسقط المطالبة بالباقي.
  * تعيد جدول اليوم بعد طرح الشفتات المجازة، و`null` إن لم تكن الإجازة جزئية (يوم كامل).
  */
-export function partialShiftLeave<T extends RosterDay>(day: T, leaves: readonly ShiftLeave[]): { day: T; label: string } | null {
+export function partialShiftLeave<T extends RosterDay>(day: T, leaves: readonly ShiftLeave[]): { day: T; label: string; awaiting: boolean } | null {
   if (!day?.isRoster) return null;
   const off = new Set(leaves.flatMap(l => l.leave_shifts ?? []));
   if (off.size === 0) return null;
   const rest = withoutLeaveShifts(day, leaves);
   if (!rest.isMorning && !rest.isEvening && !rest.isNight) return null;
   const label = (['m', 'e', 'n'] as const).filter(k => off.has(k)).map(k => SHIFT_LABELS[k]).join(' + ');
-  return { day: rest, label };
+  return { day: rest, label, awaiting: leaves.some(l => l.awaiting && l.leave_shifts?.length) };
 }

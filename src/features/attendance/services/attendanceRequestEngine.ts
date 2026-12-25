@@ -16,6 +16,7 @@
  */
 
 import { supabase } from '../../../lib/supabase';
+import { isInForce } from '../../leaveExecution';
 import { sendAdminNotice } from '../../../services/notifications';
 import {
   getLeaveContext,
@@ -59,7 +60,7 @@ export async function resolvePunchRequestContext(
     const { data, error } = await supabase
       .from('leave_requests')
       .select(
-        'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, with_request, is_mandatory, status, reason'
+        'id, user_id, leave_type, start_date, end_date, time_duration_minutes, time_off_subtype, with_request, is_mandatory, status, reason, starts_at, modification_type'
       )
       .eq('user_id', employeeId)
       .in('status', ['pending', 'rejected'])
@@ -70,7 +71,8 @@ export async function resolvePunchRequestContext(
 
     const all = (data || []) as LeaveRequestLite[];
     pendingRequests = all.filter(
-      r => r.status === 'pending' && isRequestedLeave(r) && coversDate(r, dateStr)
+      // ما حلّ موعده تحتسبه المحركات (D279)، فلا يُعامل طلباً معلقاً
+      r => r.status === 'pending' && !isInForce(r) && isRequestedLeave(r) && coversDate(r, dateStr)
     );
     // المرفوض: يهم فقط إذا كان يبدأ اليوم (بصمة بعد رفض الطلب تستحق إشعاراً)
     rejectedToday = all.filter(

@@ -11,6 +11,7 @@ import {
   type LeaveRequestLite
 } from './leaveIntegrationService';
 import { partialShiftLeave, withoutLeaveShifts } from '../../regularLeave';
+import { countedFilter, markInForce } from '../../leaveExecution';
 import { resolvePunchRequestContext, OFFICIAL_DUTY_TYPES } from './attendanceRequestEngine';
 import type {
   FingerprintTemplate,
@@ -631,9 +632,9 @@ export const attendanceRecordService = {
     // 9. Run categorizer with shift rules
     const { data: rawApprovedLeavesData, error: leaveReadError } = await supabase
       .from('leave_requests')
-      .select('id, user_id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, with_request, status, reason, leave_shifts')
+      .select('id, user_id, leave_type, start_date, end_date, leave_start_time, leave_end_time, time_duration_minutes, time_off_subtype, with_request, status, reason, leave_shifts, starts_at, modification_type')
       .eq('user_id', employeeId)
-      .eq('status', 'approved')
+      .or(countedFilter())
       .lte('start_date', today)
       .or(`end_date.gte.${yesterdayDateStr},end_date.is.null`);
 
@@ -641,7 +642,7 @@ export const attendanceRecordService = {
     const deferReview = missingSchedule || !!leaveReadError;
     // الإجازة التي تقطعها هذه البصمة لم تعد عذراً لليوم (D273)
     const cutLeaveId = leaveCtx.dayLeave?.cuts ? leaveCtx.dayLeave.id : null;
-    const approvedAround = ((rawApprovedLeavesData || []) as LeaveRequestLite[]).filter(l => l.id !== cutLeaveId);
+    const approvedAround = markInForce((rawApprovedLeavesData || []) as LeaveRequestLite[]).filter(l => l.id !== cutLeaveId);
     const approvedLeavesData = approvedAround.filter(l => coversDate(l, today));
 
     let updates: Partial<AttendanceRecord>;

@@ -6,6 +6,7 @@ import { supabase } from '../../../lib/supabase';
 
 import { flushPush } from '../../../services/notifications';
 import { ReturnForSubstituteButton, SHIFT_LABELS, type LeaveShiftKey } from '../../regularLeave';
+import { DecisionNotice, useDecisionState } from '../../leaveExecution';
 
 const getLeaveTypeName = (type?: string, subtype?: string, isMandatory?: boolean) => {
     switch (type) {
@@ -78,6 +79,13 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
     const [showRejectBox, setShowRejectBox] = useState(false);
     const [rejectionReason, setRejectionReason] = useState('');
 
+    // D279: ما يحق للمدير الآن بساعة الخادم. طلبات الإلغاء والقطع والعقوبات خارج هذه القاعدة
+    const isTimedRequest = (request.leave_type === 'regular' || request.leave_type === 'time_off')
+        && !request.is_mandatory && request.modification_type !== 'canceled' && request.modification_type !== 'cut';
+    const { state: decision, loading: decisionLoading, refresh: refreshDecision } = useDecisionState(request.id, isTimedRequest);
+    const rejectOff = isProcessing || decisionLoading || decision?.can_reject === false;
+    const approveOff = isProcessing || decisionLoading || decision?.can_approve === false;
+
     const handleAction = async (status: 'approved' | 'rejected') => {
         setIsProcessing(true);
         setError(null);
@@ -102,7 +110,10 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                     p_notes: status === 'rejected' ? (rejectionReason.trim() || null) : null
                 });
                 if (rpcErr) throw rpcErr;
-                if (rpcData && !rpcData.success) throw new Error(rpcData.message);
+                if (rpcData && !rpcData.success) {
+                    if (rpcData.code === 'LVX_LOCKED') { setShowRejectBox(false); refreshDecision(); }
+                    throw new Error(rpcData.message);
+                }
                 
                 // If it escalated to the next manager, we don't need to do the regular status update
                 // because the RPC already handled it. But we skip the direct update below for normal leaves.
@@ -145,7 +156,8 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
             } else {
                 const errorMsg = err.message || 'حدث خطأ أثناء معالجة الطلب';
                 setError(errorMsg);
-                if (errorMsg.includes('سجل مالي') || errorMsg.includes('صلاحياتك') || errorMsg.includes('RLS')) {
+                // الزمنيات والاعتيادية تبقى في السجل ولا تُحذف
+                if (!isTimedRequest && (errorMsg.includes('سجل مالي') || errorMsg.includes('صلاحياتك') || errorMsg.includes('RLS'))) {
                     setIsOrphanedError(true);
                 }
             }
@@ -348,10 +360,15 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
 
                 {/* Action Buttons + Optional Rejection Reason Input */}
                 <div className="shrink-0 pt-3 border-t border-gray-100 dark:border-slate-700 space-y-2.5">
-                    {(request.leave_type === 'regular' || request.leave_type === 'time_off') && !request.substitute_id && (
+                    {decision?.substitute_name && (
+                        <p className="text-xs font-bold text-gray-700 dark:text-gray-200">الموظف البديل: {decision.substitute_name}</p>
+                    )}
+                    {isTimedRequest && <DecisionNotice state={decision} />}
+                    {decision?.show_return && (
                         <ReturnForSubstituteButton
                             requestId={request.id}
-                            disabled={isProcessing}
+                            disabled={isProcessing || !decision.can_return}
+                            hint={decision.can_return ? 'لم يُحدد موظف بديل لهذا الطلب.' : null}
                             onReturned={() => { onProcessed(); onClose(); }}
                             onError={setError}
                         />
@@ -366,8 +383,8 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                                     handleAction('rejected');
                                 }
                             }}
-                            disabled={isProcessing}
-                            className="flex-1 py-3 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                            disabled={rejectOff}
+                            className="flex-1 py-3 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                             {isProcessing ? 'جاري المعالجة...' : (
                                 <>
@@ -379,8 +396,8 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                         <button
                             type="button"
                             onClick={() => handleAction('approved')}
-                            disabled={isProcessing}
-                            className="flex-[2] py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl transition shadow-lg shadow-green-500/20 flex items-center justify-center gap-2 cursor-pointer"
+                            disabled={approveOff}
+                            className="flex-[2] py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl transition shadow-lg shadow-green-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                             {isProcessing ? 'جاري المعالجة...' : (
                                 <>
@@ -391,7 +408,7 @@ export const ApprovalModal = ({ request, onClose, onProcessed }: ApprovalModalPr
                         </button>
                     </div>
 
-                    {showRejectBox && (
+                    {showRejectBox && !rejectOff && (
                         <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 space-y-2">
                             <label className="block text-xs font-bold text-rose-800 dark:text-rose-300">
                                 سبب الرفض (اختياري):

@@ -1764,7 +1764,7 @@ export default function AttendanceCheckInOut({
             {leaveCtx.timeLeaves.map(l => (
               <div key={l.id}>
                 <p className="font-bold text-indigo-800 dark:text-indigo-300">
-                  إجازة زمنية {l.status === 'pending' ? 'قيد المراجعة' : 'معتمدة'} ({l.minutes} دقيقة){l.subtype === 'mid_shift' ? ' — وسط الدوام' : l.subtype === 'shift_start' ? ' — بداية الدوام' : l.subtype === 'shift_end' ? ' — نهاية الدوام' : ''}
+                  إجازة زمنية {l.awaiting ? 'بانتظار الموافقة' : l.status === 'pending' ? 'قيد المراجعة' : 'معتمدة'} ({l.minutes} دقيقة){l.subtype === 'mid_shift' ? ' — وسط الدوام' : l.subtype === 'shift_start' ? ' — بداية الدوام' : l.subtype === 'shift_end' ? ' — نهاية الدوام' : ''}
                 </p>
                 <p className="text-sm text-indigo-700/90 dark:text-indigo-400/90 leading-relaxed">
                   {l.subtype === 'shift_start'

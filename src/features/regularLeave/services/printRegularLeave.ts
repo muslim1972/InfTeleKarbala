@@ -74,7 +74,7 @@ export function buildRegularLeaveForm(d: RegularLeavePrintData): string {
   th, td { border: 1px solid #475569; padding: 7px 9px; font-size: 13px; line-height: 1.5; vertical-align: middle; overflow-wrap: anywhere; }
   th { width: 19%; background: #eef2f7; font-weight: 800; text-align: right; }
   td { font-weight: 700; }
-  .reason { max-height: 62px; overflow: hidden; }
+  .reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   .sign { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: auto; padding-top: 16px; }
   .box { border: 1px solid #475569; min-height: 118px; padding: 9px; text-align: center; font-size: 12.5px; font-weight: 800; line-height: 1.8; }
   .box span { display: block; font-weight: 600; color: #334155; }
@@ -106,7 +106,7 @@ export function buildRegularLeaveForm(d: RegularLeavePrintData): string {
     </table>
     <h4>ثالثاً: الموافقات الإلكترونية</h4>
     <table>
-      ${row('وافق على الإجازة', esc([d.approved_by, d.approved_position].filter(Boolean).join(' — ') || '—'), 'وقت الموافقة', esc(moment(d.approved_at)))}
+      ${row(d.approved_position ? 'وافق على الإجازة' : 'الاعتماد', esc([d.approved_by, d.approved_position].filter(Boolean).join(' — ') || '—'), d.approved_position ? 'وقت الموافقة' : 'وقت الاعتماد', esc(moment(d.approved_at)))}
       ${row('دقّقها للإضبارة', esc(d.finance_by || '—'), 'وقت التدقيق', esc(moment(d.finance_at)))}
     </table>
   </div>

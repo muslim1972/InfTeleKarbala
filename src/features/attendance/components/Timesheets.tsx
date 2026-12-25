@@ -1,4 +1,5 @@
 import { partialShiftLeave, withoutLeaveShifts } from '../../regularLeave';
+import { withAwaiting } from '../../leaveExecution';
 import { needsFaceReview } from '../services/attendanceService';
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { timesheetService } from '../services/timesheetService';
@@ -524,7 +525,8 @@ export default function Timesheets() {
       earlyLeaveEnd,
       dutyWindows: dw,
       hasExemption: Boolean(hasExemption),
-      partialLeaveLabel: partial?.label ?? null
+      partialLeaveLabel: partial?.label ?? null,
+      partialLeaveAwaiting: partial?.awaiting
     };
   }, [workSchedules, monthExemptions, monthOverrides, dayLeavesByEmp]);
 
@@ -713,6 +715,7 @@ export default function Timesheets() {
                    if (dayLeave) {
                      rec.dayLeave = dayLeave;
                      rec.leaveLabel = LEAVE_TYPE_LABELS[dayLeave.leave_type] || 'إجازة';
+                     rec.leaveAwaiting = dayLeave.awaiting;
                      if (!rec.check_in && (dayLeave.is_mandatory || dayLeave.reason?.includes('إجازة اعتيادية إجبارية'))) {
                        rec.status = 'leave';
                      }
@@ -769,7 +772,8 @@ export default function Timesheets() {
                        _dayDuty: dayDuty,
                        check_in: fakeDate,
                        status: compDay ? 'compensatory' : (dayLeave ? 'leave' : (isExemption ? 'rest' : (isWorkingDay ? 'absent' : (dayType === 'استراحة' ? 'rest' : 'holiday')))),
-                       leaveLabel: dayLeave ? (LEAVE_TYPE_LABELS[dayLeave.leave_type] || 'إجازة') : (isExemption ? 'تفرغ رسمي' : undefined)
+                       leaveLabel: dayLeave ? (LEAVE_TYPE_LABELS[dayLeave.leave_type] || 'إجازة') : (isExemption ? 'تفرغ رسمي' : undefined),
+                       leaveAwaiting: dayLeave?.awaiting
                    });
                }
            } else {
@@ -1870,7 +1874,7 @@ export default function Timesheets() {
                                   emptyStatusText = compRef ? `تعويضية عن يوم ${compRef}` : 'تعويضية معتمدة';
                                   emptyStatusColor = 'text-emerald-600 font-bold dark:text-emerald-400';
                               } else if (isLeaveDay) {
-                                  emptyStatusText = `${leaveLabel} (يوم إجازة معتمدة)`;
+                                  emptyStatusText = rec.leaveAwaiting ? withAwaiting(leaveLabel, true) : `${leaveLabel} (يوم إجازة معتمدة)`;
                                   emptyStatusColor = 'text-orange-600 font-bold';
                               } else if (dayDutyEmpty && (dayType === 'استراحة' || dayType.startsWith('عطلة'))) {
                                   emptyStatusText = `${getDutyLabel(dayDutyEmpty)}${dayDutyEmpty.destination ? ` — ${dayDutyEmpty.destination}` : ''}`;

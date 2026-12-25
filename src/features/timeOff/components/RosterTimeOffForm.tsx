@@ -5,6 +5,7 @@ import { DateInput } from '../../../components/ui/DateInput';
 import { formatDate } from '../../../utils/formatDate';
 import { isEmployeeDetached } from '../../../utils/employeeStatusHelpers';
 import { SubstituteSelector } from '../../requests/components/SubstituteSelector';
+import { requestStage } from '../../leaveExecution';
 import { useRosterTimeOffForm } from '../hooks/useRosterTimeOffForm';
 import { formatMinutesToArabic } from '../policy/timeOffPolicy';
 import { ROSTER_LIMIT_MESSAGE, type RosterTimeOffSubtype } from '../policy/rosterTimeOffPolicy';
@@ -18,8 +19,7 @@ const SUBTYPES: { key: RosterTimeOffSubtype; label: string; icon: string; hint: 
 
 const stage = (r: RosterDayRequest) => {
   if (r.cancellation_status === 'pending') return 'طلب إلغاء معلق';
-  if (r.status === 'approved') return 'معتمدة';
-  return r.substitute_status === 'pending' ? `بانتظار البديل ${r.substitute_name ?? ''}` : 'بانتظار مدير القسم';
+  return requestStage(r);
 };
 
 const FixedTime: React.FC<{ value: string; note: string }> = ({ value, note }) => (
@@ -146,7 +146,7 @@ export const RosterTimeOffForm: React.FC<{ initial: RosterContext; onSuccess?: (
                 </Notice>
               )}
               <SubstituteSelector selectedSubstitute={f.substitute} onSelect={f.setSubstitute}
-                label="الموظف البديل (اختياري)" helpText="إن حددته يصله الطلب أولاً، ثم مدير القسم وبديله. وإن تركته فارغاً يصل الطلب إلى المدير مباشرة، وله أن يعيده لتحديد بديل." />
+                label="الموظف البديل (اختياري)" helpText="إن حددته يصله الطلب أولاً، ثم مدير القسم وبديله بعد موافقته أو بعد 5 دقائق بلا رد. وإن تركته فارغاً يصل الطلب إلى المدير مباشرة، وله أن يعيده لتحديد بديل." />
               <input type="text" maxLength={250} value={f.reason} onChange={e => f.setReason(e.target.value)} aria-label="ملاحظة اختيارية" placeholder="ملاحظة (اختياري)"
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
             </>

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // D275: المتصفح لا يرسل مستلماً ولا نصاً. الخادم يستخرج ما أحدثه المستخدم للتو (push_flush) ويرسله مرة واحدة.
-// جسم الطلب يُهمل كله عدا { test: true }، فتبقى نسخ الهواتف القديمة تعمل من دون أن يُقبل نصها.
+// جسم الطلب يُهمل كله عدا { test: true } و{ ticket } (مهام القاعدة، D279)، فتبقى نسخ الهواتف القديمة تعمل من دون أن يُقبل نصها.
 const corsHeaders = {
   'Access-Control-Allow-Origin': 'https://khr-itpc.egov.iq',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -50,18 +50,25 @@ Deno.serve(async (req) => {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
     const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
     const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim()
-    if (!token) return json(401, { error: 'Unauthorized' })
-    const meRes = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } })
-    const me = meRes.ok ? await meRes.json() : null
-    if (!me?.id) return json(401, { error: 'Unauthorized' })
-
-    const body = await req.json().catch(() => ({}))
-    const res = await fetch(`${url}/rest/v1/rpc/push_flush`, {
+    const rpc = (name, args) => fetch(`${url}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers: { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_actor: me.id, p_test: body?.test === true }),
+      body: JSON.stringify(args),
     })
+    const body = await req.json().catch(() => ({}))
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim()
+    let actor = null
+    if (token) {
+      const meRes = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } })
+      actor = meRes.ok ? (await meRes.json())?.id : null
+    } else if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(body?.ticket ?? ''))) {
+      // D279: مهمة دورية في القاعدة. التذكرة عشوائية، لمرة واحدة، وتنتهي بعد دقيقتين
+      const ticketRes = await rpc('lvx_redeem_ticket', { p_ticket: body.ticket })
+      actor = ticketRes.ok ? await ticketRes.json() : null
+    }
+    if (!actor) return json(401, { error: 'Unauthorized' })
+
+    const res = await rpc('push_flush', { p_actor: actor, p_test: Boolean(token) && body?.test === true })
     if (!res.ok) { console.error('push_flush', res.status); return json(503, { delivered: false }) }
     const rows = await res.json()
     if (!rows.length) return json(200, { delivered: false })
@@ -78,7 +85,7 @@ Deno.serve(async (req) => {
     }
     const sent = await Promise.allSettled([...groups.values()].map((g) => deliver(restKey, g)))
     const delivered = sent.some((s) => s.status === 'fulfilled' && s.value)
-    console.log(`push: actor ${me.id}, ${rows.length} recipients, ${groups.size} groups, delivered=${delivered}`)
+    console.log(`push: actor ${actor}, ${rows.length} recipients, ${groups.size} groups, delivered=${delivered}`)
     return json(200, { delivered })
   } catch (error) {
     console.error('push error:', error)

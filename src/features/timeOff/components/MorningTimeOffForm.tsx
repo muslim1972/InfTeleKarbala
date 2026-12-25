@@ -15,6 +15,7 @@ import { DateInput } from '../../../components/ui/DateInput';
 import { formatDate } from '../../../utils/formatDate';
 import { isEmployeeDetached, getAdministrativeStatusLabel } from '../../../utils/employeeStatusHelpers';
 import { useTimeOffForm } from '../hooks/useTimeOffForm';
+import { requestStage } from '../../leaveExecution';
 import { formatMinutesToArabic, type MorningTimeOffSubtype } from '../policy/timeOffPolicy';
 import { TimeOffHistory } from './TimeOffHistory';
 
@@ -130,7 +131,7 @@ export const MorningTimeOffForm: React.FC<Props> = ({ onSuccess }) => {
                       : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
                   }`}
                 >
-                  {req.status === 'approved' ? 'معتمدة' : 'قيد المراجعة'}
+                  {requestStage(req)}
                 </span>
               </div>
               {req.cancellation_status === 'pending' ? (

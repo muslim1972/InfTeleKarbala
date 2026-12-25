@@ -46,13 +46,15 @@ export interface ActiveRegularLeave {
   substitute_id: string | null;
   substitute_status: string | null;
   cancellation_status: string | null;
+  starts_at?: string | null;
+  modification_type?: string | null;
 }
 
 /** الطلبات المعلقة، والإجازات المعتمدة التي لم تنتهِ */
 export async function fetchActiveRegularLeaves(userId: string, today: string): Promise<ActiveRegularLeave[]> {
   const { data, error } = await supabase
     .from('leave_requests')
-    .select('id, start_date, end_date, days_count, leave_shifts, status, substitute_id, substitute_status, cancellation_status')
+    .select('id, start_date, end_date, days_count, leave_shifts, status, substitute_id, substitute_status, cancellation_status, starts_at, modification_type')
     .eq('user_id', userId)
     .eq('leave_type', 'regular')
     .or('is_mandatory.is.null,is_mandatory.eq.false')
@@ -103,11 +105,6 @@ export function openRegularLeaveRetry(requestId: string) {
 }
 
 // ─── قرار المدير الثالث: إعادة لتحديد بديل ────────────────────────────────────
-
-export async function canReturnForSubstitute(requestId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('rlv_can_return', { p_request: requestId });
-  return !error && data === true;
-}
 
 export async function returnForSubstitute(requestId: string): Promise<void> {
   const { data, error } = await supabase.rpc('rlv_return_for_substitute', { p_request: requestId });

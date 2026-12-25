@@ -15,6 +15,7 @@ export interface RosterDayRequest {
   substitute_status: string | null;
   substitute_name: string | null;
   cancellation_status: string | null;
+  starts_at?: string | null;
 }
 
 export interface RosterContext {

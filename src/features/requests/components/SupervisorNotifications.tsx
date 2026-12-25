@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { ApprovalModal } from './ApprovalModal';
+import { passedSubstitute } from '../../leaveExecution';
 
 export const SupervisorNotifications = () => {
     const { user } = useAuth();
@@ -34,7 +35,7 @@ export const SupervisorNotifications = () => {
             // A request is "pending" if ANY of its process statuses are pending.
             let activeRequests = data.filter(req => {
                 // منع ظهور الطلب للمسؤول إذا كان هناك بديل لم يوافق بعد أو رفض التكليف
-                if (req.substitute_id && req.substitute_status !== 'approved') {
+                if (!passedSubstitute(req)) {
                     return false;
                 }
                 if (req.modification_type === 'canceled') {

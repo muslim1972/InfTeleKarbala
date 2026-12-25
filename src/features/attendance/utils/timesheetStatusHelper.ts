@@ -2,6 +2,7 @@ import { parseISO, isValid, differenceInMinutes, format } from 'date-fns';
 import { reportLeaveLimits, parseTimeToMinutes } from './shiftScheduleUtils';
 import { getBaghdadDateParts, type RosterAuditFlags } from './timesheetPunchProjector';
 import { getDutyLabel } from '../services/leaveIntegrationService';
+import { timeOffLabel, withAwaiting } from '../../leaveExecution';
 
 export interface DayStatusResult {
   text: string;
@@ -295,7 +296,7 @@ export function getTimesheetDayStatus(params: {
       };
     }
     return {
-      text: `مجاز (${label})`,
+      text: rec.leaveAwaiting || dayLeave?.awaiting ? withAwaiting('إجازة', true) : `مجاز (${label})`,
       badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold',
       style: 'color: #1d4ed8; font-weight: bold;'
     };
@@ -702,11 +703,11 @@ export function getTimesheetSmartNotes(params: {
         return notes.join(' | ');
       }
     } else {
-      notes.push(`إجازة معتمدة (${label})`);
+      notes.push(rec.leaveAwaiting || dayLeave?.awaiting ? `${withAwaiting('إجازة', true)} (${label})` : `إجازة معتمدة (${label})`);
     }
   }
 
-  if (shiftInfo?.partialLeaveLabel) notes.push(`إجازة اعتيادية (${shiftInfo.partialLeaveLabel})`);
+  if (shiftInfo?.partialLeaveLabel) notes.push(`${withAwaiting('إجازة اعتيادية', shiftInfo.partialLeaveAwaiting)} (${shiftInfo.partialLeaveLabel})`);
 
   // 5. الإجازات الزمنية المعتمدة والواجب الرسمي المعتمد
   if (dutyNoteText) {
@@ -720,7 +721,7 @@ export function getTimesheetSmartNotes(params: {
       if (tl.leave_start_time && tl.leave_end_time) {
         timeRange = ` من ${tl.leave_start_time.substring(0, 5)} إلى ${tl.leave_end_time.substring(0, 5)}`;
       }
-      notes.push(`إجازة زمنية (${dur} دقيقة${timeRange})`);
+      notes.push(timeOffLabel(`${dur} دقيقة${timeRange}`, tl.awaiting));
     });
   }
 
