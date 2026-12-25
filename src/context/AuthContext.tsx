@@ -806,6 +806,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Map AppUser updates to Profile columns if needed
       // (e.g. avatar_url -> avatar if schema differs, but ideally keep consistent)
       const dbUpdates: any = { ...updates };
+      delete dbUpdates.full_name; // الاسم الكامل لا يعدّله صاحب الحساب (D276)
       if (updates.avatar_url !== undefined) {
         dbUpdates.avatar = updates.avatar_url; // Assuming column is 'avatar' or 'avatar_url'? Phase 6 added 'avatar'
         // Let's check schema.. Phase 6 SQL added 'avatar'. 

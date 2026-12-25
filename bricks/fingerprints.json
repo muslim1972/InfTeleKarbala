@@ -1,5 +1,5 @@
 {
- "created": "2026-12-24T23:29:35.705Z",
+ "created": "2026-12-25T00:02:09.034Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -20,7 +20,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "7b64d26c402b896ec4a6230ca33839bd328d406e9b0c9e01aa00b904c9d78441"
+   "sha": "2fb3184db7f3625fe5f8a6a2503a44a0d1a0ba25635fd57cecb6257ab3a514e8"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -564,7 +564,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "8eb531b3027280034bfb30a9c820138e1821e5da4f4c1d9eed9ae591d18f5137"
+   "sha": "8dc1967fee6c79471e0b4630399d6c3bfa80cf9103030dc7d2e9456e839b0e77"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -760,7 +760,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "c8345b9f8d8a3f01ce71496f1d71235623af22d3d8ceeab5104f90ef506745a3"
+   "sha": "4a727e8f521f5f0a6f16f5e93aba743dca56f298e85638bd4bc42557c518a741"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -2601,6 +2601,10 @@
   "supabase/migrations/20261225050000_d275_chat_calls_push.sql": {
    "brick": "BE-MIG-01",
    "sha": "a9b79377f547cafec95fb77bbf25b657ae14e0b6774166c4e1e9a83fa48eb5f1"
+  },
+  "supabase/migrations/20261225060000_d276_full_push_name_lock.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "4f59c0bbaa9c11b1e5f605ab118b385d3358bca0d20e39393029289bc2c72497"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

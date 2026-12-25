@@ -1,0 +1,63 @@
+// D276: تفاصيل Push كاملة، وإغلاق الاسم الكامل
+import {boot} from '../d273-regular-leave/base.mjs'; import fs from 'node:fs';
+const mig=process.argv[2]??new URL('../../../supabase/migrations/20261225050000_d275_chat_calls_push.sql',import.meta.url);
+const db=await boot(); let good=0,bad=0; const ok=(c,m,x)=>{if(c===true)good++;else{bad++;console.log('✗',m,x===undefined?'':JSON.stringify(x))}};
+const ex=async(n,s)=>{try{await db.exec(s)}catch(e){console.log('LOAD FAIL',n,e.message,e.where??'');process.exit(1)}};
+const q=async s=>{try{return (await db.query(s)).rows}catch(e){return 'ERR '+(e.code??'')+' '+e.message}};
+const U=n=>`a0000000-0000-0000-0000-00000000000${n.toString(16)}`, C=n=>`c0000000-0000-0000-0000-0000000000${String(n).padStart(2,'0')}`;
+await ex('pre',`create schema if not exists attendance_private;
+ alter table profiles add column if not exists admin_status_detachment_date date, add column if not exists admin_status_history jsonb;
+ do $$ declare r record; begin for r in select oid::regprocedure s from pg_proc where proname in ('is_employee_detached','is_attendance_exempt','was_administratively_detached') loop execute 'drop function '||r.s; end loop; end $$;`);
+await ex('live',fs.readFileSync(new URL('../d274-notifications/live.sql',import.meta.url),'utf8').replace(/\r/g,''));
+await ex('state',`
+ create table if not exists conversations(id uuid primary key default gen_random_uuid(),name text,is_group boolean default false,participants jsonb default '[]',last_message text,last_message_at timestamptz default now(),created_at timestamptz default now(),updated_at timestamptz default now(),deleted_by uuid[] default '{}');
+ create table if not exists messages(id uuid primary key default gen_random_uuid(),conversation_id uuid references conversations on delete cascade,sender_id uuid references profiles,text text not null,is_read boolean default false,created_at timestamptz default now(),read_by uuid[] not null default '{}',audio_url text,reactions jsonb default '{}',deleted_by uuid[] default '{}',image_url text,file_url text,file_name text,file_size bigint,buzz_count int default 1,mentions uuid[] default '{}');
+ create table if not exists hr_audio_calls(id uuid primary key default gen_random_uuid(),sender_id uuid not null,recipient_id uuid not null,conversation_id uuid,cf_session_id text,receiver_cf_session_id text,status text not null default 'calling',created_at timestamptz default now(),updated_at timestamptz default now(),ended_at timestamptz,receiver_track_name text,metadata jsonb default '{}');
+ create table if not exists calls(id uuid,sender_id uuid,recipient_id uuid); create table if not exists call_candidates(id uuid,call_id uuid); create table if not exists meetings(id uuid); create table if not exists meeting_participants(id uuid,user_id uuid);
+ alter table conversations enable row level security; alter table messages enable row level security; alter table hr_audio_calls enable row level security;
+ grant all on conversations,messages,hr_audio_calls,calls,call_candidates,meetings,meeting_participants,system_notifications to anon,authenticated,service_role;
+ create policy "Auth users can insert conversations" on conversations for insert with check(true);
+ create policy "Users can update conversations they are part of" on conversations for update using(participants @> to_jsonb(auth.uid()::text));
+ create policy conversations_read on conversations for select to authenticated using(participants @> to_jsonb(auth.uid()::text));
+ create policy "Users can insert messages in their conversations" on messages for insert with check(exists(select from conversations c where c.id=conversation_id));
+ create policy messages_read on messages for select to authenticated using(exists(select from conversations c where c.id=messages.conversation_id and c.participants @> to_jsonb(auth.uid()::text)));
+ create policy "Users can update their own buzz messages" on messages for update using(sender_id=auth.uid()) with check(sender_id=auth.uid());
+ create policy "Users can delete their own messages" on messages for delete using(sender_id=auth.uid());
+ create policy "Users can insert audio calls" on hr_audio_calls for insert with check(sender_id=auth.uid());
+ create policy "Users can update their audio calls" on hr_audio_calls for update using(auth.uid() in(sender_id,recipient_id));
+ create policy "Users can view their own audio calls" on hr_audio_calls for select using(auth.uid() in(sender_id,recipient_id));
+ insert into profiles(id,full_name,admin_role,governorate,role) values('${U(8)}','مشرف','biometric','karbala','admin'),('${U(11)}','موظف بابل',null,'babil','user'),('${U(12)}','جهاز',null,'karbala','kiosk');
+ update profiles set role='user' where role is null;`);
+const as=async(n,s,role='authenticated')=>{await db.exec('reset role');await q(`select set_config('request.jwt.claim.sub','${n?U(n):''}',false)`);await db.exec('set role '+role);const r=await q(s);await db.exec('reset role');return r};
+const P=(...n)=>`'${JSON.stringify(n.map(U))}'`;
+const conv=(n,id,g,name,parts)=>as(n,`insert into conversations(id,is_group,name,participants,updated_at,last_message_at) values('${C(id)}',${g},${name?`'${name}'`:'null'},${parts},now(),now()) returning id`);
+const msg=(n,c,x='',v='',sender=n,text='مرحبا')=>as(n,`insert into messages(conversation_id,sender_id,text${x}) values('${C(c)}','${U(sender)}','${text}'${v}) returning *`);
+const den=(r,m)=>ok(typeof r==='string'&&/ERR (42501|22023|54000)/.test(r),m,r);
+// إثبات الثغرات قبل الإصلاح
+await conv(1,90,true,'مجموعة',P(1,2)); ok(Array.isArray(await as(1,`insert into messages(conversation_id,sender_id,text) values('${C(90)}','${U(4)}','منتحل') returning id`)),'قبل: انتحال المرسل ممكن');
+await q('delete from conversations');
+const sql=fs.readFileSync(mig,'utf8'); await ex('D275',sql); const m6=fs.readFileSync(new URL('../../../supabase/migrations/20261225060000_d276_full_push_name_lock.sql',import.meta.url),'utf8');await ex('D276',m6);await ex('D276 مرتين',m6);
+
+const fl=n=>as(0,`select * from push_flush('${U(n)}',false)`,'service_role');
+await ex('fn',`create or replace function t_notice(r uuid,ty text,ti text,c text,m jsonb) returns void language sql security definer as $$insert into system_notifications(recipient_id,type,title,content,metadata) values(r,ty,ti,c,m)$$; grant execute on function t_notice to authenticated;`);
+await db.exec('set session_replication_role=replica');
+const lv=async(t,x)=>(await q(`insert into leave_requests(user_id,leave_type,status,start_date,end_date,days_count,time_duration_minutes,time_off_subtype,leave_start_time,leave_end_time,supervisor_id) values('${U(7)}','${t}','pending',${x},'${U(4)}') returning id`))[0].id;
+const L=await lv('regular',`'2026-12-28','2026-12-30',3,null,null,null,null`),Z=await lv('time_off',`'2026-12-29','2026-12-29',null,60,'mid_shift','12:30','13:30'`);
+await db.exec('set session_replication_role=origin');
+const nm=(await q(`select full_name f from profiles where id='${U(7)}'`))[0].f;
+await as(7,`select t_notice('${U(4)}','leave_request','طلب إجازة اعتيادية','بانتظار قرارك','{"request_id":"${L}"}'),t_notice('${U(4)}','leave_request','طلب إجازة زمنية','بانتظار قرارك','{"request_id":"${Z}"}'),t_notice('${U(5)}','forgot_password','طلب كلمة مرور مؤقتة','كلمة المرور المؤقتة للموظف هي: 692123','{}')`);
+let r=await fl(7);const a=r.find(x=>x.title==='طلب إجازة اعتيادية'),b=r.find(x=>x.title==='طلب إجازة زمنية');
+ok(a?.recipient_id===U(4)&&[nm,'إجازة اعتيادية','3 أيام','من 2026-12-28 إلى 2026-12-30','بانتظار قرارك'].every(x=>a.body.includes(x)),'المسؤول يرى من وماذا وكم ومتى',r);console.log('  مثال:',a?.title,'|',a?.body.replace('\n',' / '));
+ok(!!b&&['60 دقيقة','12:30 إلى 13:30','وسط الدوام','يوم 2026-12-29'].every(x=>b.body.includes(x)),'الزمنية كاملة',b);console.log('  مثال:',b?.body.replace('\n',' / '));
+ok(!JSON.stringify(r).includes('692123')&&r.length===3,'كلمة المرور لا تخرج',r);
+await db.exec(`alter table leave_requests disable trigger user; alter table leave_requests enable trigger zz_push_on_leave`);
+await q(`select set_config('request.jwt.claim.sub','${U(4)}',false)`);await q(`update leave_requests set status='approved' where id='${L}'`);await q(`update leave_requests set supervisor_id='${U(5)}' where id='${Z}'`);
+r=await fl(4);const o=r.find(x=>x.recipient_id===U(7)),e=r.find(x=>x.recipient_id===U(5));
+ok(o?.title==='تمت الموافقة على طلب إجازة اعتيادية'&&o.body.includes('من 2026-12-28 إلى 2026-12-30')&&!o.body.includes(nm),'قرار الموظف كامل',o);ok(!!e&&e.title.includes('بانتظار موافقتك')&&e.body.includes(nm),'المسؤول التالي',e);
+ok(r.length===2,'لا مستلم زائد',r);den(await as(1,`select leave_brief('${L}','${U(1)}')`),'موظف يستعلم عن طلب زميله');den(await as(1,`select * from push_flush('${U(7)}')`),'المتصفح لا يستدعي الإرسال');
+// الاسم
+await ex('rls',`create or replace function t_reg() returns void language plpgsql security definer as $$begin update profiles set full_name='استيراد' where id='${U(3)}'; end$$; grant execute on function t_reg to authenticated; grant select,update on profiles to authenticated; alter table profiles disable row level security; alter table profiles add column if not exists avatar text; insert into profiles(id,full_name,admin_role,governorate,role) values('${U(13)}','مطور','developer','karbala','admin'),('${U(14)}','موارد','hr','karbala','admin')`);
+const nam=(n,t,v)=>as(n,`update profiles set full_name='${v}' where id='${U(t)}' returning full_name`);
+for(const n of [1,4,8,13,14])den(await nam(n,n,'مدير القسم'),'لا يغيّر اسمه: '+n);den(await nam(1,2,'x'),'موظف لزميله');den(await nam(8,1,'x'),'مشرف البصمة لموظف');
+ok((await nam(14,1,'اسم مصحح')).length===1,'إدارة الموظفين تصحح اسم موظف');r=await as(1,`update profiles set avatar='a' where id='${U(1)}'`);ok(!/^ERR/.test(r),'الصورة تعمل',r);ok(!/^ERR/.test(await as(3,'select t_reg()')),'الاستيراد من الخادم يعمل');
+console.log(`${good} نجح، ${bad} فشل`);process.exit(bad?1:0);

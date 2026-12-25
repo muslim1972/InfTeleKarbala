@@ -2,7 +2,7 @@
 name: inftele-architecture
 description: MUST be read at the start of EVERY session on InfTeleKarbala and before ANY code/DB change. Holds the numbered brick architecture, current progress, decisions log, and the fixed rules that prevent regressions. Must be UPDATED (append, never erase) at the end of every meaningful step.
 metadata:
-  version: "0.8.141"
+  version: "0.8.142"
   last_updated: "2026-12-25"
 ---
 
@@ -5106,3 +5106,9 @@ px tsc --noEmit -p tsconfig.app.json بصفر أخطاء.
 - معلق للمالك: الموظف يغيّر `full_name` بنفسه من الإعدادات، وهو الاسم الظاهر في المحادثات والإشعارات.
 - الاختبار: `_archive/tests/d275-chat-calls-push/run.mjs` (96) و`edge.mjs` (12).
 - **الحالة:** طُبق على القاعدة ودوال الخادم ونُشر 0.12 (`44809fe`). نسخة دالة Push السابقة على الخادم: `/home/muslim/d275/fn-backup/`. لم يُختبر بحساب موظف حقيقي بعد النشر.
+
+### D276 — تفاصيل الإشعار كاملة وإغلاق الاسم الكامل (`BE-CORE-04`)، 2026-12-25
+- **قرار المالك:** الإشعار يصل كاملاً (الموظف، النوع، المدة، من وإلى). الحماية في مصدر النص ومستلمه، لا في حذف المعلومات. يلغي هذا «العبارة العامة» في D275.
+- `push_flush` ترسل عنوان البطاقة ونصها، ويسبقهما `leave_brief` من سجل الطلب. المستثنى الوحيد بطاقات كلمات المرور، لأن Push يمر عبر OneSignal.
+- **قرار المالك:** تعديل `full_name` من الحساب مغلق عن الجميع، بمن فيهم المطور، في الواجهة وبالمشغّل `aa_guard_full_name`. تصحيح اسم موظف آخر يبقى لإدارة الموظفين (developer, general, director, it_supervisor, hr)، والاستيراد الشهري يعمل.
+- الاختبار: `_archive/tests/d276-push-name/run.mjs` (19).

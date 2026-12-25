@@ -471,6 +471,9 @@
       "name": "Notifications",
       "status": "inventoried",
       "db": [
+        "guard_full_name",
+        "leave_brief",
+        "leave_label",
         "call_answer",
         "call_end",
         "call_start",

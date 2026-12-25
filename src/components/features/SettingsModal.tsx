@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Camera, Lock, User, UserPen, Eye, EyeOff, Save, KeyRound, CheckCircle2, ShieldCheck, Bell, Mic, Volume2, Type, ZoomIn, RotateCcw, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Camera, Lock, User, UserPen, Eye, EyeOff, KeyRound, CheckCircle2, ShieldCheck, Bell, Mic, Volume2, Type, ZoomIn, RotateCcw, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { validateStrongPassword } from '../../utils/passwordPolicy';
@@ -164,9 +164,6 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
         }
     };
 
-    // Profile State
-    const [fullName, setFullName] = useState(user?.full_name || '');
-
     // Security State
     const [username, setUsername] = useState(user?.username || '');
     const [confirmUsername, setConfirmUsername] = useState('');
@@ -206,20 +203,6 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
             toast.error('حدث خطأ غير متوقع', { id: toastId });
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleUpdateProfile = async () => {
-        if (!fullName.trim()) return toast.error('الاسم الكامل مطلوب');
-
-        setLoading(true);
-        const result = await updateProfile({ full_name: fullName });
-        setLoading(false);
-
-        if (result.success) {
-            toast.success('تم تحديث البيانات الشخصية');
-        } else {
-            toast.error(result.error || 'فشل التحديث');
         }
     };
 
@@ -456,23 +439,8 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                             <User className="w-4 h-4 text-brand-green" />
                                             الاسم الكامل
                                         </label>
-                                        <input
-                                            type="text"
-                                            value={fullName}
-                                            onChange={(e) => setFullName(e.target.value)}
-                                            className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white placeholder:text-white/20 focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/50 transition-all shadow-inner text-lg font-tajawal"
-                                            placeholder="أدخل اسمك الكامل..."
-                                        />
+                                        <p className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white text-lg font-tajawal">{user?.full_name}</p>
                                     </div>
-
-                                    <button
-                                        onClick={handleUpdateProfile}
-                                        disabled={loading || fullName === user?.full_name}
-                                        className="w-full bg-gradient-to-r from-brand-green to-brand-green-dark hover:from-emerald-400 hover:to-brand-green text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_20px_rgba(34,197,94,0.2)] hover:shadow-[0_15px_30px_rgba(34,197,94,0.3)] active:scale-[0.98] mt-4 border border-white/10 relative z-10"
-                                    >
-                                        <Save className="w-5 h-5" />
-                                        حفظ التعديلات
-                                    </button>
                                 </div>
                             </div>
                         )}
