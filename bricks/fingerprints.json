@@ -1,5 +1,5 @@
 {
- "created": "2026-12-25T21:54:33.960Z",
+ "created": "2026-12-25T23:14:53.833Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -1932,7 +1932,7 @@
   },
   "supabase/functions/send-notification/index.ts": {
    "brick": "BE-CORE-04",
-   "sha": "80b13d0009c81f127514544ba00c714005b5338b90e8777fe40661d9ab00fe96"
+   "sha": "13a73bfee318f68a595990e39f4d0fd541f8c897219ec9424327cf076fa89414"
   },
   "supabase/functions/start-call/index.ts": {
    "brick": "BE-COM-01",

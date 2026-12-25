@@ -1,0 +1,3 @@
+n(){ $ADB shell dumpsys notification --noredact | grep -oE "PUSH-PROOF [0-9:]+" | sort -u | wc -l; }
+st(){ $ADB shell dumpsys package com.android.chrome | grep -oE "stopped=(true|false)" | head -1; }
+send(){ b=$(n); t=$(date +%s); echo "$1 | $(st) pid:$($ADB shell pidof com.android.chrome) idle:$($ADB shell dumpsys deviceidle get deep | tr -d '\r') $($ADB shell dumpsys power | grep -oE 'mWakefulness=\w+') | had $b | $(curl -s localhost:8124/send)"; while [ $(( $(date +%s)-t )) -lt $2 ]; do sleep 1; [ "$(n)" -gt "$b" ] && { echo "   ARRIVED after $(( $(date +%s)-t ))s"; return; }; done; echo "   NOT within $2 s"; }

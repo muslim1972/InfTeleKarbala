@@ -18,9 +18,10 @@ const authorization = (restKey) => restKey.startsWith('os_v2_app_') ? `Key ${res
 // accepted_some: إشعار واحد لعدة مستلمين قُبل لبعضهم، وOneSignal لا تحدد من تعذر.
 function outcomes(response, result, recipients) {
   const errors = result?.errors
-  const unknown = new Set(errors?.invalid_aliases?.external_id ?? [])
+  // مع رقم إشعار (id) قد تذكر OneSignal الحساب في invalid_aliases رغم أنها أرسلت لأجهزته (قياس 2026-12-26)، فلا يُعد مجهولاً
+  const unknown = new Set(result?.id ? [] : errors?.invalid_aliases?.external_id ?? [])
   const reason = !response.ok ? `http_${response.status}`
-    : result?.id ? (recipients.length - unknown.size > 1 ? 'accepted_some' : 'accepted')
+    : result?.id ? (recipients.length > 1 ? 'accepted_some' : 'accepted')
     : JSON.stringify(errors ?? '').includes('not subscribed') ? 'not_subscribed' : 'rejected'
   return recipients.map((id) => ({ id, result: unknown.has(id) ? 'unknown_user' : reason }))
 }
@@ -55,7 +56,7 @@ async function deliver(restKey, group) {
       android_category: kind === 'call' ? 'call' : 'msg',
       content_available: true,
       ...(isBuzz ? { android_sound: 'buzz', ios_sound: 'buzz.wav', android_vibration_pattern: [200, 100, 200, 100, 1000], web_push_topic: 'urgent_call' } : {}),
-      ttl: kind === 'call' ? 45 : 3600,
+      ttl: kind === 'call' ? 45 : 86400, // هاتف مطفأ أو بلا إنترنت: يصله خلال يوم لا ساعة
       priority: 10,
       android_visibility: 1,
       ios_badgeType: 'Increase',
