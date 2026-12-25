@@ -1,138 +1,140 @@
+import { supabase } from '../../lib/supabase';
 import { ONESIGNAL_APP_ID } from './OneSignalConfig';
 
-const APP_ID = ONESIGNAL_APP_ID;
-
-let initPromise: Promise<void> | null = null;
-let isInitialized = false;
-let currentLoggedInUserId: string | null = null;
-
-const getOS = () => {
-  return (typeof window !== 'undefined') ? (window as any).OneSignal : null;
-};
-
 /**
- * تهيئة OneSignal محلياً باستخدام السكريبت المرفق (v16)
+ * اشتراك الإشعارات الفورية (D280).
+ * الإذن وحده لا يكفي: الهاتف مشترك فعلاً إن كان لديه رمز دفع (token). `optedIn` في المكتبة لا يفحص الرمز، و`optIn()` لا ينشئه؛
+ * الذي ينشئه `Notifications.requestPermission()`، ولا يظهر نافذة إن كان الإذن ممنوحاً.
  */
-export const initializeOneSignal = (): Promise<void> => {
-  if (typeof window === 'undefined') return Promise.resolve();
-  if (isInitialized) return Promise.resolve();
+export type PushState = 'active' | 'incomplete' | 'default' | 'denied' | 'unsupported';
+export type PushResult = { ok: boolean; subscriptionId?: string | null; reason?: string };
 
-  if (initPromise) return initPromise;
+const CHECK_KEY = 'push_check';
+// نطاق مستقل عن عامل التطبيق (sw.js)، حتى لا يستبدل أحدهما الآخر عند كل فتح
+const PUSH_SCOPE = '/push/onesignal/';
 
-  initPromise = new Promise((resolve) => {
-    const timer = window.setTimeout(() => {
-      if (!isInitialized) {
-        initPromise = null;
-      }
-      resolve();
-    }, 8000);
+let ready: Promise<boolean> | null = null;
+let isInitialized = false;
+let currentUserId: string | null = null;
+let syncing: Promise<unknown> = Promise.resolve();
 
-    const finish = () => {
-      window.clearTimeout(timer);
-      resolve();
-    };
+const getOS = () => (typeof window !== 'undefined' ? (window as any).OneSignal : null);
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+const within = <T,>(work: Promise<T>, ms: number, fallback: T) => Promise.race([work, wait(ms).then(() => fallback)]);
 
+/** تهيئة واحدة لكل فتح. إن فشلت (انقطاع الإنترنت مثلاً) تُعاد عند الفتح التالي */
+const start = (): Promise<boolean> => {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  ready ??= new Promise<boolean>((resolve) => {
     const win = window as any;
     win.OneSignalDeferred = win.OneSignalDeferred || [];
-    win.OneSignalDeferred.push(async function (OneSignal: any) {
+    win.OneSignalDeferred.push(async (OneSignal: any) => {
       try {
-        if (!isInitialized) {
-          await OneSignal.init({
-            appId: APP_ID,
-            allowLocalhostAsSecureOrigin: true,
-            serviceWorkerParam: { scope: '/' },
-            serviceWorkerPath: 'sw.js',
-          });
-          isInitialized = true;
-        }
-      } catch (e: any) {
-        if (String(e).includes('already initialized')) {
-          isInitialized = true;
-        }
-      }
-      finish();
-    });
-
-    // Fallback if OneSignal is already loaded and not using Deferred
-    if (win.OneSignal && typeof win.OneSignal.init === 'function' && !isInitialized) {
-      win.OneSignal.init({
-        appId: APP_ID,
-        allowLocalhostAsSecureOrigin: true,
-        serviceWorkerParam: { scope: '/' },
-        serviceWorkerPath: 'sw.js',
-      })
-        .then(() => {
-          isInitialized = true;
-          finish();
-        })
-        .catch((e: any) => {
-          if (String(e).includes('already initialized')) {
-            isInitialized = true;
-          }
-          finish();
+        await OneSignal.init({
+          appId: ONESIGNAL_APP_ID,
+          allowLocalhostAsSecureOrigin: true,
+          serviceWorkerOverrideForTypical: true, // بدونه تتجاهل المكتبة المسار والنطاق التاليين
+          path: '/',
+          serviceWorkerPath: 'OneSignalSDKWorker.js',
+          serviceWorkerParam: { scope: PUSH_SCOPE },
         });
-    }
+        isInitialized = true;
+      } catch (e) {
+        console.warn('تعذرت تهيئة الإشعارات', e);
+      }
+      resolve(isInitialized);
+    });
   });
-
-  return initPromise;
+  return ready;
 };
 
-export const ensurePushSubscribed = async (userId?: string): Promise<{ ok: boolean; subscriptionId?: string | null; reason?: string }> => {
-  if (typeof window === 'undefined') return { ok: false, reason: 'no-window' };
-  const targetUserId = userId || currentLoggedInUserId;
-  if (targetUserId) currentLoggedInUserId = targetUserId;
+export const initializeOneSignal = async (): Promise<void> => {
+  await within(start(), 8000, false);
+};
 
+export const checkNotificationStatus = (): NotificationPermission =>
+  typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default';
+
+/** حالة هذا الجهاز كما هي، لا حالة الإذن وحدها */
+export const getPushState = async (): Promise<PushState> => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  if (Notification.permission !== 'granted') return Notification.permission;
   await initializeOneSignal();
-  const OS = getOS();
-  if (!OS || !isInitialized) {
-    return { ok: false, reason: 'OneSignal SDK لم يكتمل تحميله بعد — تأكد من الإنترنت أو حدّث الصفحة' };
-  }
-
-  try {
-    if ('Notification' in window && Notification.permission === 'granted') {
-      await OS.User?.PushSubscription?.optIn?.();
-    }
-    if (targetUserId && OS.login) {
-      await OS.login(targetUserId);
-    }
-    const subId = OS.User?.PushSubscription?.id || null;
-    const optedIn = Boolean(OS.User?.PushSubscription?.optedIn);
-    if (!subId || !optedIn) {
-      return { ok: false, subscriptionId: subId, reason: 'لم يكتمل تسجيل اشتراك المتصفح في خدمة الإشعارات' };
-    }
-    return { ok: true, subscriptionId: subId };
-  } catch (e: any) {
-    return { ok: false, reason: e?.message || 'خطأ أثناء تفعيل الاشتراك' };
-  }
+  return getOS()?.User?.PushSubscription?.token ? 'active' : 'incomplete';
 };
 
-export const requestNotificationPermission = async (userId?: string): Promise<boolean> => {
-  if (typeof window === 'undefined') return false;
-  if (userId) currentLoggedInUserId = userId;
-  try {
-    // 1. طلب الإذن الأصلي فوراً للحفاظ على إيماءة النقر (User Gesture) في Android/iOS PWA
-    let nativeGranted = 'Notification' in window && Notification.permission === 'granted';
-    if ('Notification' in window && Notification.permission === 'default') {
-      const res = await Notification.requestPermission();
-      nativeGranted = res === 'granted';
-    }
+/** الاشتراك القديم على نطاق التطبيق لم يعد مستعملاً؛ إلغاؤه يمنع وصول الإشعار مرتين */
+const dropRootSubscription = async () => {
+  const reg = await navigator.serviceWorker?.getRegistration('/');
+  if (reg && new URL(reg.scope).pathname === '/') await (await reg.pushManager?.getSubscription())?.unsubscribe();
+};
 
-    // 2. إكمال تهيئة OneSignal وتسجيل الاشتراك وربط المستخدم
-    await initializeOneSignal();
-    const OS = getOS();
-    if (isInitialized && OS) {
-      if (!nativeGranted && OS.Notifications?.requestPermission) {
-        const accepted = await OS.Notifications.requestPermission();
-        nativeGranted = Boolean(accepted) || ('Notification' in window && Notification.permission === 'granted');
-      }
-      if (nativeGranted) {
-        await ensurePushSubscribed(userId);
-      }
-    }
+/** رمز جديد من المتصفح: OneSignal لا تعيد تفعيل رمز عطلته هي، والمكتبة لا تعلم بتعطيله */
+const renewToken = async (OS: any) => {
+  const reg = await navigator.serviceWorker?.getRegistration(PUSH_SCOPE);
+  if (reg && new URL(reg.scope).pathname === PUSH_SCOPE) await (await reg.pushManager?.getSubscription())?.unsubscribe();
+  await OS.Notifications.requestPermission();
+};
 
-    return nativeGranted || checkNotificationStatus() === 'granted';
-  } catch { /* silent fail */ }
-  return checkNotificationStatus() === 'granted';
+/** ما تعرفه OneSignal عن هذا الجهاز ضمن حساب المستخدم. الخادم يجيب عن صاحب الجلسة وحده */
+const remoteState = async (subscriptionId: string): Promise<string> => {
+  const { data, error } = await supabase.functions.invoke('send-notification', { body: { check: subscriptionId } });
+  return error ? 'unknown' : String(data?.state ?? 'unknown');
+};
+
+const checkStamp = (userId: string) => `${userId}|${new Date().toISOString().slice(0, 10)}`;
+
+const sync = async (userId: string, check: boolean): Promise<PushResult> => {
+  const stale = () => currentUserId !== userId;
+  const OS = getOS();
+  if (!OS || !isInitialized) return { ok: false, reason: 'تعذر الوصول إلى خدمة الإشعارات. تأكد من الإنترنت ثم أعد فتح التطبيق' };
+  if (stale()) return { ok: false };
+  const push = OS.User.PushSubscription;
+
+  await OS.login(userId);
+  if (checkNotificationStatus() !== 'granted') return { ok: false, reason: 'لم يُمنح إذن الإشعارات على هذا الجهاز' };
+  if (!push.optedIn) await push.optIn();
+  if (!push.token) await OS.Notifications.requestPermission();
+  if (!push.token) return { ok: false, subscriptionId: push.id, reason: 'لم يُصدر المتصفح رمز الإشعارات. تأكد من الإنترنت وخدمات Google على الجهاز' };
+  await dropRootSubscription().catch(() => {});
+  if (stale()) return { ok: false };
+
+  if (check && push.id) {
+    const state = await remoteState(push.id);
+    if (stale()) return { ok: false };
+    if (state === 'disabled') await renewToken(OS);
+    else if (state === 'missing') {
+      // الجهاز مسجل محلياً باسم الحساب، وOneSignal لا تربطه به
+      await OS.logout();
+      if (stale()) return { ok: false };
+      await OS.login(userId);
+    }
+    if (state !== 'unknown') localStorage.setItem(CHECK_KEY, checkStamp(userId));
+  }
+  return push.token ? { ok: true, subscriptionId: push.id } : { ok: false, reason: 'لم يكتمل تجديد الاشتراك. أعد المحاولة' };
+};
+
+/** يعمل واحد فقط في كل مرة */
+const runSync = (userId: string, check: boolean): Promise<PushResult> => {
+  const run = syncing.then(() => sync(userId, check)).catch((e: any): PushResult => ({ ok: false, reason: e?.message || 'خطأ أثناء تفعيل الاشتراك' }));
+  syncing = run;
+  return run;
+};
+
+export const ensurePushSubscribed = async (userId?: string): Promise<PushResult> => {
+  const target = userId || currentUserId;
+  if (!target) return { ok: false, reason: 'سجّل الدخول أولاً' };
+  currentUserId = target;
+  await initializeOneSignal();
+  return within(runSync(target, true), 20000, { ok: false, reason: 'خدمة الإشعارات بطيئة الآن. أعد المحاولة بعد قليل' });
+};
+
+/** الإذن الأصلي أولاً، قبل أي انتظار، لأن المتصفح يشترط أن يلي ضغطة المستخدم مباشرة */
+export const requestNotificationPermission = async (userId?: string): Promise<PushResult> => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return { ok: false, reason: 'هذا المتصفح لا يدعم الإشعارات' };
+  if (Notification.permission === 'default') await Notification.requestPermission();
+  if (checkNotificationStatus() !== 'granted') return { ok: false, reason: 'لم يُمنح إذن الإشعارات' };
+  return ensurePushSubscribed(userId);
 };
 
 let listenersAttached = false;
@@ -173,78 +175,37 @@ const playShortChime = () => {
 
 export const initOneSignal = async (userId: string) => {
   if (typeof window === 'undefined' || !userId) return;
-  currentLoggedInUserId = userId;
-  try {
-    await initializeOneSignal();
-    const OS = getOS();
-    if (!OS || !isInitialized) return;
+  currentUserId = userId;
+  if (!(await start()) || currentUserId !== userId) return;
+  const OS = getOS();
 
-    if (OS.login) {
-      await OS.login(userId);
-    }
-
-    if (OS.Notifications) {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          await OS.User?.PushSubscription?.optIn?.();
-        } catch { /* ignore optIn error */ }
-      }
-
-      if (!listenersAttached) {
-        listenersAttached = true;
-
-        OS.Notifications.addEventListener('foregroundWillDisplay', () => {
-          playShortChime();
-        });
-
-        OS.Notifications.addEventListener('click', (event: any) => {
-          const data = event?.notification?.additionalData;
-          const targetPath = data?.path;
-          if (targetPath) {
-            if ((window as any).navigateApp) {
-              (window as any).navigateApp(targetPath);
-            } else {
-              window.location.href = targetPath;
-            }
-          }
-        });
-      }
-    }
-  } catch { /* ignore init error */ }
-};
-
-export const checkNotificationStatus = (): NotificationPermission => {
-  if (typeof window === 'undefined') return 'default';
-  if ('Notification' in window) {
-    return Notification.permission;
+  if (!listenersAttached) {
+    listenersAttached = true;
+    OS.Notifications.addEventListener('foregroundWillDisplay', () => playShortChime());
+    OS.Notifications.addEventListener('click', (event: any) => {
+      const targetPath = event?.notification?.additionalData?.path;
+      if (!targetPath) return;
+      if ((window as any).navigateApp) (window as any).navigateApp(targetPath);
+      else window.location.href = targetPath;
+    });
   }
-  return 'default';
+
+  const result = await runSync(userId, false);
+  if (!result.ok) {
+    if (result.reason) console.info('الإشعارات الفورية غير مفعلة:', result.reason);
+    return;
+  }
+  // المطابقة مع OneSignal مرة في اليوم لكل جهاز، موزعة زمنياً عند ذروة الفتح الصباحي
+  if (localStorage.getItem(CHECK_KEY) === checkStamp(userId)) return;
+  await wait(5000 + Math.random() * 25000);
+  if (currentUserId === userId) await runSync(userId, true);
 };
 
-export const ensureNotificationPermission = async (): Promise<boolean> => {
-  if (typeof window === 'undefined') return false;
-
-  const currentStatus = checkNotificationStatus();
-  if (currentStatus === 'granted') return true;
-
-  try {
-    await initializeOneSignal();
-    const OS = getOS();
-    if (isInitialized && OS && OS.Notifications) {
-      const permission = await OS.Notifications.requestPermission();
-      return permission;
-    }
-  } catch { /* permission request error */ }
-
-  return checkNotificationStatus() === 'granted';
-};
-
+/** يفصل الجهاز عن الحساب. من يستدعيه ينتظره قبل إعادة تحميل الصفحة، وإلا بقيت إشعارات الحساب تصل إلى الجهاز */
 export const logoutOneSignal = async () => {
-  if (typeof window === 'undefined' || !isInitialized) return;
+  currentUserId = null;
+  if (!isInitialized) return;
   try {
-    const OS = getOS();
-    if (OS && OS.logout) {
-      await OS.logout();
-    }
-  } catch { /* logout ignore */ }
+    await within(Promise.resolve(getOS()?.logout?.()), 3500, undefined); // يكتمل عادة في نحو ثانيتين
+  } catch { /* لا يمنع الخروج */ }
 };

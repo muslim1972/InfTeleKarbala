@@ -1,5 +1,5 @@
 {
- "created": "2026-12-25T12:02:32.024Z",
+ "created": "2026-12-25T12:34:06.610Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -20,7 +20,7 @@
   },
   "bricks/registry.json": {
    "brick": "OPS-03",
-   "sha": "6056b94e9efe4ad4a51bbb90432c7f80eee0e8cd849eaffc5388515760ba5019"
+   "sha": "6e8ae57049781ab132b45f9a56be999626a8eab63e93ea4fa1e00716db4bd5e8"
   },
   "kong.yml": {
    "brick": "OPS-02",
@@ -564,7 +564,7 @@
   },
   "src/components/features/SettingsModal.tsx": {
    "brick": "FE-CORE-03",
-   "sha": "8dc1967fee6c79471e0b4630399d6c3bfa80cf9103030dc7d2e9456e839b0e77"
+   "sha": "245a4e6d4470686137d822326707fd651c3c124d74908fbd25017c06419433a8"
   },
   "src/components/features/StatCard.tsx": {
    "brick": "FE-UI-01",
@@ -760,7 +760,7 @@
   },
   "src/context/AuthContext.tsx": {
    "brick": "FE-CORE-02",
-   "sha": "4a727e8f521f5f0a6f16f5e93aba743dca56f298e85638bd4bc42557c518a741"
+   "sha": "7b4cc001ef8b8807436c4030ed0da9086bc024282ed3bf99b5a0e95053a209dd"
   },
   "src/context/CallContext.tsx": {
    "brick": "FE-COM-01",
@@ -1740,15 +1740,15 @@
   },
   "src/services/notifications/OneSignalService.ts": {
    "brick": "FE-CORE-05",
-   "sha": "5e6465951edb11ebbd29dad972b9d3a533211c0e42347107d7ac0549100ff64d"
+   "sha": "5a69535aa39929199e3395a6a48b555bac7577cbb184ffc088fa617b06d32cd5"
   },
   "src/services/notifications/PushService.ts": {
    "brick": "FE-CORE-05",
-   "sha": "a314981025241645dc0e08ae3a45c78d28cf8af86d485d8704960085bc31d9aa"
+   "sha": "a30f3faff74d007f19eda9672f7f541bb1f51ae9d33ecc377c788eb9c236c794"
   },
   "src/services/notifications/index.ts": {
    "brick": "FE-CORE-05",
-   "sha": "2c777f41fce3b77339208cb4c9fdf369a4b89619b226f7333067dec163353cea"
+   "sha": "307bbae9fc012ffd7d50758a3bfa117d64a355ea27a72720ee9f725e231d115d"
   },
   "src/services/notifications/serverNotices.ts": {
    "brick": "FE-CORE-05",
@@ -1756,7 +1756,7 @@
   },
   "src/sw.ts": {
    "brick": "FE-CORE-04",
-   "sha": "0bd852e82791c91888d4406e0a6039ee265e8bece7028b4e7ca481b64be45a02"
+   "sha": "6e138ed3f5fb815f8f936ce06db1cda0b25257cb92e571a61d7840594d38a9a7"
   },
   "src/types/knowledge.ts": {
    "brick": "FE-MED-01",
@@ -1916,7 +1916,7 @@
   },
   "supabase/functions/send-notification/index.ts": {
    "brick": "BE-CORE-04",
-   "sha": "3629651faf49b94b0305fdd32aa4c33cc929829ca4a618ad45c1c6f3006dab31"
+   "sha": "80b13d0009c81f127514544ba00c714005b5338b90e8777fe40661d9ab00fe96"
   },
   "supabase/functions/start-call/index.ts": {
    "brick": "BE-COM-01",
@@ -2637,6 +2637,10 @@
   "supabase/migrations/20261225080000_d279_leave_execution.sql": {
    "brick": "BE-MIG-01",
    "sha": "49c8436357315138822d3d514dc36ad692c80b31342b96ee11a688ba8bbcdc96"
+  },
+  "supabase/migrations/20261225090000_d280_push_result.sql": {
+   "brick": "BE-MIG-01",
+   "sha": "feb0b5ff17a47423e4bca0c763f4df7458c8f3a6a27f878fd02371fca0060b08"
   },
   "supabase/migrations/handle_leave_state_machine.sql": {
    "brick": "BE-MIG-01",

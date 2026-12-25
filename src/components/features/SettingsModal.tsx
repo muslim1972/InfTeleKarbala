@@ -6,7 +6,7 @@ import { validateStrongPassword } from '../../utils/passwordPolicy';
 import { useSignedStorageUrl } from '../../utils/storageUrlResolver';
 import { useAccessibility, FONT_SCALE_OPTIONS } from '../../context/AccessibilityContext';
 import { toast } from 'react-hot-toast';
-import { requestNotificationPermission, sendTestPush, ensurePushSubscribed } from '../../services/notifications';
+import { requestNotificationPermission, sendTestPush, ensurePushSubscribed, getPushState, type PushState } from '../../services/notifications';
 import { MfaSettingsCard } from './MfaSettingsCard';
 import { isSupervisor } from '../auth/supervision';
 
@@ -30,13 +30,13 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'permissions' | 'accessibility'>('profile');
 
     // Permissions State
-    const [notifStatus, setNotifStatus] = useState<string>('default');
+    const [notifStatus, setNotifStatus] = useState<PushState>('default');
     const [camStatus, setCamStatus] = useState<string>('prompt');
     const [micStatus, setMicStatus] = useState<string>('prompt');
 
     useEffect(() => {
         if (activeTab === 'permissions' && typeof window !== 'undefined') {
-            setNotifStatus(Notification.permission);
+            void getPushState().then(setNotifStatus);
             if (navigator.permissions) {
                 navigator.permissions.query({ name: 'camera' as PermissionName }).then(res => setCamStatus(res.state)).catch(() => {});
                 navigator.permissions.query({ name: 'microphone' as PermissionName }).then(res => setMicStatus(res.state)).catch(() => {});
@@ -95,20 +95,16 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                 return;
             }
             
-            const granted = await requestNotificationPermission(user?.id);
-            
-            const currentStatus = Notification.permission;
-            setNotifStatus(currentStatus);
-            if (granted || currentStatus === 'granted') {
-                toast.success('تم تفعيل الإشعارات بنجاح!');
-            } else if (currentStatus === 'denied') {
-                toast.error('تم رفض الإشعارات من قبل المتصفح أو النظام');
-            } else {
-                toast.error('لم يتم اتخاذ إجراء، أو تم إلغاء الطلب');
-            }
+            setTestingNotif(true);
+            const result = await requestNotificationPermission(user?.id);
+            setNotifStatus(await getPushState());
+            if (result.ok) toast.success('تم تفعيل الإشعارات بنجاح!');
+            else toast.error(result.reason || 'لم يكتمل تفعيل الإشعارات');
 
         } catch (err: any) {
             toast.error('تعذر طلب صلاحية الإشعارات: ' + (err.message || 'خطأ غير معروف'));
+        } finally {
+            setTestingNotif(false);
         }
     };
 
@@ -117,15 +113,18 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
         setTestingNotif(true);
         try {
             const subCheck = await ensurePushSubscribed(user.id);
+            setNotifStatus(await getPushState());
             if (!subCheck.ok) {
                 toast.error(subCheck.reason || 'لم يكتمل الاشتراك في OneSignal');
                 return;
             }
-            const ok = await sendTestPush();
-            if (ok) {
+            const { delivered, reason } = await sendTestPush();
+            if (delivered) {
                 toast.success('تم إرسال الإشعار التجريبي؛ راقب وصوله خلال ثوانٍ');
             } else {
-                toast.error('تعذر إرسال الإشعار — تأكد من تفعيل الاشتراك أولاً');
+                toast.error(reason === 'not_subscribed' || reason === 'unknown_user'
+                    ? 'جُدّد اشتراك هذا الجهاز للتو. أعد التجربة بعد دقيقة'
+                    : 'تعذر الوصول إلى خدمة الإشعارات. أعد المحاولة بعد قليل');
             }
         } finally {
             setTestingNotif(false);
@@ -641,7 +640,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                {notifStatus === 'granted' ? (
+                                                {notifStatus === 'active' ? (
                                                     <>
                                                         <button
                                                             onClick={handleTestNotification}
@@ -655,7 +654,9 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                                                 ) : notifStatus === 'denied' ? (
                                                     <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30">مرفوضة (من الإعدادات)</span>
                                                 ) : (
-                                                    <button onClick={handleRequestNotifications} className="text-xs font-bold px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 active:scale-95 text-white transition-all shadow-lg">طلب الصلاحية</button>
+                                                    <button onClick={handleRequestNotifications} disabled={testingNotif} className="text-xs font-bold px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 active:scale-95 text-white transition-all shadow-lg disabled:opacity-50">
+                                                        {testingNotif ? 'جاري التفعيل...' : notifStatus === 'incomplete' ? 'إكمال التفعيل' : 'طلب الصلاحية'}
+                                                    </button>
                                                 )}
                                             </div>
                                         </div>

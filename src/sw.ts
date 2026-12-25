@@ -7,7 +7,7 @@ declare let self: ServiceWorkerGlobalScope & {
     importScripts: (...urls: string[]) => void;
 };
 
-// الحفاظ على تكامل إشعارات الدفع OneSignal على نفس النطاق (/)
+// الإشعارات انتقلت إلى عاملها المستقل على /push/onesignal/ (D280). يبقى هذا السطر لهواتف لم تفتح النسخة الجديدة بعد
 try {
     self.importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 } catch {

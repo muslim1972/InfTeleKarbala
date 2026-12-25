@@ -711,7 +711,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.warn("Supabase signout warning:", error);
     } finally {
       geolocationManager.clearAllWatches(); // تنظيف جميع طلبات الموقع عند الخروج
-      logoutOneSignal().catch(() => {});
+      const pushDetached = logoutOneSignal(); // بحد أقصى 3.5 ثانية، ينتظره تحديث الصفحة أدناه
       /* خرائط GIS المحلية تعود لوضع مجهول فوراً — لا تظهر لغير مالكها
          (استدعاء مباشر لا يعتمد على وصول حدث onAuthStateChange) */
       setGisStorageOwner(null);
@@ -758,9 +758,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (e) {}
       
       // استبدال النافذة وإعادة التحميل لضمان بيئة نظيفة 100%
-      setTimeout(() => {
+      void pushDetached.finally(() => setTimeout(() => {
         window.location.replace('/');
-      }, 100);
+      }, 100));
     }
   };
 

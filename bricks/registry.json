@@ -493,7 +493,7 @@
         "chat_is_member",
         "chat_is_staff",
         "chat_touch_conversation",
-        "push_flush",
+        "push_flush","push_result",
         "push_on_leave",
         "ntf_admin_notice",
         "ntf_attendance",

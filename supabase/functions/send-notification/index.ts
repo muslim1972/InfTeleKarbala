@@ -1,6 +1,7 @@
 // @ts-nocheck
 // D275: المتصفح لا يرسل مستلماً ولا نصاً. الخادم يستخرج ما أحدثه المستخدم للتو (push_flush) ويرسله مرة واحدة.
-// جسم الطلب يُهمل كله عدا { test: true } و{ ticket } (مهام القاعدة، D279)، فتبقى نسخ الهواتف القديمة تعمل من دون أن يُقبل نصها.
+// جسم الطلب يُهمل كله عدا { test: true } و{ ticket } (مهام القاعدة، D279) و{ check } (حالة جهاز صاحب الجلسة، D280)،
+// فتبقى نسخ الهواتف القديمة تعمل من دون أن يُقبل نصها.
 const corsHeaders = {
   'Access-Control-Allow-Origin': 'https://khr-itpc.egov.iq',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -10,13 +11,38 @@ const json = (status, body) =>
 
 const APP_ID = Deno.env.get('VITE_ONESIGNAL_APP_ID') || 'beae0757-7abe-46a8-b223-8f6c65e47fb5'
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const authorization = (restKey) => restKey.startsWith('os_v2_app_') ? `Key ${restKey}` : `Basic ${restKey}`
+
+// سبب النتيجة لكل مستلم، برموز ثابتة لا بنص الخدمة الخارجية. accepted تعني قبول OneSignal، لا ظهور الإشعار على الشاشة.
+// accepted_some: إشعار واحد لعدة مستلمين قُبل لبعضهم، وOneSignal لا تحدد من تعذر.
+function outcomes(response, result, recipients) {
+  const errors = result?.errors
+  const unknown = new Set(errors?.invalid_aliases?.external_id ?? [])
+  const reason = !response.ok ? `http_${response.status}`
+    : result?.id ? (recipients.length - unknown.size > 1 ? 'accepted_some' : 'accepted')
+    : JSON.stringify(errors ?? '').includes('not subscribed') ? 'not_subscribed' : 'rejected'
+  return recipients.map((id) => ({ id, result: unknown.has(id) ? 'unknown_user' : reason }))
+}
+
+// حالة جهاز واحد ضمن حساب صاحب الجلسة: active | disabled | missing | unknown
+async function deviceState(restKey, actor, subscription) {
+  const response = await fetch(`https://api.onesignal.com/apps/${APP_ID}/users/by/external_id/${actor}`, {
+    headers: { 'Authorization': authorization(restKey) }, signal: AbortSignal.timeout(4000),
+  })
+  if (response.status === 404) return 'missing'
+  if (!response.ok) { console.error('OneSignal user', response.status); return 'unknown' }
+  const own = ((await response.json())?.subscriptions ?? []).find((s) => s.id === subscription)
+  return !own ? 'missing' : own.enabled && own.notification_types > 0 && own.token ? 'active' : 'disabled'
+}
+
 async function deliver(restKey, group) {
   const { kind, title, body, path, ref, recipients } = group
   const isBuzz = kind === 'buzz'
   const conversation = path.startsWith('/chat/') ? path.slice(6) : undefined
   const response = await fetch('https://api.onesignal.com/notifications', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': restKey.startsWith('os_v2_app_') ? `Key ${restKey}` : `Basic ${restKey}` },
+    headers: { 'Content-Type': 'application/json', 'Authorization': authorization(restKey) },
     body: JSON.stringify({
       app_id: APP_ID,
       include_aliases: { external_id: recipients },
@@ -39,8 +65,7 @@ async function deliver(restKey, group) {
     }),
     signal: AbortSignal.timeout(2000), // لا يعلق العامل إن تعذر الوصول إلى OneSignal
   })
-  const result = await response.json()
-  return Boolean(response.ok && result?.id)
+  return outcomes(response, await response.json().catch(() => null), recipients)
 }
 
 Deno.serve(async (req) => {
@@ -61,32 +86,47 @@ Deno.serve(async (req) => {
     if (token) {
       const meRes = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } })
       actor = meRes.ok ? (await meRes.json())?.id : null
-    } else if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(body?.ticket ?? ''))) {
+    } else if (UUID.test(String(body?.ticket ?? ''))) {
       // D279: مهمة دورية في القاعدة. التذكرة عشوائية، لمرة واحدة، وتنتهي بعد دقيقتين
       const ticketRes = await rpc('lvx_redeem_ticket', { p_ticket: body.ticket })
       actor = ticketRes.ok ? await ticketRes.json() : null
     }
     if (!actor) return json(401, { error: 'Unauthorized' })
 
+    const restKey = (Deno.env.get('ONESIGNAL_REST_API_KEY') || '').replace(/^Basic /, '')
+    if (token && body?.check !== undefined) {
+      if (!UUID.test(String(body.check))) return json(400, { error: 'Bad request' })
+      return json(200, { state: restKey ? await deviceState(restKey, actor, body.check).catch(() => 'unknown') : 'unknown' })
+    }
+
     const res = await rpc('push_flush', { p_actor: actor, p_test: Boolean(token) && body?.test === true })
     if (!res.ok) { console.error('push_flush', res.status); return json(503, { delivered: false }) }
     const rows = await res.json()
     if (!rows.length) return json(200, { delivered: false })
 
-    const restKey = (Deno.env.get('ONESIGNAL_REST_API_KEY') || '').replace(/^Basic /, '')
     if (!restKey) { console.error('OneSignal: REST API key missing'); return json(503, { delivered: false }) }
 
     // المحتوى الواحد طلب واحد لكل مستلميه
     const groups = new Map()
     for (const r of rows) {
       const key = JSON.stringify([r.kind, r.title, r.body, r.path])
-      if (!groups.has(key)) groups.set(key, { ...r, recipients: [] })
+      if (!groups.has(key)) groups.set(key, { ...r, recipients: [], refs: [] })
       groups.get(key).recipients.push(r.recipient_id)
+      groups.get(key).refs.push(r.ref)
     }
     const sent = await Promise.allSettled([...groups.values()].map((g) => deliver(restKey, g)))
-    const delivered = sent.some((s) => s.status === 'fulfilled' && s.value)
-    console.log(`push: actor ${actor}, ${rows.length} recipients, ${groups.size} groups, delivered=${delivered}`)
-    return json(200, { delivered })
+    // نتيجة كل حدث في سجله (push_log). تعذر التسجيل لا يوقف الإرسال
+    const log = [...groups.values()].flatMap((g, i) => {
+      const s = sent[i]
+      const each = s.status === 'fulfilled' ? s.value : g.recipients.map((id) => ({ id, result: s.reason?.name === 'TimeoutError' ? 'timeout' : 'network' }))
+      return each.map(({ id, result }, n) => ({ kind: g.kind, ref: g.refs[n], recipient_id: id, result }))
+    })
+    const saved = await rpc('push_result', { p_actor: actor, p_rows: log }).catch(() => null)
+    if (!saved?.ok) console.error('push_result', saved?.status)
+    const delivered = log.some((r) => r.result.startsWith('accepted'))
+    const counts = log.reduce((c, r) => ({ ...c, [r.result]: (c[r.result] ?? 0) + 1 }), {})
+    console.log(`push: actor ${actor}, ${rows.length} recipients, ${groups.size} groups, ${JSON.stringify(counts)}`)
+    return json(200, { delivered, ...(body?.test === true && token ? { reason: log[0]?.result } : {}) })
   } catch (error) {
     console.error('push error:', error)
     return json(500, { delivered: false })

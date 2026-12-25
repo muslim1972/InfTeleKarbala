@@ -12,6 +12,7 @@
 - **R2** المستخدم يرى ويعلّم إشعاراته فقط.
 - **R3** الإرسال الموحد وحل سلسلة الموافقات وتسوية الإشعارات يمر عبر المحرك المركزي (`core_resolve_approval_chain` و `core_dispatch_request_notifications` و `core_settle_request_approval`).
 - **T1** موظف يقرأ إشعارات غيره ⇒ 0 صف — يغطي R2. **T2** إشعار لثلاثة ⇒ 3 صفوف — يغطي R1. **T3** إرسال إشعار طلب وتصعيده عبر المحرك المركزي يوزع للمسؤولين المعتمدين ويسجل في تدقيق الإشعارات — يغطي R3.
+- **D280** نتيجة كل إشعار فوري رمز ثابت في `push_log.result`، تكتبه `push_result` بهوية `service_role` وحدها وللفاعل نفسه. `send-notification {check}` تجيب عن أجهزة صاحب الجلسة وحده. الاختبار: `_archive/tests/d280-push-subscription/{edge,db}.mjs`.
 
 ## BE-CORE-05 التدقيق والسجلات
 - **دوال:** `log_field_changes`، `log_table_activity` (مشغلات)، `append_deleted_by` (حذف رسالة لمستخدم — مكانها الصحيح BE-COM-01)، `debug_modify_check` (⚠ تشخيص في الإنتاج، سُحب تنفيذه 2026-10-09).

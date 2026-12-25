@@ -22,6 +22,7 @@
 ## FE-CORE-05 واجهة الإشعارات
 - **الواجهة:** `NotificationsBell`، `NotificationHistoryModal`، `AppNotifications`، `services/notifications` (`sendPushNotification`، OneSignal).
 - ⚠ تشابك: `NotificationsBell` يقرأ `meeting_participants` مباشرة (مجال COM) — يُنقل لواجهة COM.
+- **D280** «مفعلة» تعني وجود رمز اشتراك لا الإذن وحده. عامل الإشعارات على `/push/onesignal/` ولا يشارك التطبيق نطاقه. المطابقة مع OneSignal مرة يومياً لكل جهاز. الاختبار: `_archive/tests/d280-push-subscription/browser.mjs`.
 
 ## اختبارات العقد (Vitest — تُضاف في M2)
 | # | السيناريو | المتوقع | يغطي |
