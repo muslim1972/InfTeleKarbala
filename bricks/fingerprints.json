@@ -1,5 +1,5 @@
 {
- "created": "2026-12-25T20:24:21.635Z",
+ "created": "2026-12-25T20:41:17.473Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -632,7 +632,7 @@
   },
   "src/components/layout/ReleaseNotice.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "28d60315bc77adc77a64d911e5c7c0a714d8e17221a39fd19e1579a743cae926"
+   "sha": "cf813f61b9fb8f270006e6201bc32a63f135747114bd54f4eda94f06712d98b2"
   },
   "src/components/layout/StartupNotice.tsx": {
    "brick": "FE-CORE-01",

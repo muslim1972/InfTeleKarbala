@@ -56,8 +56,10 @@ export function ReleaseNotice() {
             if (localStorage.getItem(lastShown) === version) return;
             localStorage.setItem(lastShown, version);
           } catch { /* restricted storage */ }
-          // لا يظهر فوق السبلاش
-          while (!disposed && document.querySelector('[data-splash]')) await new Promise(resolve => window.setTimeout(resolve, 400));
+          // لا يظهر فوق السبلاش ولا قبله: السبلاش ينتظر استعادة الجلسة. الحد 20 ثانية كي لا يتعطل فحص التحديث
+          const splashAhead = () => !!document.querySelector('[data-splash]') ||
+            (/^\/(login)?$/.test(location.pathname) && sessionStorage.getItem('splashShown') !== 'true');
+          for (let i = 0; i < 50 && !disposed && splashAhead(); i++) await new Promise(resolve => window.setTimeout(resolve, 400));
           if (disposed) return;
           setNotice({ kind: 'done', version });
           dismiss = window.setTimeout(() => setNotice(null), 5000);
