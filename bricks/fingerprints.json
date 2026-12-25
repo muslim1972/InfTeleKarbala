@@ -1,5 +1,5 @@
 {
- "created": "2026-12-25T14:04:11.113Z",
+ "created": "2026-12-25T20:24:21.635Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -144,7 +144,7 @@
   },
   "src/App.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "4530c2b1d6e91b142680f0c9efdafb340ad093b58a233039c22b68f5dbda17d6"
+   "sha": "8a98824c91693182d4898401e5abc130e47e17ff395485d06062134cb4a29861"
   },
   "src/assets/react.svg": {
    "brick": "FE-CORE-01",
@@ -632,7 +632,7 @@
   },
   "src/components/layout/ReleaseNotice.tsx": {
    "brick": "FE-CORE-01",
-   "sha": "aade269218234672c3d92793acc6f0a35b0442e4d6aab097239e735b972d01a0"
+   "sha": "28d60315bc77adc77a64d911e5c7c0a714d8e17221a39fd19e1579a743cae926"
   },
   "src/components/layout/StartupNotice.tsx": {
    "brick": "FE-CORE-01",
@@ -812,7 +812,7 @@
   },
   "src/features/attendance/components/AttendanceDashboard.tsx": {
    "brick": "FE-ATT-01",
-   "sha": "4e1fc2ae1c30fd22669e2ad8a010189210f209820939d89d756745d38418d196"
+   "sha": "3ff09bd1dfc4697be3e5068e1b7f601dd23e7de4f97146f885af85a0960dd573"
   },
   "src/features/attendance/components/AttendanceHistory.tsx": {
    "brick": "FE-ATT-01",
@@ -837,6 +837,10 @@
   "src/features/attendance/components/CompensatoryDayModal.tsx": {
    "brick": "FE-ATT-01",
    "sha": "b8c10808cb3012d3b4e2e24dff09f7bb41b162c3cee921a0f851151d79dbb581"
+  },
+  "src/features/attendance/components/DutyScheduleModal.tsx": {
+   "brick": "FE-ATT-01",
+   "sha": "7e498cc6f1165808c5e1d91c704f98abf0be236d7c07111ad62e89d955c9d4f4"
   },
   "src/features/attendance/components/EmployeeRosterModal.tsx": {
    "brick": "FE-ATT-01",
@@ -953,6 +957,10 @@
   "src/features/attendance/services/compensatoryService.ts": {
    "brick": "FE-ATT-01",
    "sha": "e8b63b71cbe204732c7f7860c1dee980eed68ca47b8f32778cd38a53ad0e7f2c"
+  },
+  "src/features/attendance/services/dutyScheduleService.ts": {
+   "brick": "FE-ATT-01",
+   "sha": "be843341f29f96a71d37eb7916d740a306c85223bb42e611e08ff722fbfe8eec"
   },
   "src/features/attendance/services/geofenceService.ts": {
    "brick": "FE-ATT-01",
@@ -1728,7 +1736,7 @@
   },
   "src/pages/SplashScreen.tsx": {
    "brick": "FE-SPL-01",
-   "sha": "93f19e62b0627a452056c6796c545257d434747ab48e20b5e1fe6d8b6d914a78"
+   "sha": "048c613fbd1ad5cdd7ae4be69e07fe28d347d4d90bcc129e5ccada39e90bba15"
   },
   "src/pages/SplashScreenLegacy.tsx": {
    "brick": "FE-SPL-01",

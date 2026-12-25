@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { motion } from 'framer-motion';
 import { useAttendance } from '../hooks/useAttendance';
 import { getLocalDateStr } from '../services/attendanceService';
 import { getServerNow } from '../services/serverTimeService';
-import { Fingerprint, Calendar, BarChart3, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { fetchIsRoster } from '../services/dutyScheduleService';
+import { Fingerprint, Calendar, CalendarClock, BarChart3, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import CompactLiveClock from './CompactLiveClock';
 
 import { useAuth } from '../../../context/AuthContext';
@@ -13,6 +14,7 @@ import { useAuth } from '../../../context/AuthContext';
 const AttendanceCheckInOut = lazy(() => import('./AttendanceCheckInOut'));
 const AttendanceHistory = lazy(() => import('./AttendanceHistory'));
 const AttendanceStatistics = lazy(() => import('./AttendanceStatistics'));
+const DutyScheduleModal = lazy(() => import('./DutyScheduleModal'));
 const BiometricEnrollment = lazy(() => import('./BiometricEnrollment').then(m => ({ default: m.BiometricEnrollment })));
 
 interface AttendanceDashboardProps {
@@ -26,6 +28,20 @@ export default function AttendanceDashboard({ employeeId, onBack }: AttendanceDa
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('check');
   const tabsContainerRef = useRef<HTMLDivElement>(null);
+
+  // جدول الدوام للمناوبين فقط: الزر معطّل للموظف الصباحي
+  const [isRoster, setIsRoster] = useState(false);
+  const [showDutySchedule, setShowDutySchedule] = useState(false);
+  const closeDutySchedule = useCallback(() => setShowDutySchedule(false), []);
+  const workScheduleId = user?.work_schedule_id;
+  useEffect(() => {
+    let active = true;
+    fetchIsRoster(workScheduleId)
+      // عند تعذر التحقق يبقى الزر فعالاً لمن له جدول مخصص، والنافذة تقرأ الحالة من الخادم
+      .catch(() => true)
+      .then((roster) => { if (active) setIsRoster(roster); });
+    return () => { active = false; };
+  }, [workScheduleId]);
 
   // تاريخ اليوم لحظة العرض — يُراقَب باستمرار لكشف تحوّل منتصف الليل
   const [viewedDate, setViewedDate] = useState(() => getLocalDateStr());
@@ -165,8 +181,8 @@ export default function AttendanceDashboard({ employeeId, onBack }: AttendanceDa
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
+                <Fragment key={tab.id}>
                 <button
-                  key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl transition-all duration-200 whitespace-nowrap text-xs sm:text-sm font-bold shrink-0 ${
                     isActive
@@ -177,6 +193,19 @@ export default function AttendanceDashboard({ employeeId, onBack }: AttendanceDa
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{tab.label}</span>
                 </button>
+                {tab.id === 'check' && (
+                  <button
+                    type="button"
+                    disabled={!isRoster}
+                    onClick={() => setShowDutySchedule(true)}
+                    title={isRoster ? 'عرض جدول مناوبتك' : 'للمناوبين فقط، ودوامك صباحي'}
+                    className="flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl transition-all duration-200 whitespace-nowrap text-xs sm:text-sm font-bold shrink-0 text-slate-600 dark:text-slate-300 enabled:hover:bg-slate-100 dark:enabled:hover:bg-slate-700/60 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <CalendarClock className="w-4 h-4 shrink-0" />
+                    <span>جدول الدوام</span>
+                  </button>
+                )}
+                </Fragment>
               );
             })}
           </div>
@@ -191,6 +220,12 @@ export default function AttendanceDashboard({ employeeId, onBack }: AttendanceDa
             <ChevronLeft className="w-5 h-5" />
           </button>
         </div>
+
+        {showDutySchedule && (
+          <Suspense fallback={null}>
+            <DutyScheduleModal employeeId={employeeId} governorate={user?.governorate} onClose={closeDutySchedule} />
+          </Suspense>
+        )}
 
         {/* Error Message */}
         {error && (

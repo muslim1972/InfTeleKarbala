@@ -101,6 +101,7 @@ export const SplashScreen = ({ onComplete }: SplashScreenProps) => {
   return (
     <main
       key="splash-moc-sovereign-6s"
+      data-splash
       dir="rtl"
       onClick={handleSkip}
       aria-label="الشاشة الافتتاحية لوزارة الاتصالات"

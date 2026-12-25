@@ -19,13 +19,14 @@ import { geolocationManager } from "./utils/GeolocationManager";
 import { isDeveloperLevel, isGeneralOrDirector } from "./utils/permissions";
 import { initializeOneSignal } from './services/notifications';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+// ضمن الحزمة الأولى: السبلاش أول ما يُرسم، ولا يسبقه «جاري التحميل»
+import { SplashScreen } from "./pages/SplashScreen";
 
 // Lazy Loading
 const Dashboard = lazy(() => import("./pages/Dashboard").then(m => ({ default: m.Dashboard })));
 const HRDashboard = lazy(() => import("./pages/HRDashboard").then(m => ({ default: m.HRDashboard })));
 const Login = lazy(() => import("./pages/Login").then(m => ({ default: m.Login })));
 const GovernorateSelection = lazy(() => import("./pages/GovernorateSelection").then(m => ({ default: m.GovernorateSelection })));
-const SplashScreen = lazy(() => import("./pages/SplashScreen").then(m => ({ default: m.SplashScreen })));
 const RequestsPage = lazy(() => import("./features/requests/RequestsPage"));
 const LeaveRequestPage = lazy(() => import("./features/requests/pages/LeaveRequestPage"));
 const PromotionCoursesPage = lazy(() => import("./features/promotion/PromotionCoursesPage").then(m => ({ default: m.PromotionCoursesPage })));
@@ -147,13 +148,14 @@ const AppContent = ({ showSplash, onSplashComplete }: AppContentProps) => {
   }, [isBiometricOnly, adminViewMode]);
 
 
-  // إظهار شاشة التحميل فقط عند عدم توفر بيانات مستخدم مخزنة مسبقاً
-  if (loading) return <LoadingScreen />;
-
   // ── عرض الشاشة الافتتاحية (مرة واحدة لكل جلسة — لجميع الحالات) ──
+  // قبل فحص التحميل: تُستعاد الجلسة خلف السبلاش
   if (showSplash) {
     return <SplashScreen onComplete={onSplashComplete} />;
   }
+
+  // إظهار شاشة التحميل فقط عند عدم توفر بيانات مستخدم مخزنة مسبقاً
+  if (loading) return <LoadingScreen />;
 
   // إذا لم يكن هناك مستخدم مسجل: عرض واجهة اختيار المحافظة أو شاشة الدخول للمحافظة المحددة
   if (!user) {

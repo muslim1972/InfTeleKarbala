@@ -44,6 +44,19 @@
     if (src.origin !== location.origin || !/^\/assets\/main-[\w-]+\.js$/.test(src.pathname)) return;
     window.setTimeout(showFailure, 0);
   }, true);
+  // Android يرسم أيقونة التطبيق مرتين قبل الصفحة الأولى. Chrome يختار أيقونة الشاشة الرئيسية قرب 83dp
+  // وأيقونة الإقلاع قرب 128dp، فتقع الثانية على صورة شفافة ولا يبقى قبل السبلاش إلا خلفية بيضاء.
+  // متصفحات أندرويد الأخرى تختار الأيقونات بقواعدها، فتبقى على الملف الأصلي.
+  document.addEventListener('DOMContentLoaded', () => {
+    const ua = navigator.userAgent;
+    const link = document.getElementById('manifest-link');
+    if (!link || !/Android/.test(ua) || !/ Chrome\/\d/.test(ua) || /SamsungBrowser|EdgA|OPR|; wv\)/.test(ua)) return;
+    // تكبير الصفحة أو تصغيرها يغيّر devicePixelRatio فلا يدل على كثافة الشاشة
+    if (Math.abs(window.innerWidth - screen.width) > 1) return;
+    const density = window.devicePixelRatio;
+    if (density < 1.7 || density > 4) return;
+    link.href = density <= 2.6 ? '/manifest-android-md.json' : '/manifest-android-hd.json';
+  });
   // A fetch can also stall without delivering an error event.
   window.setTimeout(showFailure, 30000);
 })();

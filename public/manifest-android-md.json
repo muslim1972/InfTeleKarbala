@@ -1,0 +1,31 @@
+{
+    "id": "/",
+    "name": "مديرية الاتصالات ومعلوماتية كربلاء",
+    "short_name": "اتصالات كربلاء",
+    "description": "نظام ادارة الموظفين - مديرية الاتصالات ومعلوماتية كربلاء",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#0f172a",
+    "orientation": "portrait",
+    "scope_extensions": [
+        {
+            "origin": "https://band.khr-itpc.egov.iq"
+        }
+    ],
+    "icons": [
+        {
+            "src": "/icon-launcher-216.png",
+            "sizes": "216x216",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/splash-blank-320.png",
+            "sizes": "320x320",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}

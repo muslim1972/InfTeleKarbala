@@ -33,7 +33,7 @@ const startupGraph: Plugin = {
       startupFiles.add(file)
       chunk.imports.forEach(collect)
     }
-    for (const name of ['main', 'SplashScreen', 'GovernorateSelection', 'Login', 'GlobalElements', 'FloatingAudioPlayer']) {
+    for (const name of ['main', 'GovernorateSelection', 'Login', 'GlobalElements', 'FloatingAudioPlayer']) {
       const entry = Object.values(bundle).find(chunk => chunk.type === 'chunk' && chunk.fileName.startsWith('assets/' + name + '-'))
       if (!entry) this.error('Missing startup entry: ' + name)
       collect(entry.fileName)

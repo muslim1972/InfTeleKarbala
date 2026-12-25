@@ -56,6 +56,9 @@ export function ReleaseNotice() {
             if (localStorage.getItem(lastShown) === version) return;
             localStorage.setItem(lastShown, version);
           } catch { /* restricted storage */ }
+          // لا يظهر فوق السبلاش
+          while (!disposed && document.querySelector('[data-splash]')) await new Promise(resolve => window.setTimeout(resolve, 400));
+          if (disposed) return;
           setNotice({ kind: 'done', version });
           dismiss = window.setTimeout(() => setNotice(null), 5000);
           return;
