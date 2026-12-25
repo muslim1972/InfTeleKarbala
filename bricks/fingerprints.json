@@ -1,5 +1,5 @@
 {
- "created": "2026-12-25T12:34:06.610Z",
+ "created": "2026-12-25T14:04:11.113Z",
  "algorithm": "sha256",
  "files": {
   ".githooks/pre-commit": {
@@ -638,6 +638,10 @@
    "brick": "FE-CORE-01",
    "sha": "cf1ea1931b506f07ce85f1653e5dd8151bebf3a9a541e2ed1ffed18a05f9a9bd"
   },
+  "src/components/notifications/EnablePushCard.tsx": {
+   "brick": "FE-CORE-05",
+   "sha": "d0ca63800901ffd152dd0468ccf9b31f4286931a4172356bf458fdcaef2fb042"
+  },
   "src/components/notifications/NotificationHistoryModal.tsx": {
    "brick": "FE-CORE-05",
    "sha": "9d352062b4221ce8234474313bbc863715107734ccf8ecd4b55cb4afe839ddd4"
@@ -645,6 +649,10 @@
   "src/components/notifications/NotificationsBell.tsx": {
    "brick": "FE-CORE-05",
    "sha": "bf2df241c01efae2720e5fd3261da6fc9a2048c9dcdc9f7472c15934dc57c751"
+  },
+  "src/components/notifications/pushPromptPolicy.ts": {
+   "brick": "FE-CORE-05",
+   "sha": "167c202f9bd3d4f638b76a5cfe7c809ccd99ca18def3df33d735fbd3f2ccce36"
   },
   "src/components/shared/EmployeeSearch.tsx": {
    "brick": "FE-UI-01",
@@ -1696,7 +1704,7 @@
   },
   "src/pages/Dashboard.tsx": {
    "brick": "FE-HR-01",
-   "sha": "dffca995c257e7fd66b5a8124785c34bbdcf14d7bbc214374553181b90203d58"
+   "sha": "11a28538ca7c0db3d3c74a0bf7bc994a42276804aa05c2baa2fac6031421b3e6"
   },
   "src/pages/GovernorateSelection.tsx": {
    "brick": "FE-CORE-03",

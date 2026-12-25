@@ -10,6 +10,7 @@ import { AdministrativeTabContent } from "../components/features/AdministrativeT
 import { KnowledgeTabContent } from "../components/features/knowledge/KnowledgeTabContent";
 import { useDashboardData, fetchDepartmentsCached } from "../hooks/useDashboardData";
 import { useAuth } from "../context/AuthContext";
+import { EnablePushCard } from "../components/notifications/EnablePushCard";
 import { useTheme } from "../context/ThemeContext";
 import { isDeveloperLevel, isGeneralOrDirector } from "../utils/permissions";
 import { Loader2, User, Activity, Scissors, Clock } from "lucide-react";
@@ -256,6 +257,7 @@ export const Dashboard = ({ onBack }: { onBack?: () => void }) => {
     return (
         <Layout headerContent={headerContent} stickySubHeader={adminStickySubHeader} headerTitle="الواجهة الرئيسية" showUserName={true} onBack={onBack}>
             <div className={cn("mx-auto relative pb-2 mt-1 sm:mt-2 bg-transparent", isBroadTab ? "w-full max-w-7xl px-1 sm:px-2" : "w-full max-w-4xl px-0.5 sm:px-2 md:px-4")}>
+                {activeTab === 'attendance_checkin' && user?.id && ['user', 'admin', 'employee'].includes(user.role) && <EnablePushCard key={user.id} userId={user.id} />}
                 {activeTab === 'attendance_checkin' ? (
                     <Suspense fallback={<div className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-brand-green" /></div>}>
                         <AttendanceDashboard employeeId={user?.id || ''} />
