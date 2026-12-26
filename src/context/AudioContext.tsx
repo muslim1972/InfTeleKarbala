@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useMotionValue } from 'framer-motion';
 import { resolveStorageUrl } from '../utils/storageUrlResolver';
+import { storedFilePath } from '../lib/supabase';
 
 export interface Track {
     id: string;
@@ -85,7 +86,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             id: `sura-${i + 1}`,
             title: `سورة ${name}`,
             index: i + 1,
-            url: `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_NAME}/sura (${i + 1}).mp3`,
+            url: `${SUPABASE_URL}/${storedFilePath}/${BUCKET_NAME}/sura (${i + 1}).mp3`,
             type: 'app' as const
         }));
     }, []);

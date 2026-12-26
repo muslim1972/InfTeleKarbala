@@ -12,7 +12,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabase';
+import { supabase, supabaseUrl, apiFetch, keepStoredLinks, CLIENT_MARK } from '../../lib/supabase';
 import { getServerNow } from '../attendance/services/serverTimeService';
 import { categorizePunches, type RawPunch } from '../attendance/utils/punchCategorizer';
 import { temporaryWorkHoursService } from '../attendance/services/temporaryWorkHoursService';
@@ -24,7 +24,8 @@ import type { AttendanceRecord } from '../attendance/types';
  * عميل Supabase مستقل ومعزول كلياً لأكشاك البصمة
  * يحمل جلسة حساب الخدمة المعتمد ولا يمس تخزين جلسات المستخدمين في التطبيق الموحد
  */
-export const kioskSupabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const kioskSupabase = keepStoredLinks(createClient(supabaseUrl, CLIENT_MARK, {
+  global: { fetch: apiFetch },
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -32,7 +33,7 @@ export const kioskSupabase = createClient(supabaseUrl, supabaseAnonKey, {
     storageKey: 'kiosk_auth_token_isolated_v2',
     lock: async (_name: string, _acquireTimeout: number, fn: () => Promise<any>) => await fn(),
   }
-});
+}));
 
 export interface KioskLocation {
   id: string;

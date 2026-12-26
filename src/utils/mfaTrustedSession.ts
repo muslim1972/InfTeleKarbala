@@ -1,4 +1,4 @@
-import { supabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase';
+import { supabase, supabaseUrl } from '../lib/supabase';
 
 // A new document cannot continue another foreground view past the absolute deadline.
 export const viewId = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
@@ -24,7 +24,6 @@ export async function issueTrustedMfaCookie(
       credentials: 'include',
       signal: AbortSignal.timeout(12000),
       headers: {
-        apikey: supabaseAnonKey,
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
@@ -63,8 +62,6 @@ async function rotateCookie(): Promise<TrustedMfaSessionResult | null> {
       credentials: 'include',
       signal: controller.signal,
       headers: {
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${supabaseAnonKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ action: 'refresh', view_id: viewId }),
@@ -88,8 +85,6 @@ export async function revokeTrustedMfaCookie(): Promise<void> {
       method: 'POST',
       credentials: 'include',
       headers: {
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${supabaseAnonKey}`,
         'Content-Type': 'application/json',
       },
       signal: AbortSignal.timeout(3500),

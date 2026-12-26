@@ -331,7 +331,7 @@ export function useChatState(conversationId: string) {
     setIsSending(true);
 
     const optimisticId = uuidv4();
-    const ext = audioBlob.type.includes('webm') ? 'webm' : 'mp4';
+    const ext = ({ 'audio/wav': 'wav', 'audio/webm': 'webm', 'audio/ogg': 'ogg' } as Record<string, string>)[audioBlob.type] || 'mp4';
     const filePath = `${user.id}/${optimisticId}.${ext}`;
 
     // Optimistic message

@@ -61,11 +61,9 @@ export async function syncServerTime(force = false): Promise<boolean> {
       if (!serverTimestampMs) {
         try {
           const supabaseUrl = (supabase as any)?.supabaseUrl || '';
-          const anonKey = (supabase as any)?.supabaseKey || '';
           if (supabaseUrl) {
             const resp = await fetch(`${supabaseUrl}/rest/v1/`, {
-              method: 'HEAD',
-              headers: { apikey: anonKey }
+              method: 'HEAD'
             });
             const dateHeader = resp.headers.get('date');
             if (dateHeader) {

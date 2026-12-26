@@ -7,6 +7,9 @@ local ORIGIN = "https://khr-itpc.egov.iq"
 -- 127.0.0.1 لفحص التشغيل من الخادم نفسه (runtime-check.sh)
 local HOSTS = { ["khr-itpc.egov.iq"] = true, ["127.0.0.1"] = true, ["localhost"] = true }
 local ROLES = { anon = true, authenticated = true }
+-- المفتاح العام يضيفه الخادم، فلا يحمله المتصفح. "app" هو ما ترسله المكتبة مكانه
+local PUBLIC_KEY = os.getenv("GATEWAY_PUBLIC_KEY") or ""
+local PLACEHOLDER = "app"
 local LOGIN_ENFORCE = os.getenv("GATEWAY_LOGIN_LIMIT") == "enforce"
 local LOGIN_WINDOW, PER_ACCOUNT, PER_IP = 600, 10, 100
 local TEXT = {
@@ -58,6 +61,23 @@ local function privileged(token)
   return type(claims) == "table" and claims.role ~= nil and not ROLES[claims.role]
 end
 
+local function neutral(h, key, auth, q)
+  if ngx.var.new ~= "1" then return end
+  if not key or key == PLACEHOLDER then ngx.req.set_header("apikey", PUBLIC_KEY) end
+  if ngx.var.svc == "ws" then
+    if not q or q == PLACEHOLDER then
+      local args = ngx.req.get_uri_args(20)
+      args.apikey = PUBLIC_KEY
+      ngx.req.set_uri_args(args)
+    end
+  elseif not auth or auth == "Bearer " .. PLACEHOLDER then
+    ngx.req.set_header("Authorization", "Bearer " .. PUBLIC_KEY)
+  end
+  if type(h.accept) == "string" and h.accept:find("vnd.api", 1, true) then
+    ngx.req.set_header("Accept", (h.accept:gsub("vnd%.api", "vnd.pgrst")))
+  end
+end
+
 local function one(v) if type(v) == "table" then return nil, true end return v end
 
 function M.access(methods)
@@ -79,6 +99,7 @@ function M.access(methods)
       if h[n] and h[n] ~= "public" then return deny(404, "schema") end
     end
   elseif ngx.var.svc == "ws" and ngx.var.ws == "" then return deny(404, "upgrade") end
+  neutral(h, key, auth, q)
 end
 
 function M.login()
@@ -145,7 +166,7 @@ local function rest_message(code, msg)
   return msg
 end
 
-local function clean_error(svc, status, text)
+local function clean_error(svc, status, text, fresh)
   local o = cjson.decode(text)
   if type(o) ~= "table" then return generic(status) end
   if o.request_id and o.message then return generic(status) end -- خطأ صادر من Kong
@@ -156,6 +177,7 @@ local function clean_error(svc, status, text)
     if o.code ~= "PGRST116" then o.details = cjson.null end
     o.hint = cjson.null
     if tostring(o.code):find("^PGRST") and not KEEP[o.code] then o.code = "HTTP_" .. status end
+    if fresh and type(o.code) == "string" then o.code = o.code:gsub("^PGRST", "API") end
   elseif svc == "auth" then
     if status >= 500 then o.msg, o.message = "service unavailable", nil end
     o.error_id = nil
@@ -175,8 +197,12 @@ function M.headers()
       dict:incr(ctx.login[1], 1, 0, LOGIN_WINDOW); dict:incr(ctx.login[2], 1, 0, LOGIN_WINDOW)
     elseif status == 200 then dict:delete(ctx.login[1]) end
   end
+  local kind = ngx.header["Content-Type"]
+  if ngx.var.new == "1" and type(kind) == "string" and kind:find("vnd.pgrst", 1, true) then
+    ngx.header["Content-Type"] = (kind:gsub("vnd%.pgrst", "vnd.api"))
+  end
   if status < 400 or ngx.req.get_method() == "HEAD" then return end
-  ctx.scrub = { svc = ngx.var.svc, status = status, n = 0 }
+  ctx.scrub = { fresh = ngx.var.new == "1", svc = ngx.var.svc, status = status, n = 0 }
   ngx.header["Content-Length"] = nil
   ngx.header["ETag"] = nil
   ngx.header["Content-Type"] = "application/json; charset=utf-8"
@@ -193,7 +219,7 @@ function M.body()
   ngx.arg[1] = nil
   if ngx.arg[2] and not c.done then
     c.done = true
-    ngx.arg[1] = c.over and generic(c.status) or clean_error(c.svc, c.status, table.concat(c))
+    ngx.arg[1] = c.over and generic(c.status) or clean_error(c.svc, c.status, table.concat(c), c.fresh)
   end
 end
 

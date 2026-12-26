@@ -1,5 +1,6 @@
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { IssueRecoveryCode } from '../auth/IssueRecoveryCode';
+import { FacePasswordNotice } from '../admin/FacePasswordCard';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, X, CheckCircle, Clock, Printer, Edit2, CheckCheck, Eye } from 'lucide-react';
@@ -374,6 +375,7 @@ export const AppNotifications = () => {
         if (metaType === 'pending_request_punch') return true;
         if (notif.type === 'leave_request') return true;
         if (notif.type === 'forgot_password' && meta.staff_request) return true;
+        if (notif.type === 'face_password') return true;
         if (notif.type === 'device_mismatch') return true;
         if (notif.type === 'substitute_request') return true;
         if (notif.type === 'tof_exit_blocked') return true;
@@ -1355,6 +1357,9 @@ export const AppNotifications = () => {
                                                 }
                                                 if (notification.type === 'forgot_password') {
                                                     return <button className="mt-2 w-full rounded-xl bg-indigo-600 text-white text-xs p-2" onClick={()=>handleMarkSystemNotificationRead(notification.id)}>اطلعت</button>;
+                                                }
+                                                if (notification.type === 'face_password') {
+                                                    return <FacePasswordNotice request={meta.face_request} step={meta.step} refresh={fetchSystemNotifications} />;
                                                 }
                                                 if (notification.type === 'device_mismatch') {
                                                     return (

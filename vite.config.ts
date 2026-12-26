@@ -28,6 +28,21 @@ const releaseMarker: Plugin = {
   },
 }
 
+// D286: البوابة تترجم هذه الأسماء إلى أصلها (ops/gateway). الاستبدال واحد في كل الملفات فتبقى الخصائص متطابقة بينها
+const NAMES: [RegExp, string][] = [
+  [/\brest\/v1/g, 'api/data'], [/\bauth\/v1/g, 'api/account'], [/\bstorage\/v1/g, 'api/files'],
+  [/\bfunctions\/v1/g, 'api/run'], [/\brealtime\/v1/g, 'api/live'],
+  [/vnd\.pgrst/g, 'vnd.api'], [/PGRST/g, 'API'],
+  [/SUPABASE/g, 'APPDATA'], [/Supabase/g, 'Appdata'], [/supabase/g, 'appdata'],
+  [/Postgrest/g, 'Appquery'], [/postgrest/g, 'appquery'], [/GoTrue/g, 'Appauth'], [/gotrue/g, 'appauth'],
+]
+const neutralNames: Plugin = {
+  name: 'neutral-names',
+  apply: 'build',
+  enforce: 'post',
+  renderChunk: code => ({ code: NAMES.reduce((text, [from, to]) => text.replace(from, to), code), map: null }),
+}
+
 // Follow static Rollup imports so hashed dependencies are ready with the cached HTML.
 // Keep optional features (including the kiosk and face models) out of the login download.
 const startupFiles = new Set<string>()
@@ -57,6 +72,7 @@ export default defineConfig({
     react(),
     startupGraph,
     releaseMarker,
+    neutralNames,
     bootSplash,
     VitePWA({
       strategies: 'injectManifest',
@@ -152,7 +168,7 @@ export default defineConfig({
           // فصل المكتبات الأساسية
           'vendor-react': ['react', 'react-dom'],
           'vendor-framer': ['framer-motion'],
-          'vendor-supabase': ['@supabase/supabase-js'],
+          'vendor-data': ['@supabase/supabase-js'],
           'vendor-query': ['@tanstack/react-query'],
           'vendor-icons': ['lucide-react'],
           'vendor-utils': ['localforage', 'react-hot-toast', 'date-fns'],

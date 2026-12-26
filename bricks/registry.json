@@ -133,6 +133,7 @@
         "src/components/admin/FieldPermissionsModal.tsx",
         "src/components/admin/SupervisorPermissions.tsx",
         "src/components/admin/SupervisorsHub.tsx",
+        "src/components/admin/FacePasswordCard.tsx",
         "src/components/admin/AndroidPackageCard.tsx",
         "src/components/admin/CustomAudit.tsx",
         "src/components/admin/FullAudit.tsx",
@@ -300,6 +301,7 @@
         "src/hooks/useConversationDetails.ts",
         "src/hooks/useConversations.ts",
         "src/hooks/useVoiceRecorder.ts",
+        "src/utils/voiceClip.ts",
         "src/lib/chatUtils.ts",
         "src/services/RingbackToneGenerator.ts"
       ]
@@ -452,6 +454,7 @@
       "db": [
         "is_admin",
         "is_finance_admin",
+        "my_staff_scope",
         "is_hr_admin",
         "is_media_admin",
         "is_privileged_user",
@@ -584,6 +587,7 @@
         "get_basic_profiles",
         "get_own_profile",
         "get_managed_employees",
+        "staff_certificate",
         "get_admin_stats_v1",
         "search_available_profiles",
         "sync_available_profiles",
@@ -636,6 +640,7 @@
       "db": [
         "calculate_financial_totals",
         "sync_financial_fullname",
+        "set_pay_governorate",
         "activate_monthly_snapshot",
         "commit_monthly_snapshot",
         "delete_monthly_snapshot",
@@ -768,6 +773,12 @@
         "admin_search_kiosk_guest_candidates",
         "admin_set_kiosk_active",
         "admin_set_kiosk_password",
+        "face_enroll",
+        "face_password_status",
+        "face_password_change",
+        "face_password_forgot",
+        "face_password_issue",
+        "face_password_open",
         "kiosk_activate",
         "kiosk_device_check",
         "kiosk_get_authorized_supervisors",

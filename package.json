@@ -51,6 +51,7 @@
     "localforage": "^1.10.0",
     "lucide-react": "^0.563.0",
     "markdown-it": "^15.0.2",
+    "mediabunny": "1.66.8",
     "pdf-lib": "^1.17.1",
     "pg": "^8.22.0",
     "playwright": "^1.61.1",

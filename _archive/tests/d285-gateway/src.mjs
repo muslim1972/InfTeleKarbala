@@ -37,7 +37,7 @@ async function contract(B){const R={},put=(k,v)=>{R[k]=v};let r;
  r=await u.from('d285_t').upsert({secret_key:7,v:'نص عربي SELECT * FROM x; -- <b>'}).select();put('upsert عربي',[r.status,r.data?.[0]?.v]);r=await u.from('d285_t').update({v:'2'}).eq('secret_key',7).select();put('PATCH',[r.status,r.data?.[0]?.v]);r=await u.from('d285_t').delete().eq('secret_key',7);put('DELETE',[r.status]);
  r=await u.from('d285_t').insert({secret_key:8,v:'x'.repeat(12e6)});put('إدخال 12MB',[r.status]);await sql('delete from d285_t where secret_key<>1');
  r=await u.rpc('get_server_time');put('وقت الخادم',[r.status,!!r.data?.server_time]);for(const k of ['ar','custom','perm','429','col','rel','div','dup'])r=await u.rpc('d285_err',{k}),put('خطأ '+k,[r.status,r.error?.code,/[\u0600-\u06ff]|COOLDOWN/.test(r.error?.message)?r.error.message:'~']);
- r=await u.from('nope').select();put('جدول مجهول',[r.status,r.error?.code]);r=await u.rpc('d285_err',{k:'hdr'});put('ترويسة محاولة الطلب',[r.data?.['x-client-info']]);
+ r=await u.from('nope').select();put('جدول مجهول',[r.status,r.error?.code]);r=await u.rpc('d285_err',{k:'hdr'});put('ترويسة محاولة الطلب',[r.data?.['x-client-info']?.split(', ').pop()]);
  r=await fetch(B+'/rest/v1/profiles?select=id',{headers:{apikey:AK,Authorization:'Bearer '+sign({role:'authenticated',sub:id(1),exp:1e9|0})}});put('جلسة منتهية',[r.status,(await r.json()).code]);
  r=await fetch(B+'/rest/v1/',{method:'HEAD',headers:{apikey:AK}});put('ترويسة التاريخ',[Math.abs(new Date(r.headers.get('date'))-Date.now())<3000]);
  // الملفات
@@ -63,6 +63,10 @@ if(/all|contract/.test(MODE)){console.log('— العقد: Kong مقابل ال�
  ok(g['جدول مجهول'][1]==='HTTP_404','رمز PostgREST صار محايداً');k['جدول مجهول'][1]='HTTP_404';for(const n of Object.keys(k))ok(JSON.stringify(k[n])===JSON.stringify(g[n])&&!JSON.stringify(k[n]).includes('مهلة'),n,{kong:k[n],gw:g[n]});fs.writeFileSync('/out/contract.json',JSON.stringify({k,g},null,1))
  const need={'دخول':[true],'MFA تحقق':[true],'رفع':[true],'رفع 45MB':[true],'رسالة لحظية':['بث'],'قراءة ملفي':[1]};for(const [n,v] of Object.entries(need))ok(g[n]?.[0]===v[0],'نجح فعلاً لا تطابق فشل: '+n,g[n])}
 
+if(MODE==='neutral'){console.log('— العقد عبر المسارات المحايدة');const {g}=JSON.parse(fs.readFileSync('/out/contract.json','utf8').replaceAll(process.env.OLD_CODE,process.env.NEW_CODE));const n=await contract(G);for(const k of Object.keys(g))ok(JSON.stringify(g[k])===JSON.stringify(n[k]),k,{old:g[k],now:n[k]});
+ const q=await fetch(G+'/api/data/profiles?select=id');ok(q.status===401&&!/supabase|pgrst|postgres/i.test(await q.text()+[...q.headers].join()),'زائر بلا أي مفتاح: 401 نظيف',q.status);const r=await fetch(G+'/api/data/rpc/get_server_time',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});ok(r.status===200,'وقت الخادم بلا مفتاح',r.status);
+ for(const u of ['/api/','/api/data','/api/data/','/api/account/health','/api/account/settings','/api/account/admin/users','/api/files/status','/api/files/bucket','/api/run/none','/api/live/api/tenants','/api/live/websocket','/api/none','/api/data/../account/health','/api/data//x','/api/data/%2e%2e/x','/api%2fdata/profiles'])ok((await new Promise(z=>http.get({host:'khr-itpc.egov.iq',port:8000,path:u,headers:{Host:'khr-itpc.egov.iq'}},x=>{x.resume();z(x.statusCode)})))===404,'404 '+u);
+ for(const h of [{Authorization:'Bearer '+SK},{apikey:SK}])ok((await fetch(G+'/api/data/profiles?select=id',{headers:h})).status===403,'مفتاح إداري مرفوض على المسار الجديد')}
 if(/all|deny/.test(MODE)){console.log('— الرفض والإخفاء');
  const raw=(s,port=8000)=>new Promise(r=>{const c=net.connect(port,'khr-itpc.egov.iq',()=>c.write(s));let d='';c.on('data',x=>d+=x);c.on('close',()=>r(d));c.on('error',()=>r(d));setTimeout(()=>c.destroy(),2500)});
  const H={apikey:AK,Authorization:'Bearer '+AK},FP=/supabase|gotrue|postgrest|pgrst\d|kong|openresty|nginx|pg_graphql|realtime:|deno|InvalidWorker|request_id|graphql_public|itpc,|secret/i;

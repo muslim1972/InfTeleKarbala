@@ -6,8 +6,6 @@ import { useCamera } from '../hooks/useCamera';
 import { useFaceDetection } from '../hooks/useFaceDetection';
 import { getDeviceFingerprint } from '../../../utils/deviceFingerprint';
 
-const FACE_ENROLL_SECRET = (import.meta.env.VITE_FACE_ENROLL_SECRET || '').trim().toLowerCase();
-
 interface FaceEnrollmentProps {
     employeeId: string;
     onClose: () => void;
@@ -18,6 +16,7 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
     const [step, setStep] = useState<'password' | 'loading_models' | 'camera' | 'processing'>('password');
     const [password, setPassword] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    const [checking, setChecking] = useState(false);
     const [capturedCount, setCapturedCount] = useState(0);
     const [descriptors, setDescriptors] = useState<number[][]>([]);
     const [countdownSeconds, setCountdownSeconds] = useState(18);
@@ -34,14 +33,20 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
     ];
 
     // 1. Check Admin Password
-    const handlePasswordSubmit = (e: React.FormEvent) => {
+    const handlePasswordSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const inputPass = password.trim().toLowerCase();
-        if (FACE_ENROLL_SECRET && inputPass === FACE_ENROLL_SECRET) {
+        if (checking) return;
+        setChecking(true);
+        const { data, error } = await supabase.rpc('face_enroll', { p_password: password });
+        setChecking(false);
+        if (data?.ok) {
+            setErrorMsg('');
             setStep('loading_models');
-            handleLoadModelsAndCamera();
+            void handleLoadModelsAndCamera();
         } else {
-            setErrorMsg('كلمة المرور غير صحيحة. هذه الميزة للمسؤولين فقط.');
+            setErrorMsg(error ? 'تعذّر التحقق من كلمة المرور. تحقّق من الاتصال وأعد المحاولة.'
+                : data?.reason === 'wait' ? 'محاولات كثيرة. انتظر عشر دقائق ثم أعد المحاولة.'
+                : 'كلمة المرور غير صحيحة. هذه الميزة للمسؤولين فقط.');
         }
     };
 
@@ -185,37 +190,14 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
                 toast.success("تم التقاط الزاوية بنجاح! يرجى الاستعداد للزاوية التالية.");
                 setStep('camera');
             } else {
-                // فحص هل لدى الموظف جهاز موثّق مسبقاً:
-                // - التسجيل لأول مرة (primary_device_id فارغ): حفظ بصمة الوجه + اقتران الجهاز الحالي.
-                // - تجديد بصمة الوجه فقط (يوجد جهاز موثّق مسبقاً): تحديث face_descriptor فقط دون المساس بـ primary_device_id
-                //   ليتمكن كادر البصمة من تجديد الوجه من جهاز آخر دون كسر توثيق جهاز الموظف أو الاصطدام بالحارس الأمني.
-                const { data: existingProf } = await supabase
-                    .from('profiles')
-                    .select('primary_device_id')
-                    .eq('id', employeeId)
-                    .maybeSingle();
-
-                const hasExistingPrimaryDevice = Boolean(existingProf?.primary_device_id);
-                const updatePayload: any = { face_descriptor: newDescriptors };
-
-                if (!hasExistingPrimaryDevice) {
-                    let deviceId: string | null = null;
-                    try {
-                        deviceId = await getDeviceFingerprint();
-                    } catch (dErr) {
-                        console.warn("Could not compute device fingerprint during face enroll:", dErr);
-                    }
-                    if (deviceId) {
-                        updatePayload.primary_device_id = deviceId;
-                    }
-                }
-
-                const { error } = await supabase
-                    .from('profiles')
-                    .update(updatePayload)
-                    .eq('id', employeeId);
-
+                // يحفظ الخادم الوجه بعد فحص كلمة المرور، ويقرن الجهاز في أول تسجيل فقط
+                const deviceId = await getDeviceFingerprint().catch(() => null);
+                const { data: saved, error } = await supabase.rpc('face_enroll', {
+                    p_password: password, p_descriptor: newDescriptors, p_device: deviceId,
+                });
                 if (error) throw error;
+                if (!saved?.ok) throw new Error('لم تُقبل كلمة المرور. أعد فتح شاشة التسجيل.');
+                const hasExistingPrimaryDevice = Boolean(saved.had_device);
 
                 if (!hasExistingPrimaryDevice) {
                     // Also clear pending device flag for today's record on first-time device bind
@@ -288,7 +270,7 @@ export const FaceEnrollment = ({ employeeId, onClose, onSuccess }: FaceEnrollmen
                                 />
                                 {errorMsg && <p className="text-red-500 text-sm mt-2 text-center">{errorMsg}</p>}
                             </div>
-                            <button type="submit" className="w-full bg-brand-green text-white font-bold py-3 rounded-xl hover:bg-emerald-600 transition-colors">
+                            <button type="submit" disabled={checking} className="w-full bg-brand-green text-white font-bold py-3 rounded-xl hover:bg-emerald-600 transition-colors disabled:opacity-60">
                                 تحقق من الصلاحية
                             </button>
                         </form>

@@ -81,6 +81,35 @@ function buildCookieHeader(value: string, maxAge: number): string {
   return `${COOKIE_NAME}=${value}; HttpOnly; Secure; SameSite=Strict; Path=/functions/v1/mfa-session; Max-Age=${Math.max(0, Math.floor(maxAge))}`
 }
 
+// D286: the cookie is a short fixed reference. The refresh token stays on the server, sealed with a key
+// that needs both the server secret and the cookie. A long value that changed on every refresh could match
+// a rule of the national firewall by chance, and the phone then stayed locked out until the cookie expired.
+const REFERENCE = /^[0-9a-f]{64}$/
+
+async function readCookie(req: Request, url: string, service: string, secret: string) {
+  const value = parseCookie(req, COOKIE_NAME)
+  if (!value) return { state: 'no_cookie' as const }
+  if (!REFERENCE.test(value)) {
+    // Cookies issued before D286 carry the token themselves. They are converted on the next refresh.
+    const old = await decryptPayload(secret, value)
+    if (!old?.uid || !old?.sid || !old?.rt) return { state: 'invalid_cookie' as const }
+    return { state: 'ok' as const, uid: old.uid, rt: old.rt, hash: await sha256Hex(String(old.sid)), sid: null }
+  }
+  const hash = await sha256Hex(value)
+  const res = await fetch(`${url}/rest/v1/mfa_trusted_sessions?token_hash=eq.${hash}&select=user_id,sealed`, {
+    headers: { apikey: service, Authorization: `Bearer ${service}` },
+  })
+  if (!res.ok) return { state: 'unavailable' as const }
+  const [row] = await res.json()
+  const kept = row?.sealed ? await decryptPayload(`${secret}:${value}`, row.sealed) : null
+  if (!kept?.rt) return { state: 'invalid_cookie' as const }
+  return { state: 'ok' as const, uid: row.user_id, rt: kept.rt, hash, sid: value }
+}
+
+function newReference(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 function decodeJwtPayload(jwt: string): any | null {
   try {
     const parts = jwt.split('.')
@@ -159,8 +188,7 @@ Deno.serve(async (req: Request) => {
           rotated?.sub !== authUser.id || rotated?.aal !== 'aal2') {
         return new Response(JSON.stringify({error:'session_mismatch'}),{status:401,headers:corsHeaders})
       }
-      const sidBytes = crypto.getRandomValues(new Uint8Array(32))
-      const sid = toBase64Url(sidBytes)
+      const sid = newReference()
       const tokenHash = await sha256Hex(sid)
       const expiresAt = new Date(Date.now() + MAX_TTL_SECONDS * 1000).toISOString()
 
@@ -177,18 +205,13 @@ Deno.serve(async (req: Request) => {
           auth_session_id: claims.session_id,
           token_hash: tokenHash,
           expires_at: expiresAt,
+          sealed: await encryptPayload(`${COOKIE_SECRET}:${sid}`, { rt: rotData.refresh_token }),
         }),
       })
 
       if (!insRes.ok) {
         return new Response(JSON.stringify({ error: 'Failed to persist trusted session' }), { status: 500, headers: corsHeaders })
       }
-
-      const encryptedCookie = await encryptPayload(COOKIE_SECRET, {
-        uid: authUser.id,
-        sid,
-        rt: rotData.refresh_token,
-      })
 
       return new Response(
         JSON.stringify({
@@ -203,7 +226,7 @@ Deno.serve(async (req: Request) => {
           status: 200,
           headers: {
             ...corsHeaders,
-            'Set-Cookie': buildCookieHeader(encryptedCookie, MAX_TTL_SECONDS + 3600),
+            'Set-Cookie': buildCookieHeader(sid, MAX_TTL_SECONDS + 3600),
           },
         }
       )
@@ -213,20 +236,21 @@ Deno.serve(async (req: Request) => {
     // 2. REFRESH: Read HttpOnly cookie, verify 48h DB lock, return new AT only
     // ------------------------------------------------------------------
     if (action === 'refresh') {
-      const cookieVal = parseCookie(req, COOKIE_NAME)
-      if (!cookieVal) {
+      const payload = await readCookie(req, URL, SERVICE, COOKIE_SECRET)
+      if (payload.state === 'no_cookie') {
         return new Response(JSON.stringify({ error: 'no_cookie' }), { status: 401, headers: corsHeaders })
       }
-
-      const payload = await decryptPayload(COOKIE_SECRET, cookieVal)
-      if (!payload?.uid || !payload?.sid || !payload?.rt) {
+      if (payload.state === 'unavailable') {
+        return new Response(JSON.stringify({ error: 'session_check_failed' }), { status: 500, headers: corsHeaders })
+      }
+      if (payload.state !== 'ok') {
         return new Response(JSON.stringify({ error: 'invalid_cookie' }), {
           status: 401,
           headers: { ...corsHeaders, 'Set-Cookie': buildCookieHeader('', 0) },
         })
       }
 
-      const tokenHash = await sha256Hex(String(payload.sid))
+      const tokenHash = payload.hash
       const checkRes = await fetch(`${URL}/rest/v1/rpc/app_cookie_window`, {
         method: 'POST',
         headers: {
@@ -255,6 +279,10 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({ refresh_token: payload.rt }),
       })
 
+      if (rotRes.status === 429 || rotRes.status >= 500) {
+        // The auth service is busy, not refusing. Keep the trust and let the page try again.
+        return new Response(JSON.stringify({ error: 'refresh_unavailable' }), { status: 503, headers: corsHeaders })
+      }
       if (!rotRes.ok) {
         // Refresh token invalidated or rotated elsewhere -> clear cookie
         await fetch(`${URL}/rest/v1/mfa_trusted_sessions?token_hash=eq.${tokenHash}`, {
@@ -279,11 +307,20 @@ Deno.serve(async (req: Request) => {
       }
 
       const remaining = Math.max(0, Math.min(MAX_TTL_SECONDS, seconds))
-      const nextCookie = await encryptPayload(COOKIE_SECRET, {
-        uid: payload.uid,
-        sid: payload.sid,
-        rt: rotData.refresh_token,
-      })
+      const sid = payload.sid ?? newReference()
+      const keep = {
+        method: 'PATCH',
+        headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token_hash: await sha256Hex(sid),
+          sealed: await encryptPayload(`${COOKIE_SECRET}:${sid}`, { rt: rotData.refresh_token }),
+          last_refreshed_at: new Date().toISOString(),
+        }),
+      }
+      const row = `${URL}/rest/v1/mfa_trusted_sessions?token_hash=eq.${tokenHash}`
+      const saved = await fetch(row, keep).then((r) => r.ok, () => false) || await fetch(row, keep).then((r) => r.ok, () => false)
+      // GoTrue still accepts the previous token here, so the next attempt recovers.
+      if (!saved) return new Response(JSON.stringify({ error: 'session_store_failed' }), { status: 500, headers: corsHeaders })
 
       return new Response(
         JSON.stringify({
@@ -298,7 +335,7 @@ Deno.serve(async (req: Request) => {
           status: 200,
           headers: {
             ...corsHeaders,
-            'Set-Cookie': buildCookieHeader(nextCookie, remaining + 3600),
+            'Set-Cookie': buildCookieHeader(sid, remaining + 3600),
           },
         }
       )
@@ -308,17 +345,13 @@ Deno.serve(async (req: Request) => {
     // 3. REVOKE: Clear HttpOnly cookie and mark trusted session revoked
     // ------------------------------------------------------------------
     if (action === 'revoke') {
-      const cookieVal = parseCookie(req, COOKIE_NAME)
-      if (cookieVal) {
-        const payload = await decryptPayload(COOKIE_SECRET, cookieVal)
-        if (payload?.sid) {
-          const tokenHash = await sha256Hex(String(payload.sid))
-          await fetch(`${URL}/rest/v1/mfa_trusted_sessions?token_hash=eq.${tokenHash}`, {
-            method: 'PATCH',
-            headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ revoked_at: new Date().toISOString() }),
-          }).catch(() => {})
-        }
+      const payload = await readCookie(req, URL, SERVICE, COOKIE_SECRET)
+      if (payload.state === 'ok') {
+        await fetch(`${URL}/rest/v1/mfa_trusted_sessions?token_hash=eq.${payload.hash}`, {
+          method: 'PATCH',
+          headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ revoked_at: new Date().toISOString(), sealed: null }),
+        }).catch(() => {})
       }
 
       return new Response(JSON.stringify({ success: true }), {

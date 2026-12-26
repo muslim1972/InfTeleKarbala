@@ -14,7 +14,7 @@ export function ServerSecurityMonitor({ gov, theme, onClose }: Props) {
   const failed = status?.reduce((sum, [,n]) => sum + n, 0);
   const cards = [
     { field: requests, label: 'عدد الطلبات', count: data?.requests, color: 'text-blue-600 dark:text-blue-300',
-      caption: 'بوابة Kong · الذروة ' + (data?.peak ?? '—') + ' طلب/ث' },
+      caption: 'بوابة التطبيق · الذروة ' + (data?.peak ?? '—') + ' طلب/ث' },
     { field: accounts, label: accounts.value && accounts.value !== now ? 'الحسابات الفعالة في المحافظة' : 'الحسابات الفعالة على السيرفر حالياً',
       count: data?.accounts, color: 'text-emerald-600 dark:text-emerald-300', caption: 'تراكمي خلال الدقيقة · التطبيق + الكيوسك' },
   ];

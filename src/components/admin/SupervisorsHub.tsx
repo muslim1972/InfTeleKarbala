@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Shield, ScanSearch } from "lucide-react";
+import { Shield, ScanFace, ScanSearch } from "lucide-react";
 import { AccordionSection } from "../ui/AccordionSection";
 import { AndroidPackageCard } from "./AndroidPackageCard";
 import { SupervisorPermissions } from "./SupervisorPermissions";
 import { CustomAudit } from "./CustomAudit";
+import { FacePasswordCard } from "./FacePasswordCard";
 import { cn } from "../../lib/utils";
 
 interface SupervisorsHubProps {
@@ -14,10 +15,11 @@ interface SupervisorsHubProps {
 export const SupervisorsHub = ({ theme, currentUser }: SupervisorsHubProps) => {
     const [expandedSections, setExpandedSections] = useState({
         sup_permissions: true,
+        sup_face_password: false,
         sup_custom_audit: false
     });
 
-    const toggleSection = (sectionId: 'sup_permissions' | 'sup_custom_audit') => {
+    const toggleSection = (sectionId: 'sup_permissions' | 'sup_face_password' | 'sup_custom_audit') => {
         setExpandedSections(prev => ({
             ...prev,
             [sectionId]: !prev[sectionId]
@@ -69,6 +71,21 @@ export const SupervisorsHub = ({ theme, currentUser }: SupervisorsHubProps) => {
                     <SupervisorPermissions theme={theme} />
                 </div>
             </AccordionSection>
+
+            {['developer', 'general'].includes(currentUser?.admin_role) && (
+                <AccordionSection
+                    id="sup_face_password"
+                    title="كلمة مرور تسجيل الوجه"
+                    icon={ScanFace}
+                    isOpen={expandedSections.sup_face_password}
+                    color="from-blue-600 to-indigo-500"
+                    onToggle={() => toggleSection('sup_face_password')}
+                >
+                    <div className="p-2 sm:p-4">
+                        <FacePasswordCard />
+                    </div>
+                </AccordionSection>
+            )}
 
             {/* قسم التدقيق المخصص */}
             <AccordionSection

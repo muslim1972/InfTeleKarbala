@@ -104,7 +104,7 @@ export const AudioHub = () => {
         try {
             const cache = await caches.open('quran-audio-cache');
             const signed = await resolveStorageUrl(track.url);
-            if (!signed || !signed.includes('/storage/v1/object/sign/')) throw new Error();
+            if (!signed || !signed.includes('/object/sign/')) throw new Error();
             const response = await fetch(signed);
             if (!response.ok || response.status === 206 || response.headers.get('content-type')?.includes('text/html')) throw new Error();
             await cache.put(track.url, new Response(await response.blob()));

@@ -416,13 +416,11 @@ export const IncentivesTabContent = ({ isAdminView = false, onBack }: Incentives
             if (error) console.error("Error loading incentive record:", error);
 
             // جلب البيانات الديناميكية الحقيقية دائماً (سواء كان هناك سجل محفوظ أم لا)
-            const { data: finData } = await supabase
-                .from('financial_records')
-                .select('certificate_text')
-                .eq('user_id', emp.id)
-                .maybeSingle();
+            const { data: certificate, error: certError } = await supabase.rpc('staff_certificate', { p_user: emp.id });
+            // لا تُحسب النقاط على «بدون شهادة» لأن القراءة تعذّرت
+            if (certError) throw certError;
 
-            const certText = finData?.certificate_text || "بدون شهادة";
+            const certText = certificate || "بدون شهادة";
             const serviceYears = calculateServiceYears(emp.appointment_date);
 
             if (record) {

@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { sendableClip } from '../utils/voiceClip';
 
 interface VoiceRecorderState {
   isRecording: boolean;
@@ -176,19 +177,12 @@ export function useVoiceRecorder() {
         analyserRef.current = analyser;
       }
 
-      // Determine supported MIME type safely
-      let mimeType = '';
-      if (typeof MediaRecorder.isTypeSupported === 'function') {
-        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-          mimeType = 'audio/webm;codecs=opus';
-        } else if (MediaRecorder.isTypeSupported('audio/webm')) {
-          mimeType = 'audio/webm';
-        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-          mimeType = 'audio/mp4';
-        } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
-          mimeType = 'audio/ogg;codecs=opus';
-        }
-      }
+      // D286: the ministry firewall rejects webm uploads but passes mp4. AAC first, because Safari cannot
+      // play Opus inside mp4. A device without mp4 records what it can, and sendableClip converts it to mp4.
+      const mimeType = typeof MediaRecorder.isTypeSupported === 'function'
+        ? ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']
+            .find(type => MediaRecorder.isTypeSupported(type)) ?? ''
+        : '';
 
       const mediaRecorder = mimeType
         ? new MediaRecorder(stream, { mimeType })
@@ -247,9 +241,11 @@ export function useVoiceRecorder() {
         return;
       }
 
-      mediaRecorder.onstop = () => {
-        const mimeType = mediaRecorder.mimeType || 'audio/webm';
-        const blob = new Blob(chunksRef.current, { type: mimeType });
+      mediaRecorder.onstop = async () => {
+        const mimeType = (mediaRecorder.mimeType || chunksRef.current[0]?.type || 'audio/webm').split(';')[0];
+        const raw = new Blob(chunksRef.current, { type: mimeType });
+        // If the browser cannot decode its own clip, send the original rather than losing the message.
+        const blob = await sendableClip(raw).catch(() => raw);
         setState(prev => ({
           ...prev,
           isRecording: false,

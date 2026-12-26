@@ -53,11 +53,7 @@ registerRoute(
 // قاعدة أمنية صارمة: منع تخزين أي طلبات API أو توكنات أو ملفات خاصة في CacheStorage
 registerRoute(
     ({ url }) =>
-        url.pathname.startsWith('/rest/') ||
-        url.pathname.startsWith('/auth/') ||
-        url.pathname.startsWith('/storage/') ||
-        url.pathname.startsWith('/functions/') ||
-        url.pathname.startsWith('/realtime/') ||
+        url.pathname.startsWith('/api/') ||
         url.pathname.startsWith('/kiosk') ||
         url.pathname.startsWith('/band'),
     new NetworkOnly()
@@ -73,11 +69,7 @@ registerRoute(
         denylist: [
             /^\/kiosk/,
             /^\/band/,
-            /^\/rest\//,
-            /^\/auth\//,
-            /^\/storage\//,
-            /^\/functions\//,
-            /^\/realtime\//,
+            /^\/api\//,
         ],
     })
 );

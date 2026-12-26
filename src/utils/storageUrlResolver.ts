@@ -23,16 +23,16 @@ let pendingQueue: PendingBatchItem[] = [];
 let microtaskScheduled = false;
 
 /**
- * يستخرج اسم الحاوية والمسار الداخلي من رابط Supabase Storage العام أو المحمي.
+ * يستخرج اسم الحاوية والمسار الداخلي من رابط التخزين العام أو المحمي.
  */
 export function extractStorageBucketAndPath(
     url: string | null | undefined
 ): { bucket: string; path: string } | null {
     if (!url || typeof url !== 'string') return null;
     if (url.startsWith('blob:') || url.startsWith('data:')) return null;
-    if (url.includes('/storage/v1/object/sign/')) return null;
+    if (url.includes('/object/sign/')) return null;
 
-    const match = url.match(/\/storage\/v1\/object\/(?:public|authenticated)\/([^/]+)\/(.+?)(?:\?.*)?$/);
+    const match = url.match(/^(?:https?:\/\/[^/]+)?\/[a-z]+\/[a-z0-9]+\/object\/(?:public|authenticated)\/([^/]+)\/(.+?)(?:\?.*)?$/);
     if (!match) return null;
 
     const bucket = decodeURIComponent(match[1]);

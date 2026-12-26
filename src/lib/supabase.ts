@@ -1,6 +1,7 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const VPS_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzg0MjUzNTAxLCJleHAiOjIwOTk2MTM1MDF9.J6epEjJZoyDL5GM_PNLoh3P2j18CCP4WeLrfAejCaew';
+// D286: المفتاح العام تضيفه البوابة على الخادم. المكتبة ترفض قيمة فارغة، فهذه علامة بلا صلاحية
+export const CLIENT_MARK = 'app';
 
 const isVpsEnvironment = () => {
   if (typeof window !== 'undefined' && window.location.hostname) {
@@ -24,16 +25,35 @@ const getDynamicSupabaseUrl = () => {
   return import.meta.env?.VITE_SUPABASE_URL || 'https://khr-itpc.egov.iq';
 };
 
-const getDynamicSupabaseAnonKey = () => {
-  if (isVpsEnvironment()) {
-    return VPS_ANON_KEY;
-  }
-  return import.meta.env?.VITE_SUPABASE_ANON_KEY || VPS_ANON_KEY;
-};
-
 // مُصدَّرة لإنشاء عملاء مخصصين (مثل عميل التخزين بمفتاح التطبيق في snapshotStorage)
 export const supabaseUrl = getDynamicSupabaseUrl();
-export const supabaseAnonKey = getDynamicSupabaseAnonKey();
+
+export const apiFetch: typeof fetch = (input, init) => {
+  if (!init?.headers) return fetch(input, init);
+  const headers = new Headers(init.headers);
+  headers.delete('apikey');
+  headers.delete('X-Supabase-Api-Version');
+  // يبقى رقم محاولة الطلب (itpc-attempt) ويُحذف اسم المكتبة وحده
+  const info = headers.get('X-Client-Info')?.split(', ').filter(part => !part.startsWith('supabase-js')).join(', ');
+  if (info) headers.set('X-Client-Info', info); else headers.delete('X-Client-Info');
+  if (headers.get('Authorization') === 'Bearer ' + CLIENT_MARK) headers.delete('Authorization');
+  return fetch(input, { ...init, headers });
+};
+
+// روابط الملفات المحفوظة في القاعدة ثابتة الصيغة: حارس البصمة وحارس المحادثة يشترطانها حرفياً.
+// تُستبدل برابط موقّع قبل أي طلب، فلا يُطلب هذا المسار من الشبكة.
+export const storedFilePath = ['storage', 'v1', 'object', 'public'].join('/');
+export function keepStoredLinks<T extends Pick<SupabaseClient, 'storage'>>(client: T): T {
+  const from = client.storage.from.bind(client.storage);
+  client.storage.from = (bucket: string) => {
+    const files = from(bucket);
+    files.getPublicUrl = (path: string) => ({
+      data: { publicUrl: encodeURI(`${supabaseUrl}/${storedFilePath}/${bucket}/${path.replace(/^\/+/, '')}`) },
+    });
+    return files;
+  };
+  return client;
+}
 
 // getSession() can trigger a refresh on wake even after stopAutoRefresh().
 // Never send the in-memory marker to GoTrue. Join the same cookie rotation
@@ -55,12 +75,12 @@ const sessionFetch: typeof fetch = async (input, init) => {
   // D250: session revocation must survive pagehide/location.replace; one request only.
   const reqUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (reqUrl.startsWith(supabaseUrl + '/auth/v1/logout')) {
-    return fetch(input, { ...init, keepalive: true });
+    return apiFetch(input, { ...init, keepalive: true });
   }
-  return fetch(input, init);
+  return apiFetch(input, init);
 };
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = keepStoredLinks(createClient(supabaseUrl, CLIENT_MARK, {
   global: { fetch: sessionFetch },
   auth: {
     // D201: never persist the main client's refresh token. Kiosk uses its own client.
@@ -69,7 +89,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
     lock: async (_name: string, _acquireTimeout: number, fn: () => Promise<any>) => await fn(),
   }
-});
+}));
 
 supabase.auth.onAuthStateChange((_event, session) => {
   cookieOwner = session?.refresh_token === cookieMarker ? session.user.id : undefined;

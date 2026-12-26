@@ -11,6 +11,7 @@ import { PasswordGate } from "../components/auth/PasswordGate";
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { toast } from 'react-hot-toast';
 import { initOneSignal, logoutOneSignal } from "../services/notifications";
 import { geolocationManager } from "../utils/GeolocationManager";
 import { setGisStorageOwner } from "../features/fiber-simulator/gis/gis-maps.store";
@@ -624,7 +625,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (issued?.access_token) {
           await installTrustedSession(issued.access_token);
         } else {
-          console.warn('[MFA] issueTrustedMfaCookie unavailable; continuing with in-memory AAL2 session.');
+          // D286: كان هذا الفشل صامتاً، فيظن المشرف أن جلسته محفوظة 48 ساعة ثم يخرج عند إعادة فتح التطبيق.
+          toast.error('دخلت، لكن تعذّر حفظ الجلسة على هذا الجهاز. ستحتاج إلى الدخول ثانية إذا أُغلق التطبيق.', { duration: 9000 });
         }
       }
 
