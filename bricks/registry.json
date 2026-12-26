@@ -1179,10 +1179,10 @@
     },
     {
       "id": "OPS-06",
-      "name": "Parallel application gateway (P1 only)",
+      "name": "Application gateway (P1 preview, production deployed 2026-12-26)",
       "status": "tested",
       "contract": "bricks/OPS-06/BRICK.md",
-      "owns": ["ops/gateway-p1", "bricks/OPS-06/BRICK.md"]
+      "owns": ["ops/gateway-p1", "ops/gateway", "bricks/OPS-06/BRICK.md"]
     }
   ]
 }
